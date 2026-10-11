@@ -153,6 +153,36 @@ namespace EconomyMod.Core.Treasury
         }
 
         /// <summary>
+        /// 【R1】聚合"本年"**全世界**的流水（不分王国，O(缓冲内条数)，无分配）。
+        /// 存在的理由：消费回补（F7/F8）的收款方是**城市**而不是王国 —— 按王国 id 匹配的
+        /// <see cref="Aggregate"/> 永远统计不到它。年度 verbose 汇总行用它，
+        /// 这样"税 / 消费 / 遗产 / 进贡 / 工资 / 内帑"六条流动在实机日志里都能被直接看到。
+        /// </summary>
+        internal static KingdomFlowYear AggregateWorld()
+        {
+            var result = new KingdomFlowYear();
+            for (int i = 0; i < _count; i++)
+            {
+                ref FlowEntry e = ref _ring[i];
+                result.EntryCount++;
+                switch (e.Kind)
+                {
+                    case FlowKind.Tax: result.TaxIn += e.Amount; break;
+                    case FlowKind.Tribute: result.TributeIn += e.Amount; break;
+                    case FlowKind.Inheritance: result.InheritanceIn += e.Amount; break;
+                    case FlowKind.Trade: result.TradeIn += e.Amount; break;
+                    case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
+                    case FlowKind.Salary: result.SalaryOut += e.Amount; break;
+                    case FlowKind.PrivyPurse: result.PrivyPurseOut += e.Amount; break;
+                    case FlowKind.Consumption: result.ConsumptionOut += e.Amount; break;
+                }
+                if (e.ToId != 0L) result.Inflow += e.Amount;
+                if (e.FromId != 0L) result.Outflow += e.Amount;
+            }
+            return result;
+        }
+
+        /// <summary>
         /// 年界滚动：调用时机是"本年度聚合已读完、下一年度尚未开始"。
         /// 上一年的流水到此作废（有界缓存的语义，不是账本）。
         /// </summary>

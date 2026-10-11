@@ -29,6 +29,9 @@ namespace EconomyMod.Core
             ("LawSave",                   "法典数据随存档持久化（SaveManager 存 / MapBox 读）",     () => LawSave.TryInstall()),
             ("NationSave",                "中央银行家数据随存档持久化（含 Sidecar 兜底）",         () => NationSave.TryInstall()),
             ("PatchAnnualEconomy",        "经济重构年度钩子（只读镜像：MapBox.updateObjectAge postfix）", () => Patches.PatchAnnualEconomy.TryInstall()),
+            ("PatchTaxFlow",              "【R1】税收改道：市民税 80% 入城库 / 20% 城主提成（BehActorGiveTax prefix）", () => Patches.PatchTaxFlow.TryInstall()),
+            ("PatchFoodPayment",          "【R1】消费回补：买食物/修装备/打造/烟花款回流城市金库（4 处）", () => Patches.PatchFoodPayment.TryInstall()),
+            ("PatchInheritance",          "【R1】自然死亡遗产：家人 70% + 金库 30%（Actor.die prefix+postfix）", () => Patches.PatchInheritance.TryInstall()),
         };
 
         /// <summary>已尝试安装（幂等标志）。</summary>

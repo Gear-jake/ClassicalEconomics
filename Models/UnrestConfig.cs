@@ -330,6 +330,29 @@ namespace EconomyMod.Models
         /// <summary>【R0】生物阶层开关（R2 起生效）。</summary>
         public bool EstatesEnabled = true;
 
+        // ===== 经济重构：金库与流动的数值（R1）=====
+
+        /// <summary>【R1】城主税收提成（合法火耗）：市民税里归城主的比例，其余入城市金库。默认 0.2。</summary>
+        public float LeaderCut = 0.2f;
+
+        /// <summary>【R1】国王内帑率：国库**本年流入**里归国王个人的比例。默认 0.10。</summary>
+        public float PrivyPurseRate = 0.10f;
+
+        /// <summary>【R1】自然死亡遗产的家人份额（其余入金库；无家人则全部入金库）。默认 0.7。</summary>
+        public float InheritFamilyRate = 0.7f;
+
+        /// <summary>【R1】城主工资·小村档（人口 &lt; 50 的定额年金）。默认 30。</summary>
+        public int SalaryVillage = 30;
+
+        /// <summary>【R1】城主工资·中城档（人口 50~200 的定额年金）。默认 100。</summary>
+        public int SalaryTown = 100;
+
+        /// <summary>【R1】城主工资·大城档（人口 &gt; 200 的定额年金）。默认 300。</summary>
+        public int SalaryCity = 300;
+
+        /// <summary>【R1】消费回补损耗率：买食物/修装备/打造/烟花款回流城市金库时真销毁的比例（平衡阀）。默认 0 = 全额回流。</summary>
+        public float MarketLeakRate = 0f;
+
         private static UnrestConfig _instance;
 
         /// <summary>全局单例。</summary>

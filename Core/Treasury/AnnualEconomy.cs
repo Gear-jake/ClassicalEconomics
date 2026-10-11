@@ -16,6 +16,10 @@ namespace EconomyMod.Core.Treasury
     ///   1. 门槛：总开关 / 世界就绪 / ≥1 城市；
     ///   2. 逐王国读金库余额并汇总（只读，复用静态快照，零分配）；
     ///   3. verbose 时打一行只读快照日志，然后推进 MoneyFlow 的年界。
+    ///
+    /// 【R1 起】本入口多了一步**受门槛保护的写入**：调用 <see cref="TreasuryEngine.Settle"/>
+    /// 做年度金库结算（进贡 / 城主工资 / 国王内帑）。它排在年界滚动之前，且两个开关任一关闭时
+    /// `Settle` 第一行就返回 —— 所以"开关关 = 纯原版"的镜像承诺依然成立。
     /// </summary>
     internal static class AnnualEconomy
     {
@@ -36,6 +40,11 @@ namespace EconomyMod.Core.Treasury
                 var world = World.world;
                 if (world == null || world.kingdoms == null || world.cities == null) return;
                 if (world.cities.Count < 1) return;   // 无城市 = 还没成局，不做快照
+
+                // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。
+                // 必须排在 MoneyFlow.OnYearBoundary() **之前** —— 内帑基数是"本年国库流入"的流水聚合，
+                // 年界一滚动就归零了。两个开关任一关闭时 Settle 第一行即返回（镜像）。
+                TreasuryEngine.Settle();
 
                 int kingdomCount = 0;
                 long treasuryTotal = 0L;
@@ -60,6 +69,17 @@ namespace EconomyMod.Core.Treasury
                         + " 王国=" + kingdomCount
                         + " 城市=" + world.cities.Count
                         + " 国库合计=" + treasuryTotal);
+
+                    // 【R1】本年流动汇总：六条流动逐项可见 —— 税(F3) / 消费(F7,F8) / 遗产(F13)
+                    // / 进贡(F5) / 工资(F4) / 内帑(F6)。这是"实机 verbose 流动日志"的验收证据行。
+                    var flow = MoneyFlow.AggregateWorld();
+                    Debug.Log("[经济] 本年流动 条数=" + flow.EntryCount
+                        + " 税=" + flow.TaxIn
+                        + " 消费=" + flow.ConsumptionOut
+                        + " 遗产=" + flow.InheritanceIn
+                        + " 进贡=" + flow.TributeIn
+                        + " 工资=" + flow.SalaryOut
+                        + " 内帑=" + flow.PrivyPurseOut);
                 }
 
                 // 年界滚动放在最后：本年度聚合已经读完，旧流水到此作废（有界缓存语义）

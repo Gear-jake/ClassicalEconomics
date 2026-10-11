@@ -87,6 +87,39 @@ PatchInstaller.InstallAll();
 | 用途 | 经济重构（R0 骨架与数据层起）自己的年度结算入口 → `Core/Treasury/AnnualEconomy.OnYear()` |
 | 风险 | **低**。R0 阶段是**只读镜像**：postfix 只读金库余额并打一行 verbose 日志，不修改任何原版数据；总开关 `econ_rework_enabled` 关闭时第一行返回（等于不装）；异常一律吞掉 |
 
+### 6. PatchTaxFlow
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchTaxFlow.cs` |
+| HarmonyId | `com.classicaleconomics.taxflow` |
+| 目标 | `BehActorGiveTax.execute` |
+| 类型 | **Prefix（完全接管：返回 false）** |
+| 用途 | 【R1 · F3/F5】市民税改道：80% 入城市金库 + 20% 城主提成（`leader_cut`）；城主不再个人进贡（改年度从城库上缴）。国王 / 无城主 / 城主三分支沿用原版语义 |
+| 风险 | **中**。这是**每市民每年**的高频路径，禁止任何分配；安全线 `!econ_rework_enabled \|\| !treasury_enabled \|\| 缺城市/缺王国` → 返回 true 走原版；异常时**不交回原版**（否则同一份 loot 会被收两次） |
+
+### 7. PatchFoodPayment
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchFoodPayment.cs` |
+| HarmonyId | `com.classicaleconomics.consumption` |
+| 目标 | `BehTryToEatCityFood.eatFood`（private）/ `BehRepairEquipment.execute` / `ItemCrafting.craftItem` / `BehLaunchFireworks.execute` |
+| 类型 | Prefix（记钱包）+ Postfix（回补） |
+| 用途 | 【R1 · F7/F8】4 个"钱花掉就没了"的销毁点，把**实际扣款**回流城市金库；`market_leak_rate` 是平衡阀（泄漏部分真销毁） |
+| 风险 | **低**。回补额恒 ≤ 实际扣款（按前后差值计量，不用价目公式）；免单分支差值为 0 天然不回补；每个销毁点独立 try/catch |
+
+### 8. PatchInheritance
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchInheritance.cs` |
+| HarmonyId | `com.classicaleconomics.inheritance` |
+| 目标 | `Actor.die(bool, AttackType, bool, bool)`（private） |
+| 类型 | Prefix（捕获上下文）+ Postfix（结算） |
+| 用途 | 【R1 · F13】自然死亡遗产：家人 70%（`inherit_family_rate`）+ 金库 30%；无家人全归金库 |
+| 风险 | **中**。`die()` 内部会 `setCity(null)` / `removeKing()`，所以**必须** prefix 捕获 city/kingdom/isKing（只写 postfix 会让 30% 份额静默丢失）；自然死亡判定 = `pType` ∈ 自然清单且 `attackedBy == null`；经济重构开启时旧 `InheritanceEngine` 只保留"被杀按伤害分配"，**不会双重派发** |
+
 ---
 
 ## 新增补丁的步骤

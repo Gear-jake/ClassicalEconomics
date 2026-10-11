@@ -90,6 +90,8 @@ namespace EconomyMod.Services
             "ruler_personality_enabled",
             "econ_rework_enabled", "treasury_enabled", "market_enabled",
             "specialty_enabled", "control_enabled", "estates_enabled",
+            "leader_cut", "privy_purse_rate", "inherit_family_rate",
+            "salary_village", "salary_town", "salary_city", "market_leak_rate",
         };
 
         /// <summary>
@@ -254,6 +256,14 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("specialty_enabled", out var spe)) u.SpecialtyEnabled = spe.BoolVal;
                 if (group.TryGetValue("control_enabled", out var cte)) u.ControlEnabled = cte.BoolVal;
                 if (group.TryGetValue("estates_enabled", out var ese)) u.EstatesEnabled = ese.BoolVal;
+                // 经济重构（R1）：金库与流动的数值
+                if (group.TryGetValue("leader_cut", out var lc)) u.LeaderCut = ParseFloat(lc.TextVal, u.LeaderCut, 0f, 1f);
+                if (group.TryGetValue("privy_purse_rate", out var ppr)) u.PrivyPurseRate = ParseFloat(ppr.TextVal, u.PrivyPurseRate, 0f, 1f);
+                if (group.TryGetValue("inherit_family_rate", out var ifr)) u.InheritFamilyRate = ParseFloat(ifr.TextVal, u.InheritFamilyRate, 0f, 1f);
+                if (group.TryGetValue("salary_village", out var sv)) u.SalaryVillage = ParseInt(sv.TextVal, u.SalaryVillage, 0, 100000);
+                if (group.TryGetValue("salary_town", out var st)) u.SalaryTown = ParseInt(st.TextVal, u.SalaryTown, 0, 100000);
+                if (group.TryGetValue("salary_city", out var sc)) u.SalaryCity = ParseInt(sc.TextVal, u.SalaryCity, 0, 100000);
+                if (group.TryGetValue("market_leak_rate", out var mlr)) u.MarketLeakRate = ParseFloat(mlr.TextVal, u.MarketLeakRate, 0f, 1f);
             }
             catch (System.Exception e)
             {
@@ -789,6 +799,43 @@ namespace EconomyMod.Services
         public static void OnEstatesEnabledChanged(bool pValue)
         {
             UnrestConfig.Instance.EstatesEnabled = pValue;
+        }
+
+        // ===== 经济重构（R1）：金库与流动的数值回调 =====
+
+        public static void OnLeaderCutChanged(string pValue)
+        {
+            UnrestConfig.Instance.LeaderCut = ParseFloat(pValue, UnrestConfig.Instance.LeaderCut, 0f, 1f);
+        }
+
+        public static void OnPrivyPurseRateChanged(string pValue)
+        {
+            UnrestConfig.Instance.PrivyPurseRate = ParseFloat(pValue, UnrestConfig.Instance.PrivyPurseRate, 0f, 1f);
+        }
+
+        public static void OnInheritFamilyRateChanged(string pValue)
+        {
+            UnrestConfig.Instance.InheritFamilyRate = ParseFloat(pValue, UnrestConfig.Instance.InheritFamilyRate, 0f, 1f);
+        }
+
+        public static void OnSalaryVillageChanged(string pValue)
+        {
+            UnrestConfig.Instance.SalaryVillage = ParseInt(pValue, UnrestConfig.Instance.SalaryVillage, 0, 100000);
+        }
+
+        public static void OnSalaryTownChanged(string pValue)
+        {
+            UnrestConfig.Instance.SalaryTown = ParseInt(pValue, UnrestConfig.Instance.SalaryTown, 0, 100000);
+        }
+
+        public static void OnSalaryCityChanged(string pValue)
+        {
+            UnrestConfig.Instance.SalaryCity = ParseInt(pValue, UnrestConfig.Instance.SalaryCity, 0, 100000);
+        }
+
+        public static void OnMarketLeakRateChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketLeakRate = ParseFloat(pValue, UnrestConfig.Instance.MarketLeakRate, 0f, 1f);
         }
 
         /// <summary>UI 缩放：改后即时重建可见的内阁面板与原版窗口法典摘要卡。</summary>

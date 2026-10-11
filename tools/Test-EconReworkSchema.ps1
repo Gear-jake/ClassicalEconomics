@@ -27,7 +27,13 @@ $requiredFiles = @(
     'Core\Treasury\MoneyFlow.cs',
     'Core\Treasury\AnnualEconomy.cs',
     'Core\Data\CityEconomyData.cs',
-    'Core\Patches\PatchAnnualEconomy.cs'
+    'Core\Patches\PatchAnnualEconomy.cs',
+    # R1 新增
+    'Core\Treasury\CityTreasury.cs',
+    'Core\Treasury\TreasuryEngine.cs',
+    'Core\Patches\PatchTaxFlow.cs',
+    'Core\Patches\PatchFoodPayment.cs',
+    'Core\Patches\PatchInheritance.cs'
 )
 
 $typeOfFile = @{
@@ -36,7 +42,23 @@ $typeOfFile = @{
     'Core\Treasury\AnnualEconomy.cs'     = 'class AnnualEconomy'
     'Core\Data\CityEconomyData.cs'       = 'class CityEconomyData'
     'Core\Patches\PatchAnnualEconomy.cs' = 'class PatchAnnualEconomy'
+    'Core\Treasury\CityTreasury.cs'      = 'class CityTreasury'
+    'Core\Treasury\TreasuryEngine.cs'    = 'class TreasuryEngine'
+    'Core\Patches\PatchTaxFlow.cs'       = 'class PatchTaxFlow'
+    'Core\Patches\PatchFoodPayment.cs'   = 'class PatchFoodPayment'
+    'Core\Patches\PatchInheritance.cs'   = 'class PatchInheritance'
 }
+
+# R1：7 个数值键（TEXT 输入框）——同样必须五处齐备，且默认值就是设计定稿值。
+$numericKeys = @(
+    @{ Id = 'leader_cut';          Field = 'LeaderCut';         Callback = 'OnLeaderCutChanged';          Default = '0.2'  },
+    @{ Id = 'privy_purse_rate';    Field = 'PrivyPurseRate';    Callback = 'OnPrivyPurseRateChanged';     Default = '0.10' },
+    @{ Id = 'inherit_family_rate'; Field = 'InheritFamilyRate'; Callback = 'OnInheritFamilyRateChanged';  Default = '0.7'  },
+    @{ Id = 'salary_village';      Field = 'SalaryVillage';     Callback = 'OnSalaryVillageChanged';      Default = '30'   },
+    @{ Id = 'salary_town';         Field = 'SalaryTown';        Callback = 'OnSalaryTownChanged';         Default = '100'  },
+    @{ Id = 'salary_city';         Field = 'SalaryCity';        Callback = 'OnSalaryCityChanged';         Default = '300'  },
+    @{ Id = 'market_leak_rate';    Field = 'MarketLeakRate';    Callback = 'OnMarketLeakRateChanged';     Default = '0'    }
+)
 
 $switches = @(
     @{ Id = 'econ_rework_enabled'; Field = 'EconReworkEnabled'; Callback = 'OnEconReworkEnabledChanged' },
@@ -151,6 +173,36 @@ function Get-EconSchemaViolation {
         }
     }
 
+    # ---- 3.5) R1 的 7 个数值键五处齐备 ----
+    foreach ($n in $numericKeys) {
+        $item = @($items | Where-Object { $_.Id -eq $n.Id })
+        if ($item.Count -ne 1) { return "config-missing-numeric: $($n.Id)" }
+        if ($item[0].Type -ne 'TEXT') { return "config-wrong-type: $($n.Id) must be TEXT" }
+        if ([string]$item[0].TextVal -ne $n.Default) {
+            return "config-wrong-default: $($n.Id) must default to $($n.Default) (got '$($item[0].TextVal)')"
+        }
+        if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $n.Callback)) { return "config-wrong-callback: $($n.Id)" }
+
+        if (-not [regex]::IsMatch($State.Unrest, 'public\s+(float|int)\s+' + [regex]::Escape($n.Field) + '\s*=')) {
+            return "unrest-field-missing: $($n.Field)"
+        }
+        if (-not $State.Callbacks.Contains($Q + $n.Id + $Q)) { return "allConfigIds-missing: $($n.Id)" }
+        if (-not [regex]::IsMatch($State.Callbacks, 'public\s+static\s+void\s+' + [regex]::Escape($n.Callback) + '\s*\(\s*string\s+pValue\s*\)')) {
+            return "callback-method-missing: $($n.Callback)"
+        }
+        if (-not $State.Callbacks.Contains('UnrestConfig.Instance.' + $n.Field + ' = Parse')) {
+            return "callback-does-not-assign: $($n.Callback) -> $($n.Field)"
+        }
+        if (-not [regex]::IsMatch($State.Callbacks, 'u\.' + [regex]::Escape($n.Field) + '\s*=\s*Parse(Float|Int)\([A-Za-z_][A-Za-z0-9_]*\.TextVal')) {
+            return "sync-missing-textval: $($n.Id)"
+        }
+        foreach ($l in $locales) {
+            $text = $State.Locales[$l]
+            if (-not $text.Contains($Q + $n.Id + $Q)) { return "locale-missing-key: $l -> $($n.Id)" }
+            if (-not $text.Contains($Q + $n.Id + ' Description' + $Q)) { return "locale-missing-description: $l -> $($n.Id)" }
+        }
+    }
+
     # ---- 4) 年度补丁：锚点 / try-catch / 门槛 / 登记 ----
     $patch = $State.Files['Core\Patches\PatchAnnualEconomy.cs']
     if (-not $patch.Contains('AccessTools.Method(typeof(MapBox), "updateObjectAge")')) {
@@ -211,5 +263,19 @@ Test-Mutation 'stray-literal-reintroduced' $m7
 $m8 = New-State; $m8.PatchReg = $m8.PatchReg.Replace('Patches.PatchAnnualEconomy.TryInstall()', 'X()')
 Test-Mutation 'patch-unregistered' $m8
 
-Write-Host ("ECON_REWORK_SCHEMA_GREEN: {0} R0 files + 2 schema keys + {1} switches x 5 places + annual patch wired (8 mutations RED)" -f $requiredFiles.Count, $switches.Count)
+# ---- R1：7 个数值键的变异 ----
+$m9 = New-State; $m9.Config = $m9.Config.Replace('"leader_cut"', '"leader_cut_typo"')
+Test-Mutation 'numeric-key-removed-from-config' $m9
+
+$m10 = New-State; $m10.Config = $m10.Config.Replace('"TextVal": "0.2"', '"TextVal": "0.3"')
+Test-Mutation 'numeric-default-drifted' $m10
+
+$m11 = New-State
+$m11.Callbacks = $m11.Callbacks.Replace('UnrestConfig.Instance.PrivyPurseRate = ParseFloat(', 'UnrestConfig.Instance.PrivyPurseRate = 0.1f + ParseFloat(')
+Test-Mutation 'numeric-callback-unwired' $m11
+
+$m12 = New-State; $m12.Locales['ja.json'] = $m12.Locales['ja.json'].Replace('"salary_city"', '"salary_city_typo"')
+Test-Mutation 'numeric-locale-key-missing' $m12
+
+Write-Host ("ECON_REWORK_SCHEMA_GREEN: {0} R0/R1 files + 2 schema keys + {1} switches + {2} numeric keys x 5 places + annual patch wired (12 mutations RED)" -f $requiredFiles.Count, $switches.Count, $numericKeys.Count)
 exit 0

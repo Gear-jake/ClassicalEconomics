@@ -110,6 +110,22 @@ The mod settings page gains 6 switches (one master switch plus five layer switch
 
 R0 only lays the skeleton and data layer (a **read-only mirror**): the 6 switches, the `SaveSchema` additions (`rb_king_treasury` / `rb_city_specialty`, with `rb_schema_ver` raised from 1 to 2), the kingdom-treasury read/write wrapper, per-city extension data (a runtime table that dies with the city plus persisted fields), the point-to-point flow ledger (bounded ring buffer), and an annual read-only snapshot hooked onto `MapBox.updateObjectAge` (**exactly once per year**). With `log_worldlog` on, one `[经济] 年度只读快照 …` line is printed each year; with the master switch off that line never appears.
 
+### Economy rework · treasury & flows group (R1)
+
+The same group gains 7 numeric keys (the defaults are the signed-off design values); they follow the same five-place sync (`default_config.json` / `UnrestConfig` / `ConfigCallbacks` / the six locales / this document) and are checked by three new gates (`Test-TreasuryConservation` / `Test-TaxFlowReroute` / `Test-Inheritance`):
+
+| Key | Default | Range | Meaning |
+|-----|--------:|-------|---------|
+| `leader_cut` | 0.2 | 0-1 | City lord's cut (seigniorage): share of the citizen tax kept by the lord; the rest enters the city treasury |
+| `privy_purse_rate` | 0.10 | 0-1 | Royal privy purse: share of the treasury's **yearly inflow** going to the king personally (based on inflow, not the balance, so the vault is never drained) |
+| `inherit_family_rate` | 0.7 | 0-1 | Share of a natural-death estate going to the family; the rest enters the city treasury (no family = all to the treasury) |
+| `salary_village` | 30 | 0-100000 | City-lord salary, village tier (population < 50) |
+| `salary_town` | 100 | 0-100000 | City-lord salary, town tier (population 50-200) |
+| `salary_city` | 300 | 0-100000 | City-lord salary, city tier (population > 200) |
+| `market_leak_rate` | 0 | 0-1 | Consumption refund leak: share of food / repair / crafting / fireworks payments truly destroyed instead of flowing back into the city treasury (0 = full refund) |
+
+R1 implements 8 flows: citizen tax **80 % into the city treasury / 20 % to the city lord** (F3), lords no longer pay tribute from personal loot (F5 becomes an annual transfer from the city treasury), consumption payments flow back to the city treasury (F7/F8 across all four destruction sites: food / repair / crafting / fireworks), natural-death estates split **70 % family + 30 % treasury** (F13), city-lord stipends (F4, three population tiers) and the royal privy purse (F6, 10 % of the treasury's yearly inflow). **After this milestone every money-destruction path is closed** (`market_leak_rate` remains as a tunable sink valve). With `log_worldlog` on you can see `[经济] 金库结算 …` and `[经济] 遗产结算 …` detail lines each year; with either switch off everything falls back to vanilla behaviour (mirror).
+
 ---
 
 ## Controls

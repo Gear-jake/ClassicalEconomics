@@ -5,59 +5,83 @@
 $ErrorActionPreference = 'Stop'
 
 # ─────────────────────────────────────────────────────────────────────────────
-# R0 镜像门禁（**本里程碑的核心承诺**）：总开关关闭 ≡ 纯原版。
+# 经济重构镜像门禁（**R0 + R1 的核心承诺**）：总开关关闭 ≡ 纯原版。
 #
-# 契约（R0 只算只记、不改原版行为）：
+# 契约（R0 只算只记；R1 起才真正动钱，但一律"开关关 = 一步都不进入"）：
 #   1. `AnnualEconomy.OnYear()` 的**第一条语句**必须是总开关门槛 —— 关闭时一步都不进入；
 #   2. `PatchAnnualEconomy.Postfix()` 的 try 块里第一条语句是同一门槛（补丁层双保险），
 #      且整段调用包在 try/catch 里（异常绝不许炸游戏）；
-#   3. R0 的**年度路径必须是只读的**：MoneyFlow / AnnualEconomy / PatchAnnualEconomy
-#      不允许出现任何写游戏状态的调用；只有金库封装（KingdomTreasury）与
-#      特产持久化（CityEconomyData）允许写，且**必须各自带门槛**；
+#   3. **只读路径**（MoneyFlow / PatchAnnualEconomy）不允许出现任何写游戏状态的调用；
+#      **允许写的文件**（金库封装、R1 的年度结算与三条流动补丁、特产持久化）
+#      必须**各自带总开关门槛**，且 R1 的三条流动补丁还要带 `TreasuryEnabled` 分层开关；
 #   4. `MoneyFlow.Record` 自带门槛：总开关关闭时一条流水都不记
 #      —— 这就是"运行期 Record 调用数 = 0"的等价实现（本仓库没有进程内 harness，
 #         计划书 §7.2.3 的运行期断言改为"入口即拒绝"的源码级等价断言）；
 #   5. `AnnualEconomy.OnYear()` 在生产代码里**只有一个调用点**（年度补丁），
 #      不许有第二条绕过门槛的年度路径。
 #
-# 含变异测试：删任一门槛 / 给年度路径注入写操作 / 增设第二个年度调用点 → 必须 RED。
+# 含变异测试：删任一门槛 / 给只读路径注入写操作 / 增设第二个年度调用点 → 必须 RED。
 # ─────────────────────────────────────────────────────────────────────────────
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $singleline = [System.Text.RegularExpressions.RegexOptions]::Singleline
 
-$r0Files = @(
+$mirrorFiles = @(
     'Core\Treasury\KingdomTreasury.cs',
     'Core\Treasury\MoneyFlow.cs',
     'Core\Treasury\AnnualEconomy.cs',
     'Core\Data\CityEconomyData.cs',
-    'Core\Patches\PatchAnnualEconomy.cs'
+    'Core\Patches\PatchAnnualEconomy.cs',
+    # R1
+    'Core\Treasury\CityTreasury.cs',
+    'Core\Treasury\TreasuryEngine.cs',
+    'Core\Patches\PatchTaxFlow.cs',
+    'Core\Patches\PatchFoodPayment.cs',
+    'Core\Patches\PatchInheritance.cs'
 )
 
-# "只读镜像"允许的写封装：金库（R1 的钱流动）与特产持久化（R4）。
-# 二者都必须自带总开关门槛（见断言 3）。
+# 允许写游戏状态的文件：**每一个**都必须自带总开关门槛（见断言 3）。
 $writeExempt = @(
     'Core\Treasury\KingdomTreasury.cs',
-    'Core\Data\CityEconomyData.cs'
+    'Core\Treasury\CityTreasury.cs',
+    'Core\Treasury\AnnualEconomy.cs',
+    'Core\Treasury\TreasuryEngine.cs',
+    'Core\Data\CityEconomyData.cs',
+    'Core\Patches\PatchTaxFlow.cs',
+    'Core\Patches\PatchFoodPayment.cs',
+    'Core\Patches\PatchInheritance.cs'
 )
 
-# 年度只读路径：这些文件里出现任何写游戏状态的调用 = RED。
+# R1 的"钱流动"补丁：除了总开关，还必须受金库分层开关约束（两个开关任一关 = 走原版）。
+$treasuryGatedFiles = @(
+    'Core\Treasury\CityTreasury.cs',
+    'Core\Treasury\TreasuryEngine.cs',
+    'Core\Patches\PatchTaxFlow.cs',
+    'Core\Patches\PatchFoodPayment.cs',
+    'Core\Patches\PatchInheritance.cs'
+)
+
+# 只读路径：这些文件里出现任何写游戏状态的调用 = RED。
 $readOnlyFiles = @(
     'Core\Treasury\MoneyFlow.cs',
-    'Core\Treasury\AnnualEconomy.cs',
     'Core\Patches\PatchAnnualEconomy.cs'
 )
 
 $writePatterns = @(
     '\.data\.set\(',
     '\.addMoney\(',
+    '\.addLoot\(',
+    'takeAllOwnLoot\(',
     '\.spendMoney\(',
     '\.takeResource\(',
     '\.addResourcesToRandomStockpile\(',
     '\.addTrait\(',
     '\.removeTrait\(',
     '\.setResourcesAmount\(',
-    '\.die\('
+    '\.die\(',
+    '\.Settle\(',
+    '\.Deposit\(',
+    '\.Withdraw\('
 )
 
 $gateField = 'UnrestConfig.Instance.EconReworkEnabled'
@@ -73,7 +97,7 @@ function Read-RepoText {
 
 function New-State {
     $state = @{ Files = @{}; ProductSources = @{} }
-    foreach ($f in $r0Files) { $state.Files[$f] = Read-RepoText $f }
+    foreach ($f in $mirrorFiles) { $state.Files[$f] = Read-RepoText $f }
 
     $exclude = '\\(release|bin|obj|evidence|tools|\.git)\\'
     foreach ($f in (Get-ChildItem -LiteralPath $Root -Recurse -File -Filter '*.cs' |
@@ -87,7 +111,7 @@ function New-State {
 function Get-EconMirrorViolation {
     param($State)
 
-    foreach ($f in $r0Files) {
+    foreach ($f in $mirrorFiles) {
         if ([string]::IsNullOrWhiteSpace($State.Files[$f])) { return "missing-file-or-empty: $f" }
     }
 
@@ -117,10 +141,16 @@ function Get-EconMirrorViolation {
             }
         }
     }
-    # 允许写的那两个文件必须自带门槛
+    # 允许写的那批文件必须自带门槛（允许先把配置实例取到局部变量：`var cfg = …; cfg.EconReworkEnabled`）
     foreach ($f in $writeExempt) {
-        if (-not $State.Files[$f].Contains($gateField)) {
+        if (-not [regex]::IsMatch($State.Files[$f], '(?:[A-Za-z_][A-Za-z0-9_]*\.)*EconReworkEnabled')) {
             return "write-capable-file-without-master-switch-gate: $f"
+        }
+    }
+    # R1 的钱流动还必须受金库分层开关约束（两个开关任一关 = 原版行为）
+    foreach ($f in $treasuryGatedFiles) {
+        if (-not $State.Files[$f].Contains('TreasuryEnabled')) {
+            return "treasury-flow-without-layer-switch: $f"
         }
     }
 
@@ -180,10 +210,9 @@ $m3.Files['Core\Patches\PatchAnnualEconomy.cs'] = [regex]::Replace(
 Test-Mutation 'patch-try-catch-removed' $m3
 
 $m4 = New-State
-$m4.Files['Core\Treasury\AnnualEconomy.cs'] = $m4.Files['Core\Treasury\AnnualEconomy.cs'].Replace(
-    'treasuryTotal += KingdomTreasury.Get(k);   // 纯读',
-    'treasuryTotal += KingdomTreasury.Get(k); k.data.set(SaveSchema.KingTreasury, 1L);')
-Test-Mutation 'write-injected-into-annual-path' $m4
+$m4.Files['Core\Treasury\MoneyFlow.cs'] = $m4.Files['Core\Treasury\MoneyFlow.cs'] +
+    "`n// injected write probe`ninternal static class InjectedProbe { internal static void X(NanoObject t) { t.data.set(1L, 2L); } }`n"
+Test-Mutation 'write-injected-into-read-only-ledger' $m4
 
 $m5 = New-State
 # 一次抹掉该文件里**所有**门槛写法（Deposit 的 return current 与 Withdraw 的 return 0L），
@@ -201,5 +230,22 @@ $m7 = New-State
 $m7.ProductSources['Core\NationEngine.cs'] = "// injected bypass`nAnnualEconomy.OnYear();`n"
 Test-Mutation 'second-annual-call-site' $m7
 
-Write-Host 'ECON_MIRROR_GREEN: master switch gates the annual entry, the patch and every write path; annual path is read-only; Record returns early when off (7 mutations RED)'
+# ---- R1 ----
+$m8 = New-State
+$m8.Files['Core\Patches\PatchTaxFlow.cs'] = $m8.Files['Core\Patches\PatchTaxFlow.cs'].Replace(
+    'cfg.EconReworkEnabled && cfg.TreasuryEnabled', 'cfg.EconReworkEnabled')
+Test-Mutation 'treasury-flow-without-layer-switch' $m8
+
+$m9 = New-State
+$m9.Files['Core\Treasury\CityTreasury.cs'] = [regex]::Replace(
+    $m9.Files['Core\Treasury\CityTreasury.cs'], 'UnrestConfig\.Instance\.EconReworkEnabled', 'GateRemoved')
+Test-Mutation 'city-treasury-gate-removed' $m9
+
+$m10 = New-State
+$m10.Files['Core\Patches\PatchAnnualEconomy.cs'] = $m10.Files['Core\Patches\PatchAnnualEconomy.cs'].Replace(
+    'AnnualEconomy.OnYear();',
+    'AnnualEconomy.OnYear(); World.world.cities.get(1L).addResourcesToRandomStockpile("gold", 1);')
+Test-Mutation 'write-injected-into-annual-patch' $m10
+
+Write-Host ("ECON_MIRROR_GREEN: master switch gates the annual entry, the patch and all {0} write paths; R1 money flows also gated by the treasury layer switch; read-only paths stay read-only; Record returns early when off (10 mutations RED)" -f $writeExempt.Count)
 exit 0

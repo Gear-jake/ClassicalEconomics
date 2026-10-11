@@ -269,6 +269,12 @@ namespace EconomyMod.Core
                     return;
                 }
 
+                // 【R1】经济重构开启时，**自然死亡**遗产由 PatchInheritance 接管
+                // （家人 inherit_family_rate + 金库 30%，见 Core/Patches/PatchInheritance.cs）。
+                // 本引擎只保留上面的"被杀按伤害分配"分支 —— 否则同一笔遗产会被两条路径各派一次 = 造钱。
+                // 两个开关任一关闭时，本方法行为与 R1 之前**逐行一致**（镜像）。
+                if (UnrestConfig.Instance.EconReworkEnabled && UnrestConfig.Instance.TreasuryEnabled) return;
+
                 City city = rec.City;
                 Actor leader = city != null ? city.leader : null;
 

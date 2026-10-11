@@ -533,6 +533,48 @@
       "Type": "SWITCH",
       "BoolVal": true,
       "Callback": "EconomyConfigCallbacks:OnEstatesEnabledChanged"
+    },
+    {
+      "Id": "leader_cut",
+      "Type": "TEXT",
+      "TextVal": "0.2",
+      "Callback": "EconomyConfigCallbacks:OnLeaderCutChanged"
+    },
+    {
+      "Id": "privy_purse_rate",
+      "Type": "TEXT",
+      "TextVal": "0.10",
+      "Callback": "EconomyConfigCallbacks:OnPrivyPurseRateChanged"
+    },
+    {
+      "Id": "inherit_family_rate",
+      "Type": "TEXT",
+      "TextVal": "0.7",
+      "Callback": "EconomyConfigCallbacks:OnInheritFamilyRateChanged"
+    },
+    {
+      "Id": "salary_village",
+      "Type": "TEXT",
+      "TextVal": "30",
+      "Callback": "EconomyConfigCallbacks:OnSalaryVillageChanged"
+    },
+    {
+      "Id": "salary_town",
+      "Type": "TEXT",
+      "TextVal": "100",
+      "Callback": "EconomyConfigCallbacks:OnSalaryTownChanged"
+    },
+    {
+      "Id": "salary_city",
+      "Type": "TEXT",
+      "TextVal": "300",
+      "Callback": "EconomyConfigCallbacks:OnSalaryCityChanged"
+    },
+    {
+      "Id": "market_leak_rate",
+      "Type": "TEXT",
+      "TextVal": "0",
+      "Callback": "EconomyConfigCallbacks:OnMarketLeakRateChanged"
     }
   ]
 }
