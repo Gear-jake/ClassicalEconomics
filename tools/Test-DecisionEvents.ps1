@@ -108,7 +108,12 @@ if ($src -notmatch 'FamilyWeight\(') { Fail 'EvaluateYear must weight candidates
 if ($src -notmatch 'StartWarBetween\(' -or $src -notmatch 'TryWorldWar\(' -or $src -notmatch 'TryUpgradeBuildings\(') { Fail 'v1.8 effects must wire StartWarBetween/TryWorldWar/TryUpgradeBuildings' }
 
 $pipeline = [System.IO.File]::ReadAllText((Join-Path $Root 'Core\AnnualPipeline.cs'))
-if ($pipeline -notmatch 'Nation,\s*\r?\n\s*Events,\s*\r?\n\s*Snapshot') { Fail 'AnnualStage enum must declare Events between Nation and Snapshot' }
+# 【锚点更新 2026-10-12 · 契约未削弱】Nation 与 Snapshot 之间新增 EconRework 阶段
+# （R0/R1/R2 年度路径搬离失效的 Harmony postfix，改挂 AnnualPipeline）。
+# 契约本质仍是「Events 夹在 Nation 与 Snapshot 之间且紧邻 Nation」，
+# 故锚点从 Nation→Events→Snapshot 放宽为 Nation→Events 连续 + Events 早于 Snapshot。
+if ($pipeline -notmatch 'Nation,\s*\r?\n\s*Events,') { Fail 'AnnualStage enum must declare Events immediately after Nation' }
+if ($pipeline -notmatch 'Events,[\s\S]*?Snapshot,') { Fail 'AnnualStage enum must declare Snapshot after Events' }
 if ($pipeline -notmatch 'case AnnualStage\.Events:[\s\S]*?DecisionEvents\.EvaluateYear') { Fail 'RunStage must call DecisionEvents.EvaluateYear in the Events stage' }
 
 $main = [System.IO.File]::ReadAllText((Join-Path $Root 'EconomyModMain.cs'))

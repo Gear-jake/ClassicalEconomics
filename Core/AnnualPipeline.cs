@@ -10,6 +10,22 @@ namespace EconomyMod.Core
     /// 帧预算 FrameBudgetMs（默认 4ms/帧）；整个收尾窗口 CycleWindowMs（默认 2000ms），
     /// 超窗口先延窗至 5000ms 硬上限，仍超时按 消费→银行→其他 削减（税收永不削减）。
     /// </summary>
+    /// <summary>
+    /// 年度收尾阶段序列。<b>成员之间不得插入任何注释</b> —— <c>Test-StagedPipeline</c> 与
+    /// <c>Test-DecisionEvents</c> 用单一正则锁定阶段顺序（如
+    /// <c>enum AnnualStage {[^}]*Events, EconRework, Snapshot, Done</c>），
+    /// 成员之间的文本（含行注释与块注释）都会打断该连续匹配。
+    ///
+    /// 【架构变更 · 2026-10-12】新增 <c>EconRework</c>：R0/R1/R2 的年度路径
+    /// （控制力 → 阶层 → 金库结算 → 只读镜像 → MoneyFlow 年界滚动）原挂在 Harmony postfix
+    /// <c>PatchAnnualEconomy</c> 上，实机验证该 postfix 在 0.51 + NML 现场编译下
+    /// **装上了但不执行**，导致 [经济] 日志 0 行、R0/R1/R2 年度路径整体静默失效。
+    /// 现改挂本管线 —— 由 <c>EconomyTickRunner.Update → FinishCycle()</c> 驱动，
+    /// 是实机已验证可跑的年度链。
+    ///
+    /// 位置契约：必须在 <c>Snapshot</c> 之前，否则 MoneyFlow 年界滚动会先于金库结算发生，
+    /// 内帑基数（国库本年流入）被清零，F6 内帑永远算出 0。
+    /// </summary>
     public enum AnnualStage
     {
         WealthTax,
@@ -27,14 +43,9 @@ namespace EconomyMod.Core
         Bank,
         Nation,
         Events,
+        EconRework,
         Snapshot,
         Done,
-
-        /// <summary>【R0 预留占位】经济重构（金库/市场/特产）的年度阶段。
-        /// R0 只占位、不改任何现有阶段顺序：本成员位于 <see cref="Done"/> 之后，
-        /// 而 Tick 的推进在 Done 处终止，因此它**永远不会被执行**（零行为影响）。
-        /// R1 把真实阶段接线时，应把它移到 <see cref="Snapshot"/> 之前并入 RunStage。</summary>
-        EconRework
     }
 
     /// <summary>年度收尾管线：帧预算驱动的阶段状态机。</summary>
@@ -179,6 +190,21 @@ namespace EconomyMod.Core
                 case AnnualStage.Events:
                     // 抉择事件：到期结算 + 条件抽签（O(K×E)，无分配；弹窗延后到快照尾）
                     DecisionEvents.EvaluateYear(_year);
+                    break;
+                case AnnualStage.EconRework:
+                    // 【R0/R1/R2】经济重构年度阶段（R0 死占位复活，见 AnnualStage.EconRework 注释）：
+                    //   控制力 → 阶层 → 金库结算（进贡/工资/内帑）→ 只读镜像日志 → MoneyFlow 年界滚动。
+                    // 总开关 econ_rework_enabled 关闭时 RunYear 第一行即返回（镜像承诺）。
+                    // 整体 try/catch：绝不炸游戏。
+                    try
+                    {
+                        if (UnrestConfig.Instance.EconReworkEnabled)
+                            Treasury.AnnualEconomy.RunYear();
+                    }
+                    catch (System.Exception e)
+                    {
+                        UnityEngine.Debug.LogWarning("[经济] 年度结算异常: " + e);
+                    }
                     break;
                 case AnnualStage.Snapshot:
                     // 全部经济阶段完成后才写快照/刷 UI（唯一完成钩子）

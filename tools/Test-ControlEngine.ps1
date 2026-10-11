@@ -25,7 +25,8 @@ $controlPath = Join-Path $Root 'Core\Control\ControlEngine.cs'
 $treasuryPath = Join-Path $Root 'Core\Treasury\TreasuryEngine.cs'
 $annualPath   = Join-Path $Root 'Core\Treasury\AnnualEconomy.cs'
 $unrestPath   = Join-Path $Root 'Core\UnrestEngine.cs'
-foreach ($p in @($controlPath, $treasuryPath, $annualPath, $unrestPath)) {
+$pipelinePath = Join-Path $Root 'Core\AnnualPipeline.cs'
+foreach ($p in @($controlPath, $treasuryPath, $annualPath, $unrestPath, $pipelinePath)) {
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
         Write-Host "CONTROL_ENGINE_RED: missing $p"
         exit 1
@@ -35,9 +36,10 @@ $ctrl = [System.IO.File]::ReadAllText($controlPath, $utf8)
 $trea = [System.IO.File]::ReadAllText($treasuryPath, $utf8)
 $ann  = [System.IO.File]::ReadAllText($annualPath,   $utf8)
 $unre = [System.IO.File]::ReadAllText($unrestPath,   $utf8)
+$pipe = [System.IO.File]::ReadAllText($pipelinePath, $utf8)
 
 function Get-ControlViolation {
-    param([string]$Ctrl, [string]$Trea, [string]$Ann, [string]$Unre)
+    param([string]$Ctrl, [string]$Trea, [string]$Ann, [string]$Unre, [string]$Pipe)
 
     if ([string]::IsNullOrWhiteSpace($Ctrl)) { return 'control-source-missing' }
 
@@ -72,13 +74,25 @@ function Get-ControlViolation {
     # ── 6) F5 进贡 × 控制力 + 未算出时不打折（镜像）──
     if (-not [regex]::IsMatch($Trea, 'controlComputed \? ControlOf\(city\) : 1f'))    { return 'tribute-missing-control-factor-or-fallback' }
     if (-not [regex]::IsMatch($Trea, 'internal static void Settle\(bool controlComputed\)')) { return 'Settle-does-not-take-control-flag' }
-    # 年度入口必须**先算控制力再结算**，否则读到 R0 占位值 1.0
+    # 年度主体必须**先算控制力再结算**，否则读到 R0 占位值 1.0
     # （锚定**带参数的实调用**，避开文件头注释里的 <see cref="TreasuryEngine.Settle"/>）
     if (-not [regex]::IsMatch($Ann, 'ControlEngine\.ComputeAll\(\)'))               { return 'annual-entry-does-not-compute-control' }
     $mCompute = [regex]::Match($Ann, 'TreasuryEngine\.Settle\(controlComputed\)')
     $mControl = [regex]::Match($Ann, 'ControlEngine\.ComputeAll\(\)')
     if (-not $mCompute.Success) { return 'annual-entry-does-not-pass-control-flag-to-Settle' }
     if ($mControl.Index -gt $mCompute.Index) { return 'control-must-be-computed-before-Settle' }
+
+    # ── 6b) 【2026-10-12 架构契约】年度路径必须挂在 AnnualPipeline 的 EconRework 阶段，
+    #        **不能只依赖 Harmony postfix** —— 实机证明该 postfix 在 0.51 + NML 现场编译下
+    #        装上了但不执行，R0/R1/R2 年度路径曾整体静默失效（[经济] 日志 0 行）。
+    if (-not [regex]::IsMatch($pipe, 'case AnnualStage\.EconRework:'))               { return 'econ-rework-stage-not-wired-into-pipeline' }
+    if (-not [regex]::IsMatch($pipe, 'Treasury\.AnnualEconomy\.RunYear\(\)'))       { return 'pipeline-does-not-call-RunYear' }
+    if (-not [regex]::IsMatch($pipe, 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)')) { return 'pipeline-econ-rework-stage-missing-master-switch' }
+    # 阶段顺序：EconRework 必须在 Snapshot 之前（否则 MoneyFlow 年界滚动先于结算，内帑基数归零）
+    $mEcon = [regex]::Match($pipe, 'EconRework,')
+    $mSnap = [regex]::Match($pipe, 'Snapshot,')
+    if (-not $mEcon.Success -or -not $mSnap.Success) { return 'cannot-locate-stage-order' }
+    if ($mEcon.Index -gt $mSnap.Index) { return 'econ-rework-stage-must-precede-Snapshot' }
 
     # ── 7) 低控制力下移动乱阈值：乘性 + 开关守卫 ──
     if (-not [regex]::IsMatch($Unre, 'EffectiveGiniThreshold'))                        { return 'unrest-not-reading-effective-threshold' }
@@ -90,15 +104,15 @@ function Get-ControlViolation {
     return ''
 }
 
-$violation = Get-ControlViolation $ctrl $trea $ann $unre
+$violation = Get-ControlViolation $ctrl $trea $ann $unre $pipe
 if ($violation -ne '') {
     Write-Host "CONTROL_ENGINE_RED: $violation"
     exit 1
 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Ctrl, [string]$Trea, [string]$Ann, [string]$Unre)
-    $v = Get-ControlViolation $Ctrl $Trea $Ann $Unre
+    param([string]$Name, [string]$Ctrl, [string]$Trea, [string]$Ann, [string]$Unre, [string]$Pipe)
+    $v = Get-ControlViolation $Ctrl $Trea $Ann $Unre $Pipe
     if ($v -eq '') {
         Write-Host "CONTROL_ENGINE_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -107,25 +121,29 @@ function Test-Mutation {
 }
 
 # 变异 1：删下钳制（边疆城市控制力可跌破 0）
-Test-Mutation 'lower-clamp-removed' ($ctrl -replace 'if \(control < MinControl\) control = MinControl;', '') $trea $ann $unre
+Test-Mutation 'lower-clamp-removed' ($ctrl -replace 'if \(control < MinControl\) control = MinControl;', '') $trea $ann $unre $pipe
 
 # 变异 2：缓存键去年号（每年重复计算 / 跨世界沿用）
-Test-Mutation 'year-cache-key-dropped' ($ctrl -replace 'if \(year == _lastYear\) return true', 'if (false) return true') $trea $ann $unre
+Test-Mutation 'year-cache-key-dropped' ($ctrl -replace 'if \(year == _lastYear\) return true', 'if (false) return true') $trea $ann $unre $pipe
 
 # 变异 3：decay 写死
-Test-Mutation 'decay-hardcoded' ($ctrl -replace 'cfg\.ControlDecayPerTile', '1.0f') $trea $ann $unre
+Test-Mutation 'decay-hardcoded' ($ctrl -replace 'cfg\.ControlDecayPerTile', '1.0f') $trea $ann $unre $pipe
 
 # 变异 4：改回 BFS（实机已验证失效：同岛 80 格阈值下整张图同色）
-Test-Mutation 'bfs-reintroduced' ($ctrl -replace 'float proximity = 100f - dist \* decay', 'var q = new Queue<string>(); q.Enqueue(""); float proximity = 100f - q.Count * decay') $trea $ann $unre
+Test-Mutation 'bfs-reintroduced' ($ctrl -replace 'float proximity = 100f - dist \* decay', 'var q = new Queue<string>(); q.Enqueue(""); float proximity = 100f - q.Count * decay') $trea $ann $unre $pipe
 
 # 变异 5：进贡不带控制力因子（R1 行为 —— 进贡永不打折）
-Test-Mutation 'tribute-ignores-control' $ctrl ($trea -replace 'controlComputed \? ControlOf\(city\) : 1f', '1f') $ann $unre
+Test-Mutation 'tribute-ignores-control' $ctrl ($trea -replace 'controlComputed \? ControlOf\(city\) : 1f', '1f') $ann $unre $pipe
 
 # 变异 6：结算先于控制力计算（读到 R0 占位值 1.0，控制力形同虚设）
-Test-Mutation 'settle-before-control' $ctrl $trea ($ann -replace '(?s)(ControlEngine\.ComputeAll\(\).*?)(\s*TreasuryEngine\.Settle)', '$2$1') $unre
+Test-Mutation 'settle-before-control' $ctrl $trea ($ann -replace '(?s)(ControlEngine\.ComputeAll\(\).*?)(\s*TreasuryEngine\.Settle)', '$2$1') $unre $pipe
 
 # 变异 7：动荡阈值改成加性下移（量纲与法典抑制乘数不一致）
-Test-Mutation 'unrest-shift-not-multiplicative' $ctrl $trea $ann ($unre -replace 'baseThreshold \* \(1f - factor\)', 'baseThreshold - 0.1f')
+Test-Mutation 'unrest-shift-not-multiplicative' $ctrl $trea $ann ($unre -replace 'baseThreshold \* \(1f - factor\)', 'baseThreshold - 0.1f') $pipe
 
-Write-Host 'CONTROL_ENGINE_GREEN: distance decay + dual clamp + year cache + tribute factor + multiplicative unrest shift (7 mutations RED)'
+# 变异 8：【回归防护】把管线接线拆掉（退回只靠 Harmony postfix）——
+# 这正是实机静默失效的原因，R0/R1/R2 的年度日志会重新变成 0 行。
+Test-Mutation 'pipeline-rewired-away' $ctrl $trea $ann $unre ($pipe -replace 'case AnnualStage\.EconRework:', 'case AnnualStage\.NeverRuns:')
+
+Write-Host 'CONTROL_ENGINE_GREEN: distance decay + dual clamp + year cache + tribute factor + multiplicative unrest shift + pipeline wiring (8 mutations RED)'
 exit 0

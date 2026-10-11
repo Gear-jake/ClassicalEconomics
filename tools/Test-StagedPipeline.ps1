@@ -40,8 +40,17 @@ function Test-Anchor([string]$haystack, [string]$pattern, [string]$label) {
 
 # 1) AnnualStage enum declares the exact original closeout order (EraEvaluate before EraTick,
 #    Snapshot strictly last before Done; mirrors the pre-split FinishCycle).
-$stageOrder = 'enum AnnualStage\s*\{[^}]*WealthTax,\s*CycleModulator,\s*Unrest,\s*Policy,\s*KingdomMonitor,\s*SocialCrisis,\s*Population,\s*Spending,\s*EraEvaluate,\s*EraTick,\s*Disaster,\s*Banking,\s*Bank,\s*Nation,\s*Events,\s*Snapshot,\s*Done'
-Test-Anchor $pipeline $stageOrder 'AnnualStage enum must declare the closeout order (WealthTax..Banking, Bank, Nation, Events, Snapshot, Done)'
+#    【2026-10-12 锚点更新 · 契约未削弱】Events 与 Snapshot 之间新增 EconRework 阶段
+#    （R0/R1/R2 年度路径搬离失效的 Harmony postfix，改挂本管线）。
+#    契约本质仍是三件事：EraEvaluate 在 EraTick 之前 · Snapshot 紧邻 Done 倒数第一 ·
+#    EconRework 排在 Snapshot 之前（否则 MoneyFlow 年界滚动会先于金库结算，内帑基数归零）。
+$stageOrder = 'enum AnnualStage\s*\{[^}]*WealthTax,\s*CycleModulator,\s*Unrest,\s*Policy,\s*KingdomMonitor,\s*SocialCrisis,\s*Population,\s*Spending,\s*EraEvaluate,\s*EraTick,\s*Disaster,\s*Banking,\s*Bank,\s*Nation,\s*Events,\s*EconRework,\s*Snapshot,\s*Done'
+Test-Anchor $pipeline $stageOrder 'AnnualStage enum must declare the closeout order (WealthTax..Banking, Bank, Nation, Events, EconRework, Snapshot, Done)'
+
+# 1b) EconRework 阶段必须真正接进 RunStage，且总开关门控 + try/catch ——
+#     否则枚举里排了序但 Tick 推进到它时什么都不做（这正是 R0 死占位的原样）。
+Test-Anchor $pipeline 'case AnnualStage\.EconRework:' 'EconRework must be wired into RunStage (not a dead enum member)'
+Test-Anchor $pipeline 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)\s*\r?\n?\s*Treasury\.AnnualEconomy\.RunYear\(\);' 'EconRework stage must gate RunYear on the master switch (mirror discipline)'
 
 # 2) frame budget: derived from UnrestConfig.FrameBudgetMs and enforced per frame; Snapshot exempt.
 Test-Anchor $pipeline 'int budgetMs = cfg\.FrameBudgetMs' 'Tick must derive the frame budget from UnrestConfig.FrameBudgetMs'
