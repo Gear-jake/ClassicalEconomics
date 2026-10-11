@@ -5,7 +5,7 @@ namespace EconomyMod.Core
     /// <summary>
     /// 【W3 结构收敛】补丁安装总入口。
     ///
-    /// 为什么需要它：本模组有 4 处 Harmony 补丁，原先散落在 4 个文件、
+    /// 为什么需要它：本模组有 5 处 Harmony 补丁，原先散落在 4 个文件、
     /// 由 EconomyTickRunner 首帧依次手工调用，各自的 try/catch 与日志格式也不统一
     /// —— 想回答"到底装了哪些补丁、有没有装失败"需要翻 4 个文件。
     ///
@@ -28,6 +28,7 @@ namespace EconomyMod.Core
             ("KingdomWindowIntegration",  "原版国家窗口注入内阁入口（Postfix StatsWindow.create）", () => KingdomWindowIntegration.TryInstall()),
             ("LawSave",                   "法典数据随存档持久化（SaveManager 存 / MapBox 读）",     () => LawSave.TryInstall()),
             ("NationSave",                "中央银行家数据随存档持久化（含 Sidecar 兜底）",         () => NationSave.TryInstall()),
+            ("PatchAnnualEconomy",        "经济重构年度钩子（只读镜像：MapBox.updateObjectAge postfix）", () => Patches.PatchAnnualEconomy.TryInstall()),
         };
 
         /// <summary>已尝试安装（幂等标志）。</summary>

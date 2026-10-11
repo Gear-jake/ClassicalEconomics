@@ -23,7 +23,7 @@ PatchInstaller.InstallAll();
 ## 失败隔离
 
 每个补丁独立 try/catch，**单个失败不影响其余**，也不会让整个模组挂掉。
-结束时统一输出一行：`补丁安装完成: 成功 N / 失败 M / 共 4`。
+结束时统一输出一行：`补丁安装完成: 成功 N / 失败 M / 共 <Registry 条数>`。
 
 ---
 
@@ -75,6 +75,17 @@ PatchInstaller.InstallAll();
 | 类型 | Prefix + Postfix |
 | 用途 | 中央银行家数据（认领国家/金库/政策/法令/政绩）随存档持久化，Sidecar 作为兜底通道 |
 | 风险 | **中**。同 LawSave；Sidecar 失败时降级为主通道，不阻断存档 |
+
+### 5. PatchAnnualEconomy
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchAnnualEconomy.cs` |
+| HarmonyId | `com.classicaleconomics.annualeconomy` |
+| 目标 | `MapBox.updateObjectAge`（原版年度锚点：`MapStats.updateWorldTime` 年号变化时调用，**每年恰好一次**） |
+| 类型 | Postfix |
+| 用途 | 经济重构（R0 骨架与数据层起）自己的年度结算入口 → `Core/Treasury/AnnualEconomy.OnYear()` |
+| 风险 | **低**。R0 阶段是**只读镜像**：postfix 只读金库余额并打一行 verbose 日志，不修改任何原版数据；总开关 `econ_rework_enabled` 关闭时第一行返回（等于不装）；异常一律吞掉 |
 
 ---
 

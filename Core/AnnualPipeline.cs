@@ -28,7 +28,13 @@ namespace EconomyMod.Core
         Nation,
         Events,
         Snapshot,
-        Done
+        Done,
+
+        /// <summary>【R0 预留占位】经济重构（金库/市场/特产）的年度阶段。
+        /// R0 只占位、不改任何现有阶段顺序：本成员位于 <see cref="Done"/> 之后，
+        /// 而 Tick 的推进在 Done 处终止，因此它**永远不会被执行**（零行为影响）。
+        /// R1 把真实阶段接线时，应把它移到 <see cref="Snapshot"/> 之前并入 RunStage。</summary>
+        EconRework
     }
 
     /// <summary>年度收尾管线：帧预算驱动的阶段状态机。</summary>

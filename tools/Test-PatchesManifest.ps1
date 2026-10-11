@@ -49,8 +49,10 @@ foreach ($id in $ids) {
 foreach ($m in [regex]::Matches($docText, 'HarmonyId\s*\|\s*\x60([^\x60]+)\x60')) {
     $hid = $m.Groups[1].Value.Trim()
     if ($hid -eq '') { continue }
-    $sources = @(Get-ChildItem -LiteralPath (Join-Path $Root 'Core') -Filter '*.cs' -File) +
-               @(Get-ChildItem -LiteralPath (Join-Path $Root 'Services') -Filter '*.cs' -File)
+    # R0：补丁首次放进 Core\Patches\ 子目录 —— 扫描改为递归，否则文档里的 HarmonyId
+    # 会被误判为"源码中不存在"（契约不变：文档里的 HarmonyId 必须真实存在于源码）。
+    $sources = @(Get-ChildItem -LiteralPath (Join-Path $Root 'Core') -Filter '*.cs' -File -Recurse) +
+               @(Get-ChildItem -LiteralPath (Join-Path $Root 'Services') -Filter '*.cs' -File -Recurse)
     $found = $false
     foreach ($f in $sources) {
         if ([System.IO.File]::ReadAllText($f.FullName, $utf8).Contains($hid)) { $found = $true; break }

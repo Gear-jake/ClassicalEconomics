@@ -95,6 +95,21 @@ NML 设置页新增 **性能** 分组，全部键已同步实现于 `default_con
 
 年度结算进行时 HUD 显示结算标记（`settling_marker` / `settling_hint`），期间立即采集与手动切换阶段被禁用。结算标记是纯本地化字符串（四语言），非配置键。
 
+### 经济重构分组（R0 骨架与数据层）
+
+NML 设置页新增 6 个开关（总开关 + 5 个分层开关），默认**全开**；键同样五处同步（`default_config.json` / `UnrestConfig` / `ConfigCallbacks` / 六语言 / 本文档），由 `tools/Test-EconReworkSchema.ps1`（结构）与 `tools/Test-EconMirror.ps1`（镜像）校验：
+
+| 配置键 | 默认值 | 取值范围 | 说明 |
+|--------|-------:|---------|------|
+| `econ_rework_enabled` | 开 | 开关 | 经济重构总开关。**关闭 = 纯原版行为（镜像）**：年度钩子第一行返回、王国金库拒写、流动流水不记 |
+| `treasury_enabled` | 开 | 开关 | 金库层：城市 / 国家金库、税收改道、城主工资与国王内帑（R1 起生效） |
+| `market_enabled` | 开 | 开关 | 本地市场：城市供需定价与按市价结算的消费（R3 起生效） |
+| `specialty_enabled` | 开 | 开关 | 特产与国家市场（R4 起生效） |
+| `control_enabled` | 开 | 开关 | 城市控制力：首都辐射范围影响进贡与税收效率（R2 起生效） |
+| `estates_enabled` | 开 | 开关 | 生物阶层：按财富与职业划分 4 阶层（R2 起生效） |
+
+R0 只立骨架与数据层（**只读镜像**）：6 个开关、`SaveSchema` 扩键（`rb_king_treasury` / `rb_city_specialty`，`rb_schema_ver` 由 1 升为 2）、王国金库读写封装、每城扩展数据（随城 GC 的运行时表 + 持久化字段）、点对点流动流水（有界环形缓冲），以及挂在 `MapBox.updateObjectAge`（**每年恰好一次**）上的年度只读快照。开启 `log_worldlog` 后每年在日志里打一行 `[经济] 年度只读快照 …`；总开关关闭时该行不出现。
+
 ---
 
 ## 操作提示

@@ -497,6 +497,42 @@
       "Type": "SWITCH",
       "BoolVal": false,
       "Callback": "EconomyConfigCallbacks:OnPauseOnPanelOpenChanged"
+    },
+    {
+      "Id": "econ_rework_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnEconReworkEnabledChanged"
+    },
+    {
+      "Id": "treasury_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnTreasuryEnabledChanged"
+    },
+    {
+      "Id": "market_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnMarketEnabledChanged"
+    },
+    {
+      "Id": "specialty_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnSpecialtyEnabledChanged"
+    },
+    {
+      "Id": "control_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnControlEnabledChanged"
+    },
+    {
+      "Id": "estates_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnEstatesEnabledChanged"
     }
   ]
 }

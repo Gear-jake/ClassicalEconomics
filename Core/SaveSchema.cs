@@ -22,8 +22,10 @@ namespace EconomyMod.Core
         /// <summary>全部键的统一前缀（本模组的键都带它，便于在存档里辨认归属）。</summary>
         public const string Prefix = "rb_";
 
-        /// <summary>存档结构版本：新增/改变键语义时递增。旧档缺该键 = 0（legacy）。</summary>
-        public const int Version = 1;
+        /// <summary>存档结构版本：新增/改变键语义时递增。旧档缺该键 = 0（legacy）。
+        /// v2（R0 经济重构）：新增 rb_king_treasury / rb_city_specialty —— 纯追加键，
+        /// 缺失 = 默认 0/空，旧档无损（读档侧无需迁移）。</summary>
+        public const int Version = 2;
 
         /// <summary>版本键（v3.0 新增；写入是纯追加，旧版本读到时忽略，不影响旧档）。</summary>
         public const string SchemaVersion = "rb_schema_ver";
@@ -59,6 +61,14 @@ namespace EconomyMod.Core
         public const string LawLevelPrefix = "rb_law_law_";
         public const string LawPolicyPrefix = "rb_law_policy_";
         public const string LawStyle = "rb_law_style";
+
+        // ===== 经济重构 R0：金库与数据层（kingdom/city 的 custom_data 容器）=====
+
+        /// <summary>王国金库余额（`kingdom.data.custom_data_long`，long，缺失 = 0）。</summary>
+        public const string KingTreasury = "rb_king_treasury";
+
+        /// <summary>城市特产 id（`city.data.custom_data_string`，R4 用；R0 仅占位，不写入）。</summary>
+        public const string CitySpecialty = "rb_city_specialty";
 
         // ===== 参数化键构造（禁止在调用点自己拼字符串）=====
 
@@ -103,6 +113,8 @@ namespace EconomyMod.Core
             BankLedger,
             BankAi,
             LawStyle,
+            KingTreasury,
+            CitySpecialty,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>

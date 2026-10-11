@@ -1,0 +1,86 @@
+using System.Runtime.CompilerServices;
+
+namespace EconomyMod.Core.Data
+{
+    /// <summary>
+    /// 【R0 · 数据层】每座城市的经济扩展数据。
+    ///
+    /// 生命周期纪律：
+    ///   · 运行时挂在 <see cref="CityEconomy"/> 的 ConditionalWeakTable 上 —— 随 City 一起被 GC，
+    ///     跨局无残留（不持有静态 Dictionary&lt;City,…&gt; 那种会把旧世界城市钉死的结构）；
+    ///   · 需要持久化的字段（R4 的特产 id）另写 `city.data.custom_data_string`（随档保存）；
+    ///   · R0 只定义字段与持有器，**没有任何写路径**（只读镜像里程碑）。
+    ///
+    /// 字段的"R0 恒值"是刻意的：R0 承诺"只算只记、不改原版行为"，
+    /// 所以 R2/R3/R4 真正接管前，这些字段必须保持在原版语义的中性值上。
+    /// </summary>
+    internal sealed class CityEconomyData
+    {
+        /// <summary>【R3 用】本地食物价。R0 恒 = <c>ResourceAsset.money_cost</c>（原版默认价）。</summary>
+        internal float LocalPriceFood;
+
+        /// <summary>【R4 用】特产 id（持久化到 city.data.custom_data_string）。R0 恒 null。</summary>
+        internal string SpecialtyId;
+
+        /// <summary>【R2 用】控制力（0~1）。R0 恒 = 1（完全控制）。</summary>
+        internal float Control = 1f;
+
+        /// <summary>【R2 用】4 阶层人口分布。R0 恒 null（不分配）。</summary>
+        internal int[] EstatePop;
+
+        /// <summary>【R0 镜像】本年金库税收流入（MoneyFlow 聚合的只读镜像）。</summary>
+        internal long AnnualTaxInflow;
+    }
+
+    /// <summary>
+    /// 每城经济扩展的持有器：ConditionalWeakTable 键为原生 <see cref="City"/>。
+    /// </summary>
+    internal static class CityEconomy
+    {
+        // 注意：ConditionalWeakTable.Clear() 是 .NET Core 3.0 / netstandard2.1 才有的 API，
+        // 本工程引用的是游戏自带的老 netstandard —— 所以"清空"用整体换表实现（跨版本可用）。
+        private static ConditionalWeakTable<City, CityEconomyData> _table =
+            new ConditionalWeakTable<City, CityEconomyData>();
+
+        /// <summary>取该城的经济扩展（不存在则创建）。</summary>
+        internal static CityEconomyData Of(City c)
+        {
+            if (c == null) return null;
+            CityEconomyData data;
+            if (_table.TryGetValue(c, out data)) return data;
+            data = new CityEconomyData();
+            _table.Add(c, data);
+            return data;
+        }
+
+        /// <summary>世界卸载 / 新地图时清空（旧世界城市本来就该被 GC，此处解除表本身对它们的引用）。</summary>
+        internal static void Clear()
+        {
+            _table = new ConditionalWeakTable<City, CityEconomyData>();
+        }
+
+        /// <summary>
+        /// 读持久化特产 id（`city.data.custom_data_string`，随档保存）。
+        /// R0 只提供存取封装并把键交由 <see cref="SaveSchema.CitySpecialty"/> 收口，**没有调用方**；
+        /// 真正写入特产从 R4 开始。
+        /// </summary>
+        internal static string GetSpecialty(City c)
+        {
+            if (c == null || c.data == null) return null;
+            string id;
+            c.data.get(SaveSchema.CitySpecialty, out id);   // 键缺失 / 容器为 null → null
+            return id;
+        }
+
+        /// <summary>
+        /// 写持久化特产 id。镜像纪律：总开关关闭时不写（等于纯原版）。
+        /// 空串等同于"无特产"（原版 checkString 会把空容器回收，不会在存档里留垃圾键）。
+        /// </summary>
+        internal static void SetSpecialty(City c, string id)
+        {
+            if (c == null || c.data == null) return;
+            if (!Models.UnrestConfig.Instance.EconReworkEnabled) return;
+            c.data.set(SaveSchema.CitySpecialty, id ?? "");
+        }
+    }
+}

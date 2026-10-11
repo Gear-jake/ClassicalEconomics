@@ -72,6 +72,7 @@ namespace EconomyMod
             HistoryService.ClearHistory();
             EventStreamService.Clear();
             DecisionEvents.Reset(); // 抉择事件：清空挂起/冷却（事件定义保留）
+            Core.Treasury.AnnualEconomy.Reset(); // 【R0】经济重构年度状态：金库流水缓存 + 每城扩展表（新地图从零开始）
         }
 
         /// <summary>
@@ -562,6 +563,7 @@ if (World.world == null)
                         NationPowerEngine.ClearWorldReferences();
                         BankEngine.ClearWorldReferences();
                         RulerEngine.Reset();
+                        Core.Treasury.AnnualEconomy.Reset(); // 【R0】解除金库流水缓存与每城扩展表对旧世界对象的引用
                         EventStreamService.Clear();
                         EconomyUI.OnWorldUnavailable();
                     }

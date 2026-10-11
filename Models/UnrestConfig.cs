@@ -309,6 +309,27 @@ namespace EconomyMod.Models
         /// 玩家自己按的暂停不会被改动（本体依据见 UIPauseCoordinator 注释）。</summary>
         public bool PauseOnPanelOpen = false;
 
+        // ===== 经济重构：总开关 + 5 个分层开关（R0 骨架与数据层）=====
+
+        /// <summary>【R0】经济重构总开关（**默认开**）。关闭 = **纯原版（镜像）**：
+        /// 年度钩子第一行返回、王国金库拒写、流动流水不记 —— 与不开本特性逐项一致。</summary>
+        public bool EconReworkEnabled = true;
+
+        /// <summary>【R0】金库层开关：城市 / 国家金库、税收改道、工资与内帑（R1 起生效）。</summary>
+        public bool TreasuryEnabled = true;
+
+        /// <summary>【R0】本地市场开关：城市供需定价（R3 起生效）。</summary>
+        public bool MarketEnabled = true;
+
+        /// <summary>【R0】特产与国家市场开关（R4 起生效）。</summary>
+        public bool SpecialtyEnabled = true;
+
+        /// <summary>【R0】城市控制力开关（R2 起生效）。</summary>
+        public bool ControlEnabled = true;
+
+        /// <summary>【R0】生物阶层开关（R2 起生效）。</summary>
+        public bool EstatesEnabled = true;
+
         private static UnrestConfig _instance;
 
         /// <summary>全局单例。</summary>

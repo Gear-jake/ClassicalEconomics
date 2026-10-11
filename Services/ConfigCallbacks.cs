@@ -88,6 +88,8 @@ namespace EconomyMod.Services
             "event_chance_player", "event_chance_ai", "event_cooldown_years",
             "bank_enabled", "bank_money_supply_factor", "bank_max_loans_per_city", "bank_deposit_ratio_default",
             "ruler_personality_enabled",
+            "econ_rework_enabled", "treasury_enabled", "market_enabled",
+            "specialty_enabled", "control_enabled", "estates_enabled",
         };
 
         /// <summary>
@@ -245,6 +247,13 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("bank_deposit_ratio_default", out var bdr)) u.BankDepositRatioDefault = ParseInt(bdr.TextVal, u.BankDepositRatioDefault, 0, 30);
                 // 统治者性格
                 if (group.TryGetValue("ruler_personality_enabled", out var rpe)) u.RulerPersonalityEnabled = rpe.BoolVal;
+                // 经济重构（R0）：总开关 + 5 个分层开关
+                if (group.TryGetValue("econ_rework_enabled", out var ere)) u.EconReworkEnabled = ere.BoolVal;
+                if (group.TryGetValue("treasury_enabled", out var tse)) u.TreasuryEnabled = tse.BoolVal;
+                if (group.TryGetValue("market_enabled", out var mke)) u.MarketEnabled = mke.BoolVal;
+                if (group.TryGetValue("specialty_enabled", out var spe)) u.SpecialtyEnabled = spe.BoolVal;
+                if (group.TryGetValue("control_enabled", out var cte)) u.ControlEnabled = cte.BoolVal;
+                if (group.TryGetValue("estates_enabled", out var ese)) u.EstatesEnabled = ese.BoolVal;
             }
             catch (System.Exception e)
             {
@@ -748,6 +757,38 @@ namespace EconomyMod.Services
         public static void OnRulerPersonalityEnabledChanged(bool pValue)
         {
             UnrestConfig.Instance.RulerPersonalityEnabled = pValue;
+        }
+
+        // ===== 经济重构（R0）：总开关 + 5 个分层开关回调 =====
+
+        public static void OnEconReworkEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.EconReworkEnabled = pValue;
+        }
+
+        public static void OnTreasuryEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.TreasuryEnabled = pValue;
+        }
+
+        public static void OnMarketEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.MarketEnabled = pValue;
+        }
+
+        public static void OnSpecialtyEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.SpecialtyEnabled = pValue;
+        }
+
+        public static void OnControlEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.ControlEnabled = pValue;
+        }
+
+        public static void OnEstatesEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.EstatesEnabled = pValue;
         }
 
         /// <summary>UI 缩放：改后即时重建可见的内阁面板与原版窗口法典摘要卡。</summary>

@@ -95,6 +95,21 @@ The economy panel overview shows a memory status line: last cleanup time, freed 
 
 While the annual settlement runs, the HUD shows a settling marker (`settling_marker` / `settling_hint`) and manual collection / phase switching are disabled. The markers are pure locale strings (all four locales), not config keys.
 
+### Economy rework group (R0 skeleton & data layer)
+
+The mod settings page gains 6 switches (one master switch plus five layer switches), all **on** by default. The keys are kept consistent in five places (`default_config.json` / `UnrestConfig` / `ConfigCallbacks` / the six locales / this document) and are checked by `tools/Test-EconReworkSchema.ps1` (structure) and `tools/Test-EconMirror.ps1` (mirror):
+
+| Key | Default | Range | Meaning |
+|-----|--------:|-------|---------|
+| `econ_rework_enabled` | on | switch | Master switch of the economy rework. **Off = pure vanilla behaviour (mirror)**: the annual hook returns on its first line, the kingdom treasury refuses writes and no flow is recorded |
+| `treasury_enabled` | on | switch | Treasury layer: city / kingdom treasuries, redirected taxes, city-lord salaries and the king's privy purse (from R1) |
+| `market_enabled` | on | switch | Local market: city supply/demand pricing and consumption settled at the local price (from R3) |
+| `specialty_enabled` | on | switch | Specialties and the national market (from R4) |
+| `control_enabled` | on | switch | City control: distance from the capital scales tribute and tax efficiency (from R2) |
+| `estates_enabled` | on | switch | Biological estates: four wealth/occupation classes (from R2) |
+
+R0 only lays the skeleton and data layer (a **read-only mirror**): the 6 switches, the `SaveSchema` additions (`rb_king_treasury` / `rb_city_specialty`, with `rb_schema_ver` raised from 1 to 2), the kingdom-treasury read/write wrapper, per-city extension data (a runtime table that dies with the city plus persisted fields), the point-to-point flow ledger (bounded ring buffer), and an annual read-only snapshot hooked onto `MapBox.updateObjectAge` (**exactly once per year**). With `log_worldlog` on, one `[经济] 年度只读快照 …` line is printed each year; with the master switch off that line never appears.
+
 ---
 
 ## Controls
