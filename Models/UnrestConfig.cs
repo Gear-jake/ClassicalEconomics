@@ -353,6 +353,59 @@ namespace EconomyMod.Models
         /// <summary>【R1】消费回补损耗率：买食物/修装备/打造/烟花款回流城市金库时真销毁的比例（平衡阀）。默认 0 = 全额回流。</summary>
         public float MarketLeakRate = 0f;
 
+        // ===== 经济重构：阶层与控制力（R2）=====
+
+        /// <summary>【R2】市民财富分位线：本城 Unit 中个人 money 达到该分位的算市民。默认 0.7 = P70。</summary>
+        public float EstateBurgherPercentile = 0.7f;
+
+        /// <summary>【R2】贵族人均应税能力。默认 240。</summary>
+        public int EstateCapacityNoble = 240;
+
+        /// <summary>【R2】士兵人均应税能力。默认 80。</summary>
+        public int EstateCapacitySoldier = 80;
+
+        /// <summary>【R2】市民人均应税能力。默认 120。</summary>
+        public int EstateCapacityBurgher = 120;
+
+        /// <summary>【R2】平民人均应税能力。默认 60。</summary>
+        public int EstateCapacityCommoner = 60;
+
+        /// <summary>【R2】贵族税率。默认 0.05。</summary>
+        public float EstateRateNoble = 0.05f;
+
+        /// <summary>【R2】士兵税率。默认 0.08。</summary>
+        public float EstateRateSoldier = 0.08f;
+
+        /// <summary>【R2】市民税率。默认 0.15。</summary>
+        public float EstateRateBurgher = 0.15f;
+
+        /// <summary>【R2】平民税率。默认 0.20。</summary>
+        public float EstateRateCommoner = 0.20f;
+
+        /// <summary>【R2】贵族容忍度。默认 0.05。</summary>
+        public float EstateToleranceNoble = 0.05f;
+
+        /// <summary>【R2】士兵容忍度。默认 0.12。</summary>
+        public float EstateToleranceSoldier = 0.12f;
+
+        /// <summary>【R2】市民容忍度。默认 0.10。</summary>
+        public float EstateToleranceBurgher = 0.10f;
+
+        /// <summary>【R2】平民容忍度。默认 0.15。</summary>
+        public float EstateToleranceCommoner = 0.15f;
+
+        /// <summary>【R2】控制力·到首都每格衰减的 proximity。默认 1.0 = 远离 100 格归零。</summary>
+        public float ControlDecayPerTile = 1.0f;
+
+        /// <summary>【R2】控制力基底（proximity 0 时的底值）。默认 0.20。</summary>
+        public float ControlBase = 0.20f;
+
+        /// <summary>【R2】控制力低于 <see cref="ControlUnrestThreshold"/> 时，动乱阈值的下移比例。默认 0.10。</summary>
+        public float ControlUnrestFactor = 0.10f;
+
+        /// <summary>【R2】触发「控制力压低动乱阈值」的控制力下限。默认 0.5。</summary>
+        public float ControlUnrestThreshold = 0.5f;
+
         private static UnrestConfig _instance;
 
         /// <summary>全局单例。</summary>

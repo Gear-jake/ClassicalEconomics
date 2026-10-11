@@ -92,6 +92,12 @@ namespace EconomyMod.Services
             "specialty_enabled", "control_enabled", "estates_enabled",
             "leader_cut", "privy_purse_rate", "inherit_family_rate",
             "salary_village", "salary_town", "salary_city", "market_leak_rate",
+            // 经济重构（R2）：阶层与控制力
+            "estate_burgher_percentile",
+            "estate_capacity_noble", "estate_capacity_soldier", "estate_capacity_burgher", "estate_capacity_commoner",
+            "estate_rate_noble", "estate_rate_soldier", "estate_rate_burgher", "estate_rate_commoner",
+            "estate_tolerance_noble", "estate_tolerance_soldier", "estate_tolerance_burgher", "estate_tolerance_commoner",
+            "control_decay_per_tile", "control_base", "control_unrest_factor", "control_unrest_threshold",
         };
 
         /// <summary>
@@ -264,6 +270,24 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("salary_town", out var st)) u.SalaryTown = ParseInt(st.TextVal, u.SalaryTown, 0, 100000);
                 if (group.TryGetValue("salary_city", out var sc)) u.SalaryCity = ParseInt(sc.TextVal, u.SalaryCity, 0, 100000);
                 if (group.TryGetValue("market_leak_rate", out var mlr)) u.MarketLeakRate = ParseFloat(mlr.TextVal, u.MarketLeakRate, 0f, 1f);
+                // 经济重构（R2）：阶层与控制力的数值
+                if (group.TryGetValue("estate_burgher_percentile", out var ebp)) u.EstateBurgherPercentile = ParseFloat(ebp.TextVal, u.EstateBurgherPercentile, 0f, 1f);
+                if (group.TryGetValue("estate_capacity_noble", out var ecn)) u.EstateCapacityNoble = ParseInt(ecn.TextVal, u.EstateCapacityNoble, 0, 100000);
+                if (group.TryGetValue("estate_capacity_soldier", out var ecs)) u.EstateCapacitySoldier = ParseInt(ecs.TextVal, u.EstateCapacitySoldier, 0, 100000);
+                if (group.TryGetValue("estate_capacity_burgher", out var ecb)) u.EstateCapacityBurgher = ParseInt(ecb.TextVal, u.EstateCapacityBurgher, 0, 100000);
+                if (group.TryGetValue("estate_capacity_commoner", out var ecc)) u.EstateCapacityCommoner = ParseInt(ecc.TextVal, u.EstateCapacityCommoner, 0, 100000);
+                if (group.TryGetValue("estate_rate_noble", out var ern)) u.EstateRateNoble = ParseFloat(ern.TextVal, u.EstateRateNoble, 0f, 1f);
+                if (group.TryGetValue("estate_rate_soldier", out var ers)) u.EstateRateSoldier = ParseFloat(ers.TextVal, u.EstateRateSoldier, 0f, 1f);
+                if (group.TryGetValue("estate_rate_burgher", out var erb)) u.EstateRateBurgher = ParseFloat(erb.TextVal, u.EstateRateBurgher, 0f, 1f);
+                if (group.TryGetValue("estate_rate_commoner", out var erc)) u.EstateRateCommoner = ParseFloat(erc.TextVal, u.EstateRateCommoner, 0f, 1f);
+                if (group.TryGetValue("estate_tolerance_noble", out var etn)) u.EstateToleranceNoble = ParseFloat(etn.TextVal, u.EstateToleranceNoble, 0f, 1f);
+                if (group.TryGetValue("estate_tolerance_soldier", out var ets)) u.EstateToleranceSoldier = ParseFloat(ets.TextVal, u.EstateToleranceSoldier, 0f, 1f);
+                if (group.TryGetValue("estate_tolerance_burgher", out var etb)) u.EstateToleranceBurgher = ParseFloat(etb.TextVal, u.EstateToleranceBurgher, 0f, 1f);
+                if (group.TryGetValue("estate_tolerance_commoner", out var etc)) u.EstateToleranceCommoner = ParseFloat(etc.TextVal, u.EstateToleranceCommoner, 0f, 1f);
+                if (group.TryGetValue("control_decay_per_tile", out var cdpt)) u.ControlDecayPerTile = ParseFloat(cdpt.TextVal, u.ControlDecayPerTile, 0f, 10f);
+                if (group.TryGetValue("control_base", out var cb)) u.ControlBase = ParseFloat(cb.TextVal, u.ControlBase, 0f, 1f);
+                if (group.TryGetValue("control_unrest_factor", out var cuf)) u.ControlUnrestFactor = ParseFloat(cuf.TextVal, u.ControlUnrestFactor, 0f, 1f);
+                if (group.TryGetValue("control_unrest_threshold", out var cut)) u.ControlUnrestThreshold = ParseFloat(cut.TextVal, u.ControlUnrestThreshold, 0f, 1f);
             }
             catch (System.Exception e)
             {
@@ -836,6 +860,91 @@ namespace EconomyMod.Services
         public static void OnMarketLeakRateChanged(string pValue)
         {
             UnrestConfig.Instance.MarketLeakRate = ParseFloat(pValue, UnrestConfig.Instance.MarketLeakRate, 0f, 1f);
+        }
+
+        public static void OnEstateBurgherPercentileChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateBurgherPercentile = ParseFloat(pValue, UnrestConfig.Instance.EstateBurgherPercentile, 0f, 1f);
+        }
+
+        public static void OnEstateCapacityNobleChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateCapacityNoble = ParseInt(pValue, UnrestConfig.Instance.EstateCapacityNoble, 0, 100000);
+        }
+
+        public static void OnEstateCapacitySoldierChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateCapacitySoldier = ParseInt(pValue, UnrestConfig.Instance.EstateCapacitySoldier, 0, 100000);
+        }
+
+        public static void OnEstateCapacityBurgherChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateCapacityBurgher = ParseInt(pValue, UnrestConfig.Instance.EstateCapacityBurgher, 0, 100000);
+        }
+
+        public static void OnEstateCapacityCommonerChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateCapacityCommoner = ParseInt(pValue, UnrestConfig.Instance.EstateCapacityCommoner, 0, 100000);
+        }
+
+        public static void OnEstateRateNobleChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateRateNoble = ParseFloat(pValue, UnrestConfig.Instance.EstateRateNoble, 0f, 1f);
+        }
+
+        public static void OnEstateRateSoldierChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateRateSoldier = ParseFloat(pValue, UnrestConfig.Instance.EstateRateSoldier, 0f, 1f);
+        }
+
+        public static void OnEstateRateBurgherChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateRateBurgher = ParseFloat(pValue, UnrestConfig.Instance.EstateRateBurgher, 0f, 1f);
+        }
+
+        public static void OnEstateRateCommonerChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateRateCommoner = ParseFloat(pValue, UnrestConfig.Instance.EstateRateCommoner, 0f, 1f);
+        }
+
+        public static void OnEstateToleranceNobleChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateToleranceNoble = ParseFloat(pValue, UnrestConfig.Instance.EstateToleranceNoble, 0f, 1f);
+        }
+
+        public static void OnEstateToleranceSoldierChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateToleranceSoldier = ParseFloat(pValue, UnrestConfig.Instance.EstateToleranceSoldier, 0f, 1f);
+        }
+
+        public static void OnEstateToleranceBurgherChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateToleranceBurgher = ParseFloat(pValue, UnrestConfig.Instance.EstateToleranceBurgher, 0f, 1f);
+        }
+
+        public static void OnEstateToleranceCommonerChanged(string pValue)
+        {
+            UnrestConfig.Instance.EstateToleranceCommoner = ParseFloat(pValue, UnrestConfig.Instance.EstateToleranceCommoner, 0f, 1f);
+        }
+
+        public static void OnControlDecayPerTileChanged(string pValue)
+        {
+            UnrestConfig.Instance.ControlDecayPerTile = ParseFloat(pValue, UnrestConfig.Instance.ControlDecayPerTile, 0f, 10f);
+        }
+
+        public static void OnControlBaseChanged(string pValue)
+        {
+            UnrestConfig.Instance.ControlBase = ParseFloat(pValue, UnrestConfig.Instance.ControlBase, 0f, 1f);
+        }
+
+        public static void OnControlUnrestFactorChanged(string pValue)
+        {
+            UnrestConfig.Instance.ControlUnrestFactor = ParseFloat(pValue, UnrestConfig.Instance.ControlUnrestFactor, 0f, 1f);
+        }
+
+        public static void OnControlUnrestThresholdChanged(string pValue)
+        {
+            UnrestConfig.Instance.ControlUnrestThreshold = ParseFloat(pValue, UnrestConfig.Instance.ControlUnrestThreshold, 0f, 1f);
         }
 
         /// <summary>UI 缩放：改后即时重建可见的内阁面板与原版窗口法典摘要卡。</summary>

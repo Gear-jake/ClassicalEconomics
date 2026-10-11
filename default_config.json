@@ -575,6 +575,108 @@
       "Type": "TEXT",
       "TextVal": "0",
       "Callback": "EconomyConfigCallbacks:OnMarketLeakRateChanged"
+    },
+    {
+      "Id": "estate_burgher_percentile",
+      "Type": "TEXT",
+      "TextVal": "0.7",
+      "Callback": "EconomyConfigCallbacks:OnEstateBurgherPercentileChanged"
+    },
+    {
+      "Id": "estate_capacity_noble",
+      "Type": "TEXT",
+      "TextVal": "240",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityNobleChanged"
+    },
+    {
+      "Id": "estate_capacity_soldier",
+      "Type": "TEXT",
+      "TextVal": "80",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacitySoldierChanged"
+    },
+    {
+      "Id": "estate_capacity_burgher",
+      "Type": "TEXT",
+      "TextVal": "120",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityBurgherChanged"
+    },
+    {
+      "Id": "estate_capacity_commoner",
+      "Type": "TEXT",
+      "TextVal": "60",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityCommonerChanged"
+    },
+    {
+      "Id": "estate_rate_noble",
+      "Type": "TEXT",
+      "TextVal": "0.05",
+      "Callback": "EconomyConfigCallbacks:OnEstateRateNobleChanged"
+    },
+    {
+      "Id": "estate_rate_soldier",
+      "Type": "TEXT",
+      "TextVal": "0.08",
+      "Callback": "EconomyConfigCallbacks:OnEstateRateSoldierChanged"
+    },
+    {
+      "Id": "estate_rate_burgher",
+      "Type": "TEXT",
+      "TextVal": "0.15",
+      "Callback": "EconomyConfigCallbacks:OnEstateRateBurgherChanged"
+    },
+    {
+      "Id": "estate_rate_commoner",
+      "Type": "TEXT",
+      "TextVal": "0.20",
+      "Callback": "EconomyConfigCallbacks:OnEstateRateCommonerChanged"
+    },
+    {
+      "Id": "estate_tolerance_noble",
+      "Type": "TEXT",
+      "TextVal": "0.05",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceNobleChanged"
+    },
+    {
+      "Id": "estate_tolerance_soldier",
+      "Type": "TEXT",
+      "TextVal": "0.12",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceSoldierChanged"
+    },
+    {
+      "Id": "estate_tolerance_burgher",
+      "Type": "TEXT",
+      "TextVal": "0.10",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceBurgherChanged"
+    },
+    {
+      "Id": "estate_tolerance_commoner",
+      "Type": "TEXT",
+      "TextVal": "0.15",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceCommonerChanged"
+    },
+    {
+      "Id": "control_decay_per_tile",
+      "Type": "TEXT",
+      "TextVal": "1.0",
+      "Callback": "EconomyConfigCallbacks:OnControlDecayPerTileChanged"
+    },
+    {
+      "Id": "control_base",
+      "Type": "TEXT",
+      "TextVal": "0.20",
+      "Callback": "EconomyConfigCallbacks:OnControlBaseChanged"
+    },
+    {
+      "Id": "control_unrest_factor",
+      "Type": "TEXT",
+      "TextVal": "0.10",
+      "Callback": "EconomyConfigCallbacks:OnControlUnrestFactorChanged"
+    },
+    {
+      "Id": "control_unrest_threshold",
+      "Type": "TEXT",
+      "TextVal": "0.5",
+      "Callback": "EconomyConfigCallbacks:OnControlUnrestThresholdChanged"
     }
   ]
 }

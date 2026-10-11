@@ -44,7 +44,14 @@ namespace EconomyMod.Core.Treasury
                 // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。
                 // 必须排在 MoneyFlow.OnYearBoundary() **之前** —— 内帑基数是"本年国库流入"的流水聚合，
                 // 年界一滚动就归零了。两个开关任一关闭时 Settle 第一行即返回（镜像）。
-                TreasuryEngine.Settle();
+                //
+                // 【R2】前置：先算控制力与阶层（每年一次，纯计算 + 写 CityEconomyData），
+                // 否则下面的 Settle 会读到 R0 起就存在的 1.0 占位值，进贡打折不会生效。
+                // 两个开关任一关闭时各自第一行即返回（镜像承诺不受影响）。
+                bool controlComputed = Core.Control.ControlEngine.ComputeAll();
+                bool estatesComputed = Core.Estates.EstateClassifier.ClassifyAll();
+
+                TreasuryEngine.Settle(controlComputed);
 
                 int kingdomCount = 0;
                 long treasuryTotal = 0L;
@@ -98,6 +105,9 @@ namespace EconomyMod.Core.Treasury
             LastYear = 0;
             MoneyFlow.Clear();
             Data.CityEconomy.Clear();
+            // 【R2】两个引擎的年度缓存也要清（否则新世界沿用旧世界的年号缓存会跳过首年计算）
+            Core.Control.ControlEngine.Reset();
+            Core.Estates.EstateClassifier.Reset();
         }
     }
 }

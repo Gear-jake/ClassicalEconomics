@@ -21,8 +21,15 @@ namespace EconomyMod.Core.Treasury
     /// </summary>
     internal static class TreasuryEngine
     {
-        /// <summary>年度结算入口（总开关或金库开关关闭时一步都不进入 = 镜像）。</summary>
-        internal static void Settle()
+        /// <summary>
+        /// 年度结算入口（总开关或金库开关关闭时一步都不进入 = 镜像）。
+        ///
+        /// 【R2】<paramref name="controlComputed"/> 由调用方（<see cref="AnnualEconomy.OnYear"/>）传入，
+        /// 表示本年度控制力是否真的算过（<c>control_enabled</c> 开着且世界就绪）。
+        /// false 时 <see cref="ControlOf"/> 一律返回 1.0 —— 即 F5 进贡**不打折**，
+        /// 与 R1 的行为逐项一致（镜像承诺：关掉 control 就等于 R1）。
+        /// </summary>
+        internal static void Settle(bool controlComputed)
         {
             if (!UnrestConfig.Instance.EconReworkEnabled) return;
             if (!UnrestConfig.Instance.TreasuryEnabled) return;
@@ -35,7 +42,7 @@ namespace EconomyMod.Core.Treasury
                 var kingdoms = GameHelpers.KingdomSnapshot();   // 复用静态快照：零分配
                 for (int i = 0; i < kingdoms.Count; i++)
                 {
-                    SettleKingdom(kingdoms[i]);
+                    SettleKingdom(kingdoms[i], controlComputed);
                 }
             }
             catch (System.Exception e)
@@ -44,7 +51,7 @@ namespace EconomyMod.Core.Treasury
             }
         }
 
-        private static void SettleKingdom(Kingdom k)
+        private static void SettleKingdom(Kingdom k, bool controlComputed)
         {
             if (k == null || k.data == null) return;
             try
@@ -65,7 +72,7 @@ namespace EconomyMod.Core.Treasury
                     long inflow = CityTreasury.AnnualTaxInflow(city);
                     if (inflow > 0L)
                     {
-                        long want = (long)(inflow * tributeRate * ControlOf(city));
+                        long want = (long)(inflow * tributeRate * (controlComputed ? ControlOf(city) : 1f));
                         if (want > 0L)
                         {
                             int paid = CityTreasury.Withdraw(city, want, FlowKind.Tribute, "tribute");
@@ -141,7 +148,10 @@ namespace EconomyMod.Core.Treasury
             return cfg.SalaryCity;
         }
 
-        /// <summary>控制力（R0 数据层字段；R1 恒 1.0，R2 接管）。越界一律按 1.0 处理。</summary>
+        /// <summary>
+        /// 控制力（<b>【R2 起真实生效】</b>：由 <see cref="Control.ControlEngine"/> 每年写入
+        /// <c>CityEconomyData.Control</c>）。越界 / 读不到一律按 1.0 处理（安全兜底 = 不打折）。
+        /// </summary>
         private static float ControlOf(City city)
         {
             try

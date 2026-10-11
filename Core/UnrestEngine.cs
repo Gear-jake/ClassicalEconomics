@@ -89,7 +89,12 @@ namespace EconomyMod.Core
                 if (!EconomyEngine.KingdomStats.TryGetValue(kid, out var stats))
                     continue;
 
-                if (stats.GiniCoefficient >= cfg.GiniThreshold)
+                // 【R2】低控制力 → 动荡门槛下移：疆域越广、离首都越远，直接统治越吃力。
+                // 门槛是**乘性下移**（×(1−factor)），与法典的 unrestAccumMult 抑制乘数同一量纲。
+                // 开关关闭 / 未算出控制力 / 平均控制力达标 → 返回原阈值（与 R1 行为逐项一致）。
+                float giniThreshold = EffectiveGiniThreshold(kingdom, cfg);
+
+                if (stats.GiniCoefficient >= giniThreshold)
                 {
                     // 宣传政策（中央银行家）：本国高基尼下暂缓积累与触发（基尼回落路径不受影响）
                     if (NationEngine.PropagandaActive(kid)) continue;
@@ -619,6 +624,62 @@ namespace EconomyMod.Core
             catch (System.Exception)
             {
                 return 0;
+            }
+        }
+
+        /// <summary>
+        /// 【R2】本王国的**有效动荡阈值**：在原版 <c>GiniThreshold</c> 基础上，
+        /// 按平均城市控制力下移 —— 平均控制力低于 <see cref="UnrestConfig.ControlUnrestThreshold"/>
+        /// 时下移 <see cref="UnrestConfig.ControlUnrestFactor"/>（乘性）。
+        ///
+        /// 守卫（任一命中就返回原阈值 = 与 R1 逐项一致）：
+        ///   · 总开关或 control 开关关闭；
+        ///   · factor ≤ 0（默认观察期就是这个值）；
+        ///   · 本王国无存活城市 / 读不到控制力数据。
+        /// </summary>
+        internal static float EffectiveGiniThreshold(Kingdom kingdom, UnrestConfig cfg)
+        {
+            if (cfg == null) return 0f;
+            float baseThreshold = cfg.GiniThreshold;
+            if (!cfg.EconReworkEnabled || !cfg.ControlEnabled) return baseThreshold;
+
+            try
+            {
+                float factor = cfg.ControlUnrestFactor;
+                if (factor <= 0f) return baseThreshold;
+                if (factor > 1f) factor = 1f;
+
+                var cities = kingdom.cities;
+                if (cities == null || cities.Count == 0) return baseThreshold;
+
+                float sum = 0f;
+                int n = 0;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = cities[i];
+                    if (c == null || c.data == null) continue;
+                    if (!c.isAlive()) continue;
+                    var d = Core.Data.CityEconomy.Of(c);
+                    if (d == null) continue;
+                    sum += d.Control;
+                    n++;
+                }
+                if (n == 0) return baseThreshold;
+
+                float avg = sum / n;
+                float limit = cfg.ControlUnrestThreshold;
+                if (limit < 0f) limit = 0f;
+                if (limit > 1f) limit = 1f;
+                if (avg >= limit) return baseThreshold;   // 控制力达标 → 不加压
+
+                float effective = baseThreshold * (1f - factor);
+                // 与 ComputeUnrestCityCount 的下限保持一致，避免出现"阈值比 0.05 还低"导致恒真
+                if (effective < 0.05f) effective = 0.05f;
+                return effective;
+            }
+            catch (System.Exception)
+            {
+                return baseThreshold;
             }
         }
 
