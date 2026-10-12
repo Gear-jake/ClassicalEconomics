@@ -122,6 +122,28 @@ namespace EconomyMod.Core
         private static readonly System.Collections.Generic.Dictionary<string, double> _subMs
             = new System.Collections.Generic.Dictionary<string, double>(8);
 
+        // 【P2-bis】事件计数与峰值：用于回答"批量发生"类问题（一次窗口里死多少人）。
+        private static readonly System.Collections.Generic.Dictionary<string, long> _counters
+            = new System.Collections.Generic.Dictionary<string, long>(8);
+        private static readonly System.Collections.Generic.Dictionary<string, long> _peaks
+            = new System.Collections.Generic.Dictionary<string, long>(8);
+
+        /// <summary>累加一个事件计数（关闭时零开销）。</summary>
+        public static void AddCount(string name, int n)
+        {
+            if (!IsEnabled || name == null) return;
+            long cur; _counters.TryGetValue(name, out cur);
+            _counters[name] = cur + n;
+        }
+
+        /// <summary>记录一个峰值（如单个窗口内的死亡数）。</summary>
+        public static void NotePeak(string name, int n)
+        {
+            if (!IsEnabled || name == null) return;
+            long cur; _peaks.TryGetValue(name, out cur);
+            if (n > cur) _peaks[name] = n;
+        }
+
         /// <summary>开始一个子阶段计时；诊断关闭时返回 0（EndSub 见到 0 直接返回）。</summary>
         public static long BeginSub()
         {
@@ -253,6 +275,7 @@ namespace EconomyMod.Core
                 AppendLong("UiGoCreated", _uiGoCreated, ",");
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
+                AppendCounters();
                 AppendSubStages();
                 AppendSlowContexts();
                 AppendStages();
@@ -263,6 +286,28 @@ namespace EconomyMod.Core
             {
                 UnityEngine.Debug.LogWarning("[PerfCounters] capture write failed: " + e.Message);
             }
+        }
+
+        /// <summary>【P2-bis】事件计数与峰值。</summary>
+        private static void AppendCounters()
+        {
+            _sb.Append("  \"Counters\": {");
+            bool f1 = true;
+            foreach (var kv in _counters)
+            {
+                if (!f1) _sb.Append(',');
+                f1 = false;
+                _sb.Append('"').Append(kv.Key).Append("\": ").Append(kv.Value);
+            }
+            _sb.Append("},\n  \"Peaks\": {");
+            bool f2 = true;
+            foreach (var kv in _peaks)
+            {
+                if (!f2) _sb.Append(',');
+                f2 = false;
+                _sb.Append('"').Append(kv.Key).Append("\": ").Append(kv.Value);
+            }
+            _sb.Append("},\n");
         }
 
         /// <summary>【P2-bis】子阶段累计耗时（毫秒，采集窗口内累加）。</summary>

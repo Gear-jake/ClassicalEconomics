@@ -143,7 +143,9 @@ namespace EconomyMod.Core
                 if (rec.CacheAge >= 10)
                 {
                     rec.CacheAge = 0;
+                    long subCache = PerfCounters.BeginSub();
                     CacheRelatives(actor, rec);
+                    PerfCounters.EndSub("Inherit.CacheRelatives", subCache);
                 }
             }
             else
@@ -167,6 +169,7 @@ namespace EconomyMod.Core
             PerfCounters.NoteContext("fullscan:Inheritance");
             PerfCounters.MarkFullActorScan(aliveList.Count);
             // 补扫：窗口期间被游标跳过或新出现的存活单位，避免被误判为死亡
+            long subPrescan = PerfCounters.BeginSub();
             foreach (var actor in aliveList)
             {
                 if (actor == null) continue;
@@ -177,8 +180,10 @@ namespace EconomyMod.Core
                 ScanActor(actor);
             }
 
+            PerfCounters.EndSub("Inherit.Prescan", subPrescan);
             // 清理陈旧条目：窗口期间已死亡或不再满足开智判定的单位从 aliveMap 移除，
             // 使其立即进入下方死亡判定（否则会滞留为继承者或推迟死亡处理）
+            long subStale = PerfCounters.BeginSub();
             var staleIds = _staleIds;
             staleIds.Clear();
             foreach (var kv in _aliveMap)
@@ -188,13 +193,19 @@ namespace EconomyMod.Core
             }
             foreach (var id in staleIds) _aliveMap.Remove(id);
 
+            PerfCounters.EndSub("Inherit.Stale", subStale);
             // 上次存活、本次消失 => 死亡，执行遗产分配
             var aliveMap = _aliveMap;
+            long subDeathScan = PerfCounters.BeginSub();
             var deadIds = _deadIds;
             deadIds.Clear();
             foreach (var kv in _records)
                 if (!aliveMap.ContainsKey(kv.Key)) deadIds.Add(kv.Key);
 
+            PerfCounters.EndSub("Inherit.DeathScan", subDeathScan);
+            PerfCounters.AddCount("deaths.window", deadIds.Count);
+            PerfCounters.NotePeak("deaths.perWindowPeak", deadIds.Count);
+            long subHandle = PerfCounters.BeginSub();
             foreach (var id in deadIds)
             {
                 var rec = _records[id];
@@ -205,6 +216,7 @@ namespace EconomyMod.Core
                 DamageTracker.Remove(id);
             }
 
+            PerfCounters.EndSub("Inherit.HandleDeath", subHandle);
             _scanActive = false;
             _scanCursor = 0;
         }
