@@ -95,6 +95,12 @@ namespace EconomyMod.Models
         public float WarWasteRatio = 0.50f;
 
         /// <summary>叛乱持续满 N 年触发革命（王国被推翻）。</summary>
+        /// <summary>【性能】阶层（贵族/士兵/市民/平民 + 市民财富线）重算间隔（年）。1 = 每年。</summary>
+        public int EstatesRecomputeYears = 2;
+
+        /// <summary>【性能】本地市价重算间隔（年）。市价已有 0.7/0.3 平滑，隔年近似等效。1 = 每年。</summary>
+        public int MarketRecomputeYears = 2;
+
         public int RevolutionDelayYears = 3;
 
         /// <summary>革命时击杀王国人口比例。</summary>

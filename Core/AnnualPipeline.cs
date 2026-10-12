@@ -123,6 +123,7 @@ namespace EconomyMod.Core
                 RunStage(_cursor);
                 PerfDiagnostics.EndStage(PerfDiagnostics.IsEnabled ? _cursor.ToString() : null);
                 PerfCounters.EndStage(stageStart, budgetMs);
+                PerfCounters.NoteContext("idle");   // 观测修正：阶段结束后复位，避免慢帧被算到上一阶段头上
                 _cursor = (AnnualStage)((int)_cursor + 1);
             }
             if (_cursor == AnnualStage.Done)

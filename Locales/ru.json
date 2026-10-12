@@ -1,4 +1,6 @@
 {
+  "estates_recompute_years": "Интервал пересчёта сословий (лет)",
+  "market_recompute_years": "Интервал пересчёта рыночных цен (лет)",
   "economy_title": "Классическая экономика",
   "tab_overview": "Обзор",
   "tab_chart": "График",

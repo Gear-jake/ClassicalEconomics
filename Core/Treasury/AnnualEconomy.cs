@@ -91,15 +91,21 @@ namespace EconomyMod.Core.Treasury
             bool controlComputed = Core.Control.ControlEngine.ComputeAll();
             PerfCounters.EndSub("Control", subControl);
 
+            // 【性能】隔年重算：阶层分布变化很慢，N 年一次对玩法无可感差异（N=1 即旧行为）。
             long subEstates = PerfCounters.BeginSub();
-            Core.Estates.EstateClassifier.ClassifyAll();
+            int estatesEvery = UnrestConfig.Instance.EstatesRecomputeYears;
+            if (estatesEvery < 1) estatesEvery = 1;
+            if (year <= 0 || (year % estatesEvery) == 0) Core.Estates.EstateClassifier.ClassifyAll();
             PerfCounters.EndSub("Estates", subEstates);
 
             // 【R3】本地市场定价（年度一次，只写 CityEconomyData.LocalPriceFood）：
             //   必须排在 Settle 之前（本年度消费按新价结算），且**只算价不改结算** ——
             //   market_takeover=true 时才由 PatchFoodPayment 的接管前缀按市价收费（镜像期恒 false）。
+            // 【性能】隔年重算：市价本就有平滑，N 年一次近似等效（N=1 即旧行为）。
             long subMarket = PerfCounters.BeginSub();
-            Core.Market.LocalMarket.ComputeAll();
+            int marketEvery = UnrestConfig.Instance.MarketRecomputeYears;
+            if (marketEvery < 1) marketEvery = 1;
+            if (year <= 0 || (year % marketEvery) == 0) Core.Market.LocalMarket.ComputeAll();
             PerfCounters.EndSub("Market", subMarket);
 
             // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。

@@ -1,4 +1,6 @@
 {
+  "estates_recompute_years": "Estate recompute interval (years)",
+  "market_recompute_years": "Market price recompute interval (years)",
   "economy_title": "Classical Economics",
   "tab_overview": "Overview",
   "tab_chart": "Chart",

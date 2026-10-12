@@ -1,4 +1,6 @@
 {
+  "estates_recompute_years": "阶层重算间隔（年）",
+  "market_recompute_years": "市价重算间隔（年）",
   "economy_title": "古典经济学",
   "tab_overview": "概览",
   "tab_chart": "趋势",

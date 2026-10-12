@@ -1,4 +1,6 @@
 {
+  "estates_recompute_years": "Intervall der Stand-Neuberechnung (Jahre)",
+  "market_recompute_years": "Intervall der Marktpreis-Neuberechnung (Jahre)",
   "economy_title": "Klassische Ökonomie",
   "tab_overview": "Übersicht",
   "tab_chart": "Trends",

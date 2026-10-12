@@ -1,4 +1,6 @@
 {
+  "estates_recompute_years": "階層重算間隔（年）",
+  "market_recompute_years": "市價重算間隔（年）",
   "economy_title": "古典經濟學",
   "tab_overview": "概覽",
   "tab_chart": "趨勢",
