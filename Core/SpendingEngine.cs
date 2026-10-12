@@ -88,6 +88,7 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                 long subApply = PerfCounters.BeginSub();
                 bool spent = false;
                     string note = "";
+                    long subKind = PerfCounters.BeginSub();
                     spent = kind switch
                     {
                         SpendKind.BuyWeapon         => TryBuyWeapon(actor, spend, out note),
@@ -98,9 +99,12 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                         SpendKind.Charity            => TryCharity(actor, spend, out note),
                         _                           => TryPayTax(actor, spend, out note),
                     };
+                    PerfCounters.EndSub(KindName(kind), subKind);
+                    long subFb = PerfCounters.BeginSub();
                     if (!spent && kind != SpendKind.PayTax)
                     {
                         spent = TryPayTax(actor, spend, out note);
+                        PerfCounters.EndSub("Spend.PayTaxFallback", subFb);
                     }
 
                     if (spent && log)
@@ -608,6 +612,11 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
         /// 语义仍是「随机挑一个文明存活单位」，单次成本从 O(N) 降到 O(K)。
         /// </summary>
         private const int EquipProbeLimit = 48;
+
+        /// <summary>【性能 P2-1】七类消费计时名（下标 = SpendKind 枚举序，零分配）。</summary>
+        private static readonly string[] _kindNames = { "Spend.BuyWeapon", "Spend.BuildInvestment", "Spend.CraftArsenal", "Spend.WholesaleWeapons", "Spend.EraEvent", "Spend.Charity", "Spend.PayTax" };
+
+        private static string KindName(SpendKind kind) { int i = (int)kind; return (i >= 0 && i < _kindNames.Length) ? _kindNames[i] : "Spend.Other"; }
 
         private static Actor FindEquipTarget(Actor crafter)
         {
