@@ -114,6 +114,11 @@ namespace EconomyMod.Core
         private static string _frameCtx = "idle";
         private static readonly System.Collections.Generic.Dictionary<string, int> _slowCtx
             = new System.Collections.Generic.Dictionary<string, int>(16);
+        // 【性能 P2-2】GC 证据：慢帧是不是 GC 停顿造成的（ModFrame 是墙钟时间，GC 会算进来）。
+        private static int _lastGc2 = -1;
+        private static long _gc2Frames;          // 期间发生 Gen2 回收的帧数
+        private static float _gc2FrameMaxMs;     // 这些帧里最慢的一帧
+        private static long _noGcSlowFrames;     // 未发生 GC 但仍 >33ms 的帧（那就是真计算）
         private static string _worstCtx = "";
         private static float _worstCtxMs;
 
@@ -178,6 +183,16 @@ namespace EconomyMod.Core
             if (ms > 5f) _modSlow5++;
             if (ms > 16f) _modSlow16++;
             if (ms > 33f) _modSlow33++;
+            int gc2 = GC.CollectionCount(2);
+            if (_lastGc2 < 0) _lastGc2 = gc2;
+            if (gc2 > _lastGc2)
+            {
+                _gc2Frames++;
+                if (ms > _gc2FrameMaxMs) _gc2FrameMaxMs = ms;
+            }
+            else if (ms > 33f) _noGcSlowFrames++;
+            _lastGc2 = gc2;
+
             if (ms > SlowCtxMs)
             {
                 int n; _slowCtx.TryGetValue(_frameCtx, out n); _slowCtx[_frameCtx] = n + 1;
@@ -275,6 +290,9 @@ namespace EconomyMod.Core
                 AppendLong("UiGoCreated", _uiGoCreated, ",");
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
+                AppendLong("Gc2Frames", _gc2Frames, ",");
+                AppendFloat("Gc2FrameMaxMs", _gc2FrameMaxMs, ",");
+                AppendLong("NoGcSlowFrames33", _noGcSlowFrames, ",");
                 AppendCounters();
                 AppendSubStages();
                 AppendSlowContexts();
