@@ -28,6 +28,9 @@ namespace EconomyMod.Core.Estates
     {
         /// <summary>本城 Unit 的财富中转缓冲（复用，避免每年每城分配新数组）。</summary>
         private static readonly List<int> _wealth = new List<int>(512);
+        // 【性能 A-1】单遍化池化数组（与 units 下标对齐，第二遍不再调 getProfession()/读 money）
+        private static readonly List<byte> _unitKind = new List<byte>(512);   // 0=贵族 1=士兵 2=Unit候选 3=其他
+        private static readonly List<int> _unitWealth = new List<int>(512);
 
         /// <summary>本年全球合计（<see cref="Store"/> 里累加，<see cref="ClassifyAll"/> 开头清零）——只用于 verbose 日志。</summary>
         private static int _sumNoble, _sumSoldier, _sumBurgher, _sumCommoner, _classifiedCities;
@@ -84,34 +87,40 @@ namespace EconomyMod.Core.Estates
 
             var cfg = UnrestConfig.Instance;
 
-            // ── 第一遍：数各阶层 + 收集本城 Unit 的财富（用于分位线）──
+            // ── 第一遍：数各阶层 + 收本城 Unit 财富（单遍；kind/wealth 落池化数组）──
             int noble = 0, soldier = 0, burgher = 0, commoner = 0;
             _wealth.Clear();
+            _unitKind.Clear();
+            _unitWealth.Clear();
             for (int i = 0; i < units.Count; i++)
             {
                 Actor a = units[i];
-                if (a == null) continue;
-                if (!a.isAlive()) continue;
+                if (a == null || !a.isAlive())
+                {
+                    _unitKind.Add(3); _unitWealth.Add(0);
+                    continue;
+                }
 
                 UnitProfession prof = ProfessionOf(a);
-
                 switch (prof)
                 {
                     case UnitProfession.King:
                     case UnitProfession.Leader:
-                        noble++;
+                        noble++; _unitKind.Add(0); _unitWealth.Add(0);
                         continue;
                     case UnitProfession.Warrior:
-                        soldier++;
+                        soldier++; _unitKind.Add(1); _unitWealth.Add(0);
                         continue;
                     case UnitProfession.Unit:
-                        // 市民线的候选：只有 Unit 参与分位排序
-                        _wealth.Add(WealthOf(a));
-                        commoner++;   // 先按平民计，分位线出来后可能升为市民
-                        continue;
+                        {
+                            int w = WealthOf(a);      // 每人只读一次 money
+                            _wealth.Add(w);
+                            _unitKind.Add(2); _unitWealth.Add(w);
+                            commoner++;               // 先按平民计，分位线出来后可能升为市民
+                            continue;
+                        }
                     default:
-                        // Nothing（及任何未来新增的有效值）→ 平民
-                        commoner++;
+                        commoner++; _unitKind.Add(3); _unitWealth.Add(0);
                         continue;
                 }
             }
@@ -123,20 +132,15 @@ namespace EconomyMod.Core.Estates
                 return;
             }
 
-            // ── 第二遍：定市民线（百分位），再把够线的 Unit 从平民升为市民 ──
+            // ── 第二遍：定市民线后**只用池化数据**把够线的 Unit 升为市民（零游戏调用）──
             float line = PercentileOf(_wealth, cfg.EstateBurgherPercentile);
-            if (_wealth.Count > 0)
             {
                 int promoted = 0;
-                // 复用同一批 actor 再走一遍：只对 Unit 判定，避免把贵族/士兵误升
-                for (int i = 0; i < units.Count; i++)
+                int nUnits = units.Count < _unitKind.Count ? units.Count : _unitKind.Count;
+                for (int i = 0; i < nUnits; i++)
                 {
-                    Actor a = units[i];
-                    if (a == null) continue;
-                    if (!a.isAlive()) continue;
-                    UnitProfession prof = ProfessionOf(a);
-                    if (prof != UnitProfession.Unit) continue;
-                    if (WealthOf(a) >= line) promoted++;
+                    if (_unitKind[i] != 2) continue;
+                    if (_unitWealth[i] >= line) promoted++;
                 }
                 burgher = promoted;
                 commoner -= promoted;

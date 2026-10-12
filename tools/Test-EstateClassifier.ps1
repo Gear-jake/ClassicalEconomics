@@ -114,8 +114,8 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-# 变异 1：漏掉 Warrior 分支（士兵全部掉进 default → 平民）
-Test-Mutation 'warrior-branch-dropped' ($src -replace 'case UnitProfession\.Warrior:\s*\r?\n\s*soldier\+\+;\s*\r?\n\s*continue;', '') $prof
+# 变异 1：漏掉 Warrior 分支（士兵全部掉进 default → 平民）；锚点允许 soldier++; 同行带池化写入（A-1 单遍化后）
+Test-Mutation 'warrior-branch-dropped' ($src -replace 'case UnitProfession\.Warrior:\s*\r?\n\s*soldier\+\+;[^\r\n]*\r?\n\s*continue;', '') $prof
 
 # 变异 2：税率写死成字面量
 Test-Mutation 'rate-hardcoded' $src ($prof -replace 'cfg\.EstateRateNoble', '0.05f')
