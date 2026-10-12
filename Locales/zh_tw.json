@@ -1,6 +1,8 @@
 {
   "estates_recompute_years": "階層重算間隔（年）",
+  "estates_recompute_years Description": "階層（貴族/士兵/市民/平民與市民財富線）每 N 年重算一次；1=每年。數值越大越省效能",
   "market_recompute_years": "市價重算間隔（年）",
+  "market_recompute_years Description": "本地市價每 N 年重算一次；1=每年。市價本身有平滑，隔年近似等效",
   "economy_title": "古典經濟學",
   "tab_overview": "概覽",
   "tab_chart": "趨勢",

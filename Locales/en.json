@@ -1,6 +1,8 @@
 {
   "estates_recompute_years": "Estate recompute interval (years)",
+  "estates_recompute_years Description": "Recompute estates (nobles/soldiers/burghers/commoners and the burgher wealth line) every N years; 1 = every year. Estate distribution changes slowly, so higher values save CPU",
   "market_recompute_years": "Market price recompute interval (years)",
+  "market_recompute_years Description": "Recompute local market prices every N years; 1 = every year. Prices are already smoothed (0.7/0.3), so a biennial recompute is near-equivalent",
   "economy_title": "Classical Economics",
   "tab_overview": "Overview",
   "tab_chart": "Chart",

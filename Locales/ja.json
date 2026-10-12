@@ -1,6 +1,8 @@
 {
   "estates_recompute_years": "階層再計算間隔（年）",
+  "estates_recompute_years Description": "階層（貴族/兵士/市民/平民と市民の富の線）を N 年ごとに再計算。1=毎年。値が大きいほど省性能",
   "market_recompute_years": "市場価格再計算間隔（年）",
+  "market_recompute_years Description": "現地市場価格を N 年ごとに再計算。1=毎年。価格は平滑化済みのため隔年でもほぼ同等",
   "economy_title": "古典経済学",
   "tab_overview": "概要",
   "tab_chart": "トレンド",
