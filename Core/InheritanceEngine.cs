@@ -140,7 +140,7 @@ namespace EconomyMod.Core
                 try { rec.City = actor.city; } catch (System.Exception) { }
                 // 每 30 秒刷新一次亲属缓存（关系会随结婚/生育变化）
                 rec.CacheAge++;
-                if (rec.CacheAge >= 10)
+                if (rec.CacheAge >= 20)   // 【性能】10→20：亲缘关系变化很慢，这段是继承窗最贵的一段
                 {
                     rec.CacheAge = 0;
                     long subCache = PerfCounters.BeginSub();

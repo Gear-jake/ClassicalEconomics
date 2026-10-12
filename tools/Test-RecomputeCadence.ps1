@@ -43,7 +43,7 @@ if ($locCount -ne 6) { Bad "本地化文件数 $locCount，期望 6" }
 $ae = ReadT 'Core\Treasury\AnnualEconomy.cs'
 foreach ($pair in @(@('estatesEvery', 'ClassifyAll'), @('marketEvery', 'ComputeAll'))) {
     $every = $pair[0]; $call = $pair[1]
-    $m = [regex]::Match($ae, 'if \(year <= 0 \|\| \(year % ' + $every + '\) == 0\)\s*[^\r\n]*' + $call)
+    $m = [regex]::Match($ae, 'if \(year <= 0 \|\| (\(year % ' + $every + '\)|\(\(year \+ ' + $every + ' / 2\) % ' + $every + '\)) == 0\)\s*[^\r\n]*' + $call)
     if (-not $m.Success) { Bad "$call 调用点没有隔年闸门（$every）" }
 }
 

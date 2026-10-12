@@ -105,7 +105,7 @@ namespace EconomyMod.Core.Treasury
             long subMarket = PerfCounters.BeginSub();
             int marketEvery = UnrestConfig.Instance.MarketRecomputeYears;
             if (marketEvery < 1) marketEvery = 1;
-            if (year <= 0 || (year % marketEvery) == 0) Core.Market.LocalMarket.ComputeAll();
+            if (year <= 0 || ((year + marketEvery / 2) % marketEvery) == 0) Core.Market.LocalMarket.ComputeAll();   // 错开半周期：避免与 Estates 同年叠加（锯齿卡顿）
             PerfCounters.EndSub("Market", subMarket);
 
             // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。
