@@ -117,6 +117,26 @@ namespace EconomyMod.Core
         private static string _worstCtx = "";
         private static float _worstCtxMs;
 
+        // 【P2-bis 子阶段】把 EconRework 这类"大阶段"内部再切开，定位耗时/分配归属。
+        // 加法式：不动 PerfDiagnostics 的既有阶段语义（避免破坏 Test-PerfDiagnostics / Test-StagedPipeline）。
+        private static readonly System.Collections.Generic.Dictionary<string, double> _subMs
+            = new System.Collections.Generic.Dictionary<string, double>(8);
+
+        /// <summary>开始一个子阶段计时；诊断关闭时返回 0（EndSub 见到 0 直接返回）。</summary>
+        public static long BeginSub()
+        {
+            return IsEnabled ? Stopwatch.GetTimestamp() : 0L;
+        }
+
+        /// <summary>结束一个子阶段计时并累加。</summary>
+        public static void EndSub(string name, long startTicks)
+        {
+            if (!IsEnabled || startTicks == 0L || name == null) return;
+            double ms = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
+            double cur; _subMs.TryGetValue(name, out cur);
+            _subMs[name] = cur + ms;
+        }
+
         /// <summary>标记当前正在跑的粗粒度工作（阶段名/全量扫描）。关闭时只写一个字段，不分配。</summary>
         public static void NoteContext(string label)
         {
@@ -233,6 +253,7 @@ namespace EconomyMod.Core
                 AppendLong("UiGoCreated", _uiGoCreated, ",");
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
+                AppendSubStages();
                 AppendSlowContexts();
                 AppendStages();
                 _sb.Append("\n}\n");
@@ -242,6 +263,21 @@ namespace EconomyMod.Core
             {
                 UnityEngine.Debug.LogWarning("[PerfCounters] capture write failed: " + e.Message);
             }
+        }
+
+        /// <summary>【P2-bis】子阶段累计耗时（毫秒，采集窗口内累加）。</summary>
+        private static void AppendSubStages()
+        {
+            _sb.Append("  \"SubStagesMs\": {");
+            bool firstSub = true;
+            foreach (var kv in _subMs)
+            {
+                if (!firstSub) _sb.Append(',');
+                firstSub = false;
+                _sb.Append('"').Append(kv.Key).Append("\": ")
+                   .Append(kv.Value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            _sb.Append("},\n");
         }
 
         /// <summary>【P2-bis】重帧上下文分布（模组帧 >16ms 时"当时在干什么"）。</summary>

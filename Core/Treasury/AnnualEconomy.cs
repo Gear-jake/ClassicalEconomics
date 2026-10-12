@@ -87,18 +87,27 @@ namespace EconomyMod.Core.Treasury
             // 【R2 前置】先算控制力与阶层（每年一次，纯计算 + 写 CityEconomyData），
             // 否则下面的 Settle 会读到 R0 起就存在的 1.0 占位值，进贡打折不会生效。
             // 两个开关任一关闭时各自第一行即返回（镜像承诺不受影响）。
+            long subControl = PerfCounters.BeginSub();
             bool controlComputed = Core.Control.ControlEngine.ComputeAll();
+            PerfCounters.EndSub("Control", subControl);
+
+            long subEstates = PerfCounters.BeginSub();
             Core.Estates.EstateClassifier.ClassifyAll();
+            PerfCounters.EndSub("Estates", subEstates);
 
             // 【R3】本地市场定价（年度一次，只写 CityEconomyData.LocalPriceFood）：
             //   必须排在 Settle 之前（本年度消费按新价结算），且**只算价不改结算** ——
             //   market_takeover=true 时才由 PatchFoodPayment 的接管前缀按市价收费（镜像期恒 false）。
+            long subMarket = PerfCounters.BeginSub();
             Core.Market.LocalMarket.ComputeAll();
+            PerfCounters.EndSub("Market", subMarket);
 
             // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。
             // 必须排在 MoneyFlow.OnYearBoundary() **之前** —— 内帑基数是"本年国库流入"的流水聚合，
             // 年界一滚动就归零了。两个开关任一关闭时 Settle 第一行即返回（镜像）。
+            long subTreasury = PerfCounters.BeginSub();
             TreasuryEngine.Settle(controlComputed);
+            PerfCounters.EndSub("Treasury", subTreasury);
 
             int kingdomCount = 0;
             long treasuryTotal = 0L;
@@ -122,7 +131,9 @@ namespace EconomyMod.Core.Treasury
 
                 // 【R1】本年流动汇总：六条流动逐项可见 —— 税(F3) / 消费(F7,F8) / 遗产(F13)
                 // / 进贡(F5) / 工资(F4) / 内帑(F6)。这是"实机 verbose 流动日志"的验收证据行。
+                long subFlow = PerfCounters.BeginSub();
                 var flow = MoneyFlow.AggregateWorld();
+                PerfCounters.EndSub("MoneyFlowAggregate", subFlow);
                 Debug.Log("[经济] 本年流动 条数=" + flow.EntryCount
                     + " 税=" + flow.TaxIn
                     + " 消费=" + flow.ConsumptionOut
