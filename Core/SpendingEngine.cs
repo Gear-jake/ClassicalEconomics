@@ -599,31 +599,46 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
             catch (System.Exception) { return false; }
         }
 
-        /// <summary>穿戴目标：优先同城市民，城市为空则全王国随机存活文明单位。</summary>
+        /// <summary>
+        /// 穿戴目标：优先同城市民，城市为空则全王国随机存活文明单位。
+        /// 【性能 A-2 · 2026-10-12】原实现每次调用都把整座城市（城市无单位时是整个王国）的
+        /// 全部单位扫进池子再随机取一个 —— 后期王国 5.7 万单位时，每个富人每年一次 O(N)，
+        /// 实测即为 Spending.Apply 13.5ms/年、峰值 203ms 的主因。
+        /// 改为**有界随机探测**：从随机起点最多检查 EquipProbeLimit 个条目，命中即返回；
+        /// 语义仍是「随机挑一个文明存活单位」，单次成本从 O(N) 降到 O(K)。
+        /// </summary>
+        private const int EquipProbeLimit = 48;
+
         private static Actor FindEquipTarget(Actor crafter)
         {
-            _equipTargetPool.Clear();
-            if (crafter.city != null)
+            try
             {
-                try
-                {
-                    if (crafter.city.units != null)
-                        foreach (var a in crafter.city.units)
-                            if (a != null && a.isAlive() && GameHelpers.IsCivilizedActor(a)) _equipTargetPool.Add(a);
-                }
-                catch (System.Exception) { }
+                Actor hit = ProbeEquipTarget(crafter.city != null ? crafter.city.units : null);
+                if (hit == null && crafter.kingdom != null) hit = ProbeEquipTarget(crafter.kingdom.units);
+                PerfCounters.AddFindEquipTarget(EquipProbeLimit);
+                return hit;
             }
-            if (_equipTargetPool.Count == 0 && crafter.kingdom != null && crafter.kingdom.units != null)
-            {
-                foreach (var a in crafter.kingdom.units)
-                    if (a != null && a.isAlive() && GameHelpers.IsCivilizedActor(a)) _equipTargetPool.Add(a);
-            }
-            PerfCounters.AddFindEquipTarget(_equipTargetPool.Count);
-            if (_equipTargetPool.Count == 0) return null;
-            return _equipTargetPool[_rng.Next(_equipTargetPool.Count)];
+            catch (System.Exception) { return null; }
         }
 
-        private static readonly List<Actor> _equipTargetPool = new List<Actor>(32);
+        /// <summary>从随机起点有界探测一个"文明且存活"的单位；探测上限 EquipProbeLimit。</summary>
+        private static Actor ProbeEquipTarget(System.Collections.Generic.List<Actor> units)
+        {
+            if (units == null) return null;
+            int count = units.Count;
+            if (count == 0) return null;
+            int limit = count < EquipProbeLimit ? count : EquipProbeLimit;
+            int start = _rng.Next(count);
+            for (int k = 0; k < limit; k++)
+            {
+                int i = start + k;
+                if (i >= count) i -= count;
+                Actor a = units[i];
+                if (a != null && a.isAlive() && GameHelpers.IsCivilizedActor(a)) return a;
+            }
+            return null;
+        }
+
 
         // ActorEquipmentSlot.setItem 在编译期程序集中非 public（getItem/isEmpty/takeAwayItem 均公开），
         // 反射缓存调用；签名 setItem(Item, Actor)。
