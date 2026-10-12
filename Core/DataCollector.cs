@@ -94,6 +94,7 @@ namespace EconomyMod.Core
                 ? World.world.units.units_only_alive : null;
             if (aliveList != null)
             {
+                PerfCounters.NoteContext("fullscan:DataCollector");
                 PerfCounters.MarkFullActorScan(aliveList.Count);
                 int processed = 0;
                 foreach (var actor in aliveList)

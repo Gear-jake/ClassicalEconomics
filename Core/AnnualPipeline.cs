@@ -118,6 +118,7 @@ namespace EconomyMod.Core
                 if (_cursor != AnnualStage.Snapshot && ElapsedMs(frameStart) >= budgetMs)
                     break; // 帧预算耗尽，剩余阶段下一帧继续
                 long stageStart = PerfCounters.IsEnabled ? Stopwatch.GetTimestamp() : 0L;
+                PerfCounters.NoteContext(PerfCounters.IsEnabled ? "stage:" + _cursor : null);
                 PerfDiagnostics.BeginStage();
                 RunStage(_cursor);
                 PerfDiagnostics.EndStage(PerfDiagnostics.IsEnabled ? _cursor.ToString() : null);

@@ -109,6 +109,21 @@ namespace EconomyMod.Core
             if (_frameCount < FrameRingCapacity) _frameCount++;
         }
 
+        // 【P2-bis 重帧归因】模组帧 >16ms 时记下"当时在干什么"（阶段名 / 全量扫描 / 空转）。
+        private const float SlowCtxMs = 16f;
+        private static string _frameCtx = "idle";
+        private static readonly System.Collections.Generic.Dictionary<string, int> _slowCtx
+            = new System.Collections.Generic.Dictionary<string, int>(16);
+        private static string _worstCtx = "";
+        private static float _worstCtxMs;
+
+        /// <summary>标记当前正在跑的粗粒度工作（阶段名/全量扫描）。关闭时只写一个字段，不分配。</summary>
+        public static void NoteContext(string label)
+        {
+            if (!IsEnabled) return;
+            if (label != null) _frameCtx = label;
+        }
+
         /// <summary>采样模组自身一次 Update 的主线程耗时（ms）。关闭时零开销。</summary>
         public static void SampleModFrame(float ms)
         {
@@ -121,6 +136,11 @@ namespace EconomyMod.Core
             if (ms > 5f) _modSlow5++;
             if (ms > 16f) _modSlow16++;
             if (ms > 33f) _modSlow33++;
+            if (ms > SlowCtxMs)
+            {
+                int n; _slowCtx.TryGetValue(_frameCtx, out n); _slowCtx[_frameCtx] = n + 1;
+                if (ms > _worstCtxMs) { _worstCtxMs = ms; _worstCtx = _frameCtx; }
+            }
         }
 
         /// <summary>供外部包装计时用（返回**亚毫秒精度**浮点 ms）。
@@ -213,6 +233,7 @@ namespace EconomyMod.Core
                 AppendLong("UiGoCreated", _uiGoCreated, ",");
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
+                AppendSlowContexts();
                 AppendStages();
                 _sb.Append("\n}\n");
                 Write(OutputPath(CaptureFileName), _sb.ToString());
@@ -221,6 +242,22 @@ namespace EconomyMod.Core
             {
                 UnityEngine.Debug.LogWarning("[PerfCounters] capture write failed: " + e.Message);
             }
+        }
+
+        /// <summary>【P2-bis】重帧上下文分布（模组帧 >16ms 时"当时在干什么"）。</summary>
+        private static void AppendSlowContexts()
+        {
+            _sb.Append("  \"SlowFrameContexts\": {");
+            bool firstCtx = true;
+            foreach (var kv in _slowCtx)
+            {
+                if (!firstCtx) _sb.Append(',');
+                firstCtx = false;
+                _sb.Append('"').Append(kv.Key).Append("\": ").Append(kv.Value);
+            }
+            _sb.Append("},\n");
+            _sb.Append("  \"WorstFrameCtx\": \"").Append(_worstCtx).Append("\",\n");
+            _sb.Append("  \"WorstFrameCtxMs\": ").Append(_worstCtxMs.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(",\n");
         }
 
         /// <summary>
