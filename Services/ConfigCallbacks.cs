@@ -68,7 +68,7 @@ namespace EconomyMod.Services
             "cycle_gini_high", "cycle_gini_low", "cycle_gini_periods", "boom_stimulus_ratio",
             "boom_bubble_factor", "bubble_threshold", "boom_max_duration", "recession_max_duration",
             "depression_max_duration", "recovery_max_duration", "survival_line", "war_plunder_ratio",
-            "war_waste_ratio", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
+            "war_waste_ratio", "perf_preset", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
             "uprising_gini_threshold", "uprising_delay_years", "kill_rich_ratio", "kill_rich_redist_ratio",
             "population_enabled", "population_overcrowd", "era_enabled",
             "era_duration_years", "collapse_drop_ratio", "collapse_duration_years",
@@ -147,6 +147,11 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("unrest_enabled", out var on))   u.Enabled = on.BoolVal;
                 if (group.TryGetValue("log_worldlog", out var log))    u.LogToWorldLog = log.BoolVal;
                 if (group.TryGetValue("gini_threshold", out var g))    u.GiniThreshold = ParseFloat(g.TextVal, u.GiniThreshold, 0.1f, 1.0f);
+                if (group.TryGetValue("perf_preset", out var pp))
+                {
+                    u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
+                    EconomyConfigCallbacks.ApplyPerfPreset(u, u.PerfPreset);
+                }
                 if (group.TryGetValue("estates_recompute_years", out var ery))
                     u.EstatesRecomputeYears = ParseInt(ery.TextVal, u.EstatesRecomputeYears, 1, 10);
                 if (group.TryGetValue("market_recompute_years", out var mry))
@@ -352,6 +357,35 @@ namespace EconomyMod.Services
             UnrestConfig.Instance.Enabled = pValue;
         }
 
+        public static void OnPerfPresetChanged(string pValue)
+        {
+            var u = UnrestConfig.Instance;
+            u.PerfPreset = ParseInt(pValue, u.PerfPreset, 0, 2);
+            ApplyPerfPreset(u, u.PerfPreset);
+        }
+
+        /// <summary>【易用性】按档位一次性写好性能相关键；0 = 自定义，不覆盖任何键。</summary>
+        public static void ApplyPerfPreset(UnrestConfig u, int level)
+        {
+            if (u == null || level <= 0) return;      // 0 = 自定义：一个字都不改
+            if (level >= 2)                            // 2 = 省性能
+            {
+                u.SpendingCapPerYear = 600;
+                u.EstatesRecomputeYears = 3;
+                u.MarketRecomputeYears = 3;
+                u.InheritanceScanPerFrame = 800;
+                u.FrameBudgetMs = 2;
+                u.MemoryCleanupIntervalSeconds = 60;
+                return;
+            }
+            // 1 = 平衡（= 发行默认）
+            u.SpendingCapPerYear = 2000;
+            u.EstatesRecomputeYears = 2;
+            u.MarketRecomputeYears = 2;
+            u.InheritanceScanPerFrame = 2000;
+            u.FrameBudgetMs = 4;
+            u.MemoryCleanupIntervalSeconds = 30;
+        }
         public static void OnEstatesRecomputeChanged(string pValue)
         {
             UnrestConfig.Instance.EstatesRecomputeYears = ParseInt(pValue, UnrestConfig.Instance.EstatesRecomputeYears, 1, 10);

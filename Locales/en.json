@@ -3,6 +3,8 @@
   "estates_recompute_years Description": "Recompute estates (nobles/soldiers/burghers/commoners and the burgher wealth line) every N years; 1 = every year. Estate distribution changes slowly, so higher values save CPU",
   "market_recompute_years": "Market price recompute interval (years)",
   "market_recompute_years Description": "Recompute local market prices every N years; 1 = every year. Prices are already smoothed (0.7/0.3), so a biennial recompute is near-equivalent",
+  "perf_preset": "Performance preset (0=custom 1=balanced 2=performance)",
+  "perf_preset Description": "One key for the whole performance group: 2=performance (spending cap 600, estates/market recompute every 3 years, frame budget 2ms, memory cleanup 60s); 1=balanced (shipped default); 0=custom, the preset stops overriding anything",
   "economy_title": "Classical Economics",
   "tab_overview": "Overview",
   "tab_chart": "Chart",

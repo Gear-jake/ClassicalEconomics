@@ -3,6 +3,8 @@
   "estates_recompute_years Description": "Stände (Adel/Soldaten/Bürger/Gemeine und Bürger-Wohlstandsgrenze) alle N Jahre neu berechnen; 1 = jährlich. Höhere Werte sparen CPU",
   "market_recompute_years": "Intervall der Marktpreis-Neuberechnung (Jahre)",
   "market_recompute_years Description": "Lokale Marktpreise alle N Jahre neu berechnen; 1 = jährlich. Preise sind bereits geglättet, zweijährig ist nahezu gleichwertig",
+  "perf_preset": "Leistungsprofil (0=benutzerdefiniert 1=ausgeglichen 2=Leistung)",
+  "perf_preset Description": "Ein Schlüssel für die ganze Leistungsgruppe: 2=Leistung, 1=ausgeglichen (Standard), 0=benutzerdefiniert (keine Überschreibung)",
   "economy_title": "Klassische Ökonomie",
   "tab_overview": "Übersicht",
   "tab_chart": "Trends",

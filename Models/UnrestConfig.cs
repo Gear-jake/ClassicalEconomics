@@ -96,6 +96,10 @@ namespace EconomyMod.Models
 
         /// <summary>叛乱持续满 N 年触发革命（王国被推翻）。</summary>
         /// <summary>【性能】阶层（贵族/士兵/市民/平民 + 市民财富线）重算间隔（年）。1 = 每年。</summary>
+        /// <summary>【易用性】性能档位：0=自定义（不覆盖任何键）1=平衡（默认）2=省性能。
+        /// 2 会一次性写好下方"性能相关键"（消费上限/重算间隔/帧预算/继承扫描/内存清理间隔），
+        /// 与发行默认一致或更省；想单独精调就把档位设回 0。</summary>
+        public int PerfPreset = 1;
         public int EstatesRecomputeYears = 2;
 
         /// <summary>【性能】本地市价重算间隔（年）。市价已有 0.7/0.3 平滑，隔年近似等效。1 = 每年。</summary>

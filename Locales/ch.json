@@ -3,6 +3,8 @@
   "estates_recompute_years Description": "阶层（贵族/士兵/市民/平民与市民财富线）每 N 年重算一次；1=每年。阶层变化很慢，数值越大越省性能",
   "market_recompute_years": "市价重算间隔（年）",
   "market_recompute_years Description": "本地市价每 N 年重算一次；1=每年。市价本身有平滑（0.7/0.3），隔年近似等效，数值越大越省性能",
+  "perf_preset": "性能档位（0=自定义 1=平衡 2=省性能）",
+  "perf_preset Description": "一个键调好整组性能设置：2=省性能（消费上限 600、阶层/市价每 3 年重算、帧预算 2ms、内存清理 60s）；1=平衡（发行默认）；0=自定义，档位不再覆盖任何键，你可以逐个精调",
   "economy_title": "古典经济学",
   "tab_overview": "概览",
   "tab_chart": "趋势",

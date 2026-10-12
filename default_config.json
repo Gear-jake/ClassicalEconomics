@@ -361,6 +361,12 @@
       "Callback": "EconomyConfigCallbacks:OnSpendingCapPerYearChanged"
     },
     {
+      "Id": "perf_preset",
+      "Type": "TEXT",
+      "TextVal": "1",
+      "Callback": "EconomyConfigCallbacks:OnPerfPresetChanged"
+    },
+    {
       "Id": "banking_default_cap_per_year",
       "Type": "TEXT",
       "TextVal": "500",
