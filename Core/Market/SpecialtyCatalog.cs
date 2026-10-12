@@ -50,7 +50,9 @@ namespace EconomyMod.Core.Market
     internal static class SpecialtyCatalog
     {
         /// <summary>城市特产的存档键（R0 已在 <c>CityEconomyData</c> 留位，随档保存）。</summary>
-        internal const string CityCustomDataKey = "rb_city_specialty";
+        /// <summary>城市特产的存档键（R0 已留位）。**字面量只许出现在 Core/SaveSchema.cs**，
+        /// 这里引用常量（Test-SaveSchema / Test-EconReworkSchema 会断言"存档键字面量不得外泄"）。</summary>
+        internal const string CityCustomDataKey = SaveSchema.CitySpecialty;
 
         /// <summary>自然类：不吃原料。</summary>
         private static readonly string[] NoInput = new string[0];
