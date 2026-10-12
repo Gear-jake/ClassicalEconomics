@@ -723,7 +723,10 @@ namespace EconomyMod.Core
             }
 
             // 3. 推翻国王：政权崩塌（起义军处决暴君）
-            if (kingdom.hasKing()) GameHelpers.TryRemoveKing(kingdom);
+            if (kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+            {
+                if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=街头起义");
+            }
 
             // 4. 施加国家特质（保持暴动状态直至城市收回）
             kingdom.addTrait(UnrestTraitId, true);

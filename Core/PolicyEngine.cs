@@ -228,6 +228,9 @@ namespace EconomyMod.Core
             {
                 if (kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
                 {
+                    if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
+                }
+                {
                     GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
                     EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
                     if (UnrestConfig.Instance.LogToWorldLog)
@@ -266,6 +269,9 @@ namespace EconomyMod.Core
                 return;
             }
             if (kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+            {
+                if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
+            }
             {
                 GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
                 EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);

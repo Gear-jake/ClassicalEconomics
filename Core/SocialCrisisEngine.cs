@@ -254,7 +254,13 @@ namespace EconomyMod.Core
             string name = GameHelpers.SafeKingdomName(kingdom);
 
             // 0. 推翻国王：政权彻底崩塌（起义军处决暴君；若已无王则跳过）
-            if (kingdom.hasKing()) GameHelpers.TryRemoveKing(kingdom);
+            // 【2026-10-12 修复】本行原先**没有** regime_change_enabled 守卫 —— 玩家关掉"政权更替"后，
+            // 普通叛乱引发的革命仍会移除国王（PolicyEngine 的退位/驾崩与街头起义两条路都守住了，只有这条漏），
+            // 表现为"国家政权莫名奇妙地更替"。革命的其他效果（杀富济贫/降基尼/人口损失）保持不变。
+            if (cfg.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+            {
+                if (cfg.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + name + " 触发者=革命（普通叛乱持续 " + cfg.RevolutionDelayYears + " 年）");
+            }
 
             // 1. 击杀王国部分人口（革命暴力）
             int killed = KillRatioOfKingdom(kingdom, cfg.RevolutionKillRatio);
