@@ -192,14 +192,15 @@ namespace EconomyMod.Core
                     DecisionEvents.EvaluateYear(_year);
                     break;
                 case AnnualStage.EconRework:
-                    // 【R0/R1/R2】经济重构年度阶段（R0 死占位复活，见 AnnualStage.EconRework 注释）：
+                    // 【R0/R1/R2】经济重构年度阶段（R0 死占位复活）：
                     //   控制力 → 阶层 → 金库结算（进贡/工资/内帑）→ 只读镜像日志 → MoneyFlow 年界滚动。
-                    // 总开关 econ_rework_enabled 关闭时 RunYear 第一行即返回（镜像承诺）。
+                    // 本阶段是"两条年度触发链"之一（另一条是原版年界 MapBox.updateObjectAge 的 postfix）；
+                    // RunYear 自带总开关门槛 + **幂等年戳**，所以两条链并存也只会结算一次/年。
                     // 整体 try/catch：绝不炸游戏。
                     try
                     {
                         if (UnrestConfig.Instance.EconReworkEnabled)
-                            Treasury.AnnualEconomy.RunYear();
+                            Treasury.AnnualEconomy.RunYear("管线阶段");
                     }
                     catch (System.Exception e)
                     {

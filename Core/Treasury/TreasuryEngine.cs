@@ -72,15 +72,32 @@ namespace EconomyMod.Core.Treasury
                     long inflow = CityTreasury.AnnualTaxInflow(city);
                     if (inflow > 0L)
                     {
-                        long want = (long)(inflow * tributeRate * (controlComputed ? ControlOf(city) : 1f));
+                        float control = controlComputed ? ControlOf(city) : 1f;
+                        long full = (long)(inflow * tributeRate);            // 不打折的应收（控制力=1）
+                        long want = (long)(inflow * tributeRate * control);   // 控制力折扣后
+                        int paid = 0;
                         if (want > 0L)
                         {
-                            int paid = CityTreasury.Withdraw(city, want, FlowKind.Tribute, "tribute");
+                            paid = CityTreasury.Withdraw(city, want, FlowKind.Tribute, "tribute");
                             if (paid > 0)
                             {
                                 KingdomTreasury.Deposit(k, paid, FlowKind.Tribute, "tribute");
                                 tributeTotal += paid;
                             }
+                        }
+
+                        // 【R2 实机验收证据】逐城进贡明细：控制力 < 1 的城，应收必须 < 全额。
+                        // 刻意放在 `want > 0` 判断**之外**：小世界里 (税基×贡率×控制力) 会被整数截断成 0，
+                        // 若把日志塞在记账分支里就永远看不到"打折"这件事本身（2026-10-12 踩过）。
+                        if (UnrestConfig.Instance.LogToWorldLog && control < 1f)
+                        {
+                            Debug.Log("[经济] 进贡 城=" + GameHelpers.SafeCityName(city)
+                                + " 年税基=" + inflow
+                                + " 贡率=" + tributeRate.ToString("F2")
+                                + " 控制力=" + control.ToString("F2")
+                                + " 全额=" + full
+                                + " 应收=" + want
+                                + " 实收=" + paid);
                         }
                     }
 

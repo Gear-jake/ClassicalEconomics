@@ -174,6 +174,18 @@ function Get-EconMirrorViolation {
         return "annual-entry-called-from-unexpected-site: $($callSites[0])"
     }
 
+    # ---- 6) 幂等年戳：本模块有两条年度触发链（原版年界 postfix + 管线 EconRework 阶段），
+    #         两条都活着也不能一年结算两遍 —— 重复结算会多发一份城主工资、提前清空年度流水。----
+    $runMatch = [regex]::Match($annual,
+        'internal\s+static\s+void\s+RunYear\([^)]*\)\s*\{(?<body>[\s\S]*?)\n\s{8}\}', $singleline)
+    if (-not $runMatch.Success) { return 'annual-run-body-not-found' }
+    $runBody = $runMatch.Groups['body'].Value
+    if (-not [regex]::IsMatch($runBody, $gateRx)) { return 'run-year-without-master-switch-gate' }
+    if (-not [regex]::IsMatch($runBody, 'if\s*\(year > 0 && year == LastYear\)\s*return;')) {
+        return 'run-year-without-idempotency-stamp (two triggers would settle twice per year)'
+    }
+    if (-not [regex]::IsMatch($runBody, 'LastYear = year;')) { return 'run-year-stamp-never-written' }
+
     return ''
 }
 
@@ -247,5 +259,22 @@ $m10.Files['Core\Patches\PatchAnnualEconomy.cs'] = $m10.Files['Core\Patches\Patc
     'AnnualEconomy.OnYear(); World.world.cities.get(1L).addResourcesToRandomStockpile("gold", 1);')
 Test-Mutation 'write-injected-into-annual-patch' $m10
 
-Write-Host ("ECON_MIRROR_GREEN: master switch gates the annual entry, the patch and all {0} write paths; R1 money flows also gated by the treasury layer switch; read-only paths stay read-only; Record returns early when off (10 mutations RED)" -f $writeExempt.Count)
+# ---- 幂等年戳（2026-10-12 补：两条年度触发链并存）----
+$m11 = New-State
+$m11.Files['Core\Treasury\AnnualEconomy.cs'] = $m11.Files['Core\Treasury\AnnualEconomy.cs'].Replace(
+    'if (year > 0 && year == LastYear) return;', '')
+Test-Mutation 'idempotency-stamp-removed' $m11
+
+$m12 = New-State
+$annualSrc = $m12.Files['Core\Treasury\AnnualEconomy.cs']
+$runIdx = $annualSrc.IndexOf('internal static void RunYear(')
+if ($runIdx -lt 0) {
+    Write-Host 'ECON_MIRROR_RED: mutation setup failed (RunYear not found)'
+    exit 1
+}
+$m12.Files['Core\Treasury\AnnualEconomy.cs'] = $annualSrc.Substring(0, $runIdx) +
+    $annualSrc.Substring($runIdx).Replace('if (!UnrestConfig.Instance.EconReworkEnabled) return;', '')
+Test-Mutation 'run-year-gate-removed' $m12
+
+Write-Host ("ECON_MIRROR_GREEN: master switch gates the annual body, both triggers and all {0} write paths; annual body is idempotent per game year; read-only paths stay read-only; Record returns early when off (12 mutations RED)" -f $writeExempt.Count)
 exit 0

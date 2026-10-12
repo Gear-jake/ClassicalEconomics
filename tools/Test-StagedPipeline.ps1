@@ -50,7 +50,7 @@ Test-Anchor $pipeline $stageOrder 'AnnualStage enum must declare the closeout or
 # 1b) EconRework 阶段必须真正接进 RunStage，且总开关门控 + try/catch ——
 #     否则枚举里排了序但 Tick 推进到它时什么都不做（这正是 R0 死占位的原样）。
 Test-Anchor $pipeline 'case AnnualStage\.EconRework:' 'EconRework must be wired into RunStage (not a dead enum member)'
-Test-Anchor $pipeline 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)\s*\r?\n?\s*Treasury\.AnnualEconomy\.RunYear\(\);' 'EconRework stage must gate RunYear on the master switch (mirror discipline)'
+Test-Anchor $pipeline 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)\s*\r?\n?\s*Treasury\.AnnualEconomy\.RunYear\(' 'EconRework stage must gate RunYear on the master switch (mirror discipline)'
 
 # 2) frame budget: derived from UnrestConfig.FrameBudgetMs and enforced per frame; Snapshot exempt.
 Test-Anchor $pipeline 'int budgetMs = cfg\.FrameBudgetMs' 'Tick must derive the frame budget from UnrestConfig.FrameBudgetMs'

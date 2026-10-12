@@ -29,6 +29,12 @@ namespace EconomyMod.Core.Estates
         /// <summary>本城 Unit 的财富中转缓冲（复用，避免每年每城分配新数组）。</summary>
         private static readonly List<int> _wealth = new List<int>(512);
 
+        /// <summary>本年全球合计（<see cref="Store"/> 里累加，<see cref="ClassifyAll"/> 开头清零）——只用于 verbose 日志。</summary>
+        private static int _sumNoble, _sumSoldier, _sumBurgher, _sumCommoner, _classifiedCities;
+
+        /// <summary>逐城明细的日志门槛：人口低于此值的小村只进合计行，避免刷屏。</summary>
+        private const int DetailMinPopulation = 10;
+
         /// <summary>
         /// 年度批处理：重新分类所有存活城市。<b>受 <c>estates_enabled</c> 门控</b>；
         /// 开关关闭或总开关关闭时返回 false，调用方据此跳过一切接管逻辑（镜像承诺）。
@@ -45,11 +51,15 @@ namespace EconomyMod.Core.Estates
                 if (world == null || world.cities == null) return false;
 
                 var cities = world.cities.list;
+                _sumNoble = _sumSoldier = _sumBurgher = _sumCommoner = 0;
+                _classifiedCities = 0;
                 for (int i = 0; i < cities.Count; i++)
                 {
                     try { ClassifyCity(cities[i]); }
                     catch (Exception) { /* 单城失败不影响其它城 */ }
                 }
+
+                LogDistribution(cities);
                 return true;
             }
             catch (Exception e)
@@ -191,9 +201,15 @@ namespace EconomyMod.Core.Estates
             return values[idx];
         }
 
-        /// <summary>写回聚合数（每城一个 4 元素数组，缺省才分配）。</summary>
+        /// <summary>写回聚合数（每城一个 4 元素数组，缺省才分配）；顺带累加本年全球合计供 verbose 日志用。</summary>
         private static void Store(City city, int noble, int soldier, int burgher, int commoner)
         {
+            _sumNoble += noble;
+            _sumSoldier += soldier;
+            _sumBurgher += burgher;
+            _sumCommoner += commoner;
+            _classifiedCities++;
+
             var data = CityEconomy.Of(city);
             if (data == null) return;
             var pop = data.EstatePop;
@@ -206,6 +222,50 @@ namespace EconomyMod.Core.Estates
             pop[EstateProfile.Soldier] = soldier;
             pop[EstateProfile.Burgher] = burgher;
             pop[EstateProfile.Commoner] = commoner;
+        }
+
+        /// <summary>
+        /// 【R2 实机验收证据】阶层分布日志：一行全球合计 + 逐城明细（人口 ≥ <see cref="DetailMinPopulation"/>）。
+        /// 只在 verbose（<c>log_worldlog</c>）下打，且**每年一次**，不在任何高频路径上。
+        /// </summary>
+        private static void LogDistribution(List<City> cities)
+        {
+            if (!UnrestConfig.Instance.LogToWorldLog) return;
+
+            try
+            {
+                int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
+                Debug.Log("[经济] 阶层 年=" + year
+                    + " 已分类城=" + _classifiedCities
+                    + " 贵族=" + _sumNoble
+                    + " 士兵=" + _sumSoldier
+                    + " 市民=" + _sumBurgher
+                    + " 平民=" + _sumCommoner);
+
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    var city = cities[i];
+                    if (city == null || city.data == null || !city.isAlive()) continue;
+                    var data = CityEconomy.Of(city);
+                    var pop = data != null ? data.EstatePop : null;
+                    if (pop == null || pop.Length < EstateProfile.Count) continue;
+
+                    int total = pop[EstateProfile.Noble] + pop[EstateProfile.Soldier]
+                        + pop[EstateProfile.Burgher] + pop[EstateProfile.Commoner];
+                    if (total < DetailMinPopulation) continue;
+
+                    Debug.Log("[经济] 阶层 城=" + GameHelpers.SafeCityName(city)
+                        + " 人口=" + total
+                        + " 贵族=" + pop[EstateProfile.Noble]
+                        + " 士兵=" + pop[EstateProfile.Soldier]
+                        + " 市民=" + pop[EstateProfile.Burgher]
+                        + " 平民=" + pop[EstateProfile.Commoner]);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[经济] 阶层日志异常: " + e.Message);
+            }
         }
 
         /// <summary>世界卸载 / 新地图：解除对旧世界 actor 的引用。</summary>

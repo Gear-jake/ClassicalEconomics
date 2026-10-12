@@ -82,11 +82,13 @@ function Get-ControlViolation {
     if (-not $mCompute.Success) { return 'annual-entry-does-not-pass-control-flag-to-Settle' }
     if ($mControl.Index -gt $mCompute.Index) { return 'control-must-be-computed-before-Settle' }
 
-    # ── 6b) 【2026-10-12 架构契约】年度路径必须挂在 AnnualPipeline 的 EconRework 阶段，
-    #        **不能只依赖 Harmony postfix** —— 实机证明该 postfix 在 0.51 + NML 现场编译下
-    #        装上了但不执行，R0/R1/R2 年度路径曾整体静默失效（[经济] 日志 0 行）。
+    # ── 6b) 【2026-10-12 架构契约】年度路径必须挂在 AnnualPipeline 的 EconRework 阶段。
+    #        当时的理由是"年界 postfix 装了不执行"——**该理由事后被推翻**：那次实机是在镜像态
+    #        （总开关关闭）下跑的，观察到的正是设计中的"关闭＝静默"；年界 postfix 有 31 个年度
+    #        快照的实测记录。现在两条触发链都保留（任一条活着就结算），由 AnnualEconomy 的
+    #        **幂等年戳**保证一年只结算一次；本断言的价值在于"管线接线必须存在且门控"。
     if (-not [regex]::IsMatch($pipe, 'case AnnualStage\.EconRework:'))               { return 'econ-rework-stage-not-wired-into-pipeline' }
-    if (-not [regex]::IsMatch($pipe, 'Treasury\.AnnualEconomy\.RunYear\(\)'))       { return 'pipeline-does-not-call-RunYear' }
+    if (-not [regex]::IsMatch($pipe, 'Treasury\.AnnualEconomy\.RunYear\('))       { return 'pipeline-does-not-call-RunYear' }
     if (-not [regex]::IsMatch($pipe, 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)')) { return 'pipeline-econ-rework-stage-missing-master-switch' }
     # 阶段顺序：EconRework 必须在 Snapshot 之前（否则 MoneyFlow 年界滚动先于结算，内帑基数归零）
     $mEcon = [regex]::Match($pipe, 'EconRework,')

@@ -23,7 +23,14 @@ namespace EconomyMod.Core.Treasury
     /// </summary>
     internal static class AnnualEconomy
     {
-        /// <summary>最近一次完成只读快照的游戏年（诊断用）。</summary>
+        /// <summary>
+        /// 【幂等年戳】最近一次**真正执行过结算**的游戏年。
+        /// 用途不是诊断 —— 是防止"一年结算两遍"：本模块有**两条**年度触发链
+        /// （① 原版年界 <c>MapBox.updateObjectAge</c> → postfix → <see cref="OnYear"/>；
+        /// ② CE 管线 <c>EconRework</c> 阶段 → <see cref="RunYear"/>），
+        /// 只要有一条活着就该结算一次、且**至多**一次 —— 重复结算会让城主工资被扣两遍、
+        /// 让 MoneyFlow 的年度流水被提前清空。
+        /// </summary>
         internal static int LastYear { get; private set; }
 
         /// <summary>
@@ -37,11 +44,7 @@ namespace EconomyMod.Core.Treasury
 
             try
             {
-                var world = World.world;
-                if (world == null || world.kingdoms == null || world.cities == null) return;
-                if (world.cities.Count < 1) return;   // 无城市 = 还没成局，不做快照
-
-                RunYear();
+                RunYear("年界钩子");
             }
             catch (System.Exception e)
             {
@@ -51,20 +54,35 @@ namespace EconomyMod.Core.Treasury
         }
 
         /// <summary>
-        /// 年度主体（<b>不含总开关门槛</b>）。
+        /// 年度主体。**带总开关门槛 + 幂等年戳**，所以无论从哪条触发链进来都安全：
+        ///   · 门槛：任何调用方忘了门控也不会破坏镜像承诺（<see cref="OnYear"/> 与
+        ///     <c>AnnualPipeline.EconRework</c> 阶段各还有一道，三层保险）；
+        ///   · 年戳：同一年第二次进来直接返回 —— 这就是"两条触发链并存但一年只结算一次"的实现。
         ///
-        /// 【架构变更 · 2026-10-12】调用方有两个，刻意拆开：
-        ///   1. <see cref="EconomyMod.Core.Patches.PatchAnnualEconomy"/> 的 Harmony postfix
-        ///      —— 实机证明该路径**装上了但不执行**（0.51 + NML 现场编译 + 预编译 DLL 组合下失效）；
-        ///   2. <see cref="AnnualPipeline"/> 的 <c>EconRework</c> 阶段
-        ///      —— 挂在 <c>EconomyTickRunner.Update → FinishCycle()</c> 这条**实机已验证可跑**的年度链上。
-        /// 所以门槛只留在 <see cref="OnYear"/>（镜像纪律的第一行），本方法不做重复判断。
+        /// 【为什么保留两条触发链】2026-10-12 曾判断"年界 postfix 不执行"，事后查明那次实机
+        /// 是在**镜像态**（总开关关闭）下跑的，观察到的正是设计中的"关闭＝静默"；年界 postfix
+        /// 有 31 个年度快照的实测记录，管线阶段也有 16 阶段 × 276 次的实测记录 —— 两条都活着。
+        /// 与其猜哪条会失效，不如让它们都保留：任一条活着即结算，年戳保证不会重复。
+        /// 触发者标签只进 verbose 日志，用来在实机里看清是**谁**在干活。
         /// </summary>
-        internal static void RunYear()
+        internal static void RunYear(string pTrigger)
         {
+            if (!UnrestConfig.Instance.EconReworkEnabled) return;
+
             var world = World.world;
             if (world == null || world.kingdoms == null || world.cities == null) return;
-            if (world.cities.Count < 1) return;
+            if (world.cities.Count < 1) return;   // 无城市 = 还没成局，不做快照
+
+            int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
+            // 【幂等】先落年戳再干活：本年是"至多一次"语义 —— 中途异常也不重试，
+            // 因为重试可能把已经发出去的工资再发一遍（钱只许转移一次）。
+            if (year > 0 && year == LastYear) return;
+            LastYear = year;
+
+            if (UnrestConfig.Instance.LogToWorldLog)
+            {
+                Debug.Log("[经济] 年度结算触发 年=" + year + " 触发者=" + pTrigger);
+            }
 
             // 【R2 前置】先算控制力与阶层（每年一次，纯计算 + 写 CityEconomyData），
             // 否则下面的 Settle 会读到 R0 起就存在的 1.0 占位值，进贡打折不会生效。
@@ -89,9 +107,6 @@ namespace EconomyMod.Core.Treasury
                 treasuryTotal += KingdomTreasury.Get(k);   // 纯读
             }
 
-            int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
-            LastYear = year;
-
             if (UnrestConfig.Instance.LogToWorldLog)
             {
                 // 玩家可读的一行只读快照（verbose 才打；关闭时零字符串分配）
@@ -111,28 +126,10 @@ namespace EconomyMod.Core.Treasury
                     + " 工资=" + flow.SalaryOut
                     + " 内帑=" + flow.PrivyPurseOut);
 
-                // 【R2】控制力分布：首都 1.00 → 随到首都格距递减 → 100+ 格触底 0.25。
-                // 这行是"控制力曲线是否符合预期"的实机验收证据。
-                int cityCount = 0;
-                float ctlSum = 0f, ctlMin = 1f, ctlMax = 0f;
-                var cityList = world.cities.list;
-                for (int i = 0; i < cityList.Count; i++)
-                {
-                    var cd = Core.Data.CityEconomy.Of(cityList[i]);
-                    if (cd == null) continue;
-                    cityCount++;
-                    ctlSum += cd.Control;
-                    if (cd.Control < ctlMin) ctlMin = cd.Control;
-                    if (cd.Control > ctlMax) ctlMax = cd.Control;
-                }
-                if (cityCount > 0)
-                {
-                    Debug.Log("[经济] 控制力 年=" + year
-                        + " 城市=" + cityCount
-                        + " 均值=" + (ctlSum / cityCount).ToString("F2")
-                        + " 最低=" + ctlMin.ToString("F2")
-                        + " 最高=" + ctlMax.ToString("F2"));
-                }
+                // 【R2】控制力分布的 verbose 证据行在 ControlEngine.ComputeAll() 里打（计算完当场打，
+                // 那是"真算过"的证据）。此处**刻意不重复打** —— 2026-10-12 实机里曾一年出现两行一模一样的
+                // `[经济] 控制力 年=…`（一行来自 ControlEngine、一行来自本快照块），既刷屏又容易让人误判成
+                // "年度跑了两次"。诊断行只留一份。
             }
 
             // 年界滚动放在最后：本年度聚合已经读完，旧流水到此作废（有界缓存语义）

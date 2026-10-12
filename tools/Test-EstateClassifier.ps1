@@ -82,6 +82,19 @@ function Get-EstateViolation {
     if (-not [regex]::IsMatch($Classifier, 'data\.EstatePop\s*='))                { return 'estate-pop-not-written' }
     if ([regex]::IsMatch($Classifier, 'a\.(AddTag|addTrait|AddTrait|traitList)')) { return 'must-not-tag-actors-individually' }
 
+    # ── 7) 实机可观测性（R2 验收项「每城阶层分布」的唯一证据来源）──
+    #     2026-10-12 补：R2 首次交付时分类器**没有任何分布日志**，导致验收项无法在实机观测，
+    #     只能靠"代码看起来对"——那正是本仓库禁止的验收方式。
+    if (-not [regex]::IsMatch($Classifier, 'LogDistribution\(cities\);')) {
+        return 'distribution-log-not-called-from-ClassifyAll'
+    }
+    if (-not [regex]::IsMatch($Classifier, 'if \(!UnrestConfig\.Instance\.LogToWorldLog\) return;')) {
+        return 'distribution-log-without-verbose-gate'
+    }
+    foreach ($label in @('贵族=', '士兵=', '市民=', '平民=')) {
+        if (-not $Classifier.Contains($label)) { return "distribution-log-missing-label-$label" }
+    }
+
     return ''
 }
 
@@ -119,5 +132,8 @@ Test-Mutation 'per-actor-tagging' ($src -replace 'data\.EstatePop\s*=', 'a.AddTa
 # 变异 6：去掉 estates_enabled 开关门控
 Test-Mutation 'switch-guard-removed' ($src -replace '!cfg\.EconReworkEnabled \|\| !cfg\.EstatesEnabled', 'false') $prof
 
-Write-Host 'ESTATE_CLASSIFIER_GREEN: full profession mapping + config-driven profile + local percentile + aggregate-only (6 mutations RED)'
+# 变异 7：拿掉阶层分布日志（R2 验收项重新变成"不可观测"）
+Test-Mutation 'distribution-log-removed' ($src -replace 'LogDistribution\(cities\);', '') $prof
+
+Write-Host 'ESTATE_CLASSIFIER_GREEN: full profession mapping + config-driven profile + local percentile + aggregate-only + observable distribution log (7 mutations RED)'
 exit 0
