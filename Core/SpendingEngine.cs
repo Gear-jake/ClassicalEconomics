@@ -43,6 +43,7 @@ namespace EconomyMod.Core
         /// 本方法不再全量扫描，仅打乱 + 逐个消费。</summary>
         public static void RunOncePerYear()
         {
+            long subCollect = PerfCounters.BeginSub();
             ClearWorldReferences();
             PruneExpiredCityActions(EconomyEngine.CycleIndex);
             try
@@ -58,6 +59,7 @@ namespace EconomyMod.Core
                     var tmp = actors[i]; actors[i] = actors[j]; actors[j] = tmp;
                 }
 
+PerfCounters.EndSub("Spending.Collect", subCollect);
 bool log = UnrestConfig.Instance.LogToWorldLog;
                 // 年度消费操作上限：每年最多处理 cap 个富裕生物（默认 5000，与现状同量级，可配置调低限流）
                 int cap = UnrestConfig.Instance.SpendingCapPerYear;
