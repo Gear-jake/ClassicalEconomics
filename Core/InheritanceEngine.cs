@@ -150,6 +150,12 @@ namespace EconomyMod.Core
             }
             else
             {
+                // 【性能 · GC】无产者（无钱且无战利品）没有遗产可分 ⇒ 不建记录、不驻留内存。
+                // 后期 4.7 万单位里绝大多数是穷人，这些记录会常驻 Gen2，抬高整代回收的停顿成本。
+                int wMoney = 0, wLoot = 0;
+                try { wMoney = actor.money; } catch (System.Exception) { }
+                try { wLoot = actor.loot; } catch (System.Exception) { }
+                if (wMoney <= 0 && wLoot <= 0) return;
                 var newRec = new AliveRecord { Actor = actor };
                 try { newRec.Name = actor.name; } catch (System.Exception) { }
                 try { newRec.Money = actor.money; } catch (System.Exception) { }

@@ -625,7 +625,7 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
         /// （真实世界状态变更 + 分配）。开战时 PickSpendKindByContext 把这三类权重 ×3/×2/×2，
         /// 抽中比例成倍上升 ⇒ 多年来"一开战就卡"的主因。超出预算的actor降级为缴税（最便宜的路径），
         /// 经济总流水不变，只是当年少生成若干装备。</summary>
-        private const int HeavySpendBudgetPerYear = 400;
+        private const int HeavySpendBudgetPerYear = 120;
 
         /// <summary>当年已用于昂贵类的次数（每年 RunOncePerYear 开头清零）。</summary>
         private static int _heavySpentThisYear;
