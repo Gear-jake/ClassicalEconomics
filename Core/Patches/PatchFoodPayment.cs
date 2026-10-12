@@ -110,20 +110,30 @@ namespace EconomyMod.Core.Patches
 
         /// <summary>
         /// <c>City.eatFoodItem(string)</c> 在 0.51.719 里是 **internal**（反编译确认 L1934）→ 模组不能直接调，
-        /// 走反射（与 R1 处理 `Actor.data` 同一套路）。解析一次并缓存；解析失败则接管整体退回原版（安全线）。
+        /// 走反射（与 R1 处理 `Actor.data` 同一套路）。
+        ///
+        /// 【P2 性能 · 2026-10-12】安装期**绑定一次开放实例委托**（<c>Action&lt;City,string&gt;</c>），
+        /// 而不是每次调用 `MethodInfo.Invoke` —— 后者每次都有参数数组装箱 + 可见性校验；
+        /// 大世界里"买食物"每年可发生数十万次，是唯一处在**行为热路径**上的反射。
+        /// 绑定失败 ⇒ 返回 false ⇒ 接管整体退回原版（安全线不变）。
         /// </summary>
-        private static System.Reflection.MethodInfo _eatFoodItem;
+        private static System.Action<City, string> _eatFoodItemFn;
         private static bool _eatFoodItemResolved;
 
         private static bool EnsureEatFoodItem()
         {
-            if (_eatFoodItemResolved) return _eatFoodItem != null;
+            if (_eatFoodItemResolved) return _eatFoodItemFn != null;
             _eatFoodItemResolved = true;
-            try { _eatFoodItem = AccessTools.Method(typeof(City), "eatFoodItem"); }
-            catch (System.Exception) { _eatFoodItem = null; }
-            if (_eatFoodItem == null)
-                Debug.LogWarning("[ClassicalEconomics] City.eatFoodItem 反射解析失败 → 食物结算接管退回原版");
-            return _eatFoodItem != null;
+            try
+            {
+                var mi = AccessTools.Method(typeof(City), "eatFoodItem");
+                if (mi != null)
+                    _eatFoodItemFn = (System.Action<City, string>)System.Delegate.CreateDelegate(typeof(System.Action<City, string>), mi);
+            }
+            catch (System.Exception) { _eatFoodItemFn = null; }
+            if (_eatFoodItemFn == null)
+                Debug.LogWarning("[ClassicalEconomics] City.eatFoodItem 委托绑定失败 → 食物结算接管退回原版");
+            return _eatFoodItemFn != null;
         }
 
         /// <summary>
@@ -165,7 +175,7 @@ namespace EconomyMod.Core.Patches
 
                 pActor.spendMoney(price);
                 spent = true;
-                _eatFoodItem.Invoke(pCity, new object[] { pFoodItem.id });
+                _eatFoodItemFn(pCity, pFoodItem.id);      // 缓存的委托（非每次反射）
                 pActor.consumeFoodResource(pFoodItem);
 
                 float leak = LeakRate();
