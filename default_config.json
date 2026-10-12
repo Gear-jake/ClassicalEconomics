@@ -23,13 +23,13 @@
       "Type": "TEXT",
       "TextVal": "5",
       "Callback": "EconomyConfigCallbacks:OnGraceChanged"
-    }
+    },
     {
       "Id": "estates_recompute_years",
       "Type": "TEXT",
       "TextVal": "2",
       "Callback": "EconomyConfigCallbacks:OnEstatesRecomputeChanged"
-    }
+    },
     {
       "Id": "market_recompute_years",
       "Type": "TEXT",
