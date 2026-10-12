@@ -98,6 +98,7 @@ namespace EconomyMod.Services
             "estate_rate_noble", "estate_rate_soldier", "estate_rate_burgher", "estate_rate_commoner",
             "estate_tolerance_noble", "estate_tolerance_soldier", "estate_tolerance_burgher", "estate_tolerance_commoner",
             "control_decay_per_tile", "control_base", "control_unrest_factor", "control_unrest_threshold",
+    "market_elasticity", "market_price_min", "market_price_max", "market_smooth_old", "market_food_base_cost", "market_demand_food_base", "market_demand_noble", "market_demand_burgher", "market_demand_commoner", "market_demand_soldier", "market_takeover",
         };
 
         /// <summary>
@@ -288,6 +289,17 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("control_base", out var cb)) u.ControlBase = ParseFloat(cb.TextVal, u.ControlBase, 0f, 1f);
                 if (group.TryGetValue("control_unrest_factor", out var cuf)) u.ControlUnrestFactor = ParseFloat(cuf.TextVal, u.ControlUnrestFactor, 0f, 1f);
                 if (group.TryGetValue("control_unrest_threshold", out var cut)) u.ControlUnrestThreshold = ParseFloat(cut.TextVal, u.ControlUnrestThreshold, 0f, 1f);
+            if (group.TryGetValue("market_elasticity", out var marketElasticity)) u.MarketElasticity = ParseFloat(marketElasticity.TextVal, u.MarketElasticity, 0f, 3f);
+            if (group.TryGetValue("market_price_min", out var marketPriceMin)) u.MarketPriceMin = ParseFloat(marketPriceMin.TextVal, u.MarketPriceMin, 0.05f, 1f);
+            if (group.TryGetValue("market_price_max", out var marketPriceMax)) u.MarketPriceMax = ParseFloat(marketPriceMax.TextVal, u.MarketPriceMax, 1f, 10f);
+            if (group.TryGetValue("market_smooth_old", out var marketSmoothOld)) u.MarketSmoothOld = ParseFloat(marketSmoothOld.TextVal, u.MarketSmoothOld, 0f, 0.95f);
+            if (group.TryGetValue("market_food_base_cost", out var marketFoodBaseCost)) u.MarketFoodBaseCost = ParseFloat(marketFoodBaseCost.TextVal, u.MarketFoodBaseCost, 0.5f, 50f);
+            if (group.TryGetValue("market_demand_food_base", out var marketDemandFoodBase)) u.MarketDemandFoodBase = ParseFloat(marketDemandFoodBase.TextVal, u.MarketDemandFoodBase, 0f, 3f);
+            if (group.TryGetValue("market_demand_noble", out var marketDemandNoble)) u.MarketDemandNoble = ParseFloat(marketDemandNoble.TextVal, u.MarketDemandNoble, 0f, 3f);
+            if (group.TryGetValue("market_demand_burgher", out var marketDemandBurgher)) u.MarketDemandBurgher = ParseFloat(marketDemandBurgher.TextVal, u.MarketDemandBurgher, 0f, 3f);
+            if (group.TryGetValue("market_demand_commoner", out var marketDemandCommoner)) u.MarketDemandCommoner = ParseFloat(marketDemandCommoner.TextVal, u.MarketDemandCommoner, 0f, 3f);
+            if (group.TryGetValue("market_demand_soldier", out var marketDemandSoldier)) u.MarketDemandSoldier = ParseFloat(marketDemandSoldier.TextVal, u.MarketDemandSoldier, 0f, 3f);
+            if (group.TryGetValue("market_takeover", out var marketTakeover)) u.MarketTakeover = marketTakeover.BoolVal;
             }
             catch (System.Exception e)
             {
@@ -963,7 +975,73 @@ namespace EconomyMod.Services
 
         /// <summary>【W2.8】打开面板暂停游戏：改设置即时生效 ——
         /// 打开开关时若已有面板可见，立即接管暂停；关闭开关时若暂停由我们持有，立即恢复。</summary>
-        public static void OnPauseOnPanelOpenChanged(bool pValue)
+                /// <summary>【R3】market_elasticity 回调。</summary>
+        public static void OnMarketElasticityChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketElasticity = ParseFloat(pValue, UnrestConfig.Instance.MarketElasticity, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_price_min 回调。</summary>
+        public static void OnMarketPriceMinChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketPriceMin = ParseFloat(pValue, UnrestConfig.Instance.MarketPriceMin, 0.05f, 1f);
+        }
+
+        /// <summary>【R3】market_price_max 回调。</summary>
+        public static void OnMarketPriceMaxChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketPriceMax = ParseFloat(pValue, UnrestConfig.Instance.MarketPriceMax, 1f, 10f);
+        }
+
+        /// <summary>【R3】market_smooth_old 回调。</summary>
+        public static void OnMarketSmoothOldChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketSmoothOld = ParseFloat(pValue, UnrestConfig.Instance.MarketSmoothOld, 0f, 0.95f);
+        }
+
+        /// <summary>【R3】market_food_base_cost 回调。</summary>
+        public static void OnMarketFoodBaseCostChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketFoodBaseCost = ParseFloat(pValue, UnrestConfig.Instance.MarketFoodBaseCost, 0.5f, 50f);
+        }
+
+        /// <summary>【R3】market_demand_food_base 回调。</summary>
+        public static void OnMarketDemandFoodBaseChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketDemandFoodBase = ParseFloat(pValue, UnrestConfig.Instance.MarketDemandFoodBase, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_demand_noble 回调。</summary>
+        public static void OnMarketDemandNobleChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketDemandNoble = ParseFloat(pValue, UnrestConfig.Instance.MarketDemandNoble, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_demand_burgher 回调。</summary>
+        public static void OnMarketDemandBurgherChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketDemandBurgher = ParseFloat(pValue, UnrestConfig.Instance.MarketDemandBurgher, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_demand_commoner 回调。</summary>
+        public static void OnMarketDemandCommonerChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketDemandCommoner = ParseFloat(pValue, UnrestConfig.Instance.MarketDemandCommoner, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_demand_soldier 回调。</summary>
+        public static void OnMarketDemandSoldierChanged(string pValue)
+        {
+            UnrestConfig.Instance.MarketDemandSoldier = ParseFloat(pValue, UnrestConfig.Instance.MarketDemandSoldier, 0f, 3f);
+        }
+
+        /// <summary>【R3】market_takeover 回调。</summary>
+        public static void OnMarketTakeoverChanged(bool pValue)
+        {
+            UnrestConfig.Instance.MarketTakeover = pValue;
+        }
+
+public static void OnPauseOnPanelOpenChanged(bool pValue)
         {
             UnrestConfig.Instance.PauseOnPanelOpen = pValue;
             UI.UIPauseCoordinator.OnSwitchChanged(pValue);

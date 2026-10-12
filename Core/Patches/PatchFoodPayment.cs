@@ -39,6 +39,27 @@ namespace EconomyMod.Core.Patches
                 // （Harmony 按**形参名**注入，签名不匹配会在安装期直接报错）
                 PatchOne(harmony, "买食物", AccessTools.Method(typeof(BehTryToEatCityFood), "eatFood"),
                     nameof(RefundPostfixWithCity));
+
+                // 【R3】在同一挂钩点上再加一个**接管前缀**（Harmony 支持对同一方法多次 Patch）：
+                // 只有 market_takeover 打开时才生效，其余情况第一行即返回 true（原版路径不变）。
+                try
+                {
+                    var eatFood = AccessTools.Method(typeof(BehTryToEatCityFood), "eatFood");
+                    if (eatFood == null)
+                    {
+                        Debug.LogWarning("[ClassicalEconomics] 食物结算接管：目标方法未找到，跳过");
+                    }
+                    else
+                    {
+                        harmony.Patch(eatFood,
+                            prefix: new HarmonyMethod(typeof(PatchFoodPayment), nameof(EatFoodTakeoverPrefix)));
+                        Debug.Log("[ClassicalEconomics] 食物结算接管补丁已安装（市场接管）");
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("[ClassicalEconomics] 食物结算接管补丁安装失败: " + e.Message);
+                }
                 PatchOne(harmony, "打造装备", AccessTools.Method(typeof(ItemCrafting), "craftItem"),
                     nameof(RefundPostfixWithCity));
                 PatchOne(harmony, "修装备", AccessTools.Method(typeof(BehRepairEquipment), "execute"),
@@ -80,6 +101,89 @@ namespace EconomyMod.Core.Patches
             return cfg.EconReworkEnabled && cfg.TreasuryEnabled;
         }
 
+        /// <summary>【R3】接管食物结算：总开关 + 金库开关 + <c>market_takeover</c> 三者全开才生效。</summary>
+        private static bool TakeoverEnabled()
+        {
+            var cfg = UnrestConfig.Instance;
+            return cfg.EconReworkEnabled && cfg.TreasuryEnabled && cfg.MarketTakeover;
+        }
+
+        /// <summary>
+        /// <c>City.eatFoodItem(string)</c> 在 0.51.719 里是 **internal**（反编译确认 L1934）→ 模组不能直接调，
+        /// 走反射（与 R1 处理 `Actor.data` 同一套路）。解析一次并缓存；解析失败则接管整体退回原版（安全线）。
+        /// </summary>
+        private static System.Reflection.MethodInfo _eatFoodItem;
+        private static bool _eatFoodItemResolved;
+
+        private static bool EnsureEatFoodItem()
+        {
+            if (_eatFoodItemResolved) return _eatFoodItem != null;
+            _eatFoodItemResolved = true;
+            try { _eatFoodItem = AccessTools.Method(typeof(City), "eatFoodItem"); }
+            catch (System.Exception) { _eatFoodItem = null; }
+            if (_eatFoodItem == null)
+                Debug.LogWarning("[ClassicalEconomics] City.eatFoodItem 反射解析失败 → 食物结算接管退回原版");
+            return _eatFoodItem != null;
+        }
+
+        /// <summary>
+        /// 【R3 · 第 2 步 接管】把"买食物"从原版常数价改成**本地市价**。
+        ///
+        /// 挂钩点就是 R1 已在用的私有 <c>BehTryToEatCityFood.eatFood(Actor, City, ResourceAsset, bool)</c>
+        /// —— 形参与计划书里的接管代码逐项一致，不需要改挂钩。
+        ///
+        /// 语义（用户 2026-10-12 拍板）：
+        ///   · 买不起**市价** → 直接跳过进食（<c>return false</c>）→ 挨饿；
+        ///     **刻意不回原版** —— 回原版会按旧价扣款，等于市价被漏掉（计划书原稿此处自相矛盾，已按正文意图修正）。
+        ///   · 免单分支（<c>pNeedToPay == false</c>）不涉钱 → 交还原版。
+        ///   · 钱走"付款人 → 城库"，与 R1 的回补口径一致（含 <c>market_leak_rate</c> 损耗）。
+        ///
+        /// 与原回补后缀的关系：本方法自己完成"付款 + 进食 + 入城库"，故把 <c>__state</c> 置 <c>-1</c>
+        /// 通知 <see cref="Refund"/> 跳过 —— 否则同一笔钱会进两次城库（守恒门禁会红）。
+        /// 前缀执行顺序不确定（Harmony 未定义顺序），但两种顺序都安全：
+        /// 若 <see cref="CapturePrefix"/> 先跑记了钱包，本方法再置 -1 → 后缀看到 -1 跳过；
+        /// 若本方法先跑，<see cref="CapturePrefix"/> 记到的是付款后的钱包 → 后缀算出差值 ≤ 0 → 同样跳过。
+        /// </summary>
+        private static bool EatFoodTakeoverPrefix(Actor pActor, City pCity, ResourceAsset pFoodItem,
+            bool pNeedToPay, ref int __state)
+        {
+            if (!TakeoverEnabled() || pActor == null || pCity == null || pFoodItem == null) return true;
+            if (!pNeedToPay) return true;      // 免单：原版不收钱，交还原版
+
+            bool spent = false;
+            try
+            {
+                int price = Core.Market.LocalMarket.LocalPriceInt(pCity);
+                if (price <= 0) return true;   // 还没定过价 → 交还原版（安全线）
+                if (!EnsureEatFoodItem()) return true;   // 反射不可用 → 交还原版（安全线）
+
+                if (!pActor.hasEnoughMoney(price))
+                {
+                    __state = -1;              // 没花钱，但也不让原回补动账
+                    return false;              // 买不起市价 → 挨饿
+                }
+
+                pActor.spendMoney(price);
+                spent = true;
+                _eatFoodItem.Invoke(pCity, new object[] { pFoodItem.id });
+                pActor.consumeFoodResource(pFoodItem);
+
+                float leak = LeakRate();
+                int toCity = leak <= 0f ? price : (int)(price * (1f - leak));
+                if (toCity > 0) CityTreasury.Deposit(pCity, toCity, FlowKind.Consumption, "food_market");
+
+                __state = -1;                  // 钱已按市价转移完毕 → 抑制原回补
+                return false;                  // 跳过原版（原版会按 money_cost 再扣一次）
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[经济] 食物结算接管异常: " + e);
+                // 已经扣过钱就不能再回原版（会二次扣款），跳过并抑制原回补
+                __state = spent ? -1 : __state;
+                return !spent;
+            }
+        }
+
         private static float LeakRate()
         {
             float leak = UnrestConfig.Instance.MarketLeakRate;
@@ -111,7 +215,7 @@ namespace EconomyMod.Core.Patches
 
         private static void Refund(Actor pActor, City pCity, int __state)
         {
-            if (__state < 0 || pActor == null) return;
+            if (__state < 0 || pActor == null) return;   // -1 = R3 接管已按市价结清（或本次未付款）
             try
             {
                 int spent = __state - pActor.money;

@@ -90,6 +90,11 @@ namespace EconomyMod.Core.Treasury
             bool controlComputed = Core.Control.ControlEngine.ComputeAll();
             Core.Estates.EstateClassifier.ClassifyAll();
 
+            // 【R3】本地市场定价（年度一次，只写 CityEconomyData.LocalPriceFood）：
+            //   必须排在 Settle 之前（本年度消费按新价结算），且**只算价不改结算** ——
+            //   market_takeover=true 时才由 PatchFoodPayment 的接管前缀按市价收费（镜像期恒 false）。
+            Core.Market.LocalMarket.ComputeAll();
+
             // 【R1】年度金库结算：F5 进贡（城库→国库）/ F4 城主工资（城库→城主）/ F6 国王内帑（国库→国王）。
             // 必须排在 MoneyFlow.OnYearBoundary() **之前** —— 内帑基数是"本年国库流入"的流水聚合，
             // 年界一滚动就归零了。两个开关任一关闭时 Settle 第一行即返回（镜像）。

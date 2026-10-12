@@ -175,7 +175,11 @@ namespace EconomyMod.Core
             float avg = EconomyEngine.AvgWealth;
             if (avg <= 0f) return;
             float ratio = Mathf.Clamp(cfg.WealthTaxRatio, 0f, 0.5f);
-            if (ratio <= 0f) return;
+            // 【R3】税率来源切换（**不改税制结构**：仍是"富人线以上按比例征、税款均分给穷人"）：
+            //   estates 开关打开 → 按阶层取率（贵族 5% / 士兵 8% / 市民 15% / 平民 20%，来自 EstateProfile）；
+            //   关闭 → 沿用旧的统一 wealth_tax_ratio（镜像承诺：关掉阶层 = 回到 R2 之前的行为）。
+            bool estateTiers = cfg.EconReworkEnabled && cfg.EstatesEnabled;
+            if (!estateTiers && ratio <= 0f) return;
 
             float taxLine = avg * Mathf.Max(1f, cfg.WealthTaxLineMult);
             const float PoorLineMult = 0.8f;  // 贫困线：人均 × 0.8（内部固定，简化配置）
@@ -209,7 +213,26 @@ namespace EconomyMod.Core
                 if (!GameHelpers.TryGetWealth(actor, out w)) continue;
                 if (w > taxLine)
                 {
-                    long tax = (long)Mathf.Min((w - taxLine) * ratio, w * MaxRatio);
+                    // 【R3】税率按阶层取（关闭阶层开关时退回统一比率）
+                    float rate = ratio;
+                    if (estateTiers)
+                    {
+                        // 市民线取本城缓存（R2 分类时写入；0 = 尚未分类 → Unit 全算平民）
+                        int line = 0;
+                        try
+                        {
+                            var acity = actor.city;
+                            if (acity != null)
+                            {
+                                var cd = Data.CityEconomy.Of(acity);
+                                if (cd != null) line = cd.BurgherLine;
+                            }
+                        }
+                        catch (System.Exception) { }
+                        rate = Mathf.Clamp(Estates.EstateProfile.RateOf(Estates.EstateClassifier.EstateOf(actor, line)), 0f, 0.5f);
+                    }
+                    if (rate <= 0f) continue;
+                    long tax = (long)Mathf.Min((w - taxLine) * rate, w * MaxRatio);
                     if (tax > 0)
                     {
                         int charged = (int)System.Math.Min(tax, int.MaxValue);

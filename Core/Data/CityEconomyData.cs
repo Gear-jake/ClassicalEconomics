@@ -28,6 +28,12 @@ namespace EconomyMod.Core.Data
         /// <summary>【R2 用】4 阶层人口分布。R0 恒 null（不分配）。</summary>
         internal int[] EstatePop;
 
+        /// <summary>
+        /// 【R3 用】本城市民财富线（R2 分类时算出并缓存于此）。逐人判定阶层要靠它：
+        /// <c>EstateClassifier.EstateOf(actor, line)</c> 的第二个参数。0 = 尚未分类（Unit 全算平民）。
+        /// </summary>
+        internal int BurgherLine;
+
         /// <summary>【R0 镜像】本年金库税收流入（MoneyFlow 聚合的只读镜像）。</summary>
         internal long AnnualTaxInflow;
     }

@@ -677,6 +677,72 @@
       "Type": "TEXT",
       "TextVal": "0.5",
       "Callback": "EconomyConfigCallbacks:OnControlUnrestThresholdChanged"
+    },
+    {
+      "Id": "market_elasticity",
+      "Type": "TEXT",
+      "TextVal": "1.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketElasticityChanged"
+    },
+    {
+      "Id": "market_price_min",
+      "Type": "TEXT",
+      "TextVal": "0.3",
+      "Callback": "EconomyConfigCallbacks:OnMarketPriceMinChanged"
+    },
+    {
+      "Id": "market_price_max",
+      "Type": "TEXT",
+      "TextVal": "3.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketPriceMaxChanged"
+    },
+    {
+      "Id": "market_smooth_old",
+      "Type": "TEXT",
+      "TextVal": "0.7",
+      "Callback": "EconomyConfigCallbacks:OnMarketSmoothOldChanged"
+    },
+    {
+      "Id": "market_food_base_cost",
+      "Type": "TEXT",
+      "TextVal": "2.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketFoodBaseCostChanged"
+    },
+    {
+      "Id": "market_demand_food_base",
+      "Type": "TEXT",
+      "TextVal": "1.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketDemandFoodBaseChanged"
+    },
+    {
+      "Id": "market_demand_noble",
+      "Type": "TEXT",
+      "TextVal": "1.5",
+      "Callback": "EconomyConfigCallbacks:OnMarketDemandNobleChanged"
+    },
+    {
+      "Id": "market_demand_burgher",
+      "Type": "TEXT",
+      "TextVal": "1.2",
+      "Callback": "EconomyConfigCallbacks:OnMarketDemandBurgherChanged"
+    },
+    {
+      "Id": "market_demand_commoner",
+      "Type": "TEXT",
+      "TextVal": "1.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketDemandCommonerChanged"
+    },
+    {
+      "Id": "market_demand_soldier",
+      "Type": "TEXT",
+      "TextVal": "1.0",
+      "Callback": "EconomyConfigCallbacks:OnMarketDemandSoldierChanged"
+    },
+    {
+      "Id": "market_takeover",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnMarketTakeoverChanged"
     }
   ]
 }

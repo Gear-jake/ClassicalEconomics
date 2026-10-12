@@ -406,6 +406,42 @@ namespace EconomyMod.Models
         /// <summary>【R2】触发「控制力压低动乱阈值」的控制力下限。默认 0.5。</summary>
         public float ControlUnrestThreshold = 0.5f;
 
+
+        // ===== 经济重构：本地市场（R3）=====
+
+        /// <summary>【R3】价格弹性：供需比对价格的影响强度。默认 1.0。</summary>
+        public float MarketElasticity = 1.0f;
+
+        /// <summary>【R3】价格下限倍数（相对基准价）。默认 0.30。</summary>
+        public float MarketPriceMin = 0.3f;
+
+        /// <summary>【R3】价格上限倍数（相对基准价）。默认 3.00。</summary>
+        public float MarketPriceMax = 3.0f;
+
+        /// <summary>【R3】价格平滑：上年价格权重。默认 0.70（新价占 0.30，防跳变）。</summary>
+        public float MarketSmoothOld = 0.7f;
+
+        /// <summary>【R3】食物基准价（R3 只给"食物"这一个商品定价，逐资源定价留 R4）。默认 2.00。</summary>
+        public float MarketFoodBaseCost = 2.0f;
+
+        /// <summary>【R3】每人基础食物需求系数。默认 1.0。</summary>
+        public float MarketDemandFoodBase = 1.0f;
+
+        /// <summary>【R3】贵族人均食物需求加权。默认 1.5。</summary>
+        public float MarketDemandNoble = 1.5f;
+
+        /// <summary>【R3】市民人均食物需求加权。默认 1.2。</summary>
+        public float MarketDemandBurgher = 1.2f;
+
+        /// <summary>【R3】平民人均食物需求加权。默认 1.0。</summary>
+        public float MarketDemandCommoner = 1.0f;
+
+        /// <summary>【R3】士兵人均食物需求加权。默认 1.0。</summary>
+        public float MarketDemandSoldier = 1.0f;
+
+        /// <summary>【R3】接管食物结算开关：打开后市民按本地市价买食物（关闭＝原版价，镜像承诺）。默认关。</summary>
+        public bool MarketTakeover = false;
+
         private static UnrestConfig _instance;
 
         /// <summary>全局单例。</summary>

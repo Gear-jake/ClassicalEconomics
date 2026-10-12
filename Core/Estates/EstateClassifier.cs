@@ -119,7 +119,7 @@ namespace EconomyMod.Core.Estates
             if (_wealth.Count == 0)
             {
                 // 本城没有 Unit —— 市民恒 0，其余照常落位
-                Store(city, noble, soldier, 0, commoner);
+                Store(city, noble, soldier, 0, commoner, 0);
                 return;
             }
 
@@ -142,7 +142,7 @@ namespace EconomyMod.Core.Estates
                 commoner -= promoted;
             }
 
-            Store(city, noble, soldier, burgher, commoner);
+            Store(city, noble, soldier, burgher, commoner, (int)line);
         }
 
         /// <summary>
@@ -202,7 +202,7 @@ namespace EconomyMod.Core.Estates
         }
 
         /// <summary>写回聚合数（每城一个 4 元素数组，缺省才分配）；顺带累加本年全球合计供 verbose 日志用。</summary>
-        private static void Store(City city, int noble, int soldier, int burgher, int commoner)
+        private static void Store(City city, int noble, int soldier, int burgher, int commoner, int burgherLine)
         {
             _sumNoble += noble;
             _sumSoldier += soldier;
@@ -222,6 +222,7 @@ namespace EconomyMod.Core.Estates
             pop[EstateProfile.Soldier] = soldier;
             pop[EstateProfile.Burgher] = burgher;
             pop[EstateProfile.Commoner] = commoner;
+            data.BurgherLine = burgherLine;   // 【R3】缓存市民财富线，供逐人判定阶层（WealthTax 分档）
         }
 
         /// <summary>

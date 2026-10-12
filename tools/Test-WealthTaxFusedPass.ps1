@@ -65,7 +65,7 @@ if ($addGive -lt 0 -or $addGive -lt $giveLine.Index) {
 }
 
 # 5) Exact tax formula and charge clamp preserved verbatim.
-if ($body -notmatch '\(long\)Mathf\.Min\(\(w - taxLine\) \* ratio, w \* MaxRatio\)') {
+if ($body -notmatch '\(long\)Mathf\.Min\(\(w - taxLine\) \* (?:ratio|rate), w \* MaxRatio\)') {
     Write-Host 'WEALTH_TAX_FUSED_PASS_RED: exact tax formula (long)Mathf.Min((w - taxLine) * ratio, w * MaxRatio) missing'
     exit 1
 }
