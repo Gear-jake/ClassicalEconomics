@@ -62,7 +62,8 @@ namespace EconomyMod.Core
 PerfCounters.EndSub("Spending.Collect", subCollect);
 bool log = UnrestConfig.Instance.LogToWorldLog;
                 // 年度消费操作上限：每年最多处理 cap 个富裕生物（默认 5000，与现状同量级，可配置调低限流）
-                int cap = UnrestConfig.Instance.SpendingCapPerYear;
+                _heavySpentThisYear = 0;   // 【性能 P2-3】昂贵类年度预算清零
+        int cap = UnrestConfig.Instance.SpendingCapPerYear;
                 int processed = 0;
                 foreach (var actor in actors)
                 {
@@ -88,7 +89,14 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                 long subApply = PerfCounters.BeginSub();
                 bool spent = false;
                     string note = "";
-                    long subKind = PerfCounters.BeginSub();
+                    // 【性能 P2-3】昂贵类年度预算：超预算则降级为缴税（避免开战后物品生成拉满）
+                if (kind == SpendKind.BuyWeapon || kind == SpendKind.CraftArsenal || kind == SpendKind.WholesaleWeapons)
+                {
+                    if (_heavySpentThisYear >= HeavySpendBudgetPerYear) kind = SpendKind.PayTax;
+                    else _heavySpentThisYear++;
+                }
+
+                long subKind = PerfCounters.BeginSub();
                     spent = kind switch
                     {
                         SpendKind.BuyWeapon         => TryBuyWeapon(actor, spend, out note),
@@ -612,6 +620,15 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
         /// 语义仍是「随机挑一个文明存活单位」，单次成本从 O(N) 降到 O(K)。
         /// </summary>
         private const int EquipProbeLimit = 48;
+
+        /// <summary>【性能 P2-3】昂贵消费类的年度预算：买武器/造军械/批发武器都会走原版物品生成与装备穿戴
+        /// （真实世界状态变更 + 分配）。开战时 PickSpendKindByContext 把这三类权重 ×3/×2/×2，
+        /// 抽中比例成倍上升 ⇒ 多年来"一开战就卡"的主因。超出预算的actor降级为缴税（最便宜的路径），
+        /// 经济总流水不变，只是当年少生成若干装备。</summary>
+        private const int HeavySpendBudgetPerYear = 400;
+
+        /// <summary>当年已用于昂贵类的次数（每年 RunOncePerYear 开头清零）。</summary>
+        private static int _heavySpentThisYear;
 
         /// <summary>【性能 P2-1】七类消费计时名（下标 = SpendKind 枚举序，零分配）。</summary>
         private static readonly string[] _kindNames = { "Spend.BuyWeapon", "Spend.BuildInvestment", "Spend.CraftArsenal", "Spend.WholesaleWeapons", "Spend.EraEvent", "Spend.Charity", "Spend.PayTax" };
