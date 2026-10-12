@@ -583,6 +583,30 @@
       "Callback": "EconomyConfigCallbacks:OnMarketLeakRateChanged"
     },
     {
+      "Id": "national_trade_max_per_city",
+      "Type": "TEXT",
+      "TextVal": "1",
+      "Callback": "EconomyConfigCallbacks:OnNationalTradeMaxPerCityChanged"
+    },
+    {
+      "Id": "specialty_price_max",
+      "Type": "TEXT",
+      "TextVal": "3.0",
+      "Callback": "EconomyConfigCallbacks:OnSpecialtyPriceMaxChanged"
+    },
+    {
+      "Id": "specialty_scarcity_factor",
+      "Type": "TEXT",
+      "TextVal": "0.5",
+      "Callback": "EconomyConfigCallbacks:OnSpecialtyScarcityFactorChanged"
+    },
+    {
+      "Id": "specialty_output_base",
+      "Type": "TEXT",
+      "TextVal": "12",
+      "Callback": "EconomyConfigCallbacks:OnSpecialtyOutputBaseChanged"
+    },
+    {
       "Id": "estate_burgher_percentile",
       "Type": "TEXT",
       "TextVal": "0.7",

@@ -68,7 +68,7 @@ namespace EconomyMod.Services
             "cycle_gini_high", "cycle_gini_low", "cycle_gini_periods", "boom_stimulus_ratio",
             "boom_bubble_factor", "bubble_threshold", "boom_max_duration", "recession_max_duration",
             "depression_max_duration", "recovery_max_duration", "survival_line", "war_plunder_ratio",
-            "war_waste_ratio", "perf_preset", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
+            "war_waste_ratio", "perf_preset", "specialty_output_base", "specialty_scarcity_factor", "specialty_price_max", "national_trade_max_per_city", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
             "uprising_gini_threshold", "uprising_delay_years", "kill_rich_ratio", "kill_rich_redist_ratio",
             "population_enabled", "population_overcrowd", "era_enabled",
             "era_duration_years", "collapse_drop_ratio", "collapse_duration_years",
@@ -147,6 +147,14 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("unrest_enabled", out var on))   u.Enabled = on.BoolVal;
                 if (group.TryGetValue("log_worldlog", out var log))    u.LogToWorldLog = log.BoolVal;
                 if (group.TryGetValue("gini_threshold", out var g))    u.GiniThreshold = ParseFloat(g.TextVal, u.GiniThreshold, 0.1f, 1.0f);
+                if (group.TryGetValue("specialty_output_base", out var vA))
+                    u.SpecialtyOutputBase = ParseInt(vA.TextVal, u.SpecialtyOutputBase, 1, 200);
+                if (group.TryGetValue("specialty_scarcity_factor", out var vB))
+                    u.SpecialtyScarcityFactor = ParseFloat(vB.TextVal, u.SpecialtyScarcityFactor, 0f, 5f);
+                if (group.TryGetValue("specialty_price_max", out var vC))
+                    u.SpecialtyPriceMax = ParseFloat(vC.TextVal, u.SpecialtyPriceMax, 1f, 10f);
+                if (group.TryGetValue("national_trade_max_per_city", out var vD))
+                    u.NationalTradeMaxPerCity = ParseInt(vD.TextVal, u.NationalTradeMaxPerCity, 1, 20);
                 if (group.TryGetValue("perf_preset", out var pp))
                 {
                     u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
@@ -355,6 +363,26 @@ namespace EconomyMod.Services
         public static void OnEnabledChanged(bool pValue)
         {
             UnrestConfig.Instance.Enabled = pValue;
+        }
+
+        public static void OnSpecialtyOutputBaseChanged(string pValue)
+        {
+            UnrestConfig.Instance.SpecialtyOutputBase = ParseInt(pValue, UnrestConfig.Instance.SpecialtyOutputBase, 1, 200);
+        }
+
+        public static void OnSpecialtyScarcityFactorChanged(string pValue)
+        {
+            UnrestConfig.Instance.SpecialtyScarcityFactor = ParseFloat(pValue, UnrestConfig.Instance.SpecialtyScarcityFactor, 0f, 5f);
+        }
+
+        public static void OnSpecialtyPriceMaxChanged(string pValue)
+        {
+            UnrestConfig.Instance.SpecialtyPriceMax = ParseFloat(pValue, UnrestConfig.Instance.SpecialtyPriceMax, 1f, 10f);
+        }
+
+        public static void OnNationalTradeMaxPerCityChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationalTradeMaxPerCity = ParseInt(pValue, UnrestConfig.Instance.NationalTradeMaxPerCity, 1, 20);
         }
 
         public static void OnPerfPresetChanged(string pValue)

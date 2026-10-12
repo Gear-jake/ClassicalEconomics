@@ -100,6 +100,18 @@ namespace EconomyMod.Models
         /// 2 会一次性写好下方"性能相关键"（消费上限/重算间隔/帧预算/继承扫描/内存清理间隔），
         /// 与发行默认一致或更省；想单独精调就把档位设回 0。</summary>
         public int PerfPreset = 1;
+
+        /// <summary>【R4 特产与国家市场】national_trade_max_per_city</summary>
+        public int NationalTradeMaxPerCity = 1;
+
+        /// <summary>【R4 特产与国家市场】specialty_price_max</summary>
+        public float SpecialtyPriceMax = 3.0f;
+
+        /// <summary>【R4 特产与国家市场】specialty_scarcity_factor</summary>
+        public float SpecialtyScarcityFactor = 0.5f;
+
+        /// <summary>【R4 特产与国家市场】specialty_output_base</summary>
+        public int SpecialtyOutputBase = 12;
         public int EstatesRecomputeYears = 2;
 
         /// <summary>【性能】本地市价重算间隔（年）。市价已有 0.7/0.3 平滑，隔年近似等效。1 = 每年。</summary>
