@@ -76,7 +76,10 @@ foreach ($d in @('GameResources', 'Icons', 'Locales')) {
 $srcRoot = Join-Path $target 'Source'
 New-Item -ItemType Directory -Path $srcRoot -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'EconomyModMain.cs') -Destination $srcRoot -Force
-foreach ($d in @('Core', 'Services', 'UI', 'Models', 'tools', 'docs')) {
+# 【2026-10-12 性能/无用代码】不部署 tools\ —— 与 build_local.ps1 的排除表对齐。
+# tools\ 下是 5 个基准/不变式测试 .cs（781 行），本地构建早就排除它们，但部署脚本一直在拷贝，
+# 结果是 NML 在玩家机器上把这 5 个文件一起编进发行 DLL（白编译、白体积）。
+foreach ($d in @('Core', 'Services', 'UI', 'Models', 'docs')) {
     $s = Join-Path $root $d
     if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $srcRoot $d) -Recurse -Force }
 }
