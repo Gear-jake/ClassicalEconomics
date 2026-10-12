@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Reflection;
 using EconomyMod.Models;
 using EconomyMod.Services;
@@ -65,6 +65,7 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                 foreach (var actor in actors)
                 {
                     if (++processed > cap) break;
+                long subDetect = PerfCounters.BeginSub();
                     int money;
                     try { money = Mathf.Max(0, Mathf.RoundToInt(actor.money)); }
                     catch (System.Exception) { continue; } // 半销毁对象可能读取失败
@@ -78,8 +79,12 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                     if (consumeMult != 1f) spend = Mathf.Clamp((int)(spend * consumeMult), 10, 600);
 
                     // 七类消费按情境权重选择（战时多买武器、和平多投资、高基尼多施舍）
-                    SpendKind kind = PickSpendKindByContext(actor);
-                    bool spent = false;
+                    long subPick = PerfCounters.BeginSub();
+                SpendKind kind = PickSpendKindByContext(actor);
+                PerfCounters.EndSub("Spending.Pick", subPick);
+                    PerfCounters.EndSub("Spending.Detect", subDetect);
+                long subApply = PerfCounters.BeginSub();
+                bool spent = false;
                     string note = "";
                     spent = kind switch
                     {
@@ -100,6 +105,7 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                     {
                         Debug.Log($"[ClassicalEconomics] 消费 {GameHelpers.SafeName(actor)} 花费={spend} {note}");
                     }
+                PerfCounters.EndSub("Spending.Apply", subApply);
                 }
             }
             finally
