@@ -1,16 +1,172 @@
 {
   "economy_general": [
-{
-      "Id": "unrest_enabled",
+    {
+      "Id": "perf_preset",
+      "Type": "TEXT",
+      "TextVal": "1",
+      "Callback": "EconomyConfigCallbacks:OnPerfPresetChanged"
+    },
+    {
+      "Id": "econ_rework_enabled",
       "Type": "SWITCH",
       "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnEnabledChanged"
+      "Callback": "EconomyConfigCallbacks:OnEconReworkEnabledChanged"
     },
     {
       "Id": "log_worldlog",
       "Type": "SWITCH",
       "BoolVal": false,
       "Callback": "EconomyConfigCallbacks:OnLogChanged"
+    },
+    {
+      "Id": "market_takeover",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnMarketTakeoverChanged"
+    },
+    {
+      "Id": "regime_change_enabled",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnRegimeChangeChanged"
+    },
+    {
+      "Id": "cycle_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnCycleEnabledChanged"
+    },
+    {
+      "Id": "unrest_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnEnabledChanged"
+    },
+    {
+      "Id": "policy_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnPolicyEnabledChanged"
+    },
+    {
+      "Id": "gini_collapse_enabled",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnGiniCollapseChanged"
+    },
+    {
+      "Id": "wealth_tax_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnWealthTaxEnabledChanged"
+    },
+    {
+      "Id": "population_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnPopulationEnabledChanged"
+    },
+    {
+      "Id": "era_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnEraEnabledChanged"
+    },
+    {
+      "Id": "labor_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnLaborEnabledChanged"
+    },
+    {
+      "Id": "real_time_refresh",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnRealTimeRefreshChanged"
+    },
+    {
+      "Id": "disaster_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnDisasterEnabledChanged"
+    },
+    {
+      "Id": "banking_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnBankingEnabledChanged"
+    },
+    {
+      "Id": "perf_diagnostics_enabled",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnPerfDiagnosticsEnabledChanged"
+    },
+    {
+      "Id": "memory_cleanup_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupEnabledChanged"
+    },
+    {
+      "Id": "memory_cleanup_force_gc",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupForceGcChanged"
+    },
+    {
+      "Id": "memory_cleanup_notify_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupNotifyEnabledChanged"
+    },
+    {
+      "Id": "nation_play_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnNationPlayEnabledChanged"
+    },
+    {
+      "Id": "bank_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnBankEnabledChanged"
+    },
+    {
+      "Id": "ruler_personality_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnRulerPersonalityEnabledChanged"
+    },
+    {
+      "Id": "treasury_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnTreasuryEnabledChanged"
+    },
+    {
+      "Id": "market_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnMarketEnabledChanged"
+    },
+    {
+      "Id": "specialty_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnSpecialtyEnabledChanged"
+    },
+    {
+      "Id": "control_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnControlEnabledChanged"
+    },
+    {
+      "Id": "estates_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnEstatesEnabledChanged"
     },
     {
       "Id": "gini_threshold",
@@ -43,24 +199,6 @@
       "Callback": "EconomyConfigCallbacks:OnMaxAffectedChanged"
     },
     {
-      "Id": "policy_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnPolicyEnabledChanged"
-    },
-    {
-      "Id": "regime_change_enabled",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnRegimeChangeChanged"
-    },
-    {
-      "Id": "gini_collapse_enabled",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnGiniCollapseChanged"
-    },
-    {
       "Id": "policy_gini_threshold",
       "Type": "TEXT",
       "TextVal": "0.72",
@@ -77,12 +215,6 @@
       "Type": "TEXT",
       "TextVal": "15",
       "Callback": "EconomyConfigCallbacks:OnPolicyCooldownChanged"
-    },
-    {
-      "Id": "cycle_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnCycleEnabledChanged"
     },
     {
       "Id": "cycle_gini_high",
@@ -199,12 +331,6 @@
       "Callback": "EconomyConfigCallbacks:OnKillRichRedistRatioChanged"
     },
     {
-      "Id": "wealth_tax_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnWealthTaxEnabledChanged"
-    },
-    {
       "Id": "wealth_tax_ratio",
       "Type": "TEXT",
       "TextVal": "0.3",
@@ -217,22 +343,10 @@
       "Callback": "EconomyConfigCallbacks:OnWealthTaxLineChanged"
     },
     {
-      "Id": "population_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnPopulationEnabledChanged"
-    },
-    {
       "Id": "population_overcrowd",
       "Type": "TEXT",
       "TextVal": "0.9",
       "Callback": "EconomyConfigCallbacks:OnOvercrowdChanged"
-    },
-    {
-      "Id": "era_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnEraEnabledChanged"
     },
     {
       "Id": "era_duration_years",
@@ -265,22 +379,10 @@
       "Callback": "EconomyConfigCallbacks:OnFlourishPeriodsChanged"
     },
     {
-      "Id": "labor_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnLaborEnabledChanged"
-    },
-    {
       "Id": "labor_wage_base",
       "Type": "TEXT",
       "TextVal": "1.0",
       "Callback": "EconomyConfigCallbacks:OnWageBaseChanged"
-    },
-    {
-      "Id": "real_time_refresh",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnRealTimeRefreshChanged"
     },
     {
       "Id": "real_time_interval",
@@ -313,12 +415,6 @@
       "Callback": "EconomyConfigCallbacks:OnInflationBubbleBoostChanged"
     },
     {
-      "Id": "disaster_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnDisasterEnabledChanged"
-    },
-    {
       "Id": "disaster_wealth_loss",
       "Type": "TEXT",
       "TextVal": "0.5",
@@ -329,12 +425,6 @@
       "Type": "TEXT",
       "TextVal": "0.3",
       "Callback": "EconomyConfigCallbacks:OnDisasterMineBonusChanged"
-    },
-    {
-      "Id": "banking_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnBankingEnabledChanged"
     },
     {
       "Id": "credit_rate",
@@ -359,12 +449,6 @@
       "Type": "TEXT",
       "TextVal": "5000",
       "Callback": "EconomyConfigCallbacks:OnSpendingCapPerYearChanged"
-    },
-    {
-      "Id": "perf_preset",
-      "Type": "TEXT",
-      "TextVal": "1",
-      "Callback": "EconomyConfigCallbacks:OnPerfPresetChanged"
     },
     {
       "Id": "banking_default_cap_per_year",
@@ -397,46 +481,16 @@
       "Callback": "EconomyConfigCallbacks:OnInheritanceScanPerFrameChanged"
     },
     {
-      "Id": "perf_diagnostics_enabled",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnPerfDiagnosticsEnabledChanged"
-    },
-    {
       "Id": "cycle_alloc_budget",
       "Type": "TEXT",
       "TextVal": "4096",
       "Callback": "EconomyConfigCallbacks:OnCycleAllocBudgetChanged"
     },
     {
-      "Id": "memory_cleanup_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupEnabledChanged"
-    },
-    {
-      "Id": "memory_cleanup_force_gc",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupForceGcChanged"
-    },
-    {
       "Id": "memory_cleanup_interval_seconds",
       "Type": "TEXT",
       "TextVal": "30",
       "Callback": "EconomyConfigCallbacks:OnMemoryCleanupIntervalChanged"
-    },
-    {
-      "Id": "memory_cleanup_notify_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnMemoryCleanupNotifyEnabledChanged"
-    },
-    {
-      "Id": "nation_play_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnNationPlayEnabledChanged"
     },
     {
       "Id": "treasury_income_ratio",
@@ -449,12 +503,6 @@
       "Type": "TEXT",
       "TextVal": "3",
       "Callback": "EconomyConfigCallbacks:OnPolicySlotsChanged"
-    },
-    {
-      "Id": "nation_claim_hotkey",
-      "Type": "TEXT",
-      "TextVal": "G",
-      "Callback": "EconomyConfigCallbacks:OnNationClaimHotkeyChanged"
     },
     {
       "Id": "event_chance_player",
@@ -475,12 +523,6 @@
       "Callback": "EconomyConfigCallbacks:OnEventCooldownYearsChanged"
     },
     {
-      "Id": "bank_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnBankEnabledChanged"
-    },
-    {
       "Id": "bank_money_supply_factor",
       "Type": "TEXT",
       "TextVal": "0.15",
@@ -497,60 +539,6 @@
       "Type": "TEXT",
       "TextVal": "10",
       "Callback": "EconomyConfigCallbacks:OnBankDepositRatioDefaultChanged"
-    },
-    {
-      "Id": "ruler_personality_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnRulerPersonalityEnabledChanged"
-    },
-    {
-      "Id": "ui_scale",
-      "Type": "TEXT",
-      "TextVal": "1.2",
-      "Callback": "EconomyConfigCallbacks:OnUiScaleChanged"
-    },
-    {
-      "Id": "pause_on_panel_open",
-      "Type": "SWITCH",
-      "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnPauseOnPanelOpenChanged"
-    },
-    {
-      "Id": "econ_rework_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnEconReworkEnabledChanged"
-    },
-    {
-      "Id": "treasury_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnTreasuryEnabledChanged"
-    },
-    {
-      "Id": "market_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnMarketEnabledChanged"
-    },
-    {
-      "Id": "specialty_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnSpecialtyEnabledChanged"
-    },
-    {
-      "Id": "control_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnControlEnabledChanged"
-    },
-    {
-      "Id": "estates_enabled",
-      "Type": "SWITCH",
-      "BoolVal": true,
-      "Callback": "EconomyConfigCallbacks:OnEstatesEnabledChanged"
     },
     {
       "Id": "leader_cut",
@@ -601,30 +589,6 @@
       "Callback": "EconomyConfigCallbacks:OnEstateBurgherPercentileChanged"
     },
     {
-      "Id": "estate_capacity_noble",
-      "Type": "TEXT",
-      "TextVal": "240",
-      "Callback": "EconomyConfigCallbacks:OnEstateCapacityNobleChanged"
-    },
-    {
-      "Id": "estate_capacity_soldier",
-      "Type": "TEXT",
-      "TextVal": "80",
-      "Callback": "EconomyConfigCallbacks:OnEstateCapacitySoldierChanged"
-    },
-    {
-      "Id": "estate_capacity_burgher",
-      "Type": "TEXT",
-      "TextVal": "120",
-      "Callback": "EconomyConfigCallbacks:OnEstateCapacityBurgherChanged"
-    },
-    {
-      "Id": "estate_capacity_commoner",
-      "Type": "TEXT",
-      "TextVal": "60",
-      "Callback": "EconomyConfigCallbacks:OnEstateCapacityCommonerChanged"
-    },
-    {
       "Id": "estate_rate_noble",
       "Type": "TEXT",
       "TextVal": "0.05",
@@ -647,30 +611,6 @@
       "Type": "TEXT",
       "TextVal": "0.20",
       "Callback": "EconomyConfigCallbacks:OnEstateRateCommonerChanged"
-    },
-    {
-      "Id": "estate_tolerance_noble",
-      "Type": "TEXT",
-      "TextVal": "0.05",
-      "Callback": "EconomyConfigCallbacks:OnEstateToleranceNobleChanged"
-    },
-    {
-      "Id": "estate_tolerance_soldier",
-      "Type": "TEXT",
-      "TextVal": "0.12",
-      "Callback": "EconomyConfigCallbacks:OnEstateToleranceSoldierChanged"
-    },
-    {
-      "Id": "estate_tolerance_burgher",
-      "Type": "TEXT",
-      "TextVal": "0.10",
-      "Callback": "EconomyConfigCallbacks:OnEstateToleranceBurgherChanged"
-    },
-    {
-      "Id": "estate_tolerance_commoner",
-      "Type": "TEXT",
-      "TextVal": "0.15",
-      "Callback": "EconomyConfigCallbacks:OnEstateToleranceCommonerChanged"
     },
     {
       "Id": "control_decay_per_tile",
@@ -757,11 +697,70 @@
       "Callback": "EconomyConfigCallbacks:OnMarketDemandSoldierChanged"
     },
     {
-      "Id": "market_takeover",
+      "Id": "pause_on_panel_open",
       "Type": "SWITCH",
       "BoolVal": false,
-      "Callback": "EconomyConfigCallbacks:OnMarketTakeoverChanged"
+      "Callback": "EconomyConfigCallbacks:OnPauseOnPanelOpenChanged"
+    },
+    {
+      "Id": "estate_capacity_noble",
+      "Type": "TEXT",
+      "TextVal": "240",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityNobleChanged"
+    },
+    {
+      "Id": "estate_capacity_soldier",
+      "Type": "TEXT",
+      "TextVal": "80",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacitySoldierChanged"
+    },
+    {
+      "Id": "estate_capacity_burgher",
+      "Type": "TEXT",
+      "TextVal": "120",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityBurgherChanged"
+    },
+    {
+      "Id": "estate_capacity_commoner",
+      "Type": "TEXT",
+      "TextVal": "60",
+      "Callback": "EconomyConfigCallbacks:OnEstateCapacityCommonerChanged"
+    },
+    {
+      "Id": "estate_tolerance_noble",
+      "Type": "TEXT",
+      "TextVal": "0.05",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceNobleChanged"
+    },
+    {
+      "Id": "estate_tolerance_soldier",
+      "Type": "TEXT",
+      "TextVal": "0.12",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceSoldierChanged"
+    },
+    {
+      "Id": "estate_tolerance_burgher",
+      "Type": "TEXT",
+      "TextVal": "0.10",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceBurgherChanged"
+    },
+    {
+      "Id": "estate_tolerance_commoner",
+      "Type": "TEXT",
+      "TextVal": "0.15",
+      "Callback": "EconomyConfigCallbacks:OnEstateToleranceCommonerChanged"
+    },
+    {
+      "Id": "nation_claim_hotkey",
+      "Type": "TEXT",
+      "TextVal": "G",
+      "Callback": "EconomyConfigCallbacks:OnNationClaimHotkeyChanged"
+    },
+    {
+      "Id": "ui_scale",
+      "Type": "TEXT",
+      "TextVal": "1.2",
+      "Callback": "EconomyConfigCallbacks:OnUiScaleChanged"
     }
   ]
 }
-
