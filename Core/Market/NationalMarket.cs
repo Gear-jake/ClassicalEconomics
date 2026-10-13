@@ -49,8 +49,10 @@ namespace EconomyMod.Core.Market
                 var all = world.cities.list;
                 if (all == null || all.Count == 0) return;
 
-                AssignSpecialties(all);
+                int assigned = AssignSpecialties(all);
+                PerfCounters.AddCount("specialty.assigned", assigned);
                 Produce(all);
+                { int tot = 0; for (int ci = 0; ci < all.Count; ci++) { var cc = all[ci]; if (cc != null) tot += CityEconomy.Of(cc).SpecialtyStock; } PerfCounters.NotePeak("specialty.stockTotal", tot); }
                 Settle();
             }
             catch (Exception e)
@@ -129,6 +131,7 @@ namespace EconomyMod.Core.Market
                     }
 
                     CityEconomy.Of(city).SpecialtyStock += want;
+                    PerfCounters.AddCount("specialty.produced", want);
                 }
                 catch (Exception) { }
             }

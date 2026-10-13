@@ -331,7 +331,16 @@ namespace EconomyMod.Core
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
                 AppendLong("FramesOver33", _framesOver33, ",");
                 AppendLong("GameFramesOver33", _gameFramesOver33, ",");
-                AppendWorstFrames();
+                for (int wi = 0; wi < WorstFrameSlots; wi++)
+                {
+                    string sfx = (wi + 1).ToString();
+                    AppendFloat("Worst" + sfx + "GameMs", _wfGameMs[wi], ",");
+                    AppendFloat("Worst" + sfx + "OurMs", _wfOurMs[wi], ",");
+                    AppendFloat("Worst" + sfx + "StallMs", _wfGameMs[wi] - _wfOurMs[wi], ",");
+                    AppendLong("Worst" + sfx + "GC0", _wfG0[wi], ",");
+                    AppendLong("Worst" + sfx + "GC1", _wfG1[wi], ",");
+                    AppendLong("Worst" + sfx + "GC2", _wfG2[wi], ",");
+                }
                 AppendLong("Gc2Frames", _gc2Frames, ",");
                 AppendFloat("Gc2FrameMaxMs", _gc2FrameMaxMs, ",");
                 AppendLong("NoGcSlowFrames33", _noGcSlowFrames, ",");
@@ -349,31 +358,6 @@ namespace EconomyMod.Core
         }
 
         /// <summary>【P2-bis】事件计数与峰值。</summary>
-        /// <summary>【探针】输出最慢 5 帧：墙钟/我们自己/上下文/三重 GC 回收次数。</summary>
-        private static void AppendWorstFrames()
-        {
-            var sb = new System.Text.StringBuilder(512);
-            sb.Append("  \"WorstFrames\": [");
-            for (int i = 0; i < WorstFrameSlots; i++)
-            {
-                if (i > 0) sb.Append(',');
-                sb.Append("{\"GameMs\":").Append(_wfGameMs[i].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append(",\"OurMs\":").Append(_wfOurMs[i].ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append(",\"StallMs\":").Append((_wfGameMs[i] - _wfOurMs[i]).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append(",\"Ctx\":\"").Append(EscapeJson(_wfCtx[i])).Append('"');
-                sb.Append(",\"GC0\":").Append(_wfG0[i]).Append(",\"GC1\":").Append(_wfG1[i]).Append(",\"GC2\":").Append(_wfG2[i]);
-                sb.Append('}');
-            }
-            sb.Append("],\n");
-            try { System.IO.File.AppendAllText(WorstFramesPath, sb.ToString()); } catch (System.Exception) { }
-        }
-
-        private static string EscapeJson(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            return s.Replace("\\", "/").Replace("\"", "'").Replace("\n", " ").Replace("\r", " ");
-        }
-
         private static void AppendCounters()
         {
             _sb.Append("  \"Counters\": {");
