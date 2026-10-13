@@ -102,6 +102,8 @@ namespace EconomyMod.Core
         /// <summary>每帧采样一次帧耗时（毫秒）。关闭时仅一次布尔判断。</summary>
         public static void SampleFrame(float deltaTime)
         {
+            _curGameFrameMs = deltaTime * 1000f;   // 【探针】游戏帧墙钟时间
+            if (_curGameFrameMs > 33f) _gameFramesOver33++;
             if (!IsEnabled) return;
             float ms = deltaTime * 1000f;
             _frameMs[_frameHead] = ms;
@@ -115,7 +117,26 @@ namespace EconomyMod.Core
         private static readonly System.Collections.Generic.Dictionary<string, int> _slowCtx
             = new System.Collections.Generic.Dictionary<string, int>(16);
         // 【性能 P2-2】GC 证据：慢帧是不是 GC 停顿造成的（ModFrame 是墙钟时间，GC 会算进来）。
+        // 【性能·卡顿归属探针】最慢 5 帧：墙钟(游戏帧) / 我们自己算的 / 上下文 / 三重 GC 回收次数
+        private const int WorstFrameSlots = 5;
+        private static readonly float[] _wfGameMs = new float[WorstFrameSlots];
+        private static readonly float[] _wfOurMs = new float[WorstFrameSlots];
+        private static readonly string[] _wfCtx = new string[WorstFrameSlots];
+        private static readonly int[] _wfG0 = new int[WorstFrameSlots];
+        private static readonly int[] _wfG1 = new int[WorstFrameSlots];
+        private static readonly int[] _wfG2 = new int[WorstFrameSlots];
+        private static int _lastG0 = -1;
+        private static int _lastG1 = -1;
+        private static long _framesOver33;
+        private static long _gameFramesOver33;
+        private static float _curGameFrameMs;
         private static int _lastGc2 = -1;
+
+        /// <summary>采集文件路径（游戏根目录，与既有采集同处）。</summary>
+        private static string WorstFramesPath
+        {
+            get { try { return System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "perf-capture.json")); } catch (System.Exception) { return "perf-capture.json"; } }
+        }
         private static long _gc2Frames;          // 期间发生 Gen2 回收的帧数
         private static float _gc2FrameMaxMs;     // 这些帧里最慢的一帧
         private static long _noGcSlowFrames;     // 未发生 GC 但仍 >33ms 的帧（那就是真计算）
@@ -183,7 +204,25 @@ namespace EconomyMod.Core
             if (ms > 5f) _modSlow5++;
             if (ms > 16f) _modSlow16++;
             if (ms > 33f) _modSlow33++;
-            int gc2 = GC.CollectionCount(2);
+            int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
+            if (_lastG0 < 0) { _lastG0 = g0; _lastG1 = g1; }
+            if (_curGameFrameMs > 33f) _framesOver33++;
+            // 最慢帧明细：墙钟 = 游戏帧，自己 = ms，差额 = 引擎/GC 停顿；三重回收次数用于确认 GC 假说
+            for (int wi = 0; wi < WorstFrameSlots; wi++)
+            {
+                if (_curGameFrameMs <= _wfGameMs[wi]) continue;
+                for (int wj = WorstFrameSlots - 1; wj > wi; wj--)
+                {
+                    _wfGameMs[wj] = _wfGameMs[wj - 1]; _wfOurMs[wj] = _wfOurMs[wj - 1];
+                    _wfCtx[wj] = _wfCtx[wj - 1]; _wfG0[wj] = _wfG0[wj - 1];
+                    _wfG1[wj] = _wfG1[wj - 1]; _wfG2[wj] = _wfG2[wj - 1];
+                }
+                _wfGameMs[wi] = _curGameFrameMs; _wfOurMs[wi] = ms;
+                _wfCtx[wi] = _frameCtx ?? "";
+                _wfG0[wi] = g0 - _lastG0; _wfG1[wi] = g1 - _lastG1; _wfG2[wi] = gc2 - _lastGc2;
+                break;
+            }
+            _lastG0 = g0; _lastG1 = g1;
             if (_lastGc2 < 0) _lastGc2 = gc2;
             if (gc2 > _lastGc2)
             {
@@ -290,6 +329,9 @@ namespace EconomyMod.Core
                 AppendLong("UiGoCreated", _uiGoCreated, ",");
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
+                AppendLong("FramesOver33", _framesOver33, ",");
+                AppendLong("GameFramesOver33", _gameFramesOver33, ",");
+                AppendWorstFrames();
                 AppendLong("Gc2Frames", _gc2Frames, ",");
                 AppendFloat("Gc2FrameMaxMs", _gc2FrameMaxMs, ",");
                 AppendLong("NoGcSlowFrames33", _noGcSlowFrames, ",");
@@ -307,6 +349,31 @@ namespace EconomyMod.Core
         }
 
         /// <summary>【P2-bis】事件计数与峰值。</summary>
+        /// <summary>【探针】输出最慢 5 帧：墙钟/我们自己/上下文/三重 GC 回收次数。</summary>
+        private static void AppendWorstFrames()
+        {
+            var sb = new System.Text.StringBuilder(512);
+            sb.Append("  \"WorstFrames\": [");
+            for (int i = 0; i < WorstFrameSlots; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("{\"GameMs\":").Append(_wfGameMs[i].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(",\"OurMs\":").Append(_wfOurMs[i].ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(",\"StallMs\":").Append((_wfGameMs[i] - _wfOurMs[i]).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(",\"Ctx\":\"").Append(EscapeJson(_wfCtx[i])).Append('"');
+                sb.Append(",\"GC0\":").Append(_wfG0[i]).Append(",\"GC1\":").Append(_wfG1[i]).Append(",\"GC2\":").Append(_wfG2[i]);
+                sb.Append('}');
+            }
+            sb.Append("],\n");
+            try { System.IO.File.AppendAllText(WorstFramesPath, sb.ToString()); } catch (System.Exception) { }
+        }
+
+        private static string EscapeJson(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("\\", "/").Replace("\"", "'").Replace("\n", " ").Replace("\r", " ");
+        }
+
         private static void AppendCounters()
         {
             _sb.Append("  \"Counters\": {");
