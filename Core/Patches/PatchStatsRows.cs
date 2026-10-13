@@ -34,7 +34,7 @@ namespace EconomyMod.Core.Patches
                 var def = SpecialtyCatalog.Lookup(CityEconomy.GetSpecialty(city));
                 if (def != null)
                 {
-                    AddRow(__instance, "specialty_row", data.SpecialtyStock, "iconVillages");
+                    AddRow(__instance, "specialty_row", def.NameKey + " ×" + data.SpecialtyStock, "iconVillages");
                 }
                 AddRow(__instance, "control_row", UnityEngine.Mathf.RoundToInt(Clamp01(data.Control) * 100f), "iconAge");
             }
@@ -60,7 +60,15 @@ namespace EconomyMod.Core.Patches
             catch (Exception) { return null; }
         }
 
-        /// <summary>加一行：参数按目标方法的真实签名填充（第 2 参做数值/字符串强制转换），失败静默。</summary>
+        /// <summary>
+        /// 加一行。**按参数名精确填参**（顺序与默认值都不许猜）——真实签名（由已装模组 EMPIRECRAFT 的
+        /// CityWindowPatch.cs 实证）：
+        /// showStatRow(string pId, object pValue, string pColor, MetaType pMetaType, long pMetaId,
+        ///             bool pColorText, string pIconPath, string pTooltipId, TooltipDataGetter pTooltipData,
+        ///             bool pLocalize = true, UnityAction action = null)
+        /// 关键点：第 3 参是**颜色**而非 MetaType；且 <c>pLocalize</c> 必须显式传 true，
+        /// 否则键不查本地化表（第一版就是因为按位置填参 + pLocalize 取了 bool 默认值 false 而不显示）。
+        /// </summary>
         private static void AddRow(CityWindow w, string key, object value, string icon)
         {
             try
@@ -71,16 +79,28 @@ namespace EconomyMod.Core.Patches
                 if (mi == null) return;
                 var ps = mi.GetParameters();
                 var args = new object[ps.Length];
-                if (ps.Length > 0) args[0] = key;
-                if (ps.Length > 1) args[1] = Coerce(value, ps[1].ParameterType);
-                for (int i = 2; i < ps.Length; i++)
+                for (int i = 0; i < ps.Length; i++)
                 {
-                    var pt = ps[i].ParameterType;
-                    if (pt == typeof(long)) args[i] = -1L;                       // 原版惯例：-1L
-                    else if (pt.IsValueType) args[i] = Activator.CreateInstance(pt);
-                    else args[i] = null;
+                    string n = ps[i].Name;
+                    object v;
+                    switch (n)
+                    {
+                        case "pId": v = key; break;
+                        case "pValue": v = Coerce(value, ps[i].ParameterType); break;
+                        case "pColor": v = "#FFD34E"; break;                 // 与原版/参考模组同款暖黄
+                        case "pMetaId": v = -1L; break;                      // 原版惯例
+                        case "pColorText": v = false; break;
+                        case "pIconPath": v = icon; break;
+                        case "pLocalize": v = true; break;                   // ★ 必须 true：键要查本地化表
+                        case "pTooltipId": v = null; break;
+                        case "pTooltipData": v = null; break;
+                        case "action": v = null; break;
+                        default:
+                            v = ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null;
+                            break;
+                    }
+                    args[i] = v;
                 }
-                if (ps.Length > 4) args[4] = icon;
                 mi.Invoke(w, args);
             }
             catch (Exception) { }
