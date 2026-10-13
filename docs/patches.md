@@ -129,12 +129,3 @@ PatchInstaller.InstallAll();
 3. 在**本文件**追加对应章节（含 HarmonyId / 目标 / 类型 / 用途 / 风险）；
 4. 运行 `tools/Test-PatchesManifest.ps1` 确认两处一致。
 
-
-### 9. PatchStatsRows
-
-| 项 | 说明 |
-|---|---|
-| 目标 | `CityWindow.showStatsRows`（postfix，`Priority.Last`） |
-| 用途 | 【R4】城市窗口加两行：`特产 ×N` 与 `控制力`；只读展示 |
-| 风险 | 低。整行 try/catch；`specialty_enabled` 关闭时不加任何行 ≡ 纯原版 |
-| 备注 | 2026-10-13 修复：此前未登记进 PatchInstaller.Registry ⇒ 补丁从未安装 |

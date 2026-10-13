@@ -23,6 +23,8 @@ namespace EconomyMod.Core.Patches
     {
         /// <summary>【必须登记】由 PatchInstaller.Registry 统一安装。
         /// 修复记录：此前只写 Harmony 特性、未登记 ⇒ 补丁从未安装、城市行永远不显示。</summary>
+        // 【已停用·2026-10-13】在 showStatsRows 里追加行会重入它自身（日志被"Postfix 进入"刷屏 ⇒ 栈溢出 ⇒ 打开村镇闪退）。
+        // 保留实现供将来改用安全方案，但**禁止重新登记**（见 tools/Test-StatsRows.ps1 的停用断言）。
         internal static void TryInstall()
         {
             try

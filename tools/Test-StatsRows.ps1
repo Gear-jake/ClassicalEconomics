@@ -14,7 +14,8 @@ if ($src -notmatch 'AccessTools\.Method\(typeof\(CityWindow\), "showStatsRows"\)
 if ($src -notmatch 'internal static void TryInstall\(\)') { Bad '缺 TryInstall（本仓库约定，特性不会被自动处理）' }
 if ($src -notmatch '\[HarmonyPriority\(Priority\.Last\)\]') { Bad '缺 Priority.Last（需在其它改城市行的模组之后执行）' }
 $reg = [System.IO.File]::ReadAllText((Join-Path $root 'Core\PatchInstaller.cs'), $enc)
-if ($reg -notmatch 'Patches\.PatchStatsRows\.TryInstall\(\)') { Bad '未登记进 PatchInstaller.Registry（本轮 bug 的根因：未登记 ⇒ 从不安装）' }
+if ($reg -match 'Patches\.PatchStatsRows\.TryInstall\(\)') { Bad '已停用却仍被登记进 PatchInstaller.Registry（会导致打开村镇闪退，必须摘除）' }
+if ($src -notmatch '已停用') { Bad '缺【已停用】标记：本补丁因重入导致闪退而停用，须在文件里写明，防止被误装' }
 if ($src -notmatch '\[HarmonyPostfix\]') { Bad '不是 Postfix（应在原版行之后追加）' }
 if ($src -notmatch 'if \(!UnrestConfig\.Instance\.SpecialtyEnabled\) return;') { Bad '未受 specialty_enabled 门控（关闭应 ≡ 纯原版）' }
 if ($src -notmatch 'AccessTools\.Method\(') { Bad '未用 AccessTools 取行方法（不得假设可见性）' }
