@@ -125,6 +125,7 @@ namespace EconomyMod.Core
         private static readonly int[] _wfG0 = new int[WorstFrameSlots];
         private static readonly int[] _wfG1 = new int[WorstFrameSlots];
         private static readonly int[] _wfG2 = new int[WorstFrameSlots];
+        private static readonly int[] _wfStage = new int[WorstFrameSlots];   // >=0 年度阶段序号；-1 未知；-2 DataCollector 全扫；-3 继承全扫；-4 idle
         private static int _lastG0 = -1;
         private static int _lastG1 = -1;
         private static long _framesOver33;
@@ -220,6 +221,7 @@ namespace EconomyMod.Core
                 _wfGameMs[wi] = _curGameFrameMs; _wfOurMs[wi] = ms;
                 _wfCtx[wi] = _frameCtx ?? "";
                 _wfG0[wi] = g0 - _lastG0; _wfG1[wi] = g1 - _lastG1; _wfG2[wi] = gc2 - _lastGc2;
+                _wfStage[wi] = ContextId();
                 break;
             }
             _lastG0 = g0; _lastG1 = g1;
@@ -341,6 +343,7 @@ namespace EconomyMod.Core
                     AppendLong("Worst" + sfx + "GC0", _wfG0[wi], ",");
                     AppendLong("Worst" + sfx + "GC1", _wfG1[wi], ",");
                     AppendLong("Worst" + sfx + "GC2", _wfG2[wi], ",");
+                    AppendLong("Worst" + sfx + "Stage", _wfStage[wi], ",");
                 }
                 AppendLong("Gc2Frames", _gc2Frames, ",");
                 AppendFloat("Gc2FrameMaxMs", _gc2FrameMaxMs, ",");
@@ -367,6 +370,27 @@ namespace EconomyMod.Core
         /// - GC：UnityEngine.Scripting.GarbageCollector.isIncremental / GCMode（反射；类型缺失则报 -1）
         /// 目的：把"2GB 托管堆到底是谁的"从定性变定量，并判定能否用增量回收把整代停顿摊到多帧。
         /// </summary>
+        /// <summary>【探针】把当前上下文折成一个整数身份（零分配、零字符串比较开销按前缀判定）：
+        /// >=0 年度阶段序号（stage:N）；-2 DataCollector 全扫；-3 继承全扫；-4 idle；-1 其他/未知。</summary>
+        private static int ContextId()
+        {
+            var c = _frameCtx;
+            if (string.IsNullOrEmpty(c)) return -1;
+            if (c.Length > 6 && c[0] == 's' && c[1] == 't' && c[2] == 'a' && c[3] == 'g' && c[4] == 'e' && c[5] == ':')
+            {
+                int v = 0, i = 6;
+                for (; i < c.Length; i++)
+                {
+                    char ch = c[i];
+                    if (ch < '0' || ch > '9') break;
+                    v = v * 10 + (ch - '0');
+                }
+                return i > 6 ? v : -1;
+            }
+            if (c == "idle") return -4;
+            if (c.Length > 8 && c[0] == 'f') return c.Length > 20 ? -3 : -2;   // fullscan:Inheritance / fullscan:DataCollector
+            return -1;
+        }
         private static void AppendVolume()
         {
             long units = -1, cities = -1, kingdoms = -1;
