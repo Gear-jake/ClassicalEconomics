@@ -56,6 +56,8 @@ namespace EconomyMod.Core
 
         private static void Postfix(StatsWindow __instance)
         {
+            // 【收窄注入】StatsWindow 是 CityWindow 的基类 ⇒ 只对国家界面注入，绝不动城市界面等其它窗口。
+            if (!(__instance is KingdomWindow)) return;
             var window = __instance;
             if (window == null) return;
             try

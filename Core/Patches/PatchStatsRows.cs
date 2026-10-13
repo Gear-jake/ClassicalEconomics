@@ -52,8 +52,29 @@ namespace EconomyMod.Core.Patches
                     AddRow(__instance, "specialty_row", def.NameKey + " ×" + data.SpecialtyStock, "iconVillages");
                 }
                 AddRow(__instance, "control_row", UnityEngine.Mathf.RoundToInt(Clamp01(data.Control) * 100f), "iconAge");
+
+                // 【根因修复·2026-10-13】原版的行在窗口显示时一次性铺好；我们在其后追加的行不会自动参与布局
+                // ⇒ 加进去了却看不见（此前：补丁 9/9 装上、Postfix 也进了，就是没有行）。
+                // 原版自带重排钩子 StatsWindow.updateStatsRows()（内部即 content_stats 的 SetActive(false→true)）。
+                try
+                {
+                    var updateRows = AccessTools.Method(typeof(StatsWindow), "updateStatsRows");
+                    if (updateRows != null)
+                    {
+                        updateRows.Invoke(__instance, null);
+                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 已调用原版 updateStatsRows 重排");
+                    }
+                    else { UnityEngine.Debug.LogWarning("[ClassicalEconomics] StatsRows 诊断: 未找到 updateStatsRows"); }
+                }
+                catch (System.Exception e)
+                {
+                    UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 重排失败 " + e.GetType().Name + ": " + e.Message);
+                }
             }
-            catch (Exception) { }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 异常 " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         private static float Clamp01(float v)
