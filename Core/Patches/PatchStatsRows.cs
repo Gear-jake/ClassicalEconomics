@@ -52,25 +52,22 @@ namespace EconomyMod.Core.Patches
                     AddRow(__instance, "specialty_row", def.NameKey + " ×" + data.SpecialtyStock, "iconVillages");
                 }
                 AddRow(__instance, "control_row", UnityEngine.Mathf.RoundToInt(Clamp01(data.Control) * 100f), "iconAge");
-
-                // 【根因修复·2026-10-13】原版的行在窗口显示时一次性铺好；我们在其后追加的行不会自动参与布局
-                // ⇒ 加进去了却看不见（此前：补丁 9/9 装上、Postfix 也进了，就是没有行）。
-                // 原版自带重排钩子 StatsWindow.updateStatsRows()（内部即 content_stats 的 SetActive(false→true)）。
+                // 【安全重排·2026-10-13】不能调用原版 updateStatsRows()：它内部 SetActive(false→true)，
+                // 在我们这个"窗口显示流程中的 postfix"里会重入 OnEnable/重建行池 ⇒ 打开村镇直接闪退（已实测复现）。
+                // 改用只做布局计算、不切换激活状态的 LayoutRebuilder（延迟标记，绝不重入）。
                 try
                 {
-                    var updateRows = AccessTools.Method(typeof(StatsWindow), "updateStatsRows");
-                    if (updateRows != null)
+                    var selfRt = __instance.transform as UnityEngine.RectTransform;
+                    if (selfRt != null)
                     {
-                        updateRows.Invoke(__instance, null);
-                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 已调用原版 updateStatsRows 重排");
+                        UnityEngine.UI.LayoutRebuilder.MarkLayoutForRebuild(selfRt);
+                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 已标记布局重算（安全方式）");
                     }
-                    else { UnityEngine.Debug.LogWarning("[ClassicalEconomics] StatsRows 诊断: 未找到 updateStatsRows"); }
                 }
                 catch (System.Exception e)
                 {
-                    UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 重排失败 " + e.GetType().Name + ": " + e.Message);
-                }
-            }
+                    UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 布局重算失败 " + e.GetType().Name + ": " + e.Message);
+                }            }
             catch (System.Exception e)
             {
                 UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 异常 " + e.GetType().Name + ": " + e.Message);
