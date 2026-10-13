@@ -31,12 +31,14 @@ namespace EconomyMod.Core.Patches
                 if (target == null) return;
                 new Harmony("ClassicalEconomics.PatchStatsRows").Patch(target,
                     postfix: new HarmonyMethod(typeof(PatchStatsRows), nameof(Postfix)));
+                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: 补丁已挂到 CityWindow.showStatsRows");
             }
             catch (System.Exception) { }
         }
         [HarmonyPostfix]
         private static void Postfix(CityWindow __instance)
         {
+            UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows 诊断: Postfix 进入");
             try
             {
                 if (!UnrestConfig.Instance.SpecialtyEnabled) return;
