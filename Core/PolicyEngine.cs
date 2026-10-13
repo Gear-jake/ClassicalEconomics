@@ -226,15 +226,21 @@ namespace EconomyMod.Core
             // 1) 退位（25%）
             if (roll < 0.25f)
             {
-                if (UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+                bool deposed = UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom);
+                if (deposed)
                 {
                     if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
-                }
-                {
                     GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
                     EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
+                }
+                else
+                {
+                    // 【A】交给原版决策系统：国王可能被推翻/退位，也可能无动作
+                    string deposedDec;
+                    bool deposedOk = GameHelpers.TryVanillaDecision(kingdom, out deposedDec);
                     if (UnrestConfig.Instance.LogToWorldLog)
-                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 国王退位（基尼={stats.GiniCoefficient:F2}）");
+                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 交由原版决策 决策={(deposedOk ? deposedDec : "无动作")}（基尼={stats.GiniCoefficient:F2}）");
+                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
                 }
                 return;
             }
@@ -268,16 +274,22 @@ namespace EconomyMod.Core
                     Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 内战爆发（基尼={stats.GiniCoefficient:F2}）");
                 return;
             }
-            if (UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
-            {
-                if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
-            }
-            {
-                GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
-                EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
-                if (UnrestConfig.Instance.LogToWorldLog)
-                    Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 国王退位（内战触发失败回退，基尼={stats.GiniCoefficient:F2}）");
-            }
+                bool deposed2 = UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom);
+                if (deposed2)
+                {
+                    if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
+                    GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
+                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
+                }
+                else
+                {
+                    // 【A】交给原版决策系统：国王可能被推翻/退位，也可能无动作
+                    string deposed2Dec;
+                    bool deposed2Ok = GameHelpers.TryVanillaDecision(kingdom, out deposed2Dec);
+                    if (UnrestConfig.Instance.LogToWorldLog)
+                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 交由原版决策 决策={(deposed2Ok ? deposed2Dec : "无动作")}（内战回退，基尼={stats.GiniCoefficient:F2}）");
+                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
+                }
         }
     }
 }

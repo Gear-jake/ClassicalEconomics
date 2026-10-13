@@ -450,6 +450,23 @@ namespace EconomyMod.Core
         private static System.Reflection.MethodInfo _removeKingMethod;
 
         /// <summary>反射调用 Kingdom.removeKing（internal）：国王转回平民，游戏稍后自动产生新王；失败返回 false。</summary>
+        /// <summary>
+        /// 【A·2026-10-13】把国王的后续动作交给**原版决策系统**：
+        /// <c>DecisionHelper.makeDecisionFor(Actor, out string)</c>（反编译核实：public static，无需反射）。
+        /// 用途：改革/政策失败时，不再由我们决定国王的命运（退位/被推翻/无动作都交给原版）。
+        /// 失败静默返回 false，绝不影响调用方流程。
+        /// </summary>
+        public static bool TryVanillaDecision(Kingdom kingdom, out string decisionId)
+        {
+            decisionId = null;
+            try
+            {
+                var king = kingdom != null ? kingdom.king : null;      // Kingdom.king 为 public 字段
+                if (king == null || !king.isAlive()) return false;
+                return DecisionHelper.makeDecisionFor(king, out decisionId);
+            }
+            catch (System.Exception) { return false; }
+        }
         public static bool TryRemoveKing(Kingdom kingdom)
         {
             try
