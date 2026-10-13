@@ -155,7 +155,17 @@ namespace EconomyMod.Core.Treasury
             }
 
             // 年界滚动放在最后：本年度聚合已经读完，旧流水到此作废（有界缓存语义）
-            MoneyFlow.OnYearBoundary();
+            // 【R4】国家市场：特产城际流通与城市金库结算。位置：TreasuryEngine.Settle 之后（金库基数已定）、
+            // MoneyFlow.OnYearBoundary() 之前（本年流水才计入本年界）。受 specialty_enabled 门控 ⇒ 关掉 ≡ 纯原版。
+            if (UnrestConfig.Instance.SpecialtyEnabled)
+            {
+                long subTrade = PerfCounters.BeginSub();
+                Core.Market.NationalMarket.RunYear(year);
+                PerfCounters.EndSub("NationalTrade", subTrade);
+                PerfCounters.AddCount("specialty.trades", Core.Market.NationalMarket.LastYearTrades);
+                PerfCounters.NotePeak("specialty.volume", (int)System.Math.Min(int.MaxValue, Core.Market.NationalMarket.LastYearVolume));
+            }
+                        MoneyFlow.OnYearBoundary();
         }
 
         /// <summary>世界卸载 / 新地图 / 热重载：清空本模块的年度状态。</summary>
