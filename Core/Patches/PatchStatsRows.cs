@@ -18,7 +18,10 @@ namespace EconomyMod.Core.Patches
     /// Harmony <c>AccessTools</c> 反射调用，**不假设可见性**；每一行都独立 try/catch，
     /// 任一行失败不影响原版窗口；开关（specialty_enabled）关闭时不加任何行 ≡ 纯原版。
     /// </summary>
+    // 【2026-10-13】实测另一模组（日志里的 Patch_StatsRowsAwake）也改城市行，且会在我们之后重建行列表
+    // ⇒ 我们的行被清掉。用 Priority.Last 让我们最后执行，确保行留在窗口里。
     [HarmonyPatch(typeof(CityWindow), "showStatsRows")]
+    [HarmonyPriority(Priority.Last)]
     internal static class PatchStatsRows
     {
         [HarmonyPostfix]
