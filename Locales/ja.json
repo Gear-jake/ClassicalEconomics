@@ -32,6 +32,8 @@
   "specialty_row": "特産",
   "control_row": "統制力",
   "local_food_price_row": "地元食料価格",
+  "chart_show_global_wealth": "世界全体の富の折れ線を表示",
+  "chart_show_global_wealth Description": "富の推移グラフに世界全体の線を描くか。オフなら上位 N 王国のみ",
   "economy_title": "古典経済学",
   "tab_overview": "概要",
   "tab_chart": "トレンド",

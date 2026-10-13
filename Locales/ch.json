@@ -32,6 +32,8 @@
   "specialty_row": "特产",
   "control_row": "控制力",
   "local_food_price_row": "本地食物价",
+  "chart_show_global_wealth": "显示全球财富折线",
+  "chart_show_global_wealth Description": "财富趋势图里是否画全球财富那条线；关掉后只看前 N 名王国",
   "economy_title": "古典经济学",
   "tab_overview": "概览",
   "tab_chart": "趋势",

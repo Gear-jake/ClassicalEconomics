@@ -68,7 +68,7 @@ namespace EconomyMod.Services
             "cycle_gini_high", "cycle_gini_low", "cycle_gini_periods", "boom_stimulus_ratio",
             "boom_bubble_factor", "bubble_threshold", "boom_max_duration", "recession_max_duration",
             "depression_max_duration", "recovery_max_duration", "survival_line", "war_plunder_ratio",
-            "war_waste_ratio", "perf_preset", "specialty_output_base", "specialty_scarcity_factor", "specialty_price_max", "national_trade_max_per_city", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
+            "war_waste_ratio", "perf_preset", "chart_show_global_wealth", "specialty_output_base", "specialty_scarcity_factor", "specialty_price_max", "national_trade_max_per_city", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
             "uprising_gini_threshold", "uprising_delay_years", "kill_rich_ratio", "kill_rich_redist_ratio",
             "population_enabled", "population_overcrowd", "era_enabled",
             "era_duration_years", "collapse_drop_ratio", "collapse_duration_years",
@@ -155,6 +155,7 @@ namespace EconomyMod.Services
                     u.SpecialtyPriceMax = ParseFloat(vC.TextVal, u.SpecialtyPriceMax, 1f, 10f);
                 if (group.TryGetValue("national_trade_max_per_city", out var vD))
                     u.NationalTradeMaxPerCity = ParseInt(vD.TextVal, u.NationalTradeMaxPerCity, 1, 20);
+                if (group.TryGetValue("chart_show_global_wealth", out var cgw)) u.ChartShowGlobalWealth = cgw.BoolVal;
                 if (group.TryGetValue("perf_preset", out var pp))
                 {
                     u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
@@ -383,6 +384,13 @@ namespace EconomyMod.Services
         public static void OnNationalTradeMaxPerCityChanged(string pValue)
         {
             UnrestConfig.Instance.NationalTradeMaxPerCity = ParseInt(pValue, UnrestConfig.Instance.NationalTradeMaxPerCity, 1, 20);
+        }
+
+        /// <summary>SWITCH 型配置：回调必须收 bool（performance_audit 契约）。</summary>
+        public static void OnChartShowGlobalWealthChanged(bool pValue)
+        {
+            UnrestConfig.Instance.ChartShowGlobalWealth = pValue;
+            try { EconomyHUD.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
         }
 
         public static void OnPerfPresetChanged(string pValue)

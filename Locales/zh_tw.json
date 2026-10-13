@@ -32,6 +32,8 @@
   "specialty_row": "特產",
   "control_row": "控制力",
   "local_food_price_row": "本地食物價",
+  "chart_show_global_wealth": "顯示全球財富折線",
+  "chart_show_global_wealth Description": "財富趨勢圖是否繪製全球財富線；關閉後只看前 N 名王國",
   "economy_title": "古典經濟學",
   "tab_overview": "概覽",
   "tab_chart": "趨勢",

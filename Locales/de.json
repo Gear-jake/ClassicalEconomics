@@ -32,6 +32,8 @@
   "specialty_row": "Spezialitaet",
   "control_row": "Kontrolle",
   "local_food_price_row": "Lokaler Essenspreis",
+  "chart_show_global_wealth": "Globale Vermoegenslinie anzeigen",
+  "chart_show_global_wealth Description": "Ob der Vermoegenstrend die globale Linie zeichnet; aus = nur Top-N-Koenigreiche",
   "economy_title": "Klassische Ökonomie",
   "tab_overview": "Übersicht",
   "tab_chart": "Trends",

@@ -19,6 +19,12 @@
       "Callback": "EconomyConfigCallbacks:OnLogChanged"
     },
     {
+      "Id": "chart_show_global_wealth",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnChartShowGlobalWealthChanged"
+    },
+    {
       "Id": "market_takeover",
       "Type": "SWITCH",
       "BoolVal": false,

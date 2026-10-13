@@ -32,6 +32,8 @@
   "specialty_row": "Specialty",
   "control_row": "Control",
   "local_food_price_row": "Local food price",
+  "chart_show_global_wealth": "Show global wealth line",
+  "chart_show_global_wealth Description": "Whether the wealth trend chart draws the global wealth line; off = only the top-N kingdoms",
   "economy_title": "Classical Economics",
   "tab_overview": "Overview",
   "tab_chart": "Chart",

@@ -32,6 +32,8 @@
   "specialty_row": "Особый товар",
   "control_row": "Контроль",
   "local_food_price_row": "Местная цена еды",
+  "chart_show_global_wealth": "Показывать линию мирового богатства",
+  "chart_show_global_wealth Description": "Рисовать ли линию мирового богатства на графике; выкл. = только топ-N королевств",
   "economy_title": "Классическая экономика",
   "tab_overview": "Обзор",
   "tab_chart": "График",

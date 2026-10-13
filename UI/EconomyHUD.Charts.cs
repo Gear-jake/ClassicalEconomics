@@ -92,6 +92,9 @@ namespace EconomyMod.UI
 
             // 构建系列：全球 GDP + 动态 TopN 王国（按每期快照 GDP 排名，折线随排名出现/断裂）
             var seriesList = BuildDynamicSeries(snaps, topN);
+        // 【UI 可选项】首系列 = 全球财富；关掉开关即从列表移除（图例/配色/Tooltip 共用同一列表，自动一致）。
+        _hudGlobalShown = UnrestConfig.Instance.ChartShowGlobalWealth;
+        if (!_hudGlobalShown && seriesList != null && seriesList.Count > 0) seriesList.RemoveAt(0);
 
             int lastYear = snaps[snaps.Count - 1].GameYear;
             AddLine(UIHelpers.Lf("chart_title_dyn", topN, lastYear, snaps.Count), true);
@@ -162,7 +165,7 @@ namespace EconomyMod.UI
                 vals[s] = arr;
                 colors[s] = ser.Color;
                 // 仅全球 GDP（首系列）做面积填充；颜色交给组件按本体渐变口径（0.4 → 0.1）绘制
-                areaColors[s] = s == 0 ? ser.Color : Color.clear;
+                areaColors[s] = (s == 0 && _hudGlobalShown) ? ser.Color : Color.clear;
             }
             var phases = new int[snaps.Count];
             for (int i = 0; i < snaps.Count; i++) phases[i] = snaps[i].Phase;
@@ -505,6 +508,9 @@ namespace EconomyMod.UI
         /// 更新图例行：series 为 null 表示本页没有图（全部隐藏）。
         /// 行对象常驻复用，超出本次系列数的行只隐藏不销毁 —— 这正是"刷新不产生 UI 垃圾"的落点。
         /// </summary>
+        /// <summary>本帧全球财富是否在图（决定首系列是否做面积填充）。</summary>
+        private bool _hudGlobalShown = true;
+
         private void AddLegendRows(List<ChartSeries> series)
         {
             int need = series != null ? series.Count : 0;

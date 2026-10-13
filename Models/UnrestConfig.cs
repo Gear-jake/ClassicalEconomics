@@ -101,6 +101,9 @@ namespace EconomyMod.Models
         /// 与发行默认一致或更省；想单独精调就把档位设回 0。</summary>
         public int PerfPreset = 1;
 
+        /// <summary>【UI】财富趋势图是否显示「全球财富」折线（默认显示；关掉只看前 N 名王国）。</summary>
+        public bool ChartShowGlobalWealth = true;
+
         /// <summary>【R4 特产与国家市场】national_trade_max_per_city</summary>
         public int NationalTradeMaxPerCity = 1;
 
