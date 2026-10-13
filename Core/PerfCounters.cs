@@ -330,6 +330,7 @@ namespace EconomyMod.Core
                 AppendLong("UiGoDestroyed", _uiGoDestroyed, ",");
                 AppendLong("FinishCycleCalls", _finishCycleCalls, ",");
                 AppendLong("FramesOver33", _framesOver33, ",");
+                AppendVolume();
                 AppendLong("GameFramesOver33", _gameFramesOver33, ",");
                 for (int wi = 0; wi < WorstFrameSlots; wi++)
                 {
@@ -358,6 +359,56 @@ namespace EconomyMod.Core
         }
 
         /// <summary>【P2-bis】事件计数与峰值。</summary>
+        /// <summary>
+        /// 【探针·体量与 GC 模式】用**已核实**的入口统计世界体量，并用反射探测 Unity 增量 GC：
+        /// - 单位：World.world.units.units_only_alive（DataCollector 同款）
+        /// - 城市：World.world.cities.list（LocalMarket 同款）
+        /// - 王国：GameHelpers.KingdomSnapshot()（ControlEngine 同款）
+        /// - GC：UnityEngine.Scripting.GarbageCollector.isIncremental / GCMode（反射；类型缺失则报 -1）
+        /// 目的：把"2GB 托管堆到底是谁的"从定性变定量，并判定能否用增量回收把整代停顿摊到多帧。
+        /// </summary>
+        private static void AppendVolume()
+        {
+            long units = -1, cities = -1, kingdoms = -1;
+            try
+            {
+                var w = World.world;
+                if (w != null)
+                {
+                    if (w.units != null && w.units.units_only_alive != null) units = w.units.units_only_alive.Count;
+                    if (w.cities != null && w.cities.list != null) cities = w.cities.list.Count;
+                }
+                var ks = GameHelpers.KingdomSnapshot();
+                if (ks != null) kingdoms = ks.Count;
+            }
+            catch (System.Exception) { }
+
+            long managedMb = -1, incremental = -1, gcMode = -1, incrementalNs = -1;
+            try { managedMb = GC.GetTotalMemory(false) / (1024 * 1024); } catch (System.Exception) { }
+            try
+            {
+                var t = System.Type.GetType("UnityEngine.Scripting.GarbageCollector, UnityEngine.CoreModule");
+                if (t != null)
+                {
+                    var pi = t.GetProperty("isIncremental", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                    if (pi != null) incremental = ((bool)pi.GetValue(null, null)) ? 1 : 0;
+                    var pm = t.GetProperty("GCMode", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                    if (pm != null) gcMode = System.Convert.ToInt64(pm.GetValue(null, null));
+                    var pn = t.GetProperty("incrementalTimeSliceNanoseconds", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                    if (pn != null) incrementalNs = System.Convert.ToInt64(pn.GetValue(null, null));
+                }
+            }
+            catch (System.Exception) { }
+
+            AppendLong("EntUnits", units, ",");
+            AppendLong("EntCities", cities, ",");
+            AppendLong("EntKingdoms", kingdoms, ",");
+            AppendLong("ManagedHeapMB", managedMb, ",");
+            AppendLong("GcIsIncremental", incremental, ",");   // -1=类型缺失 0=否 1=是
+            AppendLong("GcMode", gcMode, ",");                 // 0=Disabled? 1=Enabled? 由 UnityEngine 定义
+            AppendLong("GcIncrementalSliceNs", incrementalNs, ",");
+        }
+
         private static void AppendCounters()
         {
             _sb.Append("  \"Counters\": {");
