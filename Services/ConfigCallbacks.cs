@@ -411,6 +411,12 @@ namespace EconomyMod.Services
         /// 仅在 <c>perf_preset=2（省性能）</c> 时应用；档位回退（1 或 0）时恢复原始值。
         /// 全部走反射：类型/属性取不到就静默跳过，绝不为此崩溃。
         /// </summary>
+        /// <summary>【实验】每 30 秒重试写入一次增量 GC 分片：若 Unity 会重置该属性，这样就能保住 1ms；
+        /// 若下次采集仍读回 3ms，即证明运行时改不动，应删除本机制。</summary>
+        public static void ReapplyGcSlice()
+        {
+            ApplyGcSlice(UnrestConfig.Instance.PerfPreset >= 2);
+        }
         private static void ApplyGcSlice(bool pAggressive)
         {
             try

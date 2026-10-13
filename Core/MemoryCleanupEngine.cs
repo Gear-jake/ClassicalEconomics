@@ -63,6 +63,7 @@ namespace EconomyMod.Core
         /// <summary>每帧调用；到达清理间隔且系统空闲时执行一次内存清理。</summary>
         public static void Tick(float deltaTime)
         {
+            try { EconomyMod.Services.EconomyConfigCallbacks.ReapplyGcSlice(); } catch (System.Exception) { }
             var cfg = UnrestConfig.Instance;
             if (cfg == null || !cfg.MemoryCleanupEnabled) return;
 
