@@ -49,6 +49,7 @@ namespace EconomyMod.Core.Market
                 var all = world.cities.list;
                 if (all == null || all.Count == 0) return;
 
+                AssignSpecialties(all);
                 Produce(all);
                 Settle();
             }
@@ -58,6 +59,38 @@ namespace EconomyMod.Core.Market
             }
         }
 
+        /// <summary>
+        /// 特产分配（计划书 §二）：对还没有特产的城市，按所在 biome **确定性**选定一个并写入存档键。
+        /// 只对未分配的城市做（幂等）；未匹配到任何 biome 关键词的城市保持无特产，并（verbose 时）
+        /// 打一行日志暴露真实 biome id，便于后续收紧关键词表。
+        /// </summary>
+        internal static int AssignSpecialties(List<City> cities)
+        {
+            int assigned = 0;
+            bool log = UnrestConfig.Instance.LogToWorldLog;
+            for (int i = 0; i < cities.Count; i++)
+            {
+                var city = cities[i];
+                if (city == null) continue;
+                try
+                {
+                    if (!string.IsNullOrEmpty(CityEconomy.GetSpecialty(city))) continue;
+                    var tile = city.getTile();
+                    var biome = tile != null ? tile.getBiome() : null;
+                    string biomeId = biome != null ? biome.id : null;
+                    var def = SpecialtyCatalog.MatchByBiomeId(biomeId);
+                    if (def == null)
+                    {
+                        if (log && !string.IsNullOrEmpty(biomeId)) Debug.Log("[经济][R4] 未匹配 biome: " + biomeId);
+                        continue;
+                    }
+                    CityEconomy.SetSpecialty(city, def.Id);
+                    assigned++;
+                }
+                catch (Exception) { }
+            }
+            return assigned;
+        }
         /// <summary>年度产出（计划书 §二）：产出 = 基数 × (1 + 人口/200) × 控制力；加工类先扣原料，不足按比例减产。</summary>
         private static void Produce(List<City> cities)
         {

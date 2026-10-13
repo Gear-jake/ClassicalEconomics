@@ -114,6 +114,50 @@ namespace EconomyMod.Core.Market
             return null;
         }
 
+        /// <summary>
+        /// 【R4】按**原版 biome id** 确定性匹配（计划书 §二）。
+        /// 原版 biome id 不是字面量注册（反编译里查不到权威清单），因此这里用关键词包含匹配：
+        /// 关键词表按目录顺序命中即返回 —— 同 biome 永远得到同一特产；未命中返回 null（无特产城市）。
+        /// 实机跑一次后看日志里的 <c>[经济][R4] 未匹配 biome</c> 行即可拿到真实 id 再收紧关键词。
+        /// </summary>
+        private static readonly string[][] BiomeKeywords =
+        {
+            new[] { "grass", "plain", "farm", "field", "meadow" },              // beer 麦酒（草原/农田）
+            new[] { "river", "clay", "wet", "marsh", "lake", "shallow" },       // pottery 陶器（河边/黏土）
+            new[] { "mountain", "hill", "rock", "cave", "crystal", "ore" },     // ironware 铁器（山地/矿）
+            new[] { "temperate", "forest", "wood", "bush" },                    // textile 织物（温和/森林）
+            new[] { "flower", "garden", "enchanted" },                          // honey 蜜（花丛）
+            new[] { "jungle", "swamp", "poison", "mushroom" },                  // herbs 药材（丛林/沼泽）
+            new[] { "taiga", "cold", "tundra", "ice", "snow" },                 // fur 毛皮（寒带/针叶）
+            new[] { "desert", "sand", "savanna", "tropic", "palm" },            // spice 香料（热带/沙漠）
+        };
+
+        internal static SpecialtyDef MatchByBiomeId(string biomeId)
+        {
+            if (string.IsNullOrEmpty(biomeId)) return null;
+            string id = biomeId.ToLowerInvariant();
+            for (int i = 0; i < Defs.Length && i < BiomeKeywords.Length; i++)
+            {
+                var keys = BiomeKeywords[i];
+                for (int k = 0; k < keys.Length; k++)
+                {
+                    if (id.Contains(keys[k])) return Defs[i];
+                }
+            }
+            return null;
+        }
+
+        /// <summary>全部特产的 id（诊断/日志用，避免调用方自己拼字符串）。</summary>
+        internal static string IdsOfAll()
+        {
+            var sb = new System.Text.StringBuilder(64);
+            for (int i = 0; i < Defs.Length; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(Defs[i].Id);
+            }
+            return sb.ToString();
+        }
         /// <summary>计划书 §二：产出 = 基数 × (1 + 人口/200) × 控制力（取整，至少 0）。</summary>
         internal static int OutputOf(SpecialtyDef def, int population, float control)
         {
