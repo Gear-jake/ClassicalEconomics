@@ -22,6 +22,10 @@ namespace EconomyMod.Core.Data
         /// <summary>【R4 用】特产 id（持久化到 city.data.custom_data_string）。R0 恒 null。</summary>
         internal string SpecialtyId;
 
+        /// <summary>【R4】特产库存计数（计划书 §三 备选路线：特产不进原版资源系统，只做城市侧计数）。
+        /// 目前**不随档保存**（持久化需新增 SaveSchema 键并同步 Test-SaveSchema 契约，留待扩展层）。</summary>
+        internal int SpecialtyStock;
+
         /// <summary>【R2 用】控制力（0~1）。R0 恒 = 1（完全控制）。</summary>
         internal float Control = 1f;
 
