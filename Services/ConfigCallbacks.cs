@@ -402,46 +402,9 @@ namespace EconomyMod.Services
 
         /// <summary>【易用性】按档位一次性写好性能相关键；0 = 自定义，不覆盖任何键。</summary>
         /// <summary>原始增量 GC 分片（纳秒）。首次调用时记录，用于档位回退时恢复。</summary>
-        private static long _origGcSliceNs = -1;
 
-        /// <summary>
-        /// 【性能·深入手段】调小 Unity 增量 GC 的分片时长：默认 3ms → 省性能档 1ms。
-        /// 原理：增量回收把整代回收摊到多帧，分片越小 ⇒ 每帧回收工作量越小 ⇒ **每次停顿更短**
-        /// （代价：总 CPU 略升、托管堆会显得更"虚高"，因为回收更滞后）。
-        /// 仅在 <c>perf_preset=2（省性能）</c> 时应用；档位回退（1 或 0）时恢复原始值。
-        /// 全部走反射：类型/属性取不到就静默跳过，绝不为此崩溃。
-        /// </summary>
-        /// <summary>【实验】每 30 秒重试写入一次增量 GC 分片：若 Unity 会重置该属性，这样就能保住 1ms；
-        /// 若下次采集仍读回 3ms，即证明运行时改不动，应删除本机制。</summary>
-        public static void ReapplyGcSlice()
-        {
-            ApplyGcSlice(UnrestConfig.Instance.PerfPreset >= 2);
-        }
-        private static void ApplyGcSlice(bool pAggressive)
-        {
-            try
-            {
-                var t = System.Type.GetType("UnityEngine.Scripting.GarbageCollector, UnityEngine.CoreModule");
-                if (t == null) return;
-                var pi = t.GetProperty("incrementalTimeSliceNanoseconds",
-                                       System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                if (pi == null) return;
-                long cur = System.Convert.ToInt64(pi.GetValue(null, null));
-                if (_origGcSliceNs < 0) _origGcSliceNs = cur;
-                long want = pAggressive ? 1000000L : _origGcSliceNs;      // 1ms / 原始
-                if (cur != want)
-                {
-                    // 【坑】该属性在 Unity 里是 ulong：读可以用 Convert.ToInt64，但 SetValue 必须传**属性真实类型**，
-                    // 传 long 会抛 ArgumentException 并被静默兜底吞掉（这正是第一版"没生效"的原因）。
-                    object boxed = System.Convert.ChangeType(want, pi.PropertyType);
-                    pi.SetValue(null, boxed, null);
-                }
-            }
-            catch (System.Exception) { }
-        }
         public static void ApplyPerfPreset(UnrestConfig u, int level)
         {
-            ApplyGcSlice(level >= 2);                  // 档位=2 时收窄 GC 分片，其余档位恢复原始值
         if (u == null || level <= 0) return;      // 0 = 自定义：其余键一个字都不改
             if (level >= 2)                            // 2 = 省性能
             {
