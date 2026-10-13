@@ -19,6 +19,7 @@ $iEarly = $src.IndexOf('if (u == null || level <= 0) return;')
 if ($iCall -lt 0 -or $iEarly -lt 0) { Bad '找不到调用点或早退点' }
 elseif ($iCall -gt $iEarly) { Bad '调用点在 level<=0 早退之后 ⇒ 自定义档无法恢复原始分片' }
 if ($src -notmatch 'catch \(System\.Exception\) \{ \}') { Bad '缺少静默兜底（反射失败不得崩溃）' }
+if ($src -notmatch 'ChangeType\(want, pi\.PropertyType\)') { Bad '写入未转换到属性真实类型（ulong 属性传 long 会静默失败）' }
 
 if ($fail -gt 0) { Write-Host "GC_SLICE_RED: $fail"; exit 1 }
 Write-Host 'GC_SLICE_GREEN: 反射取属性 + 记录原始值 + 档位二选一 + 早退前应用 + 静默兜底'

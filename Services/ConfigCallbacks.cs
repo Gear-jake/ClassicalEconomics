@@ -415,7 +415,13 @@ namespace EconomyMod.Services
                 long cur = System.Convert.ToInt64(pi.GetValue(null, null));
                 if (_origGcSliceNs < 0) _origGcSliceNs = cur;
                 long want = pAggressive ? 1000000L : _origGcSliceNs;      // 1ms / 原始
-                if (cur != want) pi.SetValue(null, want, null);
+                if (cur != want)
+                {
+                    // 【坑】该属性在 Unity 里是 ulong：读可以用 Convert.ToInt64，但 SetValue 必须传**属性真实类型**，
+                    // 传 long 会抛 ArgumentException 并被静默兜底吞掉（这正是第一版"没生效"的原因）。
+                    object boxed = System.Convert.ChangeType(want, pi.PropertyType);
+                    pi.SetValue(null, boxed, null);
+                }
             }
             catch (System.Exception) { }
         }
