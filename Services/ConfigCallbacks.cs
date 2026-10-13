@@ -1080,6 +1080,16 @@ namespace EconomyMod.Services
         }
 
         /// <summary>【R3】market_smooth_old 回调。</summary>
+        // ===== 【2026-10-13】NML 会先按 (float) 探测 TEXT 型配置的回调，探测失败会打"Could not find method ... parameters (float)"警告；
+        // 这里为数值型 TEXT 键补 float 重载（内部转交字符串版，零重复实现），两种探测都能命中。 =====
+        public static void OnMarketSmoothOldChanged(float pValue) { OnMarketSmoothOldChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketFoodBaseCostChanged(float pValue) { OnMarketFoodBaseCostChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketDemandFoodBaseChanged(float pValue) { OnMarketDemandFoodBaseChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketDemandNobleChanged(float pValue) { OnMarketDemandNobleChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketDemandBurgherChanged(float pValue) { OnMarketDemandBurgherChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketDemandCommonerChanged(float pValue) { OnMarketDemandCommonerChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static void OnMarketDemandSoldierChanged(float pValue) { OnMarketDemandSoldierChanged(pValue.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+
         public static void OnMarketSmoothOldChanged(string pValue)
         {
             UnrestConfig.Instance.MarketSmoothOld = ParseFloat(pValue, UnrestConfig.Instance.MarketSmoothOld, 0f, 0.95f);
