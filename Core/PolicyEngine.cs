@@ -226,7 +226,7 @@ namespace EconomyMod.Core
             // 1) 退位（25%）
             if (roll < 0.25f)
             {
-                if (kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+                if (UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
                 {
                     if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
                 }
@@ -268,7 +268,7 @@ namespace EconomyMod.Core
                     Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 内战爆发（基尼={stats.GiniCoefficient:F2}）");
                 return;
             }
-            if (kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
+            if (UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
             {
                 if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
             }
