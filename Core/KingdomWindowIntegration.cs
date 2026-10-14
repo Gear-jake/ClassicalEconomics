@@ -59,6 +59,8 @@ namespace EconomyMod.Core
         }
         private static void Postfix(StatsWindow __instance)
         {
+            // 【2026-10-14】确保在窗口显示时注入入口（此前疑似只由已删除的启动扫描调用 ⇒ 按钮不出现）。
+            try { bool injected = InjectEntry(__instance); UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入尝试 = " + injected + "（窗口=" + __instance.GetType().Name + "）"); } catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入异常 " + e.Message); }
             // 【诊断·2026-10-14】临时停用注入，用于判定「国家面板城市列表点不动」是否由本补丁造成。
             // 登记表条目保留（Test-NationPlay 契约不变）；确认结果后按结论改成开关或换形态。
             // 【收窄注入】StatsWindow 是 CityWindow 的基类 ⇒ 只对国家界面注入，绝不动城市界面等其它窗口。

@@ -40,7 +40,12 @@ namespace EconomyMod.Core.Patches
                 if (city == null) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 取城市失败（meta_object 反射为 null）"); return; }
                 var data = CityEconomy.Of(city);
                 var def = SpecialtyCatalog.Lookup(CityEconomy.GetSpecialty(city));
-                if (def != null) AddRow(__instance, Localized("specialty_row", "特产"), def.NameKey + " ×" + data.SpecialtyStock, "iconVillages");
+                // 【2026-10-14】特产行改为**总是**出现（此前 def==null 就整行跳过 ⇒ 该城看不出我们加过行）。
+                // 名称走本地化（缺键回退到键名），并把原始特产 id 打进日志便于核对分配是否生效。
+                string spName = def != null ? Localized(def.NameKey, def.Id) : Localized("specialty_none", "未分配");
+                AddRow(__instance, Localized("specialty_row", "特产"),
+                       spName + " ×" + data.SpecialtyStock, "iconVillages");
+                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 特产行 raw=" + (CityEconomy.GetSpecialty(city) ?? "<空>") + " 名称=" + spName + " 库存=" + data.SpecialtyStock);
                 AddRow(__instance, Localized("control_row", "控制力"), UnityEngine.Mathf.RoundToInt(Clamp01(data.Control) * 100f) + "%", "iconAge");
             }
             catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 异常 " + e.GetType().Name + ": " + e.Message); }
