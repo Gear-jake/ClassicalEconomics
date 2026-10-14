@@ -115,6 +115,8 @@ private static PowersTab _tab;
 
         public static void Initialize()
         {
+            // 【诊断·2026-10-14】临时停用全部自建 UI（HUD/内阁/工具/事件流/阶段切换），判定「国家面板城市列表点不动」是否由我们的界面层造成。
+            if (true) return;
             if (_initialized) return;
             _initialized = true;
             _tooltips.Clear();
