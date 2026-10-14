@@ -80,7 +80,10 @@ namespace EconomyMod.UI
                 rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
                 var img = go.GetComponent<Image>();
                 img.color = BackdropColor;
-                img.raycastTarget = true; // 拦截点击：遮罩存续期间世界不可点
+                // 【2026-10-14 解封】原为 true，会吃掉全屏点击（用户实测：国家面板城市列表点不动，禁用本模组即恢复）。
+            // 改为 false：遮罩只做视觉压暗，不再拦截射线；"待选事件期间禁止操作世界"的精确逻辑
+            // 待后续按"确有 pending 事件"精确开启（见 docs 记录），当前优先保证界面可点。
+            img.raycastTarget = false;
                 go.transform.SetAsFirstSibling(); // 垫在事件卡之下、其余 Canvas 之上
                 _backdrop = go;
             }

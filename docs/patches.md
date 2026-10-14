@@ -129,3 +129,13 @@ PatchInstaller.InstallAll();
 3. 在**本文件**追加对应章节（含 HarmonyId / 目标 / 类型 / 用途 / 风险）；
 4. 运行 `tools/Test-PatchesManifest.ps1` 确认两处一致。
 
+
+### 9. PatchStatsRows
+
+| 项 | 说明 |
+|---|---|
+| 目标 | `CityWindow.showStatsRows`（**仅 Postfix**） |
+| 用途 | 【R4】城市窗口加两行：特产 / 控制力 |
+| 红线 | **禁止** `updateStatsRows()`／容器激活切换／`LayoutRebuilder` 调用：会重入 showStatsRows ⇒ 无限递归 ⇒ 栈溢出闪退（2026-10-13 实测，日志刷屏数千行） |
+| 参考 | 帝国盒子 CityWindowPatch：Prefix `return false` 自建全部行；其连续 showStatRow（含循环）证明加行本身安全 |
+| 本地化 | 标签经 `LM.Get` 取，缺键回退字面量并以 `pLocalize:false` 提交 |
