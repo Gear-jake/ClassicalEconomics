@@ -102,7 +102,39 @@ namespace EconomyMod.Core.Patches
                         default: args[i] = ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null; break;
                     }
                 }
-                mi.Invoke(w, args);
+                var rowObj = mi.Invoke(w, args);
+
+                // 【2026-10-14 位置诊断】打印这一行的屏幕像素位置/尺寸，与容器可视矩形对比 ⇒ 判断是否画在框外。
+                try
+                {
+                    var rowC = rowObj as UnityEngine.Component;
+                    var rrt = rowC != null ? rowC.transform as UnityEngine.RectTransform : null;
+                    var cprop2 = AccessTools.Property(typeof(StatsWindow), "stats_rows_container");
+                    var cobj2 = cprop2 != null ? cprop2.GetValue(w, null) as UnityEngine.Component : null;
+                    var crt2 = cobj2 != null ? cobj2.transform as UnityEngine.RectTransform : null;
+                    var winRt = w.transform as UnityEngine.RectTransform;
+                    UnityEngine.Vector2 screen = rrt != null
+                        ? UnityEngine.RectTransformUtility.WorldToScreenPoint(null, rrt.position)
+                        : UnityEngine.Vector2.zero;
+                    UnityEngine.Vector2 cscreen = crt2 != null
+                        ? UnityEngine.RectTransformUtility.WorldToScreenPoint(null, crt2.position)
+                        : UnityEngine.Vector2.zero;
+                    UnityEngine.Debug.Log(string.Format(
+                        "[ClassicalEconomics] StatsRows: 行位置 [{0}] 屏幕=({1:F0},{2:F0}) rect={3:F0}x{4:F0} anchored={5} sizeDelta={6} 激活={7} | 容器 子物体={8} rect={9:F0}x{10:F0} 屏幕=({11:F0},{12:F0}) | 窗口rect={13:F0}x{14:F0}",
+                        label, screen.x, screen.y,
+                        rrt != null ? rrt.rect.width : -1f, rrt != null ? rrt.rect.height : -1f,
+                        rrt != null ? rrt.anchoredPosition.ToString() : "无",
+                        rrt != null ? rrt.sizeDelta.ToString() : "无",
+                        rowC != null ? rowC.gameObject.activeSelf.ToString() : "无",
+                        cobj2 != null ? cobj2.transform.childCount : -1,
+                        crt2 != null ? crt2.rect.width : -1f, crt2 != null ? crt2.rect.height : -1f,
+                        cscreen.x, cscreen.y,
+                        winRt != null ? winRt.rect.width : -1f, winRt != null ? winRt.rect.height : -1f));
+                }
+                catch (System.Exception e2)
+                {
+                    UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 位置诊断失败 " + e2.Message);
+                }
                 UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 已加行 " + label + " = " + value);
                 // 【2026-10-14 可见性修复】行已加入容器，但原版布局在本帧已算完 ⇒ 追加的行不参与布局、看不见。
                 // 用纯布局重算（LayoutRebuilder）立即重排容器：不切换激活状态、不调用 updateStatsRows，
