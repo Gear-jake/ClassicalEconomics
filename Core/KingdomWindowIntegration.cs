@@ -57,13 +57,10 @@ namespace EconomyMod.Core
                 Debug.LogWarning("[ClassicalEconomics] 国家界面入口补丁安装失败: " + e.Message);
             }
         }
-
-        private const bool EntryInjectionEnabled = false;   // 诊断开关：false = 完全不往原版窗口注入
         private static void Postfix(StatsWindow __instance)
         {
             // 【诊断·2026-10-14】临时停用注入，用于判定「国家面板城市列表点不动」是否由本补丁造成。
             // 登记表条目保留（Test-NationPlay 契约不变）；确认结果后按结论改成开关或换形态。
-            if (!EntryInjectionEnabled) return;
             // 【收窄注入】StatsWindow 是 CityWindow 的基类 ⇒ 只对国家界面注入，绝不动城市界面等其它窗口。
             if (!(__instance is KingdomWindow)) return;
             var window = __instance;
