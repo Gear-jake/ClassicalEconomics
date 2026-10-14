@@ -144,6 +144,25 @@ namespace EconomyMod.Core
                     rt.pivot = new Vector2(1f, 1f);
                     rt.anchoredPosition = _savedButtonOffset;
                     rt.sizeDelta = new Vector2(38f, 38f);
+            // 【2026-10-14 修正挂载】锚点是窗口级（anchor 1,1 / pos -12,-64）；若被挂进窗口内部容器，
+            // 会参与其布局（挤走/压住城市列表，且列表点不动）。强制挂窗口根 + ignoreLayout。
+            try
+            {
+                var entryRoot = window != null ? window.transform : null;
+                if (entryRoot != null && rt.parent != entryRoot)
+                {
+                    rt.SetParent(entryRoot, false);
+                    rt.anchorMin = new Vector2(1f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(1f, 1f);
+                    rt.anchoredPosition = new Vector2(-12f, -64f);
+                    rt.sizeDelta = new Vector2(38f, 38f);
+                }
+                var entryLayout = rt.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (entryLayout == null) entryLayout = rt.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+                entryLayout.ignoreLayout = true;
+            }
+            catch (System.Exception) { }
                     placed = true;
                 }
                 var cornerBtn = FindCornerButton(window.transform);
@@ -166,6 +185,25 @@ namespace EconomyMod.Core
                         {
                             rt.anchoredPosition = new Vector2(px, py);
                             rt.sizeDelta = new Vector2(38f, 38f);
+            // 【2026-10-14 修正挂载】锚点是窗口级（anchor 1,1 / pos -12,-64）；若被挂进窗口内部容器，
+            // 会参与其布局（挤走/压住城市列表，且列表点不动）。强制挂窗口根 + ignoreLayout。
+            try
+            {
+                var entryRoot = window != null ? window.transform : null;
+                if (entryRoot != null && rt.parent != entryRoot)
+                {
+                    rt.SetParent(entryRoot, false);
+                    rt.anchorMin = new Vector2(1f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(1f, 1f);
+                    rt.anchoredPosition = new Vector2(-12f, -64f);
+                    rt.sizeDelta = new Vector2(38f, 38f);
+                }
+                var entryLayout = rt.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (entryLayout == null) entryLayout = rt.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+                entryLayout.ignoreLayout = true;
+            }
+            catch (System.Exception) { }
                             placed = true;
                         }
                     }
@@ -175,6 +213,25 @@ namespace EconomyMod.Core
                 {
                     FallbackAnchor(rt);
                     rt.sizeDelta = new Vector2(38f, 38f);
+            // 【2026-10-14 修正挂载】锚点是窗口级（anchor 1,1 / pos -12,-64）；若被挂进窗口内部容器，
+            // 会参与其布局（挤走/压住城市列表，且列表点不动）。强制挂窗口根 + ignoreLayout。
+            try
+            {
+                var entryRoot = window != null ? window.transform : null;
+                if (entryRoot != null && rt.parent != entryRoot)
+                {
+                    rt.SetParent(entryRoot, false);
+                    rt.anchorMin = new Vector2(1f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(1f, 1f);
+                    rt.anchoredPosition = new Vector2(-12f, -64f);
+                    rt.sizeDelta = new Vector2(38f, 38f);
+                }
+                var entryLayout = rt.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (entryLayout == null) entryLayout = rt.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+                entryLayout.ignoreLayout = true;
+            }
+            catch (System.Exception) { }
                 }
 
                 // 可拖拽：玩家按住拖动调整位置，松手保存偏移（会话内记忆，此后所有窗口的按钮
