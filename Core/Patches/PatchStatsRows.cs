@@ -15,7 +15,12 @@ namespace EconomyMod.Core.Patches
         {
             try
             {
-                var target = AccessTools.Method(typeof(CityWindow), "showStatsRows");
+                // 【2026-10-14 关键修正】必须用 DeclaredMethod 取 CityWindow **自己声明/override** 的那个：
+                // AccessTools.Method 会解析到基类 StatsWindow.showStatsRows ⇒ 补丁挂错方法、
+                // 城市窗口的 override 永远不触发我们的代码（日志里"既没有已加行也没有失败"就是这个症状）。
+                var target = AccessTools.DeclaredMethod(typeof(CityWindow), "showStatsRows")
+                             ?? AccessTools.Method(typeof(CityWindow), "showStatsRows");
+                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 目标方法 = " + (target != null ? target.DeclaringType.Name + "." + target.Name : "null"));
                 if (target == null) return;
                 new Harmony("ClassicalEconomics.PatchStatsRows").Patch(target,
                     postfix: new HarmonyMethod(typeof(PatchStatsRows), nameof(Postfix)));
@@ -29,9 +34,10 @@ namespace EconomyMod.Core.Patches
         {
             try
             {
-                if (!UnrestConfig.Instance.SpecialtyEnabled) return;
+                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: Postfix 进入");
+                if (!UnrestConfig.Instance.SpecialtyEnabled) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 开关 specialty_enabled=false ⇒ 跳过"); return; }
                 var city = GetCity(__instance);
-                if (city == null) return;
+                if (city == null) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 取城市失败（meta_object 反射为 null）"); return; }
                 var data = CityEconomy.Of(city);
                 var def = SpecialtyCatalog.Lookup(CityEconomy.GetSpecialty(city));
                 if (def != null) AddRow(__instance, Localized("specialty_row", "特产"), def.NameKey + " ×" + data.SpecialtyStock, "iconVillages");
