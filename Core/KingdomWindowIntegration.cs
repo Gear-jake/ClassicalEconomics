@@ -34,7 +34,15 @@ namespace EconomyMod.Core
             _installAttempted = true;
             try
             {
-                var create = AccessTools.Method(typeof(KingdomWindow), "showStatsRows");   // 【2026-10-14 换钩点】
+                // 【2026-10-14 第三次换钩点】KingdomWindow 自己**没有 override** showStatsRows（只有基类有）
+                // ⇒ 挂它会解析到基类、我们的 Postfix 永不触发（实机日志里连"国家界面入口"行都没有 ✓ 证实）。
+                // 改用 KingdomWindow 确实 override 的 showTopPartInformation（AW3 用的就是这个钩点），
+                // 并逐级兜底，同时把实际命中的方法名打进日志。
+                var create = AccessTools.DeclaredMethod(typeof(KingdomWindow), "showTopPartInformation")
+                             ?? AccessTools.DeclaredMethod(typeof(KingdomWindow), "startShowingWindow")
+                             ?? AccessTools.DeclaredMethod(typeof(KingdomWindow), "showStatsRows")
+                             ?? AccessTools.Method(typeof(KingdomWindow), "showStatsRows");
+                UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 钩点 = " + (create != null ? create.DeclaringType.Name + "." + create.Name : "null"));
                 if (create == null)
                 {
                     Debug.LogWarning("[ClassicalEconomics] 国家界面入口：StatsWindow.create 未找到，入口禁用");
