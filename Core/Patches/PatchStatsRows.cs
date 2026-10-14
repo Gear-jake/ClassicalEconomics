@@ -108,6 +108,13 @@ namespace EconomyMod.Core.Patches
                 try
                 {
                     var rowC = rowObj as UnityEngine.Component;
+                    // 【2026-10-14 最终修复】实机日志：行在容器内、尺寸正常、位置正常，但 激活=False
+                    // ⇒ 原版在窗口显示时已激活完所有行，追加的行无人激活 ⇒ 永不渲染。只激活本行。
+                    if (rowC != null && !rowC.gameObject.activeSelf)
+                    {
+                        rowC.gameObject.SetActive(true);
+                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 已激活本行 [" + label + "]");
+                    }
                     var rrt = rowC != null ? rowC.transform as UnityEngine.RectTransform : null;
                     var cprop2 = AccessTools.Property(typeof(StatsWindow), "stats_rows_container");
                     var cobj2 = cprop2 != null ? cprop2.GetValue(w, null) as UnityEngine.Component : null;
