@@ -58,7 +58,25 @@ namespace EconomyMod.Core.Patches
         {
             try
             {
-                var mi = AccessTools.Method(typeof(CityWindow), "showStatRow") ?? AccessTools.Method(w.GetType(), "showStatRow") ?? AccessTools.Method(w.GetType().BaseType, "showStatRow");
+                // 【2026-10-14 修歧义】AccessTools.Method(type,"showStatRow") 会抛 AmbiguousMatchException：
+                // 原版 StatsWindow 上有两个重载（7 参与 10 参含颜色，见 decomp/StatsWindow.cs L84/L89）。
+                // 这里手工枚举并按"含 pColor 参数"挑出带颜色的那个（参数最多者），彻底避开歧义。
+                System.Reflection.MethodInfo mi = null;
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                foreach (var ty in new[] { typeof(CityWindow), w.GetType(), w.GetType().BaseType, typeof(StatsWindow) })
+                {
+                    if (ty == null) continue;
+                    foreach (var cand in ty.GetMethods(flags))
+                    {
+                        if (cand.Name != "showStatRow") continue;
+                        var cps = cand.GetParameters();
+                        bool hasColor = false;
+                        for (int k = 0; k < cps.Length; k++) if (cps[k].Name == "pColor") { hasColor = true; break; }
+                        if (!hasColor) continue;
+                        if (mi == null || cps.Length > mi.GetParameters().Length) mi = cand;
+                    }
+                    if (mi != null) break;
+                }
                 if (mi == null) return;
                 var ps = mi.GetParameters(); var args = new object[ps.Length];
                 for (int i = 0; i < ps.Length; i++)
