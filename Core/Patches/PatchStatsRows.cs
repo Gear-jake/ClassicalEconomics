@@ -153,7 +153,20 @@ namespace EconomyMod.Core.Patches
                     var crt = cobj != null ? cobj.transform as UnityEngine.RectTransform : null;
                     if (crt != null)
                     {
-                        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+                        // 【2026-10-14 逐级重排】只重排容器不够：其实测容器 rect 仅 210x117（=9 行 ×13），
+                    // 我们新增的第 10 行落在容器下缘之外（屏幕 y 差 181px）被裁掉。
+                    // 沿父链逐级 ForceRebuildLayoutImmediate，让父级滚动内容把新行算进高度。
+                    var walk = crt;
+                    int depth = 0;
+                    while (walk != null && depth < 5)
+                    {
+                        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(walk);
+                        UnityEngine.Debug.Log(string.Format(
+                            "[ClassicalEconomics] StatsRows: 重排第{0}级 {1} rect={2:F0}x{3:F0}",
+                            depth, walk.name, walk.rect.width, walk.rect.height));
+                        walk = walk.parent as UnityEngine.RectTransform;
+                        depth++;
+                    }
                         UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 已重排容器布局（ForceRebuildLayoutImmediate）");
                     }
                     else
