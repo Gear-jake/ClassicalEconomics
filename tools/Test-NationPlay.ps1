@@ -103,7 +103,7 @@ if (-not (Test-Path -LiteralPath $integrationPath -PathType Leaf)) {
     $failures.Add('missing file: Core\KingdomWindowIntegration.cs')
 } else {
     $integration = Read-Source $integrationPath
-    Assert ($integration -match 'AccessTools\.Method\(typeof\(StatsWindow\), "create"\)') 'integration must manually patch StatsWindow.create (attribute patching is unreliable for precompiled DLL mods)'
+    Assert ($integration -match 'AccessTools\.Method\(typeof\(KingdomWindow\), "showStatsRows"\)') 'integration must manually patch StatsWindow.create (attribute patching is unreliable for precompiled DLL mods)'
     Assert ($integration -match 'HarmonyId') 'integration must patch via a named Harmony id'
     Assert ($integration -match '国家界面入口补丁已安装') 'integration must log patch installation for diagnosis'
     Assert ($integration -match 'PowerButtonCreator\.CreateSimpleButton') 'integration must create the entry via NML PowerButtonCreator (PowerBox pattern)'

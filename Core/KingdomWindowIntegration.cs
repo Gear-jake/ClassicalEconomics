@@ -34,7 +34,7 @@ namespace EconomyMod.Core
             _installAttempted = true;
             try
             {
-                var create = AccessTools.Method(typeof(StatsWindow), "create");
+                var create = AccessTools.Method(typeof(KingdomWindow), "showStatsRows");   // 【2026-10-14 换钩点】
                 if (create == null)
                 {
                     Debug.LogWarning("[ClassicalEconomics] 国家界面入口：StatsWindow.create 未找到，入口禁用");
