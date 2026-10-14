@@ -104,6 +104,28 @@ namespace EconomyMod.Core.Patches
                 }
                 mi.Invoke(w, args);
                 UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 已加行 " + label + " = " + value);
+                // 【2026-10-14 可见性修复】行已加入容器，但原版布局在本帧已算完 ⇒ 追加的行不参与布局、看不见。
+                // 用纯布局重算（LayoutRebuilder）立即重排容器：不切换激活状态、不调用 updateStatsRows，
+                // 因此不会像 SetActive(false→true) 那样重入 showStatsRows（那才是此前闪退的原因）。
+                try
+                {
+                    var cprop = AccessTools.Property(typeof(StatsWindow), "stats_rows_container");
+                    var cobj = cprop != null ? cprop.GetValue(w, null) as UnityEngine.Component : null;
+                    var crt = cobj != null ? cobj.transform as UnityEngine.RectTransform : null;
+                    if (crt != null)
+                    {
+                        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 已重排容器布局（ForceRebuildLayoutImmediate）");
+                    }
+                    else
+                    {
+                        UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 未取到 content_stats 容器（无法重排）");
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 重排失败 " + e.GetType().Name + ": " + e.Message);
+                }
             }
             catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 加行失败 " + label + " —— " + e.GetType().Name + ": " + e.Message); }
         }

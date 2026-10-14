@@ -10,7 +10,8 @@ if (-not (Test-Path $pf)) { $bad.Add('补丁文件缺失') } else {
     if ($src -notmatch 'postfix: new HarmonyMethod') { $bad.Add('未使用 Postfix') }
     if ($src -match '\.SetActive\(') { $bad.Add('红线：调用了 SetActive ⇒ 会重入 showStatsRows 造成闪退') }
     if ($src -match '\.Invoke\(__instance, null\)') { $bad.Add('红线：反射调用了原版方法（updateStatsRows 即此类）') }
-    if ($src -match 'MarkLayoutForRebuild|ForceRebuildLayoutImmediate') { $bad.Add('红线：出现布局重排调用') }
+    if ($src -match '\.SetActive\(') { $bad.Add('红线：出现 SetActive') }
+    if ($src -notmatch 'ForceRebuildLayoutImmediate') { $bad.Add('缺可见性修复：追加行后必须 ForceRebuildLayoutImmediate 重排容器') }
     if ($src -notmatch 'pLocalize') { $bad.Add('缺 pLocalize 显式填参') }
     if ($src -notmatch 'LM\.Get\(') { $bad.Add('缺 LM.Get 本地化兜底') }
     if ($src -notmatch 'UnrestConfig\.Instance\.SpecialtyEnabled') { $bad.Add('缺开关门控') }
