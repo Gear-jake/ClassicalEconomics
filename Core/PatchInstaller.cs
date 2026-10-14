@@ -49,15 +49,39 @@ namespace EconomyMod.Core
             return ids;
         }
 
+        /// <summary>【诊断·2026-10-14】可选补丁掩码：游戏根目录放 ce_diag_mask.txt（内容为整数 n），
+        /// 则只安装下标 i 满足 (n &amp; (1&lt;&lt;i)) != 0 的补丁；文件不存在 ⇒ 全部安装（发行行为不变）。</summary>
+        private static int ReadDiagMask()
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "ce_diag_mask.txt");
+                if (!System.IO.File.Exists(path)) return -1;
+                string s = System.IO.File.ReadAllText(path).Trim();
+                int m;
+                if (int.TryParse(s, out m))
+                {
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0; i < Registry.Length; i++)
+                        sb.Append(((m & (1 << i)) != 0 ? "[装]" : "[跳]") + i + ":" + Registry[i].Id + " ");
+                    Debug.Log("[ClassicalEconomics] 诊断掩码=" + m + " => " + sb);
+                    return m;
+                }
+            }
+            catch (System.Exception) { }
+            return -1;
+        }
         /// <summary>安装全部补丁（幂等；单点失败不影响其余）。</summary>
         public static void InstallAll()
         {
             if (_installed) return;
             _installed = true;
             int ok = 0, fail = 0;
+            int diagMask = ReadDiagMask();
             for (int i = 0; i < Registry.Length; i++)
             {
                 var p = Registry[i];
+                if (diagMask >= 0 && (diagMask & (1 << i)) == 0) continue;   // 诊断：本组不安装
                 try
                 {
                     p.Install();
