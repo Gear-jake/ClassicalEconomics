@@ -115,6 +115,10 @@ private static PowersTab _tab;
 
         public static void Initialize()
         {
+            // 【2026-10-15 UI_OFF_DIAG】第1刀诊断：整套自建 UI 不创建（HUD/内阁/图表/事件窗）。
+            // 目的：判定「国家面板城市列表点不动」是否由我们的界面层造成（用户要求先修复）。
+            const bool UiEnabled = false;
+            if (!UiEnabled) { UnityEngine.Debug.Log("[ClassicalEconomics] UI_OFF_DIAG: 已按诊断关闭整套自建 UI"); return; }
             if (_initialized) return;
             _initialized = true;
             _tooltips.Clear();
