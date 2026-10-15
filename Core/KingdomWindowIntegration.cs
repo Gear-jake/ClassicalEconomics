@@ -63,6 +63,10 @@ namespace EconomyMod.Core
         }
         private static void Postfix(StatsWindow __instance)
         {
+            // 【2026-10-15 依据实机反馈】用户实测：入口按钮/其所在层会挡住国家面板城市列表的点击，
+            // 且把按钮拖走仍会挡（说明是整层遮罩，不只是按钮）⇒ 按用户建议把入口移出原版窗口，
+            // 改由我们自己的 HUD 提供（见 UI/EconomyUI.cs 的 HUD 入口按钮）。此处彻底不再注入任何东西。
+            return;
             // 【2026-10-14】确保在窗口显示时注入入口（此前疑似只由已删除的启动扫描调用 ⇒ 按钮不出现）。
             try { bool injected = InjectEntry(__instance); UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入尝试 = " + injected + "（窗口=" + __instance.GetType().Name + "）"); } catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入异常 " + e.Message); }
             // 【诊断·2026-10-14】临时停用注入，用于判定「国家面板城市列表点不动」是否由本补丁造成。

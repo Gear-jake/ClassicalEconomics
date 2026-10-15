@@ -188,6 +188,20 @@ private static PowersTab _tab;
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnClear, "economy_clear");
             PowerButtonCreator.AddButtonToTab(btnClear, _tab, null);
+                // 【2026-10-15 HUD 内阁入口】依据实机反馈：原版窗口内注入会挡住城市列表点击
+                // （用户建议"移到面板外侧"）⇒ 入口改放到我们自己的 HUD 上，结构上不可能再挡住原版界面。
+                try
+                {
+                    var btnCabinet = PowerButtonCreator.CreateSimpleButton(
+                        "ClassicalEconomicsHudEntry",
+                        () => { try { KingdomWindowIntegration.TryHotkeyOpen(); } catch (System.Exception) { } },
+                        UI.IconLoader.Get("ledger"),
+                        _tab.transform);
+                    RegisterTooltip(btnCabinet, "economy_hud_entry");
+                    PowerButtonCreator.AddButtonToTab(btnCabinet, _tab, null);
+                    Debug.Log("[ClassicalEconomics] HUD 内阁入口已创建");
+                }
+                catch (System.Exception e) { Debug.Log("[ClassicalEconomics] HUD 内阁入口创建失败 " + e.Message); }
 
             // 创建"全球富豪榜"工具按钮（带皇冠图标，与悬浮窗按钮并列），
             // 点击弹出工具框显示财富前 10 的存活开智生物
