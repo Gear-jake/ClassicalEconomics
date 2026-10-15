@@ -48,6 +48,12 @@ namespace EconomyMod.UI
             {
                 BuildLawPolicyRow(kingdom, key);
             }
+
+            // 【2026-10-15 第1项·经济速览】在我们自己的窗口里呈现经济信息（不触碰任何原版窗口）。
+            AddDivider(DividerColor);
+            AddLine(UIHelpers.L("cabinet_econ_hdr"), UIStyles.Gold, 13f);
+            AddLine(UIHelpers.Lf("cabinet_econ_style", UIHelpers.L(LawEngine.StyleKeys[style])), UIStyles.Info, 12f);
+            AddLine(UIHelpers.L(own ? "cabinet_econ_own" : "cabinet_econ_foreign"), Muted, 12f);
         }
 
         /// <summary>法典聚合总览：直接读 LawMods，把偏离中性的乘数实时格式化展示（无需等年度）。</summary>
