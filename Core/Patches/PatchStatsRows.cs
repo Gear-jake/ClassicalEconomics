@@ -13,6 +13,9 @@ namespace EconomyMod.Core.Patches
     {
         internal static void TryInstall()
         {
+            // 【2026-10-15 重写期停用】不再往原版城市窗口追加行（会波及原版射线/滚动结构）。
+            // 城市信息改由我们自己的「城市详情」窗口呈现。
+            return;
             try
             {
                 // 【2026-10-14 关键修正】必须用 DeclaredMethod 取 CityWindow **自己声明/override** 的那个：
