@@ -24,7 +24,6 @@ namespace EconomyMod.Core
         /// <summary>补丁登记表：(标识, 用途, 安装委托)。</summary>
         private static readonly (string Id, string Purpose, System.Action Install)[] Registry =
         {
-            ("OptimeCompatibility",       "Optime 程序集防御层（Transpiler + Finalizer 兜底）", () => Services.OptimeCompatibility.TryInstall()),
             ("KingdomWindowIntegration",  "原版国家窗口注入内阁入口（Postfix StatsWindow.create）", () => KingdomWindowIntegration.TryInstall()),
             ("LawSave",                   "法典数据随存档持久化（SaveManager 存 / MapBox 读）",     () => LawSave.TryInstall()),
             ("NationSave",                "中央银行家数据随存档持久化（含 Sidecar 兜底）",         () => NationSave.TryInstall()),
