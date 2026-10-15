@@ -66,6 +66,62 @@ namespace EconomyMod.UI
             _instance = CreateWindow<EconomyHUD>("EconomyHUD");
         }
 
+        /// <summary>
+        /// 【§6.6】默认展开 + 创建日志：此前 HUD 建好即 <c>SetActive(false)</c>，
+        /// 玩家看不到它（实机反馈"看不见左侧 HUD"），只有知道工具栏上那个账本按钮才会显示。
+        /// 现在进入世界后自动展开一次，并打一行"位置/尺寸/可见"日志，便于对着 Player.log 排查。
+        /// </summary>
+        public void ShowDefaultExpanded()
+        {
+            try
+            {
+                if (_panelRoot == null) return;
+                if (_visible) return;                 // 玩家自己已经开过一次 ⇒ 不打扰
+                Show();
+                LogLayout("HUD 已创建并默认展开");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] HUD 默认展开失败: " + e.Message);
+            }
+        }
+
+        /// <summary>【§6.6】一键复位：把面板恢复成默认锚点/位置/尺寸并显示（面板被拖到屏幕外时的救命按钮）。</summary>
+        public void ResetLayout()
+        {
+            try
+            {
+                if (_panelRect == null) return;
+                _panelRect.anchorMin = AnchorMin;
+                _panelRect.anchorMax = AnchorMax;
+                _panelRect.pivot = Pivot;
+                _panelRect.anchoredPosition = AnchoredPosition;
+                _panelRect.sizeDelta = Size;
+                _visible = false;                      // 让 Show() 走"从隐藏到可见"的完整路径
+                Show();
+                LogLayout("HUD 已复位");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] HUD 复位失败: " + e.Message);
+            }
+        }
+
+        /// <summary>创建日志：位置 / 尺寸 / 可见性（§6.6 要求"创建时打日志"）。</summary>
+        public void LogLayout(string tag)
+        {
+            try
+            {
+                Vector2 pos = _panelRect != null ? _panelRect.anchoredPosition : Vector2.zero;
+                Vector2 size = _panelRect != null ? _panelRect.sizeDelta : Vector2.zero;
+                string state = _visible ? "可见" : "隐藏";
+                Debug.Log(string.Format(
+                    "[ClassicalEconomics] {0}：HUD 位置=({1:F0},{2:F0}) 尺寸=({3:F0}×{4:F0}) 可见={5}（看不到时用工具栏「复位 HUD」）",
+                    tag, pos.x, pos.y, size.x, size.y, state));
+            }
+            catch (System.Exception) { }
+        }
+
         public override void OnWorldUnavailable()
         {
             base.OnWorldUnavailable();

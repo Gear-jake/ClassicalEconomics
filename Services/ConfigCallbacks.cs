@@ -358,6 +358,7 @@ namespace EconomyMod.Services
             try { EventWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { RichListWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { CabinetWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
+            try { CitySidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { EconomyUI.ReapplyTooltips(); } catch (System.Exception) { }
         }
 

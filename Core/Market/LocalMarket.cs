@@ -85,16 +85,16 @@ namespace EconomyMod.Core.Market
             data.LocalPriceFood = old > 0f ? smooth * old + (1f - smooth) * raw : raw;
         }
 
-        /// <summary>本城食物供给（库存；0 走兜底）。</summary>
-        private static float SupplyOf(City city)
+        /// <summary>本城食物供给（库存；0 走兜底）。**只读**，UI 面板（MarketBoard）直接复用同一口径。</summary>
+        internal static float SupplyOf(City city)
         {
             float supply = 0f;
             try { supply = city.countFoodTotal(); } catch (Exception) { }
             return supply < SupplyFloor ? SupplyFloor : supply;
         }
 
-        /// <summary>本城食物需求（按阶层加权；未分类时退化为人均需求）。</summary>
-        private static float DemandOf(City city, UnrestConfig cfg)
+        /// <summary>本城食物需求（按阶层加权；未分类时退化为人均需求）。**只读**，UI 面板复用同一口径。</summary>
+        internal static float DemandOf(City city, UnrestConfig cfg)
         {
             float baseDemand = cfg.MarketDemandFoodBase;
             if (baseDemand < 0f) baseDemand = 0f;

@@ -124,8 +124,13 @@ private static PowersTab _tab;
             _tooltips.Clear();
             // 创建悬浮 HUD（Canvas 上的非模态面板）
             EconomyHUD.Create();
+            // 【§6.6】创建即打日志（位置/尺寸/可见），给出"看不到 HUD"时的第一个证据点。
+            EconomyHUD.Instance?.LogLayout("HUD 已创建");
             // 创建富豪榜"工具框"（点击皇冠按钮弹出的轻量弹窗）
             RichListWindow.Create();
+
+            // 【§6.4】创建城市侧面板（只读监听选中城市；零 Harmony、零原版窗口接触）
+            CitySidePanel.Create();
 
             // 创建事件流悬浮窗（独立于经济窗口，点击铃铛按钮切换显隐）
             EventWindow.Create();
@@ -230,6 +235,25 @@ private static PowersTab _tab;
                 PowerButtonCreator.AddButtonToTab(btnPick, _tab, null);
             }
 
+            // 【§6.4】城市侧面板按钮：打开/关闭我们自己的侧面板（跟随选中的城市）。
+            // 注意：入口只放在**我们自己的工具栏**上 —— 原版窗口零接触（§5.4 红线）。
+            var btnCityPanel = PowerButtonCreator.CreateSimpleButton(
+                "economy_city_panel",
+                () => CitySidePanel.Instance?.Toggle(),
+                IconLoader.Get("ledger"),
+                _tab.transform, Vector2.zero);
+            RegisterTooltip(btnCityPanel, "economy_city_panel");
+            PowerButtonCreator.AddButtonToTab(btnCityPanel, _tab, null);
+
+            // 【§6.6】HUD 一键复位：把被拖到屏幕外的 HUD 拉回默认锚点/位置/尺寸并显示。
+            var btnHudReset = PowerButtonCreator.CreateSimpleButton(
+                "economy_hud_reset",
+                () => EconomyHUD.Instance?.ResetLayout(),
+                IconLoader.Get("collect"),
+                _tab.transform, Vector2.zero);
+            RegisterTooltip(btnHudReset, "economy_hud_reset");
+            PowerButtonCreator.AddButtonToTab(btnHudReset, _tab, null);
+
             // 创建"经济事件"工具按钮（带铃铛图标）：切换事件流悬浮窗显隐
             var btnEvents = PowerButtonCreator.CreateSimpleButton(
                 "economy_events",
@@ -328,6 +352,7 @@ private static PowersTab _tab;
             EventChoiceWindow.Instance?.OnWorldUnavailable();
             CabinetWindow.Instance?.OnWorldUnavailable();
             NationPickWindow.Instance?.OnWorldUnavailable();
+            CitySidePanel.Instance?.OnWorldUnavailable();
         }
     }
 }

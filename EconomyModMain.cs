@@ -392,6 +392,7 @@ namespace EconomyMod
             private int _pendingYear = -1;   // 提交周期对应的游戏年份，避免后台耗时跨年后错标快照
             private bool _optimeGuardChecked; // 首帧执行一次 Optime 兼容兜底安装
             private bool _worldReferencesCleared;
+            private bool _hudDefaultShown;   // 【§6.6】进入世界后默认展开 HUD（只做一次）
             // 快捷键解析缓存：配置字符串每帧不变，避免每帧 Enum.TryParse 字符串解析
             private static string _cachedHotkeyName;
             private static UnityEngine.KeyCode _cachedHotkey;
@@ -421,6 +422,14 @@ namespace EconomyMod
                     OnSaveLoaded += AlignYearAfterLoad; // 读档恢复后对齐年份基线（防误判新地图清历史）
                     // 【W3】4 处补丁统一由 PatchInstaller 安装（一处登记/安装/报告，清单见 docs/patches.md）
                     PatchInstaller.InstallAll();
+                }
+
+                // 【§6.6】进入世界后默认展开一次 HUD（此前建好即 SetActive(false) ⇒ 玩家"看不见左侧 HUD"）。
+                // 放在这里而不是 OnModLoad：主菜单阶段不该压一层我们自己的面板。
+                if (!_hudDefaultShown && World.world != null)
+                {
+                    _hudDefaultShown = true;
+                    try { EconomyHUD.Instance?.ShowDefaultExpanded(); } catch (System.Exception) { }
                 }
 
                 // 大地图快捷键（默认 G，可配置）：鼠标悬停国家 → 认领/打开内阁（RulerBox K 键同款）
@@ -562,6 +571,8 @@ if (World.world == null)
                         BankingEngine.ClearWorldReferences();
                         NationPowerEngine.ClearWorldReferences();
                         BankEngine.ClearWorldReferences();
+                        Core.Market.NationalMarket.ClearWorldReferences();
+                        Core.Market.MarketBoard.ClearWorldReferences(); // 【§6.1】面板行情池化缓冲
                         RulerEngine.Reset();
                         Core.Treasury.AnnualEconomy.Reset(); // 【R0】解除金库流水缓存与每城扩展表对旧世界对象的引用
                         EventStreamService.Clear();

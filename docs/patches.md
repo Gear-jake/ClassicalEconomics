@@ -139,3 +139,32 @@ PatchInstaller.InstallAll();
 | 红线 | **禁止** `updateStatsRows()`／容器激活切换／`LayoutRebuilder` 调用：会重入 showStatsRows ⇒ 无限递归 ⇒ 栈溢出闪退（2026-10-13 实测，日志刷屏数千行） |
 | 参考 | 帝国盒子 CityWindowPatch：Prefix `return false` 自建全部行；其连续 showStatRow（含循环）证明加行本身安全 |
 | 本地化 | 标签经 `LM.Get` 取，缺键回退字面量并以 `pLocalize:false` 提交 |
+
+---
+
+## 红线：原版窗口零接触（2026-10-16 细化 · 城市侧面板与王国面板）
+
+**背景**（2026-10-15 掩码二分实证）：只要给原版窗口的显示/行列表方法打补丁（bit1 `KingdomWindowIntegration`
+或 bit8 `PatchStatsRows`），原版国家面板的城市列表就点不动；两者都跳过则正常。因此上表第 2、9 条
+的 `TryInstall()` **第一行就 `return;`**（连 `Patch(...)` 都不调用）。
+
+本次新增「城市侧面板 / 王国面板」时把红线**细化为**：
+
+| 允许 | 禁止 |
+|---|---|
+| **只读**监听选中目标：轮询 `SelectedMetas.selected_city` / `selected_kingdom`（public 静态字段） | 改原版窗口的**子物体 / 锚点 / 布局 / 加行 / 加按钮** |
+| 只读地读数据、只在**我们自己的** Canvas 上开窗 | 给原版窗口方法打任何 Harmony 补丁（含 `[HarmonyPatch]` 特性式） |
+| 通过 `Core/Market/MarketBoard` 做只读行情计算 | 从城市反查王国（`City.kingdom` 是 internal） |
+
+实现选择：**纯轮询，零补丁** —— `UI/CitySidePanel.cs` 与 `UI/CityPanelKit.cs` 里没有任何
+Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出**，必须先由玩家显式打开一次
+（工具栏「城市面板」按钮或内阁「城市」页的按钮），之后切换城市时内容自动跟随。
+
+门禁：
+* `tools/Test-NoVanillaWindowTouch.ps1` —— 两个窗口补丁仍须「第一行 return」+ 无特性式补丁，
+  并新增断言：`UI/CitySidePanel.cs` 不得出现 Harmony、不得引用原版窗口类型、必须真在读
+  `SelectedMetas.selected_city`（注释先剥掉再判定）；
+* `tools/Test-CityPanel.ps1` —— 城市/王国面板契约（只读数据源、24 行上限、8 页分页、
+  共用文案来源、6 语言键齐全），含 17 条变异测试。
+
+**本功能未新增任何 Harmony 补丁**，故上表补丁条数不变（仍为 9 条）。
