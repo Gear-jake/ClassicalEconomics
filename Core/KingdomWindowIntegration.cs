@@ -148,6 +148,24 @@ namespace EconomyMod.Core
                 // 定位：玩家拖拽过的偏移优先（会话内记忆）；否则以参照按钮换算；越界兜底。
                 var rt = btn.GetComponent<RectTransform>();
                 bool placed = false;
+                // 【2026-10-15 固定放置】不再依赖启发式（保存偏移 / 找角落按钮）：一律固定在窗口右上角
+                // （距右 12 / 距顶 64，38x38），并提到同层最前。
+                // 实机证据：按钮出现时国家面板城市列表点不动、禁用注入即可点 ⇒ 说明启发式全未命中时
+                // 按钮保留工厂默认矩形（很可能铺满父级）⇒ 看不见却吃掉点击。固定小矩形即可根治。
+                try
+                {
+                    var rtFix = btn.GetComponent<RectTransform>();
+                    if (rtFix != null)
+                    {
+                        rtFix.anchorMin = new UnityEngine.Vector2(1f, 1f);
+                        rtFix.anchorMax = new UnityEngine.Vector2(1f, 1f);
+                        rtFix.pivot = new UnityEngine.Vector2(1f, 1f);
+                        rtFix.anchoredPosition = new UnityEngine.Vector2(-12f, -64f);
+                        rtFix.sizeDelta = new UnityEngine.Vector2(38f, 38f);
+                        rtFix.SetAsLastSibling();
+                    }
+                }
+                catch (System.Exception) { }
                 if (!float.IsNaN(_savedButtonOffset.x))
                 {
                     rt.anchorMin = new Vector2(1f, 1f);
