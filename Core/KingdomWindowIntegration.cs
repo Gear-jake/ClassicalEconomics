@@ -26,8 +26,6 @@ namespace EconomyMod.Core
         /// 由 EconomyTickRunner 首帧调用，幂等。</summary>
         public static void TryInstall()
         {
-            // （那段会遍历已存在窗口、按锚点/尺寸启发式猜角落按钮并对猜中元素重设锚点 FallbackAnchor；
-            return;
             if (_installAttempted) return;
             _installAttempted = true;
             try
