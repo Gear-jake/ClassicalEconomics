@@ -25,6 +25,10 @@ namespace EconomyMod.Core
         /// </summary>
         public static void TryInstall()
         {
+            // 【2026-10-15 停用】本补丁在世界加载后越界驱动我们的 UI（含全屏事件层），
+            // 掩码二分实测：只装本补丁即复现「原版国家面板城市列表点不动」。
+            // 先整块停用保证可玩；之后按「存档补丁只做存档」的原则重写。
+            return;
             if (_installed) return;
             _installed = true;
             try
