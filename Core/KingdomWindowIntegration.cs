@@ -26,6 +26,10 @@ namespace EconomyMod.Core
         /// 由 EconomyTickRunner 首帧调用，幂等。</summary>
         public static void TryInstall()
         {
+            // 【2026-10-15 TOTAL_OFF】连"打补丁"这件事都不做：此前 return 只插在 Postfix 里，
+            // 只挡住了行为，挡不住给原版窗口方法（showTopPartInformation）打 Harmony 补丁本身 ——
+            // 掩码实证：装 bit1 或 bit8 时原版国家面板城市列表点不动；两者都跳过时可点。
+            return;
             if (_installAttempted) return;
             _installAttempted = true;
             try
