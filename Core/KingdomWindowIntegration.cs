@@ -26,9 +26,7 @@ namespace EconomyMod.Core
         /// 由 EconomyTickRunner 首帧调用，幂等。</summary>
         public static void TryInstall()
         {
-            // 【诊断·2026-10-14】整体停用：既停 Postfix 行为，也停本方法内的"存量窗口补注入"
             // （那段会遍历已存在窗口、按锚点/尺寸启发式猜角落按钮并对猜中元素重设锚点 FallbackAnchor；
-            //  实测只装本补丁时城市列表仍点不动 ⇒ 极可能就是它动了原版窗口元素）。
             return;
             if (_installAttempted) return;
             _installAttempted = true;
