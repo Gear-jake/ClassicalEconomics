@@ -181,6 +181,62 @@ if (-not (Test-Path -LiteralPath $pickPath -PathType Leaf)) {
     Assert ($pick -match 'OnWorldUnavailable') 'picker must clear rows when leaving the world'
 }
 
+# ===== 9. 原版建筑清单（2026-10-16 修复：缺两档 + 两个死 id + fail-closed）=====
+# 实机取证：游戏自己吐出建筑库全量 618 项，据此确认
+#   house_human_1..5 共五档（此前只列 1/3/5）、barracks/watch_tower 这两个 id **不存在**
+#   （真 id 是 barracks_human / watch_tower_human）⇒「有两个没有」+ 两个死按钮。
+function Get-BuildListViolation {
+    param([string]$Cab, [string]$LocaleDir)
+    # ① 房屋五档齐全
+    foreach ($tier in @('_1', '_2', '_3', '_4', '_5')) {
+        if ($Cab -notmatch ('\("house", "' + $tier + '"')) { return "house-tier-missing: $tier" }
+    }
+    # ② barracks / watch_tower 必须走种族后缀（"@" 模式）
+    if ($Cab -notmatch '\("barracks", "@"') { return 'barracks-must-use-race-suffix' }
+    if ($Cab -notmatch '\("watch_tower", "@"') { return 'watch-tower-must-use-race-suffix' }
+    if ($Cab -match '\("barracks", ""') { return 'barracks-must-not-use-plain-id' }
+    if ($Cab -match '\("watch_tower", ""') { return 'watch-tower-must-not-use-plain-id' }
+    # ③ fail-closed：按钮生成前必须过存在性过滤，取不到的要打日志（不再出现点了没反应的按钮）
+    if ($Cab -notmatch 'if \(!NativeBuildExists\(id\)\)') { return 'build-list-must-filter-missing-ids' }
+    if ($Cab -notmatch 'AssetManager\.buildings\.get\(id\)') { return 'existence-check-must-ask-the-asset-library' }
+    if ($Cab -notmatch '已从「兴建原版建筑」清单隐藏') { return 'hidden-id-must-be-logged' }
+    # ④ 拼 id 的三种模式都在
+    if ($Cab -notmatch 'pSuffix == "@"') { return 'compose-must-handle-race-suffix-mode' }
+    if ($Cab -notmatch 'pBase \+ "_" \+ race \+ pSuffix') { return 'compose-must-handle-tier-suffix-mode' }
+    if ($Cab -notmatch 'string\.IsNullOrEmpty\(pSuffix\)\) return pPlain') { return 'compose-must-handle-plain-id-mode' }
+    # ⑤ 两档新房屋的文案六语言齐全
+    foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru.json')) {
+        $lp = Join-Path $LocaleDir $loc
+        if (-not (Test-Path -LiteralPath $lp -PathType Leaf)) { return "locale-missing: $loc" }
+        $lt = [System.IO.File]::ReadAllText($lp, [System.Text.Encoding]::UTF8)
+        if ($lt -notmatch '"build_native_house_t2"') { return "$loc missing build_native_house_t2" }
+        if ($lt -notmatch '"build_native_house_t4"') { return "$loc missing build_native_house_t4" }
+    }
+    return ''
+}
+
+$buildListViolation = Get-BuildListViolation -Cab $cabinet -LocaleDir (Join-Path $Root 'Locales')
+Assert ($buildListViolation -eq '') "native building list contract: $buildListViolation"
+
+function Test-BuildListMutation {
+    param([string]$Name, [string]$Cab, [string]$LocaleDir)
+    $v = Get-BuildListViolation -Cab $Cab -LocaleDir $LocaleDir
+    if ($v -eq '') {
+        Write-Host "NATION_PLAY_RED: mutation '$Name' did not turn RED (gate not sensitive)"
+        exit 1
+    }
+    Write-Host "MUTATION_RED_OK: $Name -> $v"
+}
+$locDirPath = Join-Path $Root 'Locales'
+Test-BuildListMutation 'house-tier-2-removed'   ($cabinet -replace '\("house", "_2", "build_native_house_t2", "house_2"\),', '') $locDirPath
+Test-BuildListMutation 'house-tier-4-removed'   ($cabinet -replace '\("house", "_4", "build_native_house_t4", "house_4"\),', '') $locDirPath
+Test-BuildListMutation 'barracks-back-to-plain' ($cabinet -replace '\("barracks", "@"', '("barracks", ""') $locDirPath
+Test-BuildListMutation 'watch-tower-back-to-plain' ($cabinet -replace '\("watch_tower", "@"', '("watch_tower", ""') $locDirPath
+Test-BuildListMutation 'existence-filter-removed' ($cabinet -replace 'if \(!NativeBuildExists\(id\)\)', 'if (false)') $locDirPath
+Test-BuildListMutation 'asset-lookup-removed'   ($cabinet -replace 'AssetManager\.buildings\.get\(id\) != null', 'true') $locDirPath
+Test-BuildListMutation 'hidden-log-removed'     ($cabinet -replace '已从「兴建原版建筑」清单隐藏', 'x') $locDirPath
+Test-BuildListMutation 'race-suffix-mode-removed' ($cabinet -replace 'pSuffix == "@"', 'pSuffix == "!"') $locDirPath
+Test-BuildListMutation 'locale-dir-wrong'       $cabinet (Join-Path $Root 'Locales_not_exist')
 if ($failures.Count -gt 0) {
     foreach ($f in $failures) { Write-Host "NATION_PLAY_RED: $f" }
     Write-Host "NATION_PLAY_RED: $($failures.Count) invariant check(s) failed"

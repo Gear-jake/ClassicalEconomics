@@ -3784,5 +3784,7 @@
     "city_panel_auto_hint":  "自動：バニラの都市ウィンドウを開くと表示し、閉じると引っ込みます（ツールバーの「都市パネル」で切替）",
     "city_panel_src_vanilla":  "バニラ都市ウィンドウ",
     "economy_kingdom_panel":  "王国パネル",
-    "economy_kingdom_panel_description":  "「バニラの王国パネルを開いたら王国パネルを自動表示」の切替（総計画 / 趨勢 / 特産分布。読み取り専用）"
+    "economy_kingdom_panel_description":  "「バニラの王国パネルを開いたら王国パネルを自動表示」の切替（総計画 / 趨勢 / 特産分布。読み取り専用）",
+    "build_native_house_t2":  "簡素な家",
+    "build_native_house_t4":  "上等な家"
 }

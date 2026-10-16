@@ -3726,5 +3726,7 @@
     "city_panel_auto_hint":  "Auto: appears with the vanilla city window and hides when it closes (toggle it with the \"City Panel\" toolbar button)",
     "city_panel_src_vanilla":  "vanilla city window",
     "economy_kingdom_panel":  "Kingdom Panel",
-    "economy_kingdom_panel_description":  "Toggle \"show the kingdom panel whenever the vanilla kingdom window opens\" (plan / trend / specialty spread; read-only, never touches vanilla windows)"
+    "economy_kingdom_panel_description":  "Toggle \"show the kingdom panel whenever the vanilla kingdom window opens\" (plan / trend / specialty spread; read-only, never touches vanilla windows)",
+    "build_native_house_t2":  "Simple House",
+    "build_native_house_t4":  "Fine House"
 }

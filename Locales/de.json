@@ -3781,5 +3781,7 @@
     "city_panel_auto_hint":  "Automatisch: erscheint mit dem Original-Stadtfenster und verschwindet mit ihm (Schalter: Werkzeugleiste „Stadt-Panel“)",
     "city_panel_src_vanilla":  "Original-Stadtfenster",
     "economy_kingdom_panel":  "Königreich-Panel",
-    "economy_kingdom_panel_description":  "Schalter „Königreich-Panel automatisch beim Original-Königreichsfenster anzeigen“ (Plan / Trend / Spezialitäten; nur lesend)"
+    "economy_kingdom_panel_description":  "Schalter „Königreich-Panel automatisch beim Original-Königreichsfenster anzeigen“ (Plan / Trend / Spezialitäten; nur lesend)",
+    "build_native_house_t2":  "Einfaches Haus",
+    "build_native_house_t4":  "Feines Haus"
 }

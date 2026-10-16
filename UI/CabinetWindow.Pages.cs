@@ -389,14 +389,25 @@ namespace EconomyMod.UI
                 catch (System.Exception) { }
             }
 
-            // 建筑清单：(无种族前缀基础ID, 种族后缀, 显示键, 通用ID兜底)
+            // 建筑清单：(基础ID, 后缀模式, 显示键, 通用ID兜底)
+            //   · 后缀 "_N"  → `<base>_<race>_N`（如 house_human_2）
+            //   · 后缀 "@"   → `<base>_<race>`  （如 barracks_human / watch_tower_human）
+            //   · 后缀 ""    → 无种族前缀的通用 ID（如 well / mine / statue / bonfire）
+            // 【2026-10-16 修正·实机取证】原版建筑库全量 618 项由游戏自己吐出（探针日志），据此：
+            //   ① 房屋是 house_human_1..5 五档，此前只列了 1/3/5 ⇒ **补回 2 与 4**；
+            //   ② `barracks` / `watch_tower` **不存在**（真 id 是 barracks_human / watch_tower_human），
+            //      此前点它们只会弹「当前游戏版本无对应建筑资源」；
+            //   ③ 清单末尾统一过一遍存在性过滤（AssetManager.buildings.get != null），
+            //      取不到的一律**不显示**并打一行日志 —— 以后游戏改 id 也不会再出现死按钮。
             var defs = new (string Base, string Suffix, string Key, string Plain)[]
             {
                 ("house", "_1", "build_native_house_t1", "house_1"),
+                ("house", "_2", "build_native_house_t2", "house_2"),
                 ("house", "_3", "build_native_house_t3", "house_3"),
+                ("house", "_4", "build_native_house_t4", "house_4"),
                 ("house", "_5", "build_native_house_t5", "house_5"),
-                ("barracks", "", "build_native_barracks", "barracks"),
-                ("watch_tower", "", "build_native_watchtower", "watch_tower"),
+                ("barracks", "@", "build_native_barracks", "barracks"),
+                ("watch_tower", "@", "build_native_watchtower", "watch_tower"),
                 ("well", "", "build_native_well", "well"),
                 ("mine", "", "build_native_mine", "mine"),
                 ("statue", "", "build_native_statue", "statue"),
@@ -405,21 +416,50 @@ namespace EconomyMod.UI
                 ("bonfire", "", "build_native_bonfire", "bonfire"),
             };
 
-            for (int i = 0; i < defs.Length; i += 3)
+            // 先按存在性过滤成"可放置"清单，再排版（保证不出现点了没反应的按钮）
+            var ready = new System.Collections.Generic.List<(string Id, string Key)>(defs.Length);
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var d = defs[i];
+                string id = ComposeNativeBuildId(d.Base, d.Suffix, d.Plain, race);
+                if (!NativeBuildExists(id))
+                {
+                    UnityEngine.Debug.Log("[ClassicalEconomics] 原版建筑 " + id + " 不存在，已从「兴建原版建筑」清单隐藏");
+                    continue;
+                }
+                ready.Add((id, d.Key));
+            }
+
+            for (int i = 0; i < ready.Count; i += 3)
             {
                 var row = NewRow(3, 28f, fill: true);
-                for (int j = i; j < i + 3 && j < defs.Length; j++)
+                for (int j = i; j < i + 3 && j < ready.Count; j++)
                 {
-                    var d = defs[j];
-                    string id = string.IsNullOrEmpty(d.Suffix) ? d.Plain
-                        : (race.Length > 0 ? d.Base + "_" + race + d.Suffix : d.Plain);
-                    string label = UIHelpers.L(d.Key);
+                    var item = ready[j];
+                    string label = UIHelpers.L(item.Key);
+                    string id = item.Id;
                     AddRowButton(row, label, BtnGood, () =>
                     {
                         if (NationEngine.BeginNativePlacement(id, label)) RefreshNow();
                     });
                 }
             }
+        }
+
+        /// <summary>按后缀模式拼原版建筑 id（种族优先，取不到种族时退回通用 id）。</summary>
+        private static string ComposeNativeBuildId(string pBase, string pSuffix, string pPlain, string race)
+        {
+            if (string.IsNullOrEmpty(pSuffix)) return pPlain;                 // 通用 id
+            if (string.IsNullOrEmpty(race)) return pPlain;                    // 没种族 ⇒ 兜底
+            if (pSuffix == "@") return pBase + "_" + race;                    // barracks_human
+            return pBase + "_" + race + pSuffix;                             // house_human_2
+        }
+
+        /// <summary>该原版建筑 id 在当前游戏版本里真的存在吗（fail-closed：取不到就当没有）。</summary>
+        private static bool NativeBuildExists(string id)
+        {
+            try { return !string.IsNullOrEmpty(id) && AssetManager.buildings.get(id) != null; }
+            catch (System.Exception) { return false; }
         }
     }
 }

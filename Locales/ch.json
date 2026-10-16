@@ -3726,5 +3726,7 @@
     "city_panel_auto_hint":  "自动：打开原版城市窗口时出现，关闭时收起（工具栏「城市面板」可关掉）",
     "city_panel_src_vanilla":  "原版城市窗口",
     "economy_kingdom_panel":  "王国面板",
-    "economy_kingdom_panel_description":  "开关「打开原版国家面板时自动显示王国面板」（总规划 / 趋势 / 特产分布；只读，不触碰原版窗口）"
+    "economy_kingdom_panel_description":  "开关「打开原版国家面板时自动显示王国面板」（总规划 / 趋势 / 特产分布；只读，不触碰原版窗口）",
+    "build_native_house_t2":  "简居",
+    "build_native_house_t4":  "上等宅院"
 }
