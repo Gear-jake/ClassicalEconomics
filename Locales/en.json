@@ -405,7 +405,7 @@
     "nation_claim_hotkey":  "Cabinet Hotkey",
     "nation_claim_hotkey Description":  "Hover a kingdom on the map and press this key to claim/open the cabinet panel (Unity KeyCode name, e.g. G; blank disables; default G)",
  "pace_preset":  "Pace preset (0=relaxed / 1=standard / 2=fast)",
- "pace_preset Description":  "How long each economic cycle phase lasts: caps 70 (relaxed) / 50 (standard) / 15 (fast) years, floors 20 / 10 / 4 years. The floor only means “never shorter than this”; a real trend reversal can end a phase earlier. Also sets era length, bubble threshold and event/reform cooldowns",
+ "pace_preset Description":  "How long each economic cycle phase lasts: caps 450 (relaxed) / 300 (standard) / 120 (fast) years, floors 50 / 30 / 12 years. The floor only means never shorter than this; a real trend reversal can end a phase earlier. Also sets era length, bubble threshold and event/reform cooldowns",
  "difficulty_preset":  "Difficulty preset (0=easy / 1=standard / 2=harsh)",
     "difficulty_preset Description":  "Controls pressure: Gini threshold (0.95/0.90/0.85), grace period (12/8/5 years), wealth tax (20%/30%/40%), debt rate (4%/6%/9%), monopoly cut (10%/15%/20%), pressure decay (4/2/1)",
     "ui_scale":  "UI Scale",

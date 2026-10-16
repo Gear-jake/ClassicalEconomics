@@ -53,7 +53,7 @@ namespace EconomyMod.Models
         public float CycleGiniLow = 0.40f;
 
         /// <summary>基尼越线持续期数：连续 N 期满足条件才转移阶段（防抖，决定阶段过渡节奏）。</summary>
-        public int CycleGiniPeriods = 12;
+        public int CycleGiniPeriods = 60;
 
         /// <summary>
         /// 【2026-10-16 用户要求】经济周期**阶段最短年限**（硬下限）。
@@ -61,11 +61,13 @@ namespace EconomyMod.Models
         /// 于是阶段可能只持续 2 年 —— 用户观察到的"不少阶段持续都不过 2 年"。
         /// 现在：阶段不足本年限时**任何条件都不切阶段**（泡沫破裂除外，那是危机不是周期切换）。
         /// 有效期：CycleMinDuration ≤ PhaseDuration 才允许切换。
-        /// 【2026-10-16 二次调整】用户要求"四种阶段能持续将近 50 年"，但**下限不要太高**：
-        /// 标准档下限 10 年、上限 50 年 ⇒ 阶段落在 10–51 年（连续 12 年同向基尼可在 ~12 年收段，
-        /// 否则跑满上限；泡沫破裂这类危机不受下限限制，见 EconomyCycleModulator）。
+        /// 【2026-10-17 三次调整】用户要求"时间太短了，拉到 300 年"：
+        /// 标准档下限 30 年、**上限 300 年**、同向基尼 60 年 ⇒ 阶段落在 30–301 年
+        /// （连续 60 年同向基尼才算结构性趋势、可提前收段；否则慢慢走满 300 年）。
+        /// 配合：时代长度 150 年（否则一个阶段里会换好几次时代）、泡沫阈值 20 万
+        /// （泡沫破裂是唯一不受下限限制的路径，不抬高的话繁荣期会被泡沫提前打断）。
         /// </summary>
-        public int CycleMinDuration = 10;
+        public int CycleMinDuration = 30;
 
         /// <summary>【设置精简】节奏预设：0=悠闲（阶段更长）/1=标准/2=紧凑。改这里会连带改一整套周期数值。</summary>
         public int PacePreset = 1;
@@ -80,7 +82,7 @@ namespace EconomyMod.Models
         public float BoomBubbleFactor = 0.15f;
 
         /// <summary>泡沫破裂阈值：累积泡沫值超过该值自动破裂。</summary>
-        public float BubbleThreshold = 40000f;
+        public float BubbleThreshold = 200000f;
 
         /// <summary>繁荣期最大持续期数：超过自动转向衰退。</summary>
                 // ═══════════════════════════════════════════════════════════════════
@@ -104,16 +106,16 @@ namespace EconomyMod.Models
         /// <summary>萧条期每年通缩抽水比例（萧条持续 30 年 ⇒ 财富约剩 (1-0.02)^30 ≈ 55%）。</summary>
         public float DepressionShrinkPerYear = 0.02f;
 
-        public int BoomMaxDuration = 50;
+        public int BoomMaxDuration = 300;
 
         /// <summary>衰退期最大持续期数：超过自动转向萧条。</summary>
-        public int RecessionMaxDuration = 50;
+        public int RecessionMaxDuration = 300;
 
         /// <summary>萧条期最大持续期数：超过自动转向复苏。</summary>
-        public int DepressionMaxDuration = 50;
+        public int DepressionMaxDuration = 300;
 
         /// <summary>复苏期最大持续期数：超过自动转向繁荣。</summary>
-        public int RecoveryMaxDuration = 50;
+        public int RecoveryMaxDuration = 300;
 
         /// <summary>人均财富生存线：低于该值判定经济萧条。</summary>
         public float SurvivalLine = 3.0f;
@@ -187,7 +189,7 @@ namespace EconomyMod.Models
         public bool EraEnabled = true;
 
         /// <summary>正面时代（盛世/复兴/强盛期）持续年数。</summary>
-        public int EraDurationYears = 60;
+        public int EraDurationYears = 150;
 
         /// <summary>经济崩溃触发阈值：萧条期人均财富同比下滑 ≥ 该比例。</summary>
         public float CollapseDropRatio = 0.2f;
