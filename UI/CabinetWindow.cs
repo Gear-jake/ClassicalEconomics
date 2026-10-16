@@ -36,9 +36,9 @@ namespace EconomyMod.UI
         /// <summary>【W2】套用本体窗口皮肤（不注册为 ScrollWindow，游戏不暂停）。</summary>
         protected override bool UseVanillaSkin => true;
 
-        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, City, Kingdom }
-        private const int PageCount = 8;
-        private static readonly string[] PageKeys = { "cabinet_tab_finance", "cabinet_tab_policy", "cabinet_tab_decree", "cabinet_tab_diplomacy", "cabinet_tab_codex", "cabinet_tab_bank", "cabinet_tab_city", "cabinet_tab_kingdom" };
+        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank }
+        private const int PageCount = 6;
+        private static readonly string[] PageKeys = { "cabinet_tab_finance", "cabinet_tab_policy", "cabinet_tab_decree", "cabinet_tab_diplomacy", "cabinet_tab_codex", "cabinet_tab_bank" };
 
         /// <summary>「退出国家扮演」两步确认：首次点击进入待确认态（避免误触清空金库）。</summary>
         private bool _leaveArmed;
@@ -93,9 +93,7 @@ namespace EconomyMod.UI
             for (int i = 0; i < PageCount; i++)
             {
                 int page = i;
-                // 【§6.2】页签增至 8 个（+城市 / +王国）⇒ 单签可用宽度从 ~92 降到 ~68 UI 单位，
-                // 标签字号同步收窄，否则英文字签（Diplomacy/Kingdom）会换行被截断。
-                var btn = UIHelpers.CreateButton(UIHelpers.L(PageKeys[i]), tabBar.transform, -1, Fs(28f), _gameFont, TabOff, Fs(10f));
+                var btn = UIHelpers.CreateButton(UIHelpers.L(PageKeys[i]), tabBar.transform, -1, Fs(28f), _gameFont, TabOff, Fs(12f));
                 btn.onClick.AddListener(() => SwitchPage((CabinetPage)page));
                 _tabButtons[i] = btn;
             }
@@ -197,8 +195,6 @@ namespace EconomyMod.UI
                 default: BuildDiplomacyPage(); break;
                 case CabinetPage.Law: BuildLawPage(null); break;
                 case CabinetPage.Bank: BuildBankPage(); break;
-                case CabinetPage.City: BuildCityPage(); break;
-                case CabinetPage.Kingdom: BuildKingdomPage(); break;
             }
         }
 

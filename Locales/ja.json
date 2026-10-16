@@ -3774,7 +3774,15 @@
     "city_panel_follow_on":  "選択に追従：オン",
     "city_panel_follow_off":  "選択に追従：オフ（固定）",
     "economy_city_panel":  "都市パネル",
-    "economy_city_panel_description":  "右側の都市パネルを開閉します。マップで選択した都市を読み取り専用で追従します（バニラのウィンドウには触れません）",
+    "economy_city_panel_description":  "「バニラの都市ウィンドウを開いたら都市パネルを自動表示」の切替（地元相場 / 市場表 / 統制力 / 階層。読み取り専用）",
     "economy_hud_reset":  "HUD を復帰",
-    "economy_hud_reset_description":  "左側の経済 HUD を既定の位置とサイズに戻して表示します（画面外にドラッグしてしまったときに使用）"
+    "economy_hud_reset_description":  "左側の経済 HUD を既定の位置とサイズに戻して表示します（画面外にドラッグしてしまったときに使用）",
+    "kingdom_panel_title":  "王国パネル",
+    "kingdom_panel_no_kingdom":  "（王国が選択されていません）",
+    "kingdom_panel_hint":  "バニラの王国パネルを開くか、地図上で王国をクリックしてください（本パネルは読み取り専用で追従します）",
+    "kingdom_panel_auto_hint":  "自動：バニラの王国パネルを開くと表示し、閉じると引っ込みます（ツールバーの「王国パネル」で切替）",
+    "city_panel_auto_hint":  "自動：バニラの都市ウィンドウを開くと表示し、閉じると引っ込みます（ツールバーの「都市パネル」で切替）",
+    "city_panel_src_vanilla":  "バニラ都市ウィンドウ",
+    "economy_kingdom_panel":  "王国パネル",
+    "economy_kingdom_panel_description":  "「バニラの王国パネルを開いたら王国パネルを自動表示」の切替（総計画 / 趨勢 / 特産分布。読み取り専用）"
 }

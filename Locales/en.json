@@ -3716,7 +3716,15 @@
     "city_panel_follow_on":  "Follow selection: on",
     "city_panel_follow_off":  "Follow selection: off (pinned)",
     "economy_city_panel":  "City panel",
-    "economy_city_panel_description":  "Open/close the right-side city panel; it read-only follows the city you select on the map (never touches vanilla windows)",
+    "economy_city_panel_description":  "Toggle \"show the city panel whenever the vanilla city window opens\" (local quote / market board / control / estates; read-only, never touches vanilla windows)",
     "economy_hud_reset":  "Reset HUD",
-    "economy_hud_reset_description":  "Pull the left economy HUD back to its default position and size and show it (use when it was dragged off screen)"
+    "economy_hud_reset_description":  "Pull the left economy HUD back to its default position and size and show it (use when it was dragged off screen)",
+    "kingdom_panel_title":  "Kingdom Panel",
+    "kingdom_panel_no_kingdom":  "(no kingdom selected)",
+    "kingdom_panel_hint":  "Open the vanilla kingdom window, or click a kingdom on the map; this panel follows it read-only",
+    "kingdom_panel_auto_hint":  "Auto: appears with the vanilla kingdom window and hides when it closes (toggle it with the \"Kingdom Panel\" toolbar button)",
+    "city_panel_auto_hint":  "Auto: appears with the vanilla city window and hides when it closes (toggle it with the \"City Panel\" toolbar button)",
+    "city_panel_src_vanilla":  "vanilla city window",
+    "economy_kingdom_panel":  "Kingdom Panel",
+    "economy_kingdom_panel_description":  "Toggle \"show the kingdom panel whenever the vanilla kingdom window opens\" (plan / trend / specialty spread; read-only, never touches vanilla windows)"
 }

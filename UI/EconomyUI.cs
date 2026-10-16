@@ -129,8 +129,12 @@ private static PowersTab _tab;
             // 创建富豪榜"工具框"（点击皇冠按钮弹出的轻量弹窗）
             RichListWindow.Create();
 
-            // 【§6.4】创建城市侧面板（只读监听选中城市；零 Harmony、零原版窗口接触）
+            // 【§6.4 改版 2026-10-16】创建两个只读侧面板：
+            //   城市面板 —— 打开**原版城市窗口**时自动出现；
+            //   王国面板 —— 打开**原版国家面板**时自动出现。
+            // 判定都走 ScrollWindow.isCurrentWindow（原版自带的查询口），零 Harmony、零原版窗口接触。
             CitySidePanel.Create();
+            KingdomSidePanel.Create();
 
             // 创建事件流悬浮窗（独立于经济窗口，点击铃铛按钮切换显隐）
             EventWindow.Create();
@@ -235,15 +239,26 @@ private static PowersTab _tab;
                 PowerButtonCreator.AddButtonToTab(btnPick, _tab, null);
             }
 
-            // 【§6.4】城市侧面板按钮：打开/关闭我们自己的侧面板（跟随选中的城市）。
-            // 注意：入口只放在**我们自己的工具栏**上 —— 原版窗口零接触（§5.4 红线）。
+            // 【§6.4 改版·2026-10-16 用户要求】城市面板 = 「打开原版城市窗口就自动出现」的总开关。
+            // 默认开：原版城市窗口一开，我们的只读面板就贴右侧出现（判定走 ScrollWindow.isCurrentWindow("city")，
+            // 零补丁、零原版窗口类型引用）；关掉后彻底不出现。
+            // 入口只放在**我们自己的工具栏**上 —— 原版窗口零接触（§5.4 红线）。
             var btnCityPanel = PowerButtonCreator.CreateSimpleButton(
                 "economy_city_panel",
-                () => CitySidePanel.Instance?.Toggle(),
+                () => CitySidePanel.ToggleAuto(),
                 IconLoader.Get("ledger"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnCityPanel, "economy_city_panel");
             PowerButtonCreator.AddButtonToTab(btnCityPanel, _tab, null);
+
+            // 【2026-10-16 用户要求】王国面板 = 「打开原版国家面板就自动出现」的总开关（默认开）。
+            var btnKingdomPanel = PowerButtonCreator.CreateSimpleButton(
+                "economy_kingdom_panel",
+                () => KingdomSidePanel.ToggleAuto(),
+                IconLoader.Get("crown"),
+                _tab.transform, Vector2.zero);
+            RegisterTooltip(btnKingdomPanel, "economy_kingdom_panel");
+            PowerButtonCreator.AddButtonToTab(btnKingdomPanel, _tab, null);
 
             // 【§6.6】HUD 一键复位：把被拖到屏幕外的 HUD 拉回默认锚点/位置/尺寸并显示。
             var btnHudReset = PowerButtonCreator.CreateSimpleButton(
@@ -353,6 +368,7 @@ private static PowersTab _tab;
             CabinetWindow.Instance?.OnWorldUnavailable();
             NationPickWindow.Instance?.OnWorldUnavailable();
             CitySidePanel.Instance?.OnWorldUnavailable();
+            KingdomSidePanel.Instance?.OnWorldUnavailable();
         }
     }
 }

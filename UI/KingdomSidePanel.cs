@@ -1,0 +1,216 @@
+using EconomyMod.Core;
+using EconomyMod.Models;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace EconomyMod.UI
+{
+    /// <summary>
+    /// 王国侧面板：**打开原版国家面板时自动出现**（用户 2026-10-16 要求：不并入内阁），
+    /// 贴在屏幕右侧，展示总规划（法典路线 / 法律·国策档 / 聚合效果 / 持续政策档位）、
+    /// 趋势（GDP 折线图 + 政绩大事记）、特产分布。
+    ///
+    /// 与城市面板同一套纪律（见 <see cref="VanillaWindowProbe"/>）：
+    ///   可见性 ⟺ <c>ScrollWindow.isCurrentWindow("kingdom")</c>；零 Harmony、零原版窗口类型引用、
+    ///   一个驱动原版窗口的调用都没有。轮询 0.25s。
+    ///
+    /// 数据口径与内阁完全同源（<see cref="CityPanelKit"/> + `MarketBoard`），
+    /// 所以面板上的数字与内阁里的数字不会漂移。
+    /// </summary>
+    public class KingdomSidePanel : FloatingWindow
+    {
+        private static KingdomSidePanel _instance;
+        public static KingdomSidePanel Instance => _instance;
+
+        public static void Create()
+        {
+            if (_instance != null) return;
+            _instance = CreateWindow<KingdomSidePanel>("EconomyKingdomSidePanel");
+        }
+
+        protected override string WindowName => "EconomyKingdomSidePanel";
+        protected override float SortingOrder => 10003f;
+        protected override string TitleKey => "kingdom_panel_title";
+        protected override Vector2 AnchorMin => new Vector2(1f, 0.5f);
+        protected override Vector2 AnchorMax => new Vector2(1f, 0.5f);
+        protected override Vector2 Pivot => new Vector2(1f, 0.5f);
+        protected override Vector2 AnchoredPosition => new Vector2(-14f, 0f);
+        protected override Vector2 Size => new Vector2(420f, 800f);
+        protected override Color BgColor => new Color(0.12f, 0.13f, 0.16f, 0.97f);
+        protected override bool UseVanillaSkin => true;
+        protected override float Padding => 16f;
+        protected override float TitleFontSize => 14f;
+        protected override float TitleLineHeight => 28f;
+
+        private static readonly Color Muted = new Color(0.7f, 0.7f, 0.7f);
+        private static readonly Color DividerColor = new Color(0.35f, 0.35f, 0.4f, 0.6f);
+
+        /// <summary>自动模式（默认开）：原版国家面板一开就跟着出现。由工具栏按钮切换。</summary>
+        private static bool _auto = true;
+        public static bool AutoMode { get { return _auto; } }
+
+        public static void ToggleAuto()
+        {
+            _auto = !_auto;
+            Debug.Log("[ClassicalEconomics] 王国面板 自动跟随原版国家面板：" + (_auto ? "已开启" : "已关闭"));
+            var inst = _instance;
+            if (inst == null) return;
+            if (!_auto) { if (inst.IsVisible) inst.Hide(); }
+            else inst.SyncToVanillaWindow();
+        }
+
+        private long _shownId;
+        private float _nextPoll;
+        private const float PollInterval = 0.25f;
+
+        private readonly PanelText _panelText = new PanelText();
+
+        private void Update()
+        {
+            if (!_auto) return;
+            if (Time.unscaledTime < _nextPoll) return;
+            _nextPoll = Time.unscaledTime + PollInterval;
+            SyncToVanillaWindow();
+        }
+
+        /// <summary>把可见性与内容对齐到原版国家面板的状态（只读判断，不驱动原版窗口）。</summary>
+        private void SyncToVanillaWindow()
+        {
+            try
+            {
+                if (_panelRoot == null) return;
+                if (!VanillaWindowProbe.IsKingdomWindowOpen())
+                {
+                    _shownId = 0;
+                    if (_visible)
+                    {
+                        Hide();
+                        Debug.Log("[ClassicalEconomics] 王国面板 已随原版国家面板关闭而收起");
+                    }
+                    return;
+                }
+
+                long target = ResolveTargetId();
+                if (target == 0)
+                {
+                    _shownId = 0;
+                    if (_visible)
+                    {
+                        Hide();
+                        Debug.Log("[ClassicalEconomics] 王国面板 已收起（原版面板在展示，但未选中王国）");
+                    }
+                    return;
+                }
+
+                if (!_visible)
+                {
+                    _shownId = target;
+                    Show();          // Show() 内部会 RefreshNow()
+                    Debug.Log("[ClassicalEconomics] 王国面板 已随原版国家面板显示：kingdom=" + target);
+                    return;
+                }
+                if (target != _shownId)
+                {
+                    _shownId = target;
+                    RefreshNow();    // 原版面板在国与国之间切换 ⇒ 内容跟着换
+                    Debug.Log("[ClassicalEconomics] 王国面板 跟随切换：kingdom=" + target);
+                }
+            }
+            catch (System.Exception)
+            {
+            }
+        }
+
+        /// <summary>原版国家面板展示的就是 SelectedMetas.selected_kingdom（只读）。</summary>
+        private static long ResolveTargetId()
+        {
+            try
+            {
+                var sel = SelectedMetas.selected_kingdom;
+                if (sel != null && sel.data != null) return sel.data.id;
+            }
+            catch (System.Exception) { }
+            return 0;
+        }
+
+        public override void OnWorldUnavailable()
+        {
+            base.OnWorldUnavailable();
+            _shownId = 0;
+        }
+
+        public override void RefreshNow()
+        {
+            if (_panelRoot == null) return;
+            ClearContent();
+
+            var cfg = UnrestConfig.Instance;
+            long kid = _shownId != 0 ? _shownId : ResolveTargetId();
+            if (cfg == null || kid == 0)
+            {
+                AddLine(UIHelpers.L("kingdom_panel_no_kingdom"), UIStyles.Gold, 13f);
+                AddLine(UIHelpers.L("kingdom_panel_hint"), Muted, 11f);
+                return;
+            }
+            _shownId = kid;
+
+            string name = null;
+            try
+            {
+                var k = GameHelpers.FindKingdom(kid);
+                if (k != null) name = GameHelpers.SafeKingdomName(k);
+            }
+            catch (System.Exception) { }
+            if (string.IsNullOrEmpty(name)) name = UIHelpers.L("col_kingdom");
+
+            AddLine(UIHelpers.Lf("cabinet_kingdom_hdr", name), UIStyles.Gold, 14f);
+            _panelText.Clear();
+            CityPanelKit.BuildKingdomSummary(kid, _panelText);
+            EmitPanelText(_panelText, 11f);
+            AddLine(UIHelpers.L("kingdom_panel_auto_hint"), UIStyles.TextMuted, 10f);
+
+            // 总规划
+            AddDivider(DividerColor);
+            AddLine(UIHelpers.L("cabinet_kingdom_plan"), UIStyles.Gold, 13f);
+            _panelText.Clear();
+            CityPanelKit.BuildKingdomPlan(kid, _panelText);
+            EmitPanelText(_panelText, 11f);
+
+            // 趋势：GDP 折线图 + 大事记
+            AddDivider(DividerColor);
+            AddLine(UIHelpers.L("cabinet_kingdom_trend"), UIStyles.Gold, 13f);
+            float width = 0f;
+            try { width = Mathf.Max(200f, _panelRect.rect.width - Padding * 2f - 16f); } catch (System.Exception) { }
+            var card = CityPanelKit.CreateGdpTrendCard(_content.transform, _gameFont, width, Fs(120f));
+            if (card != null) _lines.Add(card);
+            else AddLine(UIHelpers.L("cabinet_gdp_chart_short"), Muted, 11f);
+
+            _panelText.Clear();
+            CityPanelKit.BuildRecords(_panelText, 8);
+            EmitPanelText(_panelText, 11f);
+
+            // 特产分布
+            AddDivider(DividerColor);
+            AddLine(UIHelpers.L("cabinet_kingdom_board"), UIStyles.Gold, 13f);
+            _panelText.Clear();
+            CityPanelKit.BuildMarketBoard(kid, _panelText);
+            EmitPanelText(_panelText, 11f);
+            AddLine(UIHelpers.L("cabinet_kingdom_note"), UIStyles.TextMuted, 10f);
+        }
+
+        private void EmitPanelText(PanelText src, float size)
+        {
+            if (src == null) return;
+            for (int i = 0; i < src.Count; i++)
+            {
+                AddLine(src.Lines[i], CityPanelKit.ColorOf(src.Tones[i]), size);
+            }
+        }
+
+        public override void RefreshAllTexts()
+        {
+            base.RefreshAllTexts();
+            if (_visible && _panelRoot != null) RefreshNow();
+        }
+    }
+}

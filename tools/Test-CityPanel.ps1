@@ -3,17 +3,22 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 【2026-10-16 §6.3/§6.4】城市面板 + 王国面板契约门禁
+# 【2026-10-16 改版】城市面板 / 王国面板契约门禁（v2：跟随原版窗口出现）
+#
+# 用户要求（2026-10-16）：
+#   · 城市面板 —— **打开原版城市窗口时自动出现**（不是另外打开一个入口）；
+#   · 王国面板 —— **打开原版国家面板时自动出现**（不并入内阁）。
 #
 # 保护的行为（删掉任一条都会让"交付"变成空话）：
-#   1. 市场只读数据源：MarketBoard 行数上限 24、按需求降序并截断、**一个写调用都没有**、
-#      自上而下遍历 Kingdom.cities（禁止从城市反查王国）；
+#   1. 市场只读数据源：行数上限 24、按需求降序并截断、一个写调用都没有、自上而下遍历 Kingdom.cities；
 #   2. 本地供需口径复用 LocalMarket 的同一套（SupplyOf / DemandOf），不是自己重写一套；
-#   3. 内阁分页：枚举含 City/Kingdom、PageCount=8、PageKeys 两键齐全、SwitchPage 两 case 齐全；
-#   4. 城市页与城市侧面板共用同一份文案与口径来源（CityPanelKit）—— 否则两块面板的数字会漂移；
-#   5. 城市侧面板：**零 Harmony、零原版窗口类型引用**，只轮询 SelectedMetas.selected_city；
-#   6. HUD 默认展开（§6.6）与两个新按钮的接线；
-#   7. 6 个语言文件都含本功能新增的全部键（键集一致是硬约束）。
+#   3. 内阁**回到 6 页**：城市/王国两块面板不得再挂进内阁（用户明确否决"并入内阁"）；
+#   4. 触发源 = 原版自带的只读查询口 ScrollWindow.isCurrentWindow("city"/"kingdom")
+#      （零补丁、零原版窗口类型引用），且**只查询、不驱动**；
+#   5. 两块面板与内阁共用同一份文案与口径来源（CityPanelKit）—— 否则数字会漂移；
+#   6. 自动出现 + 关窗自动收起 + 工具栏总开关（ToggleAuto）、世界退出释放；
+#   7. HUD 默认展开（§6.6）；
+#   8. 6 个语言文件都含本功能用到的全部键（键集一致是硬约束）。
 #
 # 含变异测试：每条被保护的契约都证明"改坏了会 RED"。
 # ─────────────────────────────────────────────────────────────────────────────
@@ -21,58 +26,59 @@
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
-$boardPath   = Join-Path $Root 'Core\Market\MarketBoard.cs'
-$localPath   = Join-Path $Root 'Core\Market\LocalMarket.cs'
-$cabinetPath = Join-Path $Root 'UI\CabinetWindow.cs'
-$pagesPath   = Join-Path $Root 'UI\CabinetWindow.Pages.cs'
-$kitPath     = Join-Path $Root 'UI\CityPanelKit.cs'
-$sidePath    = Join-Path $Root 'UI\CitySidePanel.cs'
-$uiPath      = Join-Path $Root 'UI\EconomyUI.cs'
-$mainPath    = Join-Path $Root 'EconomyModMain.cs'
-$localeDir   = Join-Path $Root 'Locales'
+$paths = @{
+    Board   = Join-Path $Root 'Core\Market\MarketBoard.cs'
+    Local   = Join-Path $Root 'Core\Market\LocalMarket.cs'
+    Cabinet = Join-Path $Root 'UI\CabinetWindow.cs'
+    Pages   = Join-Path $Root 'UI\CabinetWindow.Pages.cs'
+    Kit     = Join-Path $Root 'UI\CityPanelKit.cs'
+    City    = Join-Path $Root 'UI\CitySidePanel.cs'
+    King    = Join-Path $Root 'UI\KingdomSidePanel.cs'
+    Probe   = Join-Path $Root 'UI\VanillaWindowProbe.cs'
+    Ui      = Join-Path $Root 'UI\EconomyUI.cs'
+    Main    = Join-Path $Root 'EconomyModMain.cs'
+}
+$localeDir = Join-Path $Root 'Locales'
 
-foreach ($p in @($boardPath, $localPath, $cabinetPath, $pagesPath, $kitPath, $sidePath, $uiPath, $mainPath)) {
-    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
-        Write-Host "CITY_PANEL_RED: required file not found: $p"
+foreach ($k in $paths.Keys) {
+    if (-not (Test-Path -LiteralPath $paths[$k] -PathType Leaf)) {
+        Write-Host "CITY_PANEL_RED: required file not found: $($paths[$k])"
         exit 1
     }
 }
 
-function Read-Src([string]$p) { return [System.IO.File]::ReadAllText($p, $utf8) }
-function Strip-Comments([string]$s) { return ($s -replace '(?m)//.*$', '') }
+function Strip-Comments([string]$s) {
+    $s = [regex]::Replace($s, '(?s)/\*.*?\*/', '')
+    return ($s -replace '(?m)//.*$', '')
+}
 
-# 本功能新增的全部语言键（键集一致是硬约束）
-$newKeys = @(
-    'cabinet_tab_city','cabinet_tab_kingdom',
-    'cabinet_city_none','cabinet_city_hint','cabinet_city_hdr','cabinet_city_owner',
-    'cabinet_city_free','cabinet_city_src_selected','cabinet_city_src_capital','cabinet_city_src_pinned',
+# 本功能用到的全部语言键（键集一致是硬约束）
+$usedKeys = @(
+    'cabinet_city_hdr','cabinet_city_owner','cabinet_city_free',
     'cabinet_city_local','cabinet_city_food','cabinet_city_food_na',
     'cabinet_city_spec','cabinet_city_spec_proc','cabinet_city_spec_input','cabinet_city_spec_none',
     'cabinet_city_market','cabinet_market_hdr','cabinet_market_row','cabinet_market_note','cabinet_market_empty',
     'cabinet_city_control','cabinet_city_tax_wealth','cabinet_city_estates','cabinet_city_estate_row',
     'cabinet_city_unrest','cabinet_city_unrest_none','cabinet_city_unrest_accum','cabinet_city_unrest_active','cabinet_city_unrest_uprising',
-    'cabinet_city_open_panel','cabinet_city_panel_note',
     'estate_name_noble','estate_name_soldier','estate_name_burgher','estate_name_commoner',
-    'cabinet_kingdom_none','cabinet_kingdom_hdr','cabinet_kingdom_plan','cabinet_kingdom_style',
+    'cabinet_treasury','cabinet_flow','col_kingdom',
+    'cabinet_kingdom_hdr','cabinet_kingdom_plan','cabinet_kingdom_style',
     'cabinet_kingdom_lawsum','cabinet_kingdom_polsum','cabinet_kingdom_effects','cabinet_kingdom_tiers',
     'cabinet_kingdom_pol_row','cabinet_kingdom_pol_off','cabinet_policy_active_short',
     'cabinet_kingdom_econ','cabinet_kingdom_econ_na','cabinet_kingdom_trend','cabinet_kingdom_board','cabinet_kingdom_note',
-    'city_panel_title','city_panel_no_city','city_panel_hint','city_panel_follow_on','city_panel_follow_off',
-    'economy_city_panel','economy_city_panel_description','economy_hud_reset','economy_hud_reset_description'
+    'cabinet_gdp_chart_short','cabinet_no_records','cabinet_record_row','cabinet_record_open',
+    'city_panel_title','city_panel_no_city','city_panel_hint','city_panel_auto_hint','city_panel_src_vanilla',
+    'kingdom_panel_title','kingdom_panel_no_kingdom','kingdom_panel_hint','kingdom_panel_auto_hint',
+    'economy_city_panel','economy_city_panel_description',
+    'economy_kingdom_panel','economy_kingdom_panel_description',
+    'economy_hud_reset','economy_hud_reset_description'
 )
 
-function Get-MethodBody([string]$source, [string]$signature) {
-    # 取某个方法声明到下一个方法声明之间的正文（用于"这一页真的画了那块"的精准断言）
-    $m = [regex]::Match($source, [regex]::Escape($signature) + '(?<body>[\s\S]*?)(?=\n        private |\n        public |\n        protected |\z)')
-    if (-not $m.Success) { return '' }
-    return $m.Groups['body'].Value
-}
-
 function Get-Violation {
-    param(
-        [string]$Board, [string]$Local, [string]$Cabinet, [string]$Pages,
-        [string]$Kit, [string]$Side, [string]$Ui, [string]$Main
-    )
+    param([hashtable]$F)
+
+    $Board = $F.Board; $Local = $F.Local; $Cabinet = $F.Cabinet; $Pages = $F.Pages
+    $Kit = $F.Kit; $City = $F.City; $King = $F.King; $Probe = $F.Probe; $Ui = $F.Ui; $Main = $F.Main
 
     # ── 1) 市场只读数据源 ──
     if ([string]::IsNullOrWhiteSpace($Board)) { return 'market-board-missing' }
@@ -82,85 +88,95 @@ function Get-Violation {
     if ($Board -notmatch 'kingdom\.cities') { return 'board-must-enumerate-kingdom-cities' }
     if ($Board -notmatch 'StringComparison\.Ordinal') { return 'specialty-id-compare-must-be-ordinal' }
     if ($Board -notmatch 'ClearWorldReferences') { return 'board-must-release-world-buffers' }
-
-    # 只读：不得出现任何写游戏状态的调用
     $boardCode = Strip-Comments $Board
     if ($boardCode -match '\.takeResource\s*\(|\.addResources\w*\s*\(|CityTreasury\.(Deposit|Withdraw)|Treasury\.(Deposit|Withdraw)|\.set\(') {
         return 'board-must-be-read-only'
     }
     if ($boardCode -match '\bcity\.kingdom|\.getKingdom\(\)') { return 'board-must-not-resolve-kingdom-from-city' }
 
-    # ── 2) 本地供需口径复用（不是自己重写一套） ──
+    # ── 2) 本地供需口径复用 ──
     if ($Local -notmatch 'internal static float SupplyOf\(City city\)') { return 'LocalMarket.SupplyOf-must-be-internal-readonly' }
     if ($Local -notmatch 'internal static float DemandOf\(City city, UnrestConfig cfg\)') { return 'LocalMarket.DemandOf-must-be-internal-readonly' }
     if ($Board -notmatch 'LocalMarket\.SupplyOf\(') { return 'board-must-reuse-LocalMarket-supply' }
     if ($Board -notmatch 'LocalMarket\.DemandOf\(') { return 'board-must-reuse-LocalMarket-demand' }
 
-    # ── 3) 内阁分页 ──
-    if ($Cabinet -notmatch 'enum CabinetPage\s*\{[^}]*City\s*,\s*Kingdom\s*\}') { return 'cabinet-enum-must-declare-City-and-Kingdom' }
-    if ($Cabinet -notmatch 'private const int PageCount = 8;') { return 'PageCount-must-be-8' }
-    if ($Cabinet -notmatch '"cabinet_tab_city"' -or $Cabinet -notmatch '"cabinet_tab_kingdom"') { return 'PageKeys-must-add-both-tab-keys' }
-    if ($Cabinet -notmatch 'case CabinetPage\.City:\s*BuildCityPage\(\);') { return 'SwitchPage-must-route-City' }
-    if ($Cabinet -notmatch 'case CabinetPage\.Kingdom:\s*BuildKingdomPage\(\);') { return 'SwitchPage-must-route-Kingdom' }
-
-    # ── 4) 两块窗口共用同一份口径与文案 ──
-    $cityBody = Get-MethodBody $Pages 'private void BuildCityPage()'
-    $kingBody = Get-MethodBody $Pages 'private void BuildKingdomPage()'
-    if ($cityBody -eq '') { return 'cabinet-must-implement-BuildCityPage' }
-    if ($kingBody -eq '') { return 'cabinet-must-implement-BuildKingdomPage' }
-    if ($cityBody -notmatch 'CityPanelKit\.BuildLocalQuote') { return 'city-page-must-render-local-quote-via-kit' }
-    if ($cityBody -notmatch 'BuildMarketBoardSection\(') { return 'city-page-must-render-the-market-board' }
-    if ($Pages -notmatch 'CityPanelKit\.BuildMarketBoard\(') { return 'market-board-section-must-route-through-the-kit' }
-    if ($kingBody -notmatch 'BuildGdpChart\(\)') { return 'kingdom-page-must-render-the-trend-chart' }
-    if ($kingBody -notmatch 'BuildRecordSection\(\)') { return 'kingdom-page-must-render-the-records' }
-    if ($kingBody -notmatch 'GetPolicyTier') { return 'kingdom-page-must-show-standing-policy-tiers' }
-    if ($kingBody -notmatch 'LawEngine\.GetStyle') { return 'kingdom-page-must-show-the-codex-path' }
-    if ($kingBody -notmatch 'BuildMarketBoardSection') { return 'kingdom-page-must-show-specialty-distribution' }
-    if ($Pages -match '\.GetComponent<LayoutElement>\(\)\.flexibleWidth') { return 'rows-must-null-check-LayoutElement' }
-    foreach ($fn in @('BuildLocalQuote','BuildMarketBoard','BuildControlWealth','BuildEstates','BuildUnrest')) {
-        if ($Kit -notmatch ('internal static void ' + $fn + '\(')) { return "kit-missing-$fn" }
+    # ── 3) 内阁回到 6 页：城市/王国不得并入内阁 ──
+    if ($Cabinet -notmatch 'private const int PageCount = 6;') { return 'cabinet-PageCount-must-be-6' }
+    if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bCity\b') { return 'cabinet-enum-must-not-declare-City' }
+    if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bKingdom\b') { return 'cabinet-enum-must-not-declare-Kingdom' }
+    if ($Cabinet -match '"cabinet_tab_city"|"cabinet_tab_kingdom"') { return 'cabinet-PageKeys-must-not-include-city-or-kingdom' }
+    if ($Cabinet -match 'BuildCityPage|BuildKingdomPage') { return 'cabinet-SwitchPage-must-not-route-city-or-kingdom' }
+    if ($Pages -match 'BuildCityPage|BuildKingdomPage|ResolveCityTarget|BuildCitySidePanelEntry|BuildMarketBoardSection') {
+        return 'cabinet-pages-must-not-implement-the-city-or-kingdom-page'
     }
-    if ($Kit -match 'Harmony') { return 'kit-must-not-use-Harmony' }
 
-    # ── 5) 城市侧面板：零补丁、零原版窗口类型、只轮询选中目标 ──
-    $sideCode = Strip-Comments $Side
-    if ($Side -notmatch 'class CitySidePanel : FloatingWindow') { return 'side-panel-must-derive-FloatingWindow' }
-    if ($sideCode -match 'Harmony') { return 'side-panel-must-not-use-Harmony' }
-    if ($sideCode -match 'CityWindow|KingdomWindow|StatsWindow') { return 'side-panel-must-not-reference-vanilla-window-types' }
-    if ($sideCode -notmatch 'SelectedMetas\.selected_city') { return 'side-panel-must-read-selected-city' }
-    if ($sideCode -notmatch 'void Update\(\)') { return 'side-panel-must-poll-in-Update' }
-    if ($sideCode -notmatch 'CityPanelKit\.BuildMarketBoard') { return 'side-panel-must-share-the-same-market-board' }
-    if ($sideCode -notmatch 'public override void OnWorldUnavailable\(\)') { return 'side-panel-world-exit-must-be-overridden' }
-    if ($sideCode -notmatch 'PerfCounters\.AddUiDestroyed') { return 'side-panel-must-account-destroyed-rows' }
+    # ── 4) 触发源：原版自带只读查询口，只查询不驱动 ──
+    if ($Probe -notmatch 'internal const string IdCity = "city";') { return 'probe-must-pin-the-vanilla-city-window-id' }
+    if ($Probe -notmatch 'internal const string IdKingdom = "kingdom";') { return 'probe-must-pin-the-vanilla-kingdom-window-id' }
+    if ($Probe -notmatch 'IsCityWindowOpen') { return 'probe-must-expose-IsCityWindowOpen' }
+    if ($Probe -notmatch 'IsKingdomWindowOpen') { return 'probe-must-expose-IsKingdomWindowOpen' }
+    $probeCode = Strip-Comments $Probe
+    if ($probeCode -match 'Harmony') { return 'probe-must-not-use-Harmony' }
+    if (([regex]::Matches($probeCode, 'ScrollWindow\s*\.\s*isCurrentWindow')).Count -lt 2) { return 'probe-must-query-both-window-ids' }
+    foreach ($m in [regex]::Matches($probeCode, '\bScrollWindow\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)')) {
+        $member = $m.Groups[1].Value
+        if ($member -ne 'isCurrentWindow' -and $member -ne 'isWindowActive') { return "probe-may-only-query-ScrollWindow-got-$member" }
+    }
+
+    # ── 5) 两块侧面板：零补丁、零原版窗口类型、自动跟随、共用口径 ──
+    $cityCode = Strip-Comments $City
+    $kingCode = Strip-Comments $King
+    if ($City -notmatch 'class CitySidePanel : FloatingWindow') { return 'city-panel-must-derive-FloatingWindow' }
+    if ($King -notmatch 'class KingdomSidePanel : FloatingWindow') { return 'kingdom-panel-must-derive-FloatingWindow' }
+    foreach ($pair in @(@('城市', $cityCode, 'IsCityWindowOpen', 'SelectedMetas\.selected_city', 'CityPanelKit\.BuildMarketBoard'),
+                        @('王国', $kingCode, 'IsKingdomWindowOpen', 'SelectedMetas\.selected_kingdom', 'CityPanelKit\.BuildKingdomPlan'))) {
+        $who = $pair[0]; $code = $pair[1]
+        if ($code -match 'Harmony') { return "$who-panel-must-not-use-Harmony" }
+        if ($code -match '\bCityWindow\b|\bKingdomWindow\b|\bStatsWindow\b') { return "$who-panel-must-not-reference-vanilla-window-types" }
+        if ($code -notmatch $pair[2]) { return "$who-panel-must-trigger-on-the-vanilla-window" }
+        if ($code -notmatch $pair[3]) { return "$who-panel-must-read-the-selected-target" }
+        if ($code -notmatch $pair[4]) { return "$who-panel-must-share-the-kit-numbers" }
+        if ($code -notmatch 'void Update\(\)') { return "$who-panel-must-poll-in-Update" }
+        if ($code -notmatch 'public override void OnWorldUnavailable\(\)') { return "$who-panel-world-exit-must-be-overridden" }
+        if ($code -notmatch 'ClearContent\(\);') { return "$who-panel-must-release-its-rows-on-refresh" }
+        if ($code -notmatch 'ToggleAuto') { return "$who-panel-must-expose-the-auto-switch" }
+        if ($code -notmatch '_visible\)[\s\S]{0,60}?Hide\(\);') { return "$who-panel-must-hide-when-the-vanilla-window-closes" }
+    }
+    if ($kingCode -notmatch 'CityPanelKit\.CreateGdpTrendCard') { return 'kingdom-panel-must-render-the-trend-chart' }
+    foreach ($fn in @('BuildLocalQuote','BuildMarketBoard','BuildControlWealth','BuildEstates','BuildUnrest',
+                      'BuildKingdomSummary','BuildKingdomPlan','BuildLawEffects','BuildRecords','CreateGdpTrendCard')) {
+        if ($Kit -notmatch ('internal static (void|GameObject) ' + $fn + '\(')) { return "kit-missing-$fn" }
+    }
+    if ((Strip-Comments $Kit) -match 'Harmony') { return 'kit-must-not-use-Harmony' }
 
     # ── 6) 入口接线 + HUD 默认展开（§6.6） ──
-    if ($Ui -notmatch 'CitySidePanel\.Create\(\)') { return 'EconomyUI-must-create-the-side-panel' }
+    if ($Ui -notmatch 'CitySidePanel\.Create\(\)') { return 'EconomyUI-must-create-the-city-panel' }
+    if ($Ui -notmatch 'KingdomSidePanel\.Create\(\)') { return 'EconomyUI-must-create-the-kingdom-panel' }
     if ($Ui -notmatch '"economy_city_panel"') { return 'EconomyUI-must-expose-economy_city_panel-button' }
+    if ($Ui -notmatch '"economy_kingdom_panel"') { return 'EconomyUI-must-expose-economy_kingdom_panel-button' }
     if ($Ui -notmatch '"economy_hud_reset"') { return 'EconomyUI-must-expose-economy_hud_reset-button' }
-    if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-side-panel-on-world-exit' }
+    if ($Ui -notmatch 'CitySidePanel\.ToggleAuto\(\)') { return 'toolbar-button-must-drive-the-city-panel-auto-switch' }
+    if ($Ui -notmatch 'KingdomSidePanel\.ToggleAuto\(\)') { return 'toolbar-button-must-drive-the-kingdom-panel-auto-switch' }
+    if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-city-panel-on-world-exit' }
+    if ($Ui -notmatch 'KingdomSidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-kingdom-panel-on-world-exit' }
     if ($Main -notmatch 'ShowDefaultExpanded\(\)') { return 'HUD-must-be-shown-by-default-when-the-world-is-ready' }
 
     return ''
 }
 
-$board   = Read-Src $boardPath
-$local   = Read-Src $localPath
-$cabinet = Read-Src $cabinetPath
-$pages   = Read-Src $pagesPath
-$kit     = Read-Src $kitPath
-$side    = Read-Src $sidePath
-$ui      = Read-Src $uiPath
-$main    = Read-Src $mainPath
+$files = @{}
+foreach ($k in $paths.Keys) { $files[$k] = [System.IO.File]::ReadAllText($paths[$k], $utf8) }
 
-$violation = Get-Violation $board $local $cabinet $pages $kit $side $ui $main
+$violation = Get-Violation $files
 if ($violation -ne '') {
     Write-Host "CITY_PANEL_RED: $violation"
     exit 1
 }
 
 # ── 7) 六语言键齐全 ──
+$langs = @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru.json')
 $langKeys = @{}
-foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru.json')) {
+foreach ($loc in $langs) {
     $lp = Join-Path $localeDir $loc
     if (-not (Test-Path -LiteralPath $lp -PathType Leaf)) { Write-Host "CITY_PANEL_RED: locale file not found: $loc"; exit 1 }
     try { $json = Get-Content -LiteralPath $lp -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -170,8 +186,8 @@ foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru
     $langKeys[$loc] = $set
 }
 $missingTotal = 0
-foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru.json')) {
-    foreach ($k in $newKeys) {
+foreach ($loc in $langs) {
+    foreach ($k in $usedKeys) {
         if (-not $langKeys[$loc].Contains($k)) {
             Write-Host "CITY_PANEL_RED: $loc missing key '$k'"
             $missingTotal++
@@ -183,12 +199,12 @@ if ($missingTotal -gt 0) {
     exit 1
 }
 
-Write-Host ("CITY_PANEL_GREEN: 只读市场数据源 + 8 页内阁（含城市/王国）+ 共用文案来源 + 零补丁侧面板 + {0} 键 × 6 语言齐全" -f $newKeys.Count)
+Write-Host ("CITY_PANEL_GREEN: 只读市场源 + 内阁回到 6 页 + 两块面板跟随原版窗口（只读查询 ScrollWindow）+ 共用口径 + {0} 键 × 6 语言齐全" -f $usedKeys.Count)
 
 # ───────────────────────────── 变异测试开始 ─────────────────────────────
 function Test-Mutation {
-    param([string]$Name, [string]$B, [string]$L, [string]$C, [string]$P, [string]$K, [string]$S, [string]$U, [string]$M)
-    $v = Get-Violation $B $L $C $P $K $S $U $M
+    param([string]$Name, [hashtable]$F)
+    $v = Get-Violation $F
     if ($v -eq '') {
         Write-Host "CITY_PANEL_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -196,23 +212,45 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-Test-Mutation 'row-cap-raised' ($board -replace 'MaxRows = 24;', 'MaxRows = 240;') $local $cabinet $pages $kit $side $ui $main
-Test-Mutation 'sort-by-supply' ($board -replace 'DemandCities\.CompareTo', 'SupplyCities.CompareTo') $local $cabinet $pages $kit $side $ui $main
-Test-Mutation 'board-not-read-only' ($board -replace 'int gold = 0;', 'city.takeResource("gold", 1); int gold = 0;') $local $cabinet $pages $kit $side $ui $main
-Test-Mutation 'board-resolves-kingdom-from-city' ($board -replace 'GameHelpers\.GetKingdomOfCity\(city\)', 'city.kingdom') $local $cabinet $pages $kit $side $ui $main
-Test-Mutation 'board-reimplements-supply' ($board -replace 'LocalMarket\.SupplyOf\(city\)', 'city.countFoodTotal()') $local $cabinet $pages $kit $side $ui $main
-Test-Mutation 'nowhere-routes-city-page' $board $local ($cabinet -replace 'case CabinetPage\.City:\s*BuildCityPage\(\);', '') $pages $kit $side $ui $main
-Test-Mutation 'tab-key-removed' $board $local ($cabinet -replace '"cabinet_tab_city", ', '') $pages $kit $side $ui $main
-Test-Mutation 'pagecount-stale' $board $local ($cabinet -replace 'PageCount = 8;', 'PageCount = 6;') $pages $kit $side $ui $main
-Test-Mutation 'city-page-inlines-its-own-market' $board $local $cabinet ($pages -replace 'CityPanelKit\.BuildMarketBoard\(', 'MarketBoard.KingdomBoard(garrisonRows,') $kit $side $ui $main
-Test-Mutation 'city-page-copies-local-quote' $board $local $cabinet ($pages -replace 'CityPanelKit\.BuildLocalQuote', 'LocalQuoteCopy') $kit $side $ui $main
-Test-Mutation 'kingdom-page-drops-records' $board $local $cabinet ($pages -replace '            BuildRecordSection\(\);\r\n', '') $kit $side $ui $main
-Test-Mutation 'kingdom-page-drops-policy-tiers' $board $local $cabinet ($pages -replace 'NationEngine\.GetPolicyTier\(', 'NationEnginePolicyTierInline(') $kit $side $ui $main
-Test-Mutation 'kit-loses-estates' $board $local $cabinet $pages ($kit -replace 'internal static void BuildEstates\(', 'internal static void BuildEstatesRenamed(') $side $ui $main
-Test-Mutation 'side-panel-gains-harmony' $board $local $cabinet $pages $kit ($side -replace 'private void BuildFollowToggle', 'private void BuildFollowToggleHarmony') $ui $main
-Test-Mutation 'side-panel-stops-reading-selection' $board $local $cabinet $pages $kit ($side -replace 'SelectedMetas\.selected_city', 'SomeOtherCache.selected_city') $ui $main
-Test-Mutation 'side-panel-not-created' $board $local $cabinet $pages $kit $side ($ui -replace 'CitySidePanel\.Create\(\);', '') $main
-Test-Mutation 'hud-stays-hidden' $board $local $cabinet $pages $kit $side $ui ($main -replace 'ShowDefaultExpanded\(\)', 'NoSuchCall()')
+function Mut([hashtable]$Base, [string]$Key, [string]$From, [string]$To) {
+    $c = $Base.Clone()
+    $c[$Key] = $c[$Key] -replace $From, $To
+    return $c
+}
 
-Write-Host 'CITY_PANEL_OK: green anchors + 17 mutations RED'
+Test-Mutation 'row-cap-raised'             (Mut $files 'Board' 'MaxRows = 24;' 'MaxRows = 240;')
+Test-Mutation 'sort-by-supply'             (Mut $files 'Board' 'DemandCities\.CompareTo' 'SupplyCities.CompareTo')
+Test-Mutation 'board-not-read-only'        (Mut $files 'Board' 'int gold = 0;' 'city.takeResource("gold", 1); int gold = 0;')
+Test-Mutation 'board-resolves-kingdom-from-city' (Mut $files 'Board' 'GameHelpers\.GetKingdomOfCity\(city\)' 'city.kingdom')
+Test-Mutation 'board-reimplements-supply'  (Mut $files 'Board' 'LocalMarket\.SupplyOf\(city\)' 'city.countFoodTotal()')
+Test-Mutation 'cabinet-still-has-8-pages'  (Mut $files 'Cabinet' 'PageCount = 6;' 'PageCount = 8;')
+Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage \{ Finance = 0, Policy, Decree, Diplomacy, Law, Bank \}' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, City, Kingdom }')
+Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_bank" \};' '"cabinet_tab_bank", "cabinet_tab_city" };')
+Test-Mutation 'cabinet-routes-city-again'   (Mut $files 'Cabinet' 'case CabinetPage\.Bank: BuildBankPage\(\); break;' 'case CabinetPage.Bank: BuildBankPage(); break; case CabinetPage.City: BuildCityPage(); break;')
+Test-Mutation 'cabinet-pages-reimplement-city' (Mut $files 'Pages' 'private void BuildLawPage' 'private void BuildCityPage() { } private void BuildLawPage')
+Test-Mutation 'probe-loses-city-id'        (Mut $files 'Probe' 'IdCity = "city"' 'IdCity = "town"')
+Test-Mutation 'probe-loses-kingdom-id'     (Mut $files 'Probe' 'IdKingdom = "kingdom"' 'IdKingdom = "nation"')
+Test-Mutation 'probe-drives-the-window'    (Mut $files 'Probe' 'ScrollWindow\.isCurrentWindow\(IdCity\)' 'ScrollWindow.showWindow(IdCity)')
+Test-Mutation 'probe-gains-harmony'        (Mut $files 'Probe' 'internal static class VanillaWindowProbe' 'internal static class VanillaWindowProbeHarmony')
+Test-Mutation 'city-panel-ignores-the-window' (Mut $files 'City' 'VanillaWindowProbe\.IsCityWindowOpen\(\)' 'true')
+Test-Mutation 'city-panel-stops-reading-selection' (Mut $files 'City' 'SelectedMetas\.selected_city' 'SomeCache.selected_city')
+Test-Mutation 'city-panel-never-hides'     (Mut $files 'City' '_visible\)[\s\S]{0,60}?Hide\(\);' 'false) Hide();')
+Test-Mutation 'city-panel-gains-harmony'   (Mut $files 'City' 'private void SyncToVanillaWindow' 'private void SyncToVanillaWindowHarmony')
+Test-Mutation 'city-panel-references-vanilla-window-type' (Mut $files 'City' 'var sel = SelectedMetas\.selected_city;' 'CityWindow probe_ = null; var sel = SelectedMetas.selected_city;')
+Test-Mutation 'city-panel-inlines-its-own-board' (Mut $files 'City' 'CityPanelKit\.BuildMarketBoard' 'LocalBoardCopy')
+Test-Mutation 'kingdom-panel-ignores-the-window' (Mut $files 'King' 'VanillaWindowProbe\.IsKingdomWindowOpen\(\)' 'true')
+Test-Mutation 'kingdom-panel-drops-legacy-window-id' (Mut $files 'King' 'SelectedMetas\.selected_kingdom' 'SomeCache.selected_kingdom')
+Test-Mutation 'kingdom-panel-drops-the-plan' (Mut $files 'King' 'CityPanelKit\.BuildKingdomPlan' 'PlanInline')
+Test-Mutation 'kingdom-panel-drops-the-trend' (Mut $files 'King' 'CityPanelKit\.CreateGdpTrendCard' 'ChartInline')
+Test-Mutation 'kingdom-panel-never-hides'  (Mut $files 'King' '_visible\)[\s\S]{0,60}?Hide\(\);' 'false) Hide();')
+Test-Mutation 'kingdom-panel-gains-harmony' (Mut $files 'King' 'private void SyncToVanillaWindow' 'private void SyncToVanillaWindowHarmony')
+Test-Mutation 'kit-loses-estates'          (Mut $files 'Kit' 'internal static void BuildEstates\(' 'internal static void BuildEstatesRenamed(')
+Test-Mutation 'kit-loses-the-trend-card'   (Mut $files 'Kit' 'internal static GameObject CreateGdpTrendCard\(' 'internal static GameObject CreateTrendCardRenamed(')
+Test-Mutation 'kit-loses-law-effects'      (Mut $files 'Kit' 'internal static void BuildLawEffects\(' 'internal static void BuildLawEffectsRenamed(')
+Test-Mutation 'city-panel-not-created'     (Mut $files 'Ui' 'CitySidePanel\.Create\(\);' '')
+Test-Mutation 'kingdom-panel-not-created'  (Mut $files 'Ui' 'KingdomSidePanel\.Create\(\);' '')
+Test-Mutation 'toolbar-button-no-longer-toggles-auto' (Mut $files 'Ui' 'CitySidePanel\.ToggleAuto\(\)' 'CitySidePanel.Instance?.Toggle()')
+Test-Mutation 'hud-stays-hidden'           (Mut $files 'Main' 'ShowDefaultExpanded\(\)' 'NoSuchCall()')
+
+Write-Host 'CITY_PANEL_OK: green anchors + 34 mutations RED'
 exit 0

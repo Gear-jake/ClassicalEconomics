@@ -3771,7 +3771,15 @@
     "city_panel_follow_on":  "Auswahl folgen: an",
     "city_panel_follow_off":  "Auswahl folgen: aus (fixiert)",
     "economy_city_panel":  "Stadtpanel",
-    "economy_city_panel_description":  "Rechtes Stadtpanel oeffnen/schliessen; es folgt nur lesend der auf der Karte gewaehlten Stadt (beruehrt keine Vanilla-Fenster)",
+    "economy_city_panel_description":  "Schalter „Stadt-Panel automatisch beim Original-Stadtfenster anzeigen“ (Lokalmarkt / Markttafel / Kontrolle / Stände; nur lesend)",
     "economy_hud_reset":  "HUD zuruecksetzen",
-    "economy_hud_reset_description":  "Zieht das linke Wirtschafts-HUD auf Standardposition und -groesse zurueck und zeigt es an (falls es aus dem Bild geschoben wurde)"
+    "economy_hud_reset_description":  "Zieht das linke Wirtschafts-HUD auf Standardposition und -groesse zurueck und zeigt es an (falls es aus dem Bild geschoben wurde)",
+    "kingdom_panel_title":  "Königreich-Panel",
+    "kingdom_panel_no_kingdom":  "(kein Königreich gewählt)",
+    "kingdom_panel_hint":  "Öffne das Original-Königreichsfenster oder klicke ein Königreich an; dieses Panel folgt nur lesend",
+    "kingdom_panel_auto_hint":  "Automatisch: erscheint mit dem Original-Königreichsfenster und verschwindet mit ihm (Schalter: Werkzeugleiste „Königreich-Panel“)",
+    "city_panel_auto_hint":  "Automatisch: erscheint mit dem Original-Stadtfenster und verschwindet mit ihm (Schalter: Werkzeugleiste „Stadt-Panel“)",
+    "city_panel_src_vanilla":  "Original-Stadtfenster",
+    "economy_kingdom_panel":  "Königreich-Panel",
+    "economy_kingdom_panel_description":  "Schalter „Königreich-Panel automatisch beim Original-Königreichsfenster anzeigen“ (Plan / Trend / Spezialitäten; nur lesend)"
 }
