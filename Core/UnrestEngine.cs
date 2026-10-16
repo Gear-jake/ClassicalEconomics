@@ -22,9 +22,7 @@ namespace EconomyMod.Core
         /// <summary>
         /// 王国震荡状态：StartYear=高基尼起始年（-1=无），HasRebelled=是否已开始暴动，
         /// RebelYear=叛乱实际触发年份（-1=无；供革命时序门计算"叛乱持续年数"），
-        /// UprisingStartYear=街头起义起始年（-1=无），HasUprising=是否已触发街头起义。
         /// 基尼 ≥ 阈值持续 UnrestDelayYears 年后触发暴动；
-        /// 暴动后基尼仍 ≥ UprisingGiniThreshold 持续 UprisingDelayYears 年 → 街头起义（政权崩塌）。
         /// 基尼回落则状态清零、移除动荡特质。
         /// </summary>
         private class UnrestState
@@ -32,8 +30,6 @@ namespace EconomyMod.Core
             public int StartYear = -1;
             public bool HasRebelled;
             public int RebelYear = -1;
-            public int UprisingStartYear = -1;
-            public bool HasUprising;
         }
 
         private static readonly Dictionary<long, UnrestState> _states = new Dictionary<long, UnrestState>();
@@ -132,7 +128,6 @@ namespace EconomyMod.Core
                             }
                         }
                     }
-                    // 【2026-10-16 用户指令】街头起义 / 政权崩塌 已删除：
                     // 除「基尼过高持续 UnrestDelayYears(=10) 年 → 暴动」这一条外，
                     // 模组不再提供任何暴动 / 革命 / 政权更替方式（原版自身的叛乱法则仍独立生效）。
                 }
@@ -379,7 +374,6 @@ namespace EconomyMod.Core
 
         /// <summary>
         /// 查询王国震荡状态：0=无状态，1=高基尼累积中（elapsedYears=已持续年数），
-        /// 2=暴动中，3=街头起义中（政权崩塌，elapsedYears=起义持续年数）。
         /// 供 UI 展示"用状态表示"的震荡进度。
         /// </summary>
         public static int GetState(long kingdomId, out int elapsedYears)
@@ -387,9 +381,7 @@ namespace EconomyMod.Core
             elapsedYears = 0;
             if (_states.TryGetValue(kingdomId, out var st))
             {
-                if (st.HasUprising)
                 {
-                    elapsedYears = st.UprisingStartYear >= 0 ? EconomyModMain.GetCurrentGameYear() - st.UprisingStartYear : 0;
                     return 3;
                 }
                 if (st.HasRebelled)
@@ -502,7 +494,6 @@ namespace EconomyMod.Core
         }
 
         /// <summary>
-        /// 街头起义（政权彻底崩塌）：在普通暴动的基础上彻底清算——
         /// 1. 杀富济贫：按人口比例处决王国最富 Top 富豪，其财富分给最穷公民；
         /// 2. 全城暴动：所有城市同时叛乱（不受 MaxAffectedPerKingdom 限制）；
         /// 3. 推翻国王：removeKing（政权崩塌，游戏稍后自动产生新王）。

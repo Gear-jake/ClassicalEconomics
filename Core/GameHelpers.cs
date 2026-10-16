@@ -449,39 +449,6 @@ namespace EconomyMod.Core
 
         private static System.Reflection.MethodInfo _removeKingMethod;
 
-        /// <summary>反射调用 Kingdom.removeKing（internal）：国王转回平民，游戏稍后自动产生新王；失败返回 false。</summary>
-        /// <summary>
-        /// 【A·2026-10-13】把国王的后续动作交给**原版决策系统**：
-        /// <c>DecisionHelper.makeDecisionFor(Actor, out string)</c>（反编译核实：public static，无需反射）。
-        /// 用途：改革/政策失败时，不再由我们决定国王的命运（退位/被推翻/无动作都交给原版）。
-        /// 失败静默返回 false，绝不影响调用方流程。
-        /// </summary>
-        public static bool TryVanillaDecision(Kingdom kingdom, out string decisionId)
-        {
-            decisionId = null;
-            try
-            {
-                var king = kingdom != null ? kingdom.king : null;      // Kingdom.king 为 public 字段
-                if (king == null || !king.isAlive()) return false;
-                return DecisionHelper.makeDecisionFor(king, out decisionId);
-            }
-            catch (System.Exception) { return false; }
-        }
-        public static bool TryRemoveKing(Kingdom kingdom)
-        {
-            try
-            {
-                if (_removeKingMethod == null)
-                {
-                    _removeKingMethod = typeof(Kingdom).GetMethod("removeKing",
-                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                }
-                if (_removeKingMethod == null) return false;
-                _removeKingMethod.Invoke(kingdom, null);
-                return true;
-            }
-            catch (System.Exception) { return false; }
-        }
 
         // ===== 集合洗牌（EraEngine / UnrestEngine 原 Fisher-Yates 重复实现合并）=====
 
@@ -592,70 +559,6 @@ namespace EconomyMod.Core
             return totalTax;
         }
 
-        /// <summary>
-        /// 王国内杀富济贫（街头起义/革命后调用，事件驱动，常态零开销）：
-        /// 找出王国最富 richCount 名智慧成员，按 redistRatio 抽取其财富（抽完后处决），
-        /// 抽出的财富均分给最穷 poorCount 名成员。
-        /// "杀富"（富人绝对损失 + 人口消失）+ "济贫"（穷人获得财富）双通道直接降低基尼系数。
-        /// 返回处决的富人数；无对象/无富余时返回 0。
-        /// </summary>
-        public static int KillRichGiveToPoor(Kingdom kingdom,
-            int richCount, int poorCount, float redistRatio)
-        {
-            if (kingdom == null || kingdom.units == null || kingdom.units.Count == 0) return 0;
-            if (richCount <= 0 || poorCount <= 0) return 0;
-
-            var rich = _redistRich; rich.Clear();
-            var poor = _redistPoor; poor.Clear();
-            float richEdge = 0f, poorEdge = 0f;
-
-            foreach (var a in kingdom.units)
-            {
-                if (a == null || !a.isAlive()) continue;
-                if (!IsCivilizedActor(a)) continue;
-                float w;
-                if (!TryGetWealth(a, out w)) continue;
-                UpdateTopN(rich, ref richEdge, a, w, richCount, true);   // 最富（越界替换）
-                UpdateTopN(poor, ref poorEdge, a, w, poorCount, false);  // 最穷（越界替换）
-            }
-            if (rich.Count == 0 || poor.Count == 0) return 0;
-
-            // 第一遍：抽取富人财富（只取部分比例，避免把王国财富全部抽干）
-            long totalLoot = 0;
-            for (int i = 0; i < rich.Count; i++)
-            {
-                float w;
-                if (!TryGetWealth(rich[i], out w)) continue;
-                if (w <= 0) continue;
-                long loot = (long)(w * redistRatio);
-                if (loot <= 0) continue;
-                int charged = (int)System.Math.Min(loot, int.MaxValue);
-                try { rich[i].addMoney(-charged); } catch (System.Exception) { continue; }
-                totalLoot += charged;
-            }
-            if (totalLoot <= 0) return 0;
-
-            // 第二遍：均分给最穷成员（余数补第一名）
-            long per = totalLoot / poor.Count;
-            for (int i = 0; i < poor.Count; i++)
-            {
-                try { AddPositiveMoney(poor[i], per + (i == 0 ? totalLoot - per * poor.Count : 0)); }
-                catch (System.Exception) { }
-            }
-
-            // 第三遍：处决最富成员（杀富）——跳过与最穷池重叠者（人口极少时避免误杀刚分到钱的穷人）
-            int killed = 0;
-            for (int i = 0; i < rich.Count; i++)
-            {
-                if (rich[i] == null || !rich[i].isAlive()) continue;
-                bool overlaps = false;
-                for (int j = 0; j < poor.Count; j++)
-                    if (poor[j] == rich[i]) { overlaps = true; break; }
-                if (overlaps) continue;
-                if (TryDieActor(rich[i], AttackType.Other)) killed++;
-            }
-            return killed;
-        }
 
         /// <summary>
         /// 维护定长 TopN 候选集合（带边界缓存）：

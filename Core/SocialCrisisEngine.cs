@@ -9,7 +9,7 @@ namespace EconomyMod.Core
     /// <summary>
     /// 社会危机引擎（Phase 5）。复用原生机制，不新增自定义系统：
     /// 1. 战争掠夺：检测原生战争（DiplomacyHelpers.wars），战争结束胜方掠夺败方王国 WarPlunderRatio 比例的硬币；
-    /// 2. 革命：叛乱持续满 N 年 → 王国被推翻（击杀人口 + 移除叛乱特质 + 硬币重新分配）。
+    /// 2. （2026-10-17 已删除）革命：叛乱持续满 N 年 → 王国被推翻。
     /// 注：饥荒已移除——游戏自带饮食系统处理人口饿死，模组不再自行饿死人口。
     /// </summary>
     public static class SocialCrisisEngine
@@ -47,7 +47,8 @@ namespace EconomyMod.Core
                 if (World.world == null || World.world.units == null) return;
 
                 WarPlunderCheck(cfg);
-                RevolutionCheck(cfg);
+                // 【2026-10-17 用户指令】革命（叛乱满 N 年 → 推翻王国）已删除：
+            // 除「基尼过高持续 10 年 → 暴动」外，模组不再以任何方式推翻政权。
             }
             finally
             {
@@ -233,151 +234,9 @@ namespace EconomyMod.Core
 
         // ===== 2. 革命与政权更迭 =====
 
-        private static void RevolutionCheck(UnrestConfig cfg)
-        {
-            if (World.world.kingdoms == null) return;
-            var kingdomList = GameHelpers.KingdomSnapshot();
-            foreach (var kingdom in kingdomList)
-            {
-                if (kingdom == null || kingdom.data == null) continue;
-                int state = UnrestEngine.GetState(kingdom.data.id, out int elapsed);
-                if (state != 2) continue;                          // 仅普通叛乱触发革命；街头起义（3）已是政权崩塌完整事件
-                if (elapsed < cfg.RevolutionDelayYears) continue;  // 叛乱持续未满 N 年
 
-                Revolution(kingdom, cfg);
-            }
-        }
 
-        /// <summary>革命：击杀人口 + 处决富豪（杀富济贫）+ 移除叛乱特质 + 硬币重新分配（旧政权被推翻）。</summary>
-        private static void Revolution(Kingdom kingdom, UnrestConfig cfg)
-        {
-            string name = GameHelpers.SafeKingdomName(kingdom);
 
-            // 0. 推翻国王：政权彻底崩塌（起义军处决暴君；若已无王则跳过）
-            // 【2026-10-12 修复】本行原先**没有** regime_change_enabled 守卫 —— 玩家关掉"政权更替"后，
-            // 普通叛乱引发的革命仍会移除国王（PolicyEngine 的退位/驾崩与街头起义两条路都守住了，只有这条漏），
-            // 表现为"国家政权莫名奇妙地更替"。革命的其他效果（杀富济贫/降基尼/人口损失）保持不变。
-            if (cfg.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
-            {
-                if (cfg.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + name + " 触发者=革命（普通叛乱持续 " + cfg.RevolutionDelayYears + " 年）");
-            }
-
-            // 1. 击杀王国部分人口（革命暴力）
-            int killed = KillRatioOfKingdom(kingdom, cfg.RevolutionKillRatio);
-
-            // 1.5 杀富济贫：处决王国最富 Top 富豪，财富分给最穷公民（双通道降基尼）
-            int richKilled = 0;
-            if (kingdom.units != null)
-            {
-                int civCount = 0;
-                foreach (var a in kingdom.units)
-                    if (GameHelpers.IsCivilizedActor(a)) civCount++;
-                if (civCount >= 4)
-                {
-                    int richCount = Mathf.Max(1, Mathf.RoundToInt(civCount * cfg.KillRichRatio));
-                    int poorCount = Mathf.Max(3, Mathf.RoundToInt(civCount * 0.15f));
-                    richKilled = GameHelpers.KillRichGiveToPoor(kingdom, richCount, poorCount, cfg.KillRichRedistRatio);
-                }
-            }
-
-            // 2. 移除叛乱特质并清除震荡状态（复用镇压逻辑）
-            try { UnrestEngine.Suppress(kingdom); } catch (System.Exception) { }
-
-            // 3. 硬币重新分配：抽取王国 50% 硬币，分给最穷的 3 个王国（王国间）
-            long extracted = RedistributeWealth(kingdom);
-
-            // 3.5 王国内部劫富济贫：旧政权被推翻，从该国富人抽税分给穷人（直接降低该国基尼）
-            long internalRedist = GameHelpers.RedistributeWithinKingdom(kingdom, 5, 10, 0.40f, 2.5f);
-
-            GameHelpers.Log($"[ClassicalEconomics] 革命爆发！<{name}> 旧政权被推翻 击杀{killed}人 处决富豪{richKilled}人 重分配硬币={extracted} 王国内济贫={internalRedist}");
-            GameHelpers.NotifyLocalized("toast_revolution", name, killed, richKilled);
-            EventStreamService.Record(EventStreamService.TypeRevolution, name, killed + richKilled);
-            try
-            {
-                var any = GameHelpers.FindFirstCivActor(kingdom);
-                if (any != null) WorldLog.logFavMurder(any, null);
-            }
-            catch (System.Exception) { }
-        }
-
-        private static int KillRatioOfKingdom(Kingdom kingdom, float ratio)
-        {
-            if (kingdom.units == null) return 0;
-            var units = SnapshotUnits(kingdom, _actorPool);
-            int target = (int)(units.Count * ratio);
-            int killed = 0;
-            foreach (var a in units)
-            {
-                if (killed >= target) break;
-                if (a == null || !a.isAlive()) continue;
-                if (GameHelpers.TryDieActor(a, AttackType.Weapon)) killed++;
-            }
-            return killed;
-        }
-
-        /// <summary>抽取王国 50% 硬币，分给财富最低的 3 个王国；返回抽取总额。</summary>
-        private static long RedistributeWealth(Kingdom kingdom)
-        {
-            if (kingdom.units == null) return 0L;
-            var units = SnapshotUnits(kingdom, _actorPool);
-            long total = 0;
-            foreach (var a in units)
-            {
-                if (a == null || !a.isAlive()) continue;
-                try { total += Mathf.Max(0, Mathf.RoundToInt(a.money)); } catch (System.Exception) { }
-            }
-            long extract = total / 2;
-            if (extract <= 0) return 0L;
-
-            // 分给最穷的 3 个王国（均分）
-            var others = _poorestPool;
-            others.Clear();
-            foreach (var ks in EconomyEngine.KingdomStats.Values)
-            {
-                if (ks.KingdomId == 0 || ks.KingdomId == kingdom.data.id) continue;
-                others.Add(ks);
-            }
-            others.Sort((x, y) => x.GDP.CompareTo(y.GDP));
-            var receiverKingdoms = _kingdomPool;
-            receiverKingdoms.Clear();
-            for (int i = 0; i < others.Count && receiverKingdoms.Count < 3; i++)
-            {
-                var target = GameHelpers.FindKingdom(others[i].KingdomId);
-                if (target == null || target.units == null) continue;
-                bool hasAlive = false;
-                foreach (var actor in target.units)
-                    if (actor != null && actor.isAlive()) { hasAlive = true; break; }
-                if (hasAlive) receiverKingdoms.Add(target);
-            }
-            if (receiverKingdoms.Count == 0) return 0L;
-
-            // 仅在确认接收方后从原王国实际扣款。
-            long actualExtract = GameHelpers.DeductCoins(units, extract);
-            if (actualExtract <= 0) return 0L;
-
-            long perKingdom = actualExtract / receiverKingdoms.Count;
-            long kingdomRemainder = actualExtract - perKingdom * receiverKingdoms.Count;
-            for (int i = 0; i < receiverKingdoms.Count; i++)
-            {
-                var target = receiverKingdoms[i];
-                var tu = SnapshotUnits(target, _actorPool2);
-                int count = 0;
-                foreach (var a in tu) if (a != null && a.isAlive()) count++;
-                if (count == 0) continue;
-                long kingdomGive = perKingdom + (i == 0 ? kingdomRemainder : 0L);
-                long perActor = kingdomGive / count;
-                long actorRemainder = kingdomGive - perActor * count;
-                bool first = true;
-                foreach (var a in tu)
-                {
-                    if (a == null || !a.isAlive()) continue;
-                    long actorGive = perActor + (first ? actorRemainder : 0L);
-                    try { GameHelpers.AddPositiveMoney(a, actorGive); } catch (System.Exception) { }
-                    first = false;
-                }
-            }
-            return actualExtract;
-        }
 
         // ===== 反射辅助（战争检测）=====
 

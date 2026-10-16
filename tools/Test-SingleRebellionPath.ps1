@@ -86,6 +86,24 @@ function Get-Violation {
     if ([regex]::IsMatch($Kp, 'InciteId|OnIncite')) { return 'incite-power-must-stay-deleted' }   # 大小写敏感：'iconIncite.png' 不算
     if ((Strip-Comments $Ui) -match 'economy_incite') { return 'incite-button-must-stay-deleted' }   # 注释里提到键名不算
 
+    # ── 6) 【Phase 2】全库扫描：革命 / 杀富济贫 / 政权更替助手一律不许复活 ──
+    $all = ($Core.Values -join "`n") + "`n" + $Ui
+    $all = Strip-Comments $all
+    foreach ($banned in @('TryRemoveKing(', 'TryVanillaDecision(', 'KillRichGiveToPoor', 'RevolutionCheck(',
+                         'RedistributeWealth', 'KillRatioOfKingdom(', 'dieAndDestroy(')) {
+        if ($all -match [regex]::Escape($banned)) { return "regime-change-or-purge-helper-came-back: $banned" }
+    }
+    # 战争掠夺必须仍在（SocialCrisisEngine 只删了革命那一半）
+    $soc = $Core['Core\SocialCrisisEngine.cs']
+    if ([string]::IsNullOrWhiteSpace($soc)) { return 'missing-file: Core\SocialCrisisEngine.cs' }
+    if ($soc -notmatch 'private static void WarPlunderCheck\(UnrestConfig cfg\)') { return 'war-plunder-must-remain' }
+    if ($soc -match 'private static void Revolution\(') { return 'revolution-came-back' }
+
+    # ── 7) 两道旧革命门禁不许复活（守护对象已删除）──
+    foreach ($gone in @('Test-RevolutionReceiverConservation.ps1', 'Test-RevolutionTransferConservation.ps1')) {
+        if (Test-Path -LiteralPath (Join-Path $Root "tools\$gone")) { return "obsolete-revolution-gate-came-back: $gone" }
+    }
+
     return ''
 }
 
@@ -103,8 +121,9 @@ Write-Host 'SINGLE_PATH_GREEN: 暴动只剩一条入口（基尼满 10 年）+ �
 
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Unrest, [string]$Ui, [string]$Kp, [string]$Pol)
-    $v = Get-Violation $Unrest $coreFiles $Ui $Kp $Pol
+    param([string]$Name, [string]$Unrest, [string]$Ui, [string]$Kp, [string]$Pol, [hashtable]$CoreOverride = $null)
+    $core = if ($null -ne $CoreOverride) { $CoreOverride } else { $coreFiles }
+    $v = Get-Violation $Unrest $core $Ui $Kp $Pol
     if ($v -eq '') {
         Write-Host "SINGLE_PATH_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -126,6 +145,15 @@ Test-Mutation 'policy-removes-king-again' ($unrest) $uiText $kp ($pol -replace '
 Test-Mutation 'unrest-kills-king-again'   ($unrest -replace 'public static void Reset\(\)', 'public static void ResetX(Kingdom k) { GameHelpers.TryRemoveKing(k); } public static void Reset()') $uiText $kp $pol
 Test-Mutation 'incite-power-came-back'    ($unrest) $uiText ($kp -replace 'public const string SuppressId', 'public const string InciteId = "economy_incite"; public const string SuppressId') $pol
 Test-Mutation 'incite-button-came-back'   ($unrest) ($uiText + ' PowerButtonCreator.CreateGodPowerButton("economy_incite", null);') $kp $pol
+Test-Mutation 'purge-helper-came-back'    ($unrest) ($uiText + ' long x = SocialCrisisEngine.RedistributeWealth(k);') $kp $pol
+$coreNoPlunder = @{}
+foreach ($k in $coreFiles.Keys) { $coreNoPlunder[$k] = $coreFiles[$k] }
+$coreNoPlunder['Core\SocialCrisisEngine.cs'] = ($coreFiles['Core\SocialCrisisEngine.cs'] -replace 'private static void WarPlunderCheck\(UnrestConfig cfg\)', 'private static void WarPlunderCheckX(UnrestConfig cfg)')
+Test-Mutation 'war-plunder-removed'       $unrest $uiText $kp $pol $coreNoPlunder
+$coreRevolution = @{}
+foreach ($k in $coreFiles.Keys) { $coreRevolution[$k] = $coreFiles[$k] }
+$coreRevolution['Core\SocialCrisisEngine.cs'] = ($coreFiles['Core\SocialCrisisEngine.cs'] -replace 'public static void Reset\(\)', 'private static void Revolution(Kingdom k, UnrestConfig c) { } public static void Reset()')
+Test-Mutation 'revolution-came-back'      $unrest $uiText $kp $pol $coreRevolution
 
 Write-Host ("SINGLE_PATH_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0
