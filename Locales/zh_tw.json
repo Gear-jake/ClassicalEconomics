@@ -3776,5 +3776,6 @@
     "pressure_decay":  "民怨年衰減",
     "pressure_decay Description":  "民怨年衰減",
     "pressure_full":  "民怨滿值",
-    "pressure_full Description":  "民怨滿值"
+    "pressure_full Description":  "民怨滿值",
+    "toast_nation_debt_default":  "[內閣] {0} 的國債違約：債務被核銷，民怨上升"
 }

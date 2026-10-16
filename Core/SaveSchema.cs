@@ -45,6 +45,15 @@ namespace EconomyMod.Core
         public const string NationRecords = "rb_nat_records";
         public const string NationPacts = "rb_nat_pacts";
         public const string NationGoodwill = "rb_nat_goodwill";
+        // ── 【R5.1 国债】内阁经济线：债务 / 单城持债 / 欠息年数 / 民怨压力 ──
+        /// <summary>王国债务余额。</summary>
+        public const string NationDebt = "rb_nat_debt";
+        /// <summary>单城持债（前缀 + 城市 id）。</summary>
+        public const string NationDebtCityPrefix = "rb_nat_debt_city_";
+        /// <summary>连续欠息年数（达到 nation_debt_default_years 即违约）。</summary>
+        public const string NationDebtArrears = "rb_nat_debt_arrears";
+        /// <summary>民怨压力（专营 / 皇店 / 国债违约的共同后果通道）。</summary>
+        public const string NationPressure = "rb_nat_pressure";
 
         // ===== 抉择事件 =====
         public const string EventPending = "rb_ev_pending";

@@ -3831,5 +3831,6 @@
     "pressure_decay":  "Jährlicher Abbau des Unruhedrucks",
     "pressure_decay Description":  "Jährlicher Abbau des Unruhedrucks",
     "pressure_full":  "Vollwert des Unruhedrucks",
-    "pressure_full Description":  "Vollwert des Unruhedrucks"
+    "pressure_full Description":  "Vollwert des Unruhedrucks",
+    "toast_nation_debt_default":  "[Kabinett] {0} ist bei den Staatsschulden ausgefallen: Schulden abgeschrieben, Unruhe steigt"
 }

@@ -27,21 +27,24 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $singleline = [System.Text.RegularExpressions.RegexOptions]::Singleline
 
 $mirrorFiles = @(
+    # R5.1 内阁经济线（镜像 + 真转账）
     'Core\Treasury\KingdomTreasury.cs',
     'Core\Treasury\MoneyFlow.cs',
     'Core\Treasury\AnnualEconomy.cs',
     'Core\Data\CityEconomyData.cs',
     'Core\Patches\PatchAnnualEconomy.cs',
-    # R1
     'Core\Treasury\CityTreasury.cs',
     'Core\Treasury\TreasuryEngine.cs',
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
-    'Core\Patches\PatchInheritance.cs'
+    'Core\Patches\PatchInheritance.cs',
+    'Core\Cabinet\NationDebt.cs',
+    'Core\Cabinet\CabinetPressure.cs'
 )
 
 # 允许写游戏状态的文件：**每一个**都必须自带总开关门槛（见断言 3）。
 $writeExempt = @(
+    # R5.1 内阁经济线（会写游戏状态 ⇒ 必须自带总开关）
     'Core\Treasury\KingdomTreasury.cs',
     'Core\Treasury\CityTreasury.cs',
     'Core\Treasury\AnnualEconomy.cs',
@@ -49,16 +52,20 @@ $writeExempt = @(
     'Core\Data\CityEconomyData.cs',
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
-    'Core\Patches\PatchInheritance.cs'
+    'Core\Patches\PatchInheritance.cs',
+    'Core\Cabinet\NationDebt.cs',
+    'Core\Cabinet\CabinetPressure.cs'
 )
 
 # R1 的"钱流动"补丁：除了总开关，还必须受金库分层开关约束（两个开关任一关 = 走原版）。
 $treasuryGatedFiles = @(
+    # R5.1 国债会动两层金库 ⇒ 必须带金库分层开关
     'Core\Treasury\CityTreasury.cs',
     'Core\Treasury\TreasuryEngine.cs',
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
-    'Core\Patches\PatchInheritance.cs'
+    'Core\Patches\PatchInheritance.cs',
+    'Core\Cabinet\NationDebt.cs'
 )
 
 # 只读路径：这些文件里出现任何写游戏状态的调用 = RED。

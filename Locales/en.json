@@ -3776,5 +3776,6 @@
     "pressure_decay":  "Yearly pressure decay",
     "pressure_decay Description":  "Yearly pressure decay",
     "pressure_full":  "Pressure value that counts as full",
-    "pressure_full Description":  "Pressure value that counts as full"
+    "pressure_full Description":  "Pressure value that counts as full",
+    "toast_nation_debt_default":  "[Cabinet] {0} defaulted on its national debt: debt written down, unrest up"
 }

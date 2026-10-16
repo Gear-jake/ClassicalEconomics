@@ -3776,5 +3776,6 @@
     "pressure_decay":  "Годовое затухание недовольства",
     "pressure_decay Description":  "Годовое затухание недовольства",
     "pressure_full":  "Полное недовольство",
-    "pressure_full Description":  "Полное недовольство"
+    "pressure_full Description":  "Полное недовольство",
+    "toast_nation_debt_default":  "[Кабинет] {0} допустило дефолт по долгу: долг списан, недовольство растёт"
 }

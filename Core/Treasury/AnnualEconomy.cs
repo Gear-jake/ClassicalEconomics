@@ -154,6 +154,25 @@ namespace EconomyMod.Core.Treasury
                 // "年度跑了两次"。诊断行只留一份。
             }
 
+            // 【R5.1 国债】国库缺口 → 向本国城市金库举债 + 付息 + 欠息违约（**真转账**，逐笔守恒复核）。
+            // 位置：TreasuryEngine.Settle 之后（本年国库收支已结清，缺口才是真缺口）、
+            // MoneyFlow.OnYearBoundary() 之前（本年的国债流水计入本年界）。
+            // 门控：nation_debt_enabled 且 treasury_enabled 且总开关，三者任一关闭 ⇒ 本阶段一行都不写。
+            if (UnrestConfig.Instance.NationDebtEnabled && UnrestConfig.Instance.TreasuryEnabled)
+            {
+                long subDebt = PerfCounters.BeginSub();
+                try { Core.Cabinet.NationDebt.RunYear(year); }
+                catch (System.Exception) { /* 国债失败绝不影响年度结算 */ }
+                PerfCounters.EndSub("NationDebt", subDebt);
+                PerfCounters.AddCount("cabinet.debtMoved", (int)System.Math.Min(int.MaxValue, Core.Cabinet.NationDebt.LastYearMoved));
+            }
+
+            // 【R5.x 民怨衰减】每个王国压力每年自然回落（专营/皇店/违约加的压在别的阶段加）
+            long subPressure = PerfCounters.BeginSub();
+            try { Core.Cabinet.CabinetPressure.DecayAll(); }
+            catch (System.Exception) { }
+            PerfCounters.EndSub("CabinetPressure", subPressure);
+
             // 【R5.0 只读镜像】内阁经济线：国债缺口/应付息 · 专营可改道额 · 执行度 · 皇店预算。
             // 本阶段**一个钱都不动**（只算 + 只在 verbose 打行），目的是让 R5.1–R5.4 接管时
             // 有"接管前长什么样"的对照；受总开关门控（本方法第一行已返回）⇒ 关掉 ≡ 纯原版。
@@ -188,6 +207,8 @@ namespace EconomyMod.Core.Treasury
             // 【R2】两个引擎的年度缓存也要清（否则新世界沿用旧世界的年号缓存会跳过首年计算）
             Core.Control.ControlEngine.Reset();
             Core.Estates.EstateClassifier.Reset();
+            // 【R5.1】国债只清诊断计数（债务数据在 kingdom.data 里，随档走，不能在这里清）
+            Core.Cabinet.NationDebt.Reset();
         }
     }
 }

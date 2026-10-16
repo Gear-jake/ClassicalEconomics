@@ -14,6 +14,7 @@ namespace EconomyMod.Core.Treasury
         Inheritance,
         Trade,
         Specialty,
+        Debt,       // 【R5.1】国债：国库 ↔ 本国城市金库（发行/付息，两侧同额对搬）
     }
 
     /// <summary>
@@ -36,6 +37,10 @@ namespace EconomyMod.Core.Treasury
         internal long InheritanceIn;
         internal long TradeIn;
         internal long SpecialtyIn;
+        /// <summary>【R5.1】国债类流入（发行所得 + 收到的利息）。</summary>
+        internal long DebtIn;
+        /// <summary>【R5.1】国债类流出（付息支出）。</summary>
+        internal long DebtOut;
 
         /// <summary>参与聚合的流水条数（诊断用：判断环形缓冲是否溢出）。</summary>
         internal int EntryCount;
@@ -136,6 +141,7 @@ namespace EconomyMod.Core.Treasury
                         case FlowKind.Inheritance: result.InheritanceIn += e.Amount; break;
                         case FlowKind.Trade: result.TradeIn += e.Amount; break;
                         case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
+                        case FlowKind.Debt: result.DebtIn += e.Amount; break;
                     }
                 }
                 else
@@ -146,6 +152,7 @@ namespace EconomyMod.Core.Treasury
                         case FlowKind.Salary: result.SalaryOut += e.Amount; break;
                         case FlowKind.PrivyPurse: result.PrivyPurseOut += e.Amount; break;
                         case FlowKind.Consumption: result.ConsumptionOut += e.Amount; break;
+                        case FlowKind.Debt: result.DebtOut += e.Amount; break;
                     }
                 }
             }
