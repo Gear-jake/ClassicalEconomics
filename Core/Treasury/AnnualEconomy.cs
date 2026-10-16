@@ -154,6 +154,17 @@ namespace EconomyMod.Core.Treasury
                 // "年度跑了两次"。诊断行只留一份。
             }
 
+            // 【R5.0 只读镜像】内阁经济线：国债缺口/应付息 · 专营可改道额 · 执行度 · 皇店预算。
+            // 本阶段**一个钱都不动**（只算 + 只在 verbose 打行），目的是让 R5.1–R5.4 接管时
+            // 有"接管前长什么样"的对照；受总开关门控（本方法第一行已返回）⇒ 关掉 ≡ 纯原版。
+            long subCabinet = PerfCounters.BeginSub();
+            try
+            {
+                Core.Cabinet.CabinetEconomy.MirrorAll(UnrestConfig.Instance.LogToWorldLog);
+            }
+            catch (System.Exception) { /* 镜像失败绝不影响年度结算 */ }
+            PerfCounters.EndSub("CabinetMirror", subCabinet);
+
             // 年界滚动放在最后：本年度聚合已经读完，旧流水到此作废（有界缓存语义）
             // 【R4】国家市场：特产城际流通与城市金库结算。位置：TreasuryEngine.Settle 之后（金库基数已定）、
             // MoneyFlow.OnYearBoundary() 之前（本年流水才计入本年界）。受 specialty_enabled 门控 ⇒ 关掉 ≡ 纯原版。
