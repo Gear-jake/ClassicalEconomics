@@ -1,4 +1,4 @@
-﻿using EconomyMod.Models;
+using EconomyMod.Models;
 using UnityEngine;
 
 namespace EconomyMod.Core
@@ -59,7 +59,10 @@ namespace EconomyMod.Core
             if (code == CodeNone) return;
             var cfg = UnrestConfig.Instance;
             if (cfg == null || !cfg.LaborEnabled) return;
-            int wage = Mathf.Max(1, Mathf.RoundToInt(cfg.LaborWageBase * ProductivityOf(code) * WageMult(actor)));
+            // 【2026-10-16】工资乘以当前阶段的收入乘数：萧条期腰斩、衰退期缩两成 —— 否则
+            // 衰退/萧条只是"崩一次"，财富立刻按原速涨回来（用户实机反馈）。
+            float phaseMult = EconomyCycleModulator.IncomeMultiplier();
+            int wage = Mathf.Max(1, Mathf.RoundToInt(cfg.LaborWageBase * ProductivityOf(code) * WageMult(actor) * phaseMult));
             if (wage <= 0) return;
             try { actor.addMoney(wage); } catch (System.Exception) { }
         }

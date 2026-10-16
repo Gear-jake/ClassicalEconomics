@@ -17,6 +17,10 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 | `pause_on_panel_open` | Pause the game while a panel is open |
 | `log_worldlog` | World log (diagnostics) |
 
+**A recession is not just one crash**: recession/depression phases now apply continuous pressure — wages are scaled by
+the phase multiplier (boom 1.10 / recovery 0.90 / recession 0.80 / depression 0.55) and coins are deflated every year
+(recession 0.5%/yr, depression 2%/yr, proportional, applied to all civilized actors); boom and recovery never drain.
+Without this, wealth just crashed once and regrew at full speed, which did not look like a recession.
 **Why phases no longer flip in under 2 years**: cycle phases now have a **floor of 10 years and a cap of 50 years** on the standard preset, so every phase lasts 10–51 years (a 12-year Gini trend can end it early)
 standard preset) — until it elapses no Gini trend or cap can switch the phase (a bubble burst, being a crisis, is not
 blocked); and a Gini trend needs 5 consecutive years to count. So every phase lasts 4–10 years.

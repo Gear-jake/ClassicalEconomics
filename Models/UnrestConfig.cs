@@ -89,6 +89,27 @@ namespace EconomyMod.Models
         public float BubbleThreshold = 40000f;
 
         /// <summary>繁荣期最大持续期数：超过自动转向衰退。</summary>
+                // ═══════════════════════════════════════════════════════════════════
+        // 【2026-10-16 用户反馈】"衰落怎么只有开始会暴跌，后面增长的那么快"
+        // 病因：衰退/萧条/复苏三阶段原来只做"恢复默认税率"，没有任何持续压力；
+        //       唯一减少财富的是**泡沫破裂**那一次性蒸发；而工资收入完全不看阶段
+        //       ⇒ 曲线呈"暴跌 + 按原速重新吹大"，根本不像衰退。
+        // 处方：① 各阶段给**收入乘数**（萧条期工资腰斩）；② 衰退/萧条期按年**通缩抽水**
+        //       （对全体文明硬币按比例蒸发，与泡沫破裂同性质的"货币销毁"通道）。
+        // ═══════════════════════════════════════════════════════════════════
+        /// <summary>繁荣期收入乘数（>1：配合繁荣期注币，工资略高）。</summary>
+        public float PhaseIncomeBoom = 1.10f;
+        /// <summary>复苏期收入乘数（略低于常态）。</summary>
+        public float PhaseIncomeRecovery = 0.90f;
+        /// <summary>衰退期收入乘数（收入缩水两成）。</summary>
+        public float PhaseIncomeRecession = 0.80f;
+        /// <summary>萧条期收入乘数（腰斩：工资只有常态的 55%）。</summary>
+        public float PhaseIncomeDepression = 0.55f;
+        /// <summary>衰退期每年通缩抽水比例（对全体文明硬币按比例蒸发）。</summary>
+        public float RecessionShrinkPerYear = 0.005f;
+        /// <summary>萧条期每年通缩抽水比例（萧条持续 30 年 ⇒ 财富约剩 (1-0.02)^30 ≈ 55%）。</summary>
+        public float DepressionShrinkPerYear = 0.02f;
+
         public int BoomMaxDuration = 50;
 
         /// <summary>衰退期最大持续期数：超过自动转向萧条。</summary>

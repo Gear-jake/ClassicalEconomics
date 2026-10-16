@@ -149,7 +149,7 @@ namespace EconomyMod.Services
             }
         }
 
-        /// <summary>难度预设：基尼门槛 / 开局宽限 / 财富税 / 国债利率与违约年数 / 专营抽成 / 民怨衰减 /
+        /// <summary>难度预设：基尼门槛 / 开局宽限 / 财富税 / 国债利率与违约年数 / 专营抽成 / 民怨衰减 / 衰退萧条抽水 /
         /// 政策执行度下限 / 改革尝试概率 / 战争掠夺比例。0=宽松、1=标准、2=严苛。</summary>
         public static void ApplyDifficultyPreset(UnrestConfig u, int pPreset)
         {
@@ -163,6 +163,7 @@ namespace EconomyMod.Services
                     u.NationDebtRate = 0.04f; u.NationDebtDefaultYears = 6;
                     u.MonopolyRate = 0.10f; u.PressureDecay = 4f;
                     u.EnforceMin = 0.45f; u.PolicyAttemptChance = 0.22f; u.WarPlunderRatio = 0.15f;
+                    u.RecessionShrinkPerYear = 0.002f; u.DepressionShrinkPerYear = 0.010f;
                     break;
                 case 2:   // 严苛
                     u.GiniThreshold = 0.85f; u.MinUnrestStartYear = 5;
@@ -170,6 +171,7 @@ namespace EconomyMod.Services
                     u.NationDebtRate = 0.09f; u.NationDebtDefaultYears = 3;
                     u.MonopolyRate = 0.20f; u.PressureDecay = 1f;
                     u.EnforceMin = 0.25f; u.PolicyAttemptChance = 0.10f; u.WarPlunderRatio = 0.30f;
+                    u.RecessionShrinkPerYear = 0.010f; u.DepressionShrinkPerYear = 0.035f;
                     break;
                 default:  // 标准
                     u.GiniThreshold = 0.90f; u.MinUnrestStartYear = 8;
@@ -177,6 +179,7 @@ namespace EconomyMod.Services
                     u.NationDebtRate = 0.06f; u.NationDebtDefaultYears = 5;
                     u.MonopolyRate = 0.15f; u.PressureDecay = 2f;
                     u.EnforceMin = 0.35f; u.PolicyAttemptChance = 0.15f; u.WarPlunderRatio = 0.20f;
+                    u.RecessionShrinkPerYear = 0.005f; u.DepressionShrinkPerYear = 0.020f;
                     break;
             }
         }

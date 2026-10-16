@@ -220,14 +220,62 @@ namespace EconomyMod.Core
                     break;
                 case EconomyPhase.Recession:
                     ApplyDefaultTaxPolicy(); // 衰退：恢复默认税率（原生 50%）
+                    ApplyDeflationDrag(cfg.RecessionShrinkPerYear, "衰退");
                     break;
                 case EconomyPhase.Depression:
                     ApplyDefaultTaxPolicy(); // 萧条：不再加高税率集中财富（避免"基尼高→萧条→更集中→基尼更高"死循环，配合累进税让基尼可回落）
+                    ApplyDeflationDrag(cfg.DepressionShrinkPerYear, "萧条");
                     break;
                 case EconomyPhase.Recovery:
-                    ApplyDefaultTaxPolicy(); // 复苏：恢复默认税率
+                    ApplyDefaultTaxPolicy(); // 复苏：恢复默认税率（不再抽水，收入乘数略低于常态）
                     break;
             }
+        }
+
+        /// <summary>
+        /// 【2026-10-16】阶段收入乘数：劳动工资按当前阶段缩放（萧条腰斩、衰退缩两成、复苏略低、繁荣略高）。
+        /// 这是"衰退期财富不再按原速增长"的关键之一；另一半是 ApplyDeflationDrag 的持续抽水。
+        /// </summary>
+        public static float IncomeMultiplier()
+        {
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null) return 1f;
+            switch (CurrentPhase)
+            {
+                case EconomyPhase.Boom:       return cfg.PhaseIncomeBoom;
+                case EconomyPhase.Recession:  return cfg.PhaseIncomeRecession;
+                case EconomyPhase.Depression: return cfg.PhaseIncomeDepression;
+                case EconomyPhase.Recovery:   return cfg.PhaseIncomeRecovery;
+                default:                      return 1f;
+            }
+        }
+
+        /// <summary>
+        /// 【2026-10-16】衰退/萧条期的**持续通缩抽水**：对全体文明硬币按比例蒸发（与泡沫破裂同性质的
+        /// 货币销毁通道），让"衰落"真的持续下行，而不是"崩一次就按原速涨回去"。
+        /// 与泡沫破裂的区别：它是**每一年**的小额抽水，不是一次性暴跌。
+        /// 小额持有者不设保底（≥10 金才至少扣 1），避免最穷者被按 100% 比例蒸发。
+        /// </summary>
+        private static void ApplyDeflationDrag(float pRatio, string pPhaseName)
+        {
+            if (pRatio <= 0f) return;
+            var actors = DataCollector.AllCivPool;
+            if (actors == null) return;
+            long total = 0L;
+            int hit = 0;
+            foreach (var actor in actors)
+            {
+                if (actor == null || !actor.isAlive()) continue;
+                if (!GameHelpers.IsCivilizedActor(actor)) continue;
+                int coins = Mathf.Max(0, Mathf.RoundToInt(actor.money));
+                if (coins <= 0) continue;
+                int evap = Mathf.RoundToInt(coins * pRatio);
+                if (evap < 1 && coins >= 10) evap = 1;
+                if (evap <= 0) continue;
+                try { actor.addMoney(-evap); total += evap; hit++; } catch (System.Exception) { }
+            }
+            if (total > 0 && UnrestConfig.Instance != null && UnrestConfig.Instance.LogToWorldLog)
+                GameHelpers.Log($"[ClassicalEconomics] {pPhaseName}期通缩抽水 蒸发{total} 覆盖{hit}人");
         }
 
         /// <summary>繁荣期：向全体文明注入硬币（信用扩张）+ 泡沫累积 + 低税率刺激。</summary>
