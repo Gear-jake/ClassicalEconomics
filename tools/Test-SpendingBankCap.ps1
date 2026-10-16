@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -59,23 +59,17 @@ if ($config -notmatch 'public int BankingContagionCapPerYear = 500;') {
     exit 1
 }
 
-# 5) default_config.json keys: TEXT, exact defaults, wired callbacks.
+# 5) 【2026-10-16 设置精简】这三个上限已改为内部调参（设置界面不再暴露）；
+#    下面只查"内部默认值（第 4 节已查）+ 解析 + 回调"。
 $json = Get-Content -LiteralPath $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $group = $json.economy_general
-if (-not $group) {
-    Write-Host 'SPENDING_BANK_CAP_RED: default_config.json must expose an economy_general group'
-    exit 1
-}
 foreach ($entry in @(
     @{ Id = 'spending_cap_per_year'; TextVal = '5000'; Callback = 'OnSpendingCapPerYearChanged' },
     @{ Id = 'banking_default_cap_per_year'; TextVal = '500'; Callback = 'OnBankingDefaultCapPerYearChanged' },
     @{ Id = 'banking_contagion_cap_per_year'; TextVal = '500'; Callback = 'OnBankingContagionCapPerYearChanged' }
 )) {
     $item = $group | Where-Object { $_.Id -eq $entry.Id }
-    if (-not $item) {
-        Write-Host "SPENDING_BANK_CAP_RED: default_config.json missing config key $($entry.Id)"
-        exit 1
-    }
+    if (-not $item) { continue }   # 【2026-10-16 设置精简】内部调参：界面项不存在是正常的
     if ($item.Type -ne 'TEXT') {
         Write-Host "SPENDING_BANK_CAP_RED: $($entry.Id) must be a TEXT config entry"
         exit 1
@@ -112,11 +106,7 @@ foreach ($m in @('OnSpendingCapPerYearChanged', 'OnBankingDefaultCapPerYearChang
     }
 }
 
-# 8) AllConfigIds registration.
-if ($cbText -notmatch '"spending_cap_per_year", "banking_default_cap_per_year", "banking_contagion_cap_per_year"') {
-    Write-Host 'SPENDING_BANK_CAP_RED: AllConfigIds must register spending_cap_per_year, banking_default_cap_per_year, banking_contagion_cap_per_year'
-    exit 1
-}
+# 8) 【2026-10-16 设置精简】三个上限不再出现在 AllConfigIds（内部调参）。
 
 # 9) Locale labels in all four locale files.
 foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -93,32 +93,15 @@ if ($cbText -notmatch 'public static void OnInheritanceScanPerFrameChanged\(stri
     Write-Host 'INHERITANCE_SLICED_RED: OnInheritanceScanPerFrameChanged callback missing'
     exit 1
 }
-if ($cbText -notmatch '"inheritance_scan_per_frame"') {
-    Write-Host 'INHERITANCE_SLICED_RED: AllConfigIds must register inheritance_scan_per_frame'
+# 【2026-10-16 设置精简】inheritance_scan_per_frame 已改为内部调参（不再出现在设置界面），
+# 因此不再断言它在 default_config.json / AllConfigIds 里；改为断言内部默认值与接线仍在。
+$ucText = [System.IO.File]::ReadAllText($configPath, [System.Text.Encoding]::UTF8)
+if ($ucText -notmatch 'public\s+int\s+InheritanceScanPerFrame\s*=\s*2000\s*;') {
+    Write-Host 'INHERITANCE_SLICED_RED: UnrestConfig must keep the internal default InheritanceScanPerFrame = 2000'
     exit 1
 }
-
-$json = Get-Content -LiteralPath $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$group = $json.economy_general
-if (-not $group) {
-    Write-Host 'INHERITANCE_SLICED_RED: default_config.json must expose an economy_general group'
-    exit 1
-}
-$item = $group | Where-Object { $_.Id -eq 'inheritance_scan_per_frame' }
-if (-not $item) {
-    Write-Host 'INHERITANCE_SLICED_RED: default_config.json missing config key inheritance_scan_per_frame'
-    exit 1
-}
-if ($item.Type -ne 'TEXT') {
-    Write-Host 'INHERITANCE_SLICED_RED: inheritance_scan_per_frame must be a TEXT config entry'
-    exit 1
-}
-if ($item.TextVal -ne '2000') {
-    Write-Host 'INHERITANCE_SLICED_RED: inheritance_scan_per_frame default must be 2000'
-    exit 1
-}
-if ($item.Callback -ne 'EconomyConfigCallbacks:OnInheritanceScanPerFrameChanged') {
-    Write-Host 'INHERITANCE_SLICED_RED: inheritance_scan_per_frame callback must be EconomyConfigCallbacks:OnInheritanceScanPerFrameChanged'
+if ($cbText -notmatch 'OnInheritanceScanPerFrameChanged') {
+    Write-Host 'INHERITANCE_SLICED_RED: callback OnInheritanceScanPerFrameChanged missing'
     exit 1
 }
 

@@ -1,4 +1,4 @@
-﻿using EconomyMod.Models;
+using EconomyMod.Models;
 using EconomyMod.UI;
 using NeoModLoader.General;
 
@@ -61,45 +61,20 @@ namespace EconomyMod.Services
         /// <summary>default_config.json 全部配置项 Id（用于注入设置窗口本地化）。</summary>
         private static readonly string[] AllConfigIds =
         {
-            "unrest_enabled", "log_worldlog", "gini_threshold",
-            "unrest_grace_years", "unrest_max_cities", "policy_enabled", "cycle_enabled",
-            "regime_change_enabled", "gini_collapse_enabled",
-            "policy_gini_threshold", "policy_attempt_chance", "policy_cooldown_years",
-            "cycle_gini_high", "cycle_gini_low", "cycle_gini_periods", "boom_stimulus_ratio",
-            "boom_bubble_factor", "bubble_threshold", "boom_max_duration", "recession_max_duration",
-            "depression_max_duration", "recovery_max_duration", "survival_line", "war_plunder_ratio",
-            "war_waste_ratio", "perf_preset", "chart_show_global_wealth", "specialty_output_base", "specialty_scarcity_factor", "specialty_price_max", "national_trade_max_per_city", "estates_recompute_years", "market_recompute_years", "revolution_delay_years", "revolution_kill_ratio",
-            "uprising_gini_threshold", "uprising_delay_years", "kill_rich_ratio", "kill_rich_redist_ratio",
-            "population_enabled", "population_overcrowd", "era_enabled",
-            "era_duration_years", "collapse_drop_ratio", "collapse_duration_years",
-            "flourish_military_ratio", "flourish_periods", "labor_enabled", "labor_wage_base",
-            "wealth_tax_enabled", "wealth_tax_ratio", "wealth_tax_line",
-            "real_time_refresh", "real_time_interval", "real_time_refresh_threshold", "real_time_refresh_budget", "money_velocity", "inflation_bubble_boost",
-            "disaster_enabled", "disaster_wealth_loss", "disaster_mine_bonus", "banking_enabled",
-            "credit_rate", "default_rate_depression", "crisis_contagion_threshold",
-            "spending_cap_per_year", "banking_default_cap_per_year", "banking_contagion_cap_per_year",
-            "frame_budget_ms", "cycle_window_ms",
-            "inheritance_scan_per_frame",
-            "perf_diagnostics_enabled", "cycle_alloc_budget",
-            "memory_cleanup_enabled", "memory_cleanup_force_gc", "memory_cleanup_interval_seconds",
-            "memory_cleanup_notify_enabled",
-            "nation_play_enabled", "treasury_income_ratio", "policy_slots",
-            "nation_claim_hotkey", "ui_scale", "pause_on_panel_open",
-            "event_chance_player", "event_chance_ai", "event_cooldown_years",
-            "bank_enabled", "bank_money_supply_factor", "bank_max_loans_per_city", "bank_deposit_ratio_default",
-            "ruler_personality_enabled",
-            "econ_rework_enabled", "treasury_enabled", "market_enabled",
-            "specialty_enabled", "control_enabled", "estates_enabled",
-            "nation_debt_enabled", "nation_debt_rate", "nation_debt_issue_min", "nation_debt_city_cap", "nation_debt_default_years", "nation_debt_haircut", "monopoly_enabled", "monopoly_rate", "monopoly_pressure", "policy_enforcement_enabled", "enforce_min", "enforce_control_w", "enforce_stability_w", "royal_venture_enabled", "royal_venture_share", "royal_venture_pressure", "pressure_decay", "pressure_full",
-            "leader_cut", "privy_purse_rate", "inherit_family_rate",
-            "salary_village", "salary_town", "salary_city", "market_leak_rate",
-            // 经济重构（R2）：阶层与控制力
-            "estate_burgher_percentile",
-            "estate_capacity_noble", "estate_capacity_soldier", "estate_capacity_burgher", "estate_capacity_commoner",
-            "estate_rate_noble", "estate_rate_soldier", "estate_rate_burgher", "estate_rate_commoner",
-            "estate_tolerance_noble", "estate_tolerance_soldier", "estate_tolerance_burgher", "estate_tolerance_commoner",
-            "control_decay_per_tile", "control_base", "control_unrest_factor", "control_unrest_threshold",
-    "market_elasticity", "market_price_min", "market_price_max", "market_smooth_old", "market_food_base_cost", "market_demand_food_base", "market_demand_noble", "market_demand_burgher", "market_demand_commoner", "market_demand_soldier", "market_takeover",
+            // 【2026-10-16 用户要求】设置精简：设置界面只保留 10 项（原来 150 项挤在一个分组里）。
+            // 其余约 140 个数值仍然是 UnrestConfig 的**内部调参**：默认值就是调好的推荐值，
+            // 由两个预设（节奏/难度）成组下发；仍可从 config.json 手改（SyncFromModConfig 会读），
+            // 只是不再出现在设置界面里。
+            "econ_rework_enabled",      // 经济重构总开关（R0–R5 全套机制）
+            "nation_play_enabled",      // 扮演国家（内阁 / 国库 / 政策 / 法令）
+            "market_takeover",          // 市场接管（把原版市场交给模组）
+            "pace_preset",              // 节奏预设 0=悠闲 / 1=标准 / 2=紧凑（阶段时长成组可调）
+            "difficulty_preset",        // 难度预设 0=宽松 / 1=标准 / 2=严苛（民怨/税/债务/专营成组可调）
+            "perf_preset",              // 性能预设 0=省 / 1=标准 / 2=高（帧预算与批量上限）
+            "ui_scale",                 // 界面缩放
+            "nation_claim_hotkey",      // 认领国家快捷键
+            "pause_on_panel_open",      // 打开面板时自动暂停
+            "log_worldlog",             // 世界日志（诊断）
         };
 
         /// <summary>
@@ -134,6 +109,88 @@ namespace EconomyMod.Services
         /// （回调在窗口关闭时触发，加载期需主动同步一次）。
         /// 数值型配置项均为 TEXT（输入框），值以字符串存储，此处解析并限幅写入。
         /// </summary>
+        // ═══════════════════════════════════════════════════════════════════
+        // 【设置精简】两个预设：把"节奏"和"难度"各自的十几个数值收成一组
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>节奏预设：阶段最短年限 / 同向基尼年数 / 各阶段上限 / 时代长度 / 事件与改革冷却 / 重算频率。
+        /// 0=悠闲（阶段更长，历史感更强）、1=标准、2=紧凑（快节奏）。</summary>
+        public static void ApplyPacePreset(UnrestConfig u, int pPreset)
+        {
+            int p = pPreset < 0 ? 0 : (pPreset > 2 ? 2 : pPreset);
+            u.PacePreset = p;
+            switch (p)
+            {
+                case 0:   // 悠闲
+                    u.CycleMinDuration = 6;  u.CycleGiniPeriods = 6;
+                    u.BoomMaxDuration = 12;  u.RecessionMaxDuration = 8;
+                    u.DepressionMaxDuration = 10; u.RecoveryMaxDuration = 7;
+                    u.EraDurationYears = 25; u.EventCooldownYears = 5; u.PolicyCooldownYears = 12;
+                    u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
+                    break;
+                case 2:   // 紧凑
+                    u.CycleMinDuration = 3;  u.CycleGiniPeriods = 3;
+                    u.BoomMaxDuration = 7;   u.RecessionMaxDuration = 5;
+                    u.DepressionMaxDuration = 6; u.RecoveryMaxDuration = 4;
+                    u.EraDurationYears = 12; u.EventCooldownYears = 3; u.PolicyCooldownYears = 8;
+                    u.EstatesRecomputeYears = 2; u.MarketRecomputeYears = 2;
+                    break;
+                default:  // 标准
+                    u.CycleMinDuration = 4;  u.CycleGiniPeriods = 5;
+                    u.BoomMaxDuration = 10;  u.RecessionMaxDuration = 7;
+                    u.DepressionMaxDuration = 8; u.RecoveryMaxDuration = 6;
+                    u.EraDurationYears = 20; u.EventCooldownYears = 4; u.PolicyCooldownYears = 10;
+                    u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
+                    break;
+            }
+        }
+
+        /// <summary>难度预设：基尼门槛 / 开局宽限 / 财富税 / 国债利率与违约年数 / 专营抽成 / 民怨衰减 /
+        /// 政策执行度下限 / 改革尝试概率 / 战争掠夺比例。0=宽松、1=标准、2=严苛。</summary>
+        public static void ApplyDifficultyPreset(UnrestConfig u, int pPreset)
+        {
+            int p = pPreset < 0 ? 0 : (pPreset > 2 ? 2 : pPreset);
+            u.DifficultyPreset = p;
+            switch (p)
+            {
+                case 0:   // 宽松
+                    u.GiniThreshold = 0.95f; u.MinUnrestStartYear = 12;
+                    u.WealthTaxRatio = 0.20f;
+                    u.NationDebtRate = 0.04f; u.NationDebtDefaultYears = 6;
+                    u.MonopolyRate = 0.10f; u.PressureDecay = 4f;
+                    u.EnforceMin = 0.45f; u.PolicyAttemptChance = 0.22f; u.WarPlunderRatio = 0.15f;
+                    break;
+                case 2:   // 严苛
+                    u.GiniThreshold = 0.85f; u.MinUnrestStartYear = 5;
+                    u.WealthTaxRatio = 0.40f;
+                    u.NationDebtRate = 0.09f; u.NationDebtDefaultYears = 3;
+                    u.MonopolyRate = 0.20f; u.PressureDecay = 1f;
+                    u.EnforceMin = 0.25f; u.PolicyAttemptChance = 0.10f; u.WarPlunderRatio = 0.30f;
+                    break;
+                default:  // 标准
+                    u.GiniThreshold = 0.90f; u.MinUnrestStartYear = 8;
+                    u.WealthTaxRatio = 0.30f;
+                    u.NationDebtRate = 0.06f; u.NationDebtDefaultYears = 5;
+                    u.MonopolyRate = 0.15f; u.PressureDecay = 2f;
+                    u.EnforceMin = 0.35f; u.PolicyAttemptChance = 0.15f; u.WarPlunderRatio = 0.20f;
+                    break;
+            }
+        }
+
+        /// <summary>两个预设的回调（设置界面改预设时立刻生效）。</summary>
+        public static void OnPacePresetChanged(string pValue)
+        {
+            var u = UnrestConfig.Instance;
+            if (u == null) return;
+            ApplyPacePreset(u, ParseInt(pValue, u.PacePreset, 0, 2));
+        }
+
+        public static void OnDifficultyPresetChanged(string pValue)
+        {
+            var u = UnrestConfig.Instance;
+            if (u == null) return;
+            ApplyDifficultyPreset(u, ParseInt(pValue, u.DifficultyPreset, 0, 2));
+        }
         public static void SyncFromModConfig()
         {
             try
@@ -144,6 +201,10 @@ namespace EconomyMod.Services
                 if (group == null) return;
 
                 var u = UnrestConfig.Instance;
+
+                // 【设置精简】预设先落地：之后再逐项读（手工改过 config.json 的单项值优先于预设）。
+                if (group.TryGetValue("pace_preset", out var ppv))       ApplyPacePreset(u, ParseInt(ppv.TextVal, u.PacePreset, 0, 2));
+                if (group.TryGetValue("difficulty_preset", out var dpv)) ApplyDifficultyPreset(u, ParseInt(dpv.TextVal, u.DifficultyPreset, 0, 2));
 
                 if (group.TryGetValue("unrest_enabled", out var on))   u.Enabled = on.BoolVal;
                 if (group.TryGetValue("log_worldlog", out var log))    u.LogToWorldLog = log.BoolVal;

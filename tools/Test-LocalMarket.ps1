@@ -104,7 +104,7 @@ function Get-MarketViolation {
     if (-not [regex]::IsMatch($Patch, '__state = -1;'))                                 { return 'takeover-must-suppress-legacy-refund' }
     if (-not [regex]::IsMatch($Patch, 'pActor\.spendMoney\(price\)'))                    { return 'takeover-must-charge-market-price' }
     # 市场接管开关默认必须为关（镜像期铁律）
-    if (-not [regex]::IsMatch($Cfg, '"Id":\s*"market_takeover"[\s\S]{0,120}?"BoolVal":\s*false')) {
+    if (-not [regex]::IsMatch($Cfg, '"Id":\s*"market_takeover"[\s\S]{0,400}?"BoolVal":\s*false')) {
         return 'market_takeover-must-default-to-false'
     }
     return ''
@@ -138,7 +138,7 @@ Test-Mutation 'cannot-afford-falls-back-to-vanilla' $defM ($defP -replace 'retur
 Test-Mutation 'market-module-writes-game-state' ($defM -replace 'data\.LocalPriceFood = ', 'World.world.cities.get(1L).addResourcesToRandomStockpile("gold", 1); data.LocalPriceFood = ') $defP $defA $defC
 $swapped = $defA.Replace('Core.Market.LocalMarket.ComputeAll();', '@@M@@').Replace('TreasuryEngine.Settle(controlComputed);', 'Core.Market.LocalMarket.ComputeAll();').Replace('@@M@@', 'TreasuryEngine.Settle(controlComputed);')
 Test-Mutation 'price-computed-after-settle' $defM $defP $swapped $defC
-Test-Mutation 'takeover-defaults-on' $defM $defP $defA ($defC -replace '("Id":\s*"market_takeover"[\s\S]{0,80}?"BoolVal":\s*)false', '${1}true')
+Test-Mutation 'takeover-defaults-on' $defM $defP $defA ($defC -replace '("Id":\s*"market_takeover"[\s\S]{0,400}?"BoolVal":\s*)false', '${1}true')
 
 Write-Host 'LOCAL_MARKET_GREEN: supply/demand pricing from config + floor + smoothing + estate-weighted demand + annual cached price before settle + read-only module + gated takeover with no price leak (10 mutations RED)'
 exit 0

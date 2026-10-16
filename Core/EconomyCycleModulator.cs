@@ -1,4 +1,4 @@
-﻿using EconomyMod.Models;
+using EconomyMod.Models;
 using EconomyMod.Services;
 using NeoModLoader.api.attributes;
 using UnityEngine;
@@ -145,6 +145,11 @@ namespace EconomyMod.Core
         [Hotfixable]
         private static void AdvancePhase(UnrestConfig cfg)
         {
+            // 【2026-10-16 用户要求】阶段最短年限硬下限：不足 CycleMinDuration 年**一律不切阶段**。
+            // 原因：原先切阶段的头号条件是"连续 N 年同向基尼"（默认 N=2），于是阶段可以只持续 2 年。
+            // 现在周期切换必须先熬满最短年限；泡沫破裂（危机爆发）不受此限，它不是"周期切换"。
+            bool maySwitch = PhaseDuration >= cfg.CycleMinDuration;
+
             switch (CurrentPhase)
             {
                 case EconomyPhase.Boom:
@@ -157,9 +162,9 @@ namespace EconomyMod.Core
                         ? Mathf.Max(cfg.BubbleThreshold, gdp * (cfg.BubbleThreshold / (cfg.BubbleThreshold + gdp)))
                         : gdp * 0.1f;
                     bool bubbleExceeded = bubbleThreshold > 0f && BubbleValue >= bubbleThreshold;
-                    if (_highGiniStreak >= cfg.CycleGiniPeriods ||
-                        bubbleExceeded ||
-                        PhaseDuration > cfg.BoomMaxDuration)
+                    if (bubbleExceeded ||
+                        (maySwitch && (_highGiniStreak >= cfg.CycleGiniPeriods ||
+                                       PhaseDuration > cfg.BoomMaxDuration)))
                     {
                         TriggerBubbleBurst();
                         SetPhase(EconomyPhase.Recession, "经济衰退");
@@ -169,8 +174,8 @@ namespace EconomyMod.Core
                 case EconomyPhase.Recession:
                     // 衰退 → 萧条：贫富差距仍高，或持续超过衰退最大期数；
                     // 衰退 → 复苏：贫富差距回落到健康线
-                    if (_highGiniStreak >= cfg.CycleGiniPeriods ||
-                        PhaseDuration > cfg.RecessionMaxDuration)
+                    if (maySwitch && (_highGiniStreak >= cfg.CycleGiniPeriods ||
+                                      PhaseDuration > cfg.RecessionMaxDuration))
                         SetPhase(EconomyPhase.Depression, "经济萧条");
                     else if (_lowGiniStreak >= cfg.CycleGiniPeriods)
                         SetPhase(EconomyPhase.Recovery, "经济复苏");
@@ -178,15 +183,15 @@ namespace EconomyMod.Core
 
                 case EconomyPhase.Depression:
                     // 萧条持续到贫富差距回落到健康线以下，或超过萧条最大期数（强制回暖）
-                    if (_lowGiniStreak >= cfg.CycleGiniPeriods ||
-                        PhaseDuration > cfg.DepressionMaxDuration)
+                    if (maySwitch && (_lowGiniStreak >= cfg.CycleGiniPeriods ||
+                                      PhaseDuration > cfg.DepressionMaxDuration))
                         SetPhase(EconomyPhase.Recovery, "经济复苏");
                     break;
 
                 case EconomyPhase.Recovery:
                     // 复苏：贫富差距保持健康线以下持续 N 期 → 繁荣；超期强制回暖为繁荣
-                    if (_lowGiniStreak >= cfg.CycleGiniPeriods ||
-                        PhaseDuration > cfg.RecoveryMaxDuration)
+                    if (maySwitch && (_lowGiniStreak >= cfg.CycleGiniPeriods ||
+                                      PhaseDuration > cfg.RecoveryMaxDuration))
                         SetPhase(EconomyPhase.Boom, "经济繁荣");
                     break;
             }

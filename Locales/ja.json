@@ -420,6 +420,7 @@
     "nation_pick_cooldown":  "[内閣] 国替えクールダウン中（{0} 年ごと）",
     "nation_claim_hotkey":  "内閣ホットキー",
     "nation_claim_hotkey Description":  "地図の王国にホバーしてこのキーで統治/内閣を開く（Unity KeyCode 名、空で無効）",
+ "pace_preset":  "テンポ設定（0=ゆったり / 1=標準 / 2=速め）",  "pace_preset Description":  "経済周期の各段階の長さ：ゆったり=最長（最短6年、上限12/8/10/7）、標準=最短4年・上限10/7/8/6、速め=最短3年・上限7/5/6/4。時代の長さとイベント/改革のクールダウンも変更",  "difficulty_preset":  "難易度設定（0=緩い / 1=標準 / 2=厳しい）",  "difficulty_preset Description":  "圧力の強さ：ジニ閾値（0.95/0.90/0.85）、猶予期間（12/8/5年）、富裕税（20%/30%/40%）、国債利率（4%/6%/9%）、専売の取り分（10%/15%/20%）、不満の減衰（4/2/1）",
     "ui_scale":  "UI スケール",
     "ui_scale Description":  "内閣パネルのフォントとボタンの全体スケール（0.8-1.6）",
     "pause_on_panel_open":  "パネル表示時に一時停止",

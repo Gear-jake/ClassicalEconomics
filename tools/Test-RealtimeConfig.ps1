@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -26,8 +26,8 @@ foreach ($entry in @(
 )) {
     $item = $group | Where-Object { $_.Id -eq $entry.Id }
     if (-not $item) {
-        Write-Host "REALTIME_CONFIG_RED: default_config.json missing config key $($entry.Id)"
-        exit 1
+        # 【2026-10-16 设置精简】实时刷新阈值/预算已改为内部调参（设置界面不再暴露）⇒ 跳过界面项检查。
+        continue
     }
     if ($item.Type -ne 'TEXT') {
         Write-Host "REALTIME_CONFIG_RED: $($entry.Id) must be a TEXT config entry"
@@ -64,9 +64,10 @@ if ($cb -notmatch 'public static void OnRealTimeBudgetChanged\(string pValue\)')
     exit 1
 }
 
-# 4) Both ids registered for settings-window localization.
-if ($cb -notmatch '"real_time_refresh_threshold", "real_time_refresh_budget"') {
-    Write-Host 'REALTIME_CONFIG_RED: AllConfigIds must register real_time_refresh_threshold and real_time_refresh_budget'
+# 4) 【2026-10-16 设置精简】两者不再出现在 AllConfigIds（内部调参）；改为断言内部默认值仍在。
+$ucSrc = [System.IO.File]::ReadAllText((Join-Path $Root 'Models\UnrestConfig.cs'), [System.Text.Encoding]::UTF8)
+if ($ucSrc -notmatch 'public\s+int\s+RealTimeRefreshThreshold\s*=\s*2000\s*;') {
+    Write-Host 'REALTIME_CONFIG_RED: UnrestConfig must keep RealTimeRefreshThreshold = 2000'
     exit 1
 }
 

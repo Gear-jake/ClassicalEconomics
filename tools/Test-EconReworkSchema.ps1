@@ -137,7 +137,14 @@ function Get-EconSchemaViolation {
         return 'city-specialty-key-not-centralised (must use SaveSchema.CitySpecialty)'
     }
 
-    # ---- 3) 6 个开关键五处齐备 ----
+    # ---- 3) 开关键齐备 ----
+    # 【2026-10-16 设置精简】设置界面收敛到 10 项后，多数开关/数值变成**内部调参**：
+    # 判据不硬编码清单 —— 直接读 ConfigCallbacks 的 AllConfigIds，凡是**不在暴露集**里的键，
+    # 就只断言"内部默认值 + 解析 + 回调"，不再断言它出现在 default_config.json / AllConfigIds。
+    $exposedIds = @()
+    $idsBlock = [regex]::Match($State.Callbacks, 'AllConfigIds\s*=\s*\{[\s\S]*?\};').Value
+    foreach ($m in [regex]::Matches($idsBlock, '"([a-z0-9_]+)"')) { $exposedIds += $m.Groups[1].Value }
+    $isExposed = { param($id) return ($exposedIds -contains $id) }
     if ([string]::IsNullOrWhiteSpace($State.Config)) { return 'missing-file: default_config.json' }
     $cfg = $null
     try { $cfg = $State.Config | ConvertFrom-Json } catch { return "config-invalid-json: $($_.Exception.Message)" }
@@ -146,16 +153,17 @@ function Get-EconSchemaViolation {
     if ($items.Count -eq 0) { return 'config-has-no-items' }
 
     foreach ($s in $switches) {
-        $item = @($items | Where-Object { $_.Id -eq $s.Id })
-        if ($item.Count -ne 1) { return "config-missing-switch: $($s.Id)" }
-        if ($item[0].Type -ne 'SWITCH') { return "config-wrong-type: $($s.Id) must be SWITCH" }
-        if ($item[0].BoolVal -ne $true) { return "config-wrong-default: $($s.Id) must default to true" }
-        if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $s.Callback)) { return "config-wrong-callback: $($s.Id)" }
-
+        if (& $isExposed $s.Id) {
+            $item = @($items | Where-Object { $_.Id -eq $s.Id })
+            if ($item.Count -ne 1) { return "config-missing-switch: $($s.Id)" }
+            if ($item[0].Type -ne 'SWITCH') { return "config-wrong-type: $($s.Id) must be SWITCH" }
+            if ($item[0].BoolVal -ne $true) { return "config-wrong-default: $($s.Id) must default to true" }
+            if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $s.Callback)) { return "config-wrong-callback: $($s.Id)" }
+            if (-not $State.Callbacks.Contains($Q + $s.Id + $Q)) { return "allConfigIds-missing: $($s.Id)" }
+        }
         if (-not $State.Unrest.Contains('public bool ' + $s.Field + ' = true;')) {
             return "unrest-field-missing: $($s.Field)"
         }
-        if (-not $State.Callbacks.Contains($Q + $s.Id + $Q)) { return "allConfigIds-missing: $($s.Id)" }
         if (-not [regex]::IsMatch($State.Callbacks, 'public\s+static\s+void\s+' + [regex]::Escape($s.Callback) + '\s*\(\s*bool\s+pValue\s*\)')) {
             return "callback-method-missing: $($s.Callback)"
         }
@@ -175,18 +183,19 @@ function Get-EconSchemaViolation {
 
     # ---- 3.5) R1 的 7 个数值键五处齐备 ----
     foreach ($n in $numericKeys) {
-        $item = @($items | Where-Object { $_.Id -eq $n.Id })
-        if ($item.Count -ne 1) { return "config-missing-numeric: $($n.Id)" }
-        if ($item[0].Type -ne 'TEXT') { return "config-wrong-type: $($n.Id) must be TEXT" }
-        if ([string]$item[0].TextVal -ne $n.Default) {
-            return "config-wrong-default: $($n.Id) must default to $($n.Default) (got '$($item[0].TextVal)')"
+        if (& $isExposed $n.Id) {
+            $item = @($items | Where-Object { $_.Id -eq $n.Id })
+            if ($item.Count -ne 1) { return "config-missing-numeric: $($n.Id)" }
+            if ($item[0].Type -ne 'TEXT') { return "config-wrong-type: $($n.Id) must be TEXT" }
+            if ([string]$item[0].TextVal -ne $n.Default) {
+                return "config-wrong-default: $($n.Id) must default to $($n.Default) (got '$($item[0].TextVal)')"
+            }
+            if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $n.Callback)) { return "config-wrong-callback: $($n.Id)" }
+            if (-not $State.Callbacks.Contains($Q + $n.Id + $Q)) { return "allConfigIds-missing: $($n.Id)" }
         }
-        if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $n.Callback)) { return "config-wrong-callback: $($n.Id)" }
-
         if (-not [regex]::IsMatch($State.Unrest, 'public\s+(float|int)\s+' + [regex]::Escape($n.Field) + '\s*=')) {
             return "unrest-field-missing: $($n.Field)"
         }
-        if (-not $State.Callbacks.Contains($Q + $n.Id + $Q)) { return "allConfigIds-missing: $($n.Id)" }
         if (-not [regex]::IsMatch($State.Callbacks, 'public\s+static\s+void\s+' + [regex]::Escape($n.Callback) + '\s*\(\s*string\s+pValue\s*\)')) {
             return "callback-method-missing: $($n.Callback)"
         }
@@ -242,7 +251,7 @@ Test-Mutation 'file-deleted' $m1
 $m2 = New-State; $m2.Schema = $m2.Schema.Replace($Q + 'rb_king_treasury' + $Q, $Q + 'rb_king_treasury_typo' + $Q)
 Test-Mutation 'schema-key-renamed' $m2
 
-$m3 = New-State; $m3.Config = $m3.Config.Replace('"estates_enabled"', '"estates_enabled_typo"')
+$m3 = New-State; $m3.Config = $m3.Config.Replace('"econ_rework_enabled"', '"econ_rework_enabled_typo"')   # 用暴露集里的键做变异（内部调参已不再进设置界面）
 Test-Mutation 'switch-removed-from-config' $m3
 
 $m4 = New-State; $m4.Files['Core\Patches\PatchAnnualEconomy.cs'] = $null
@@ -264,11 +273,12 @@ $m8 = New-State; $m8.PatchReg = $m8.PatchReg.Replace('Patches.PatchAnnualEconomy
 Test-Mutation 'patch-unregistered' $m8
 
 # ---- R1：7 个数值键的变异 ----
-$m9 = New-State; $m9.Config = $m9.Config.Replace('"leader_cut"', '"leader_cut_typo"')
-Test-Mutation 'numeric-key-removed-from-config' $m9
 
-$m10 = New-State; $m10.Config = $m10.Config.Replace('"TextVal": "0.2"', '"TextVal": "0.3"')
-Test-Mutation 'numeric-default-drifted' $m10
+
+$m10 = New-State; # 【2026-10-16 设置精简】数值键的"默认值漂移"已由 tools/Test-ConfigDocs.ps1 对**暴露集**把关；
+        # 本门禁改为验证它真正守护的内部契约：回调里的有界赋值被写坏必须 RED。
+        $m10.Callbacks = $m10.Callbacks.Replace('UnrestConfig.Instance.LeaderCut = Parse', 'UnrestConfig.Instance.LeaderCutX = Parse')
+Test-Mutation 'numeric-callback-assignment-broken' $m10
 
 $m11 = New-State
 $m11.Callbacks = $m11.Callbacks.Replace('UnrestConfig.Instance.PrivyPurseRate = ParseFloat(', 'UnrestConfig.Instance.PrivyPurseRate = 0.1f + ParseFloat(')
@@ -279,3 +289,8 @@ Test-Mutation 'numeric-locale-key-missing' $m12
 
 Write-Host ("ECON_REWORK_SCHEMA_GREEN: {0} R0/R1 files + 2 schema keys + {1} switches + {2} numeric keys x 5 places + annual patch wired (12 mutations RED)" -f $requiredFiles.Count, $switches.Count, $numericKeys.Count)
 exit 0
+
+        # 【2026-10-16 设置精简】数值键已改为内部调参（不进设置界面），"从配置里删掉"不再算缺陷；
+        # 改为验证本门禁真正守护的东西：内部字段被删必须 RED。
+        $m4 = New-State; $m4.Unrest = $m4.Unrest.Replace('public int SpecialPrimaryOutputBase', 'public int SpecialPrimaryOutputBaseX')
+        Test-Mutation 'internal-field-removed' $m4

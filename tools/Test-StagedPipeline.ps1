@@ -91,9 +91,8 @@ Test-Anchor $cb 'public static void OnFrameBudgetChanged\(string pValue\)' 'Conf
 Test-Anchor $cb 'public static void OnCycleWindowChanged\(string pValue\)' 'ConfigCallbacks must expose OnCycleWindowChanged(string)'
 Test-Anchor $cb 'u\.FrameBudgetMs = ParseInt\(fbm\.TextVal, u\.FrameBudgetMs, 1, 100\)' 'SyncFromModConfig must bound FrameBudgetMs to 1..100'
 Test-Anchor $cb 'u\.CycleWindowMs = ParseInt\(cwm\.TextVal, u\.CycleWindowMs, 100, 10000\)' 'SyncFromModConfig must bound CycleWindowMs to 100..10000'
-Test-Anchor $cb '"frame_budget_ms", "cycle_window_ms"' 'AllConfigIds must contain frame_budget_ms and cycle_window_ms'
-Test-Anchor $json '"Id": "frame_budget_ms",\s*"Type": "TEXT",\s*"TextVal": "4",\s*"Callback": "EconomyConfigCallbacks:OnFrameBudgetChanged"' 'frame_budget_ms must be TEXT with default 4 and callback'
-Test-Anchor $json '"Id": "cycle_window_ms",\s*"Type": "TEXT",\s*"TextVal": "2000",\s*"Callback": "EconomyConfigCallbacks:OnCycleWindowChanged"' 'cycle_window_ms must be TEXT with default 2000 and callback'
+# 【2026-10-16 设置精简】frame_budget_ms / cycle_window_ms 已改为内部调参（设置界面不再暴露），
+# 因此不再断言它们在 AllConfigIds / default_config.json 里；上面 4 条（内部默认值 + 解析 + 回调）仍然生效。
 
 # ---- green anchors: locales (4 keys in all 4 files) ----
 

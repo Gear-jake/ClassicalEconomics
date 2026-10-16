@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace EconomyMod.Models
 {
@@ -23,7 +23,7 @@ namespace EconomyMod.Models
         public int MaxAffectedPerKingdom = 3;
 
         /// <summary>开局宽限期（年）：世界前 N 年不触发动荡，让经济先发展。</summary>
-        public int MinUnrestStartYear = 5;
+        public int MinUnrestStartYear = 8;
 
         /// <summary>是否启用国家政策（高基尼王国自动尝试贫富调节，失败则统治者退位/驾崩或陷入内战）。</summary>
         public bool PolicyEnabled = true;
@@ -45,7 +45,7 @@ namespace EconomyMod.Models
         public float PolicyAttemptChance = 0.15f;
 
         /// <summary>【W1】改革失败后的冷却年数（原硬编码 6，现默认 15）。</summary>
-        public int PolicyCooldownYears = 15;
+        public int PolicyCooldownYears = 10;
 
         // ===== 经济周期调制器（Phase 4）=====
 
@@ -59,7 +59,22 @@ namespace EconomyMod.Models
         public float CycleGiniLow = 0.40f;
 
         /// <summary>基尼越线持续期数：连续 N 期满足条件才转移阶段（防抖，决定阶段过渡节奏）。</summary>
-        public int CycleGiniPeriods = 2;
+        public int CycleGiniPeriods = 5;
+
+        /// <summary>
+        /// 【2026-10-16 用户要求】经济周期**阶段最短年限**（硬下限）。
+        /// 背景：原先切阶段只看"连续 N 年同向基尼"（CycleGiniPeriods=2）或各阶段上限，
+        /// 于是阶段可能只持续 2 年 —— 用户观察到的"不少阶段持续都不过 2 年"。
+        /// 现在：阶段不足本年限时**任何条件都不切阶段**（泡沫破裂除外，那是危机不是周期切换）。
+        /// 有效期：CycleMinDuration ≤ PhaseDuration 才允许切换。
+        /// </summary>
+        public int CycleMinDuration = 4;
+
+        /// <summary>【设置精简】节奏预设：0=悠闲（阶段更长）/1=标准/2=紧凑。改这里会连带改一整套周期数值。</summary>
+        public int PacePreset = 1;
+
+        /// <summary>【设置精简】难度预设：0=宽松/1=标准/2=严苛。改这里会连带改民怨门槛、税率、债务利率、专营抽成等一整组数值。</summary>
+        public int DifficultyPreset = 1;
 
         /// <summary>繁荣期每期注入硬币占 GDP 比例（信用扩张）。</summary>
         public float BoomStimulusRatio = 0.015f; // 繁荣刺激比例：v2.0.4 从 3% 下调到 1.5%（长局复利翻倍过快）
@@ -71,16 +86,16 @@ namespace EconomyMod.Models
         public float BubbleThreshold = 5000f;
 
         /// <summary>繁荣期最大持续期数：超过自动转向衰退。</summary>
-        public int BoomMaxDuration = 8;
+        public int BoomMaxDuration = 10;
 
         /// <summary>衰退期最大持续期数：超过自动转向萧条。</summary>
-        public int RecessionMaxDuration = 5;
+        public int RecessionMaxDuration = 7;
 
         /// <summary>萧条期最大持续期数：超过自动转向复苏。</summary>
-        public int DepressionMaxDuration = 6;
+        public int DepressionMaxDuration = 8;
 
         /// <summary>复苏期最大持续期数：超过自动转向繁荣。</summary>
-        public int RecoveryMaxDuration = 4;
+        public int RecoveryMaxDuration = 6;
 
         /// <summary>人均财富生存线：低于该值判定经济萧条。</summary>
         public float SurvivalLine = 3.0f;
@@ -115,10 +130,10 @@ namespace EconomyMod.Models
 
         /// <summary>【R4 特产与国家市场】specialty_output_base</summary>
         public int SpecialtyOutputBase = 12;
-        public int EstatesRecomputeYears = 2;
+        public int EstatesRecomputeYears = 3;
 
         /// <summary>【性能】本地市价重算间隔（年）。市价已有 0.7/0.3 平滑，隔年近似等效。1 = 每年。</summary>
-        public int MarketRecomputeYears = 2;
+        public int MarketRecomputeYears = 3;
 
         public int RevolutionDelayYears = 3;
 
@@ -166,13 +181,13 @@ namespace EconomyMod.Models
         public bool EraEnabled = true;
 
         /// <summary>正面时代（盛世/复兴/强盛期）持续年数。</summary>
-        public int EraDurationYears = 15;
+        public int EraDurationYears = 20;
 
         /// <summary>经济崩溃触发阈值：萧条期人均财富同比下滑 ≥ 该比例。</summary>
         public float CollapseDropRatio = 0.2f;
 
         /// <summary>经济崩溃持续年数。</summary>
-        public int CollapseDurationYears = 5;
+        public int CollapseDurationYears = 6;
 
         /// <summary>强盛期自动触发：战士占比阈值（战士数/人口）。</summary>
         public float FlourishMilitaryRatio = 0.3f;
@@ -217,7 +232,7 @@ namespace EconomyMod.Models
         public float EventChanceAi = 0.15f;
 
         /// <summary>全局冷却年数：两次王国事件之间至少相隔的年数（1~10，默认 3）。</summary>
-        public int EventCooldownYears = 3;
+        public int EventCooldownYears = 4;
 
         // ===== 银行与商业（BankEngine）=====
 
@@ -368,7 +383,7 @@ namespace EconomyMod.Models
         public float NationDebtRate = 0.06f;
         public int NationDebtIssueMin = 50;
         public float NationDebtCityCap = 0.30f;
-        public int NationDebtDefaultYears = 3;
+        public int NationDebtDefaultYears = 5;
         public float NationDebtHaircut = 0.5f;
         public bool MonopolyEnabled = true;
         public float MonopolyRate = 0.15f;

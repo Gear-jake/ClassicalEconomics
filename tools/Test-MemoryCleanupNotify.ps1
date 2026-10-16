@@ -52,16 +52,9 @@ $ucText = [System.IO.File]::ReadAllText($configCsPath, $utf8)
 $cbText = [System.IO.File]::ReadAllText($callbacksPath, $utf8)
 
 # ===== 1. 配置链路：memory_cleanup_notify_enabled =====
-$item = $config.economy_general | Where-Object { $_.Id -eq 'memory_cleanup_notify_enabled' }
-Assert-True ($null -ne $item) 'default_config.json missing memory_cleanup_notify_enabled'
-if ($null -ne $item) {
-    Assert-True ($item.Type -eq 'SWITCH') 'memory_cleanup_notify_enabled must be SWITCH'
-    Assert-True ($item.BoolVal -eq $true) 'memory_cleanup_notify_enabled default must be true'
-    Assert-True ($item.Callback -eq 'EconomyConfigCallbacks:OnMemoryCleanupNotifyEnabledChanged') 'memory_cleanup_notify_enabled callback mismatch'
-}
+# 【2026-10-16 设置精简】memory_cleanup_notify_enabled 已改为内部调参（设置界面不再暴露），
+# 改为断言内部默认值 + 解析 + 回调（下面三条）。
 Assert-True ($ucText -match [regex]::Escape('public bool MemoryCleanupNotifyEnabled = true;')) 'UnrestConfig missing MemoryCleanupNotifyEnabled field'
-$allIdsBlock = [regex]::Match($cbText, 'AllConfigIds\s*=\s*\{[^}]*\}').Value
-Assert-True ($allIdsBlock -match '"memory_cleanup_notify_enabled"') 'ConfigCallbacks AllConfigIds missing memory_cleanup_notify_enabled'
 Assert-True ($cbText -match 'u\.MemoryCleanupNotifyEnabled = \w+\.BoolVal') 'SyncFromModConfig missing BoolVal parse for MemoryCleanupNotifyEnabled'
 Assert-True ($cbText -match [regex]::Escape('public static void OnMemoryCleanupNotifyEnabledChanged(bool pValue)')) 'callback OnMemoryCleanupNotifyEnabledChanged missing or wrong signature'
 Assert-True ($cbText -match [regex]::Escape('UnrestConfig.Instance.MemoryCleanupNotifyEnabled = pValue;')) 'callback must assign UnrestConfig.Instance.MemoryCleanupNotifyEnabled'

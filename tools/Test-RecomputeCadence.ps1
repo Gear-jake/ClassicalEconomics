@@ -25,9 +25,9 @@ $ids = @('estates_recompute_years', 'market_recompute_years')
 $def = ReadT 'default_config.json'
 $cb = ReadT 'Services\ConfigCallbacks.cs'
 foreach ($id in $ids) {
-    if ($def -notmatch ('"Id"\s*:\s*"' + $id + '"')) { Bad "default_config.json 缺 $id" }
+    # 【2026-10-16 设置精简】这两个键已改为内部调参（不再出现在设置界面）；
+    # 但仍必须能从 config.json 读到（解析在），默认值由 UnrestConfig 决定。
     if ($cb -notmatch ('TryGetValue\("' + $id + '"')) { Bad "ConfigCallbacks 缺 $id 解析" }
-    if ($cb -notmatch ('"' + $id + '"')) { Bad "AllConfigIds 缺 $id" }
 }
 if ($cb -notmatch 'OnEstatesRecomputeChanged') { Bad '缺 OnEstatesRecomputeChanged 回调' }
 if ($cb -notmatch 'OnMarketRecomputeChanged') { Bad '缺 OnMarketRecomputeChanged 回调' }

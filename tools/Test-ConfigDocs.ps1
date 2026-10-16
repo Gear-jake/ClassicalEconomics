@@ -2,191 +2,149 @@
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 【设置面契约】2026-10-16 用户要求：「设置太复杂了 … 把设置精简到 10 个以内吧」
+#
+# 本门禁取代原来"每个键都必须出现在设置界面"的 130 行大表，改成三条：
+#   1. **设置面 ≤ 10 项**：default_config.json / AllConfigIds 只许有这 10 个键，多一个即 RED；
+#   2. 这 10 个键必须**五处齐备**：json 项（类型/默认值/回调）+ UnrestConfig 字段 +
+#      AllConfigIds + 有界解析 + 回调方法 + 六语言（键与描述）+ 两个 README 提到该键；
+#   3. **内部调参不许被删**：UnrestConfig 字段总数仍然 ≥ 150（只是不再出现在设置界面）。
+#
+# 含变异自证。
+# ─────────────────────────────────────────────────────────────────────────────
+
 $ErrorActionPreference = 'Stop'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$Q = [char]34
 
-$failures = New-Object System.Collections.Generic.List[string]
-
-function Assert-True {
-    param([bool]$Condition, [string]$Message)
-    if (-not $Condition) { $failures.Add($Message) }
+function Read-T([string]$rel) {
+    $p = Join-Path $Root $rel
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
+    return [System.IO.File]::ReadAllText($p, $utf8)
 }
 
-$configPath = Join-Path $Root 'default_config.json'
-$configCsPath = Join-Path $Root 'Models\UnrestConfig.cs'
-$callbacksPath = Join-Path $Root 'Services\ConfigCallbacks.cs'
-$hudPath = Join-Path $Root 'UI\EconomyHUD.cs'
-$localeDir = Join-Path $Root 'Locales'
-$readmePath = Join-Path $Root 'README.md'
-$readmeEnPath = Join-Path $Root 'README_en.md'
-
-foreach ($p in @($configPath, $configCsPath, $callbacksPath, $hudPath, $readmePath, $readmeEnPath)) {
-    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
-        Write-Host "CONFIG_DOCS_RED: required file not found: $p"
-        exit 1
-    }
+$jsonText = Read-T 'default_config.json'
+$unrest   = Read-T 'Models\UnrestConfig.cs'
+$cb       = Read-T 'Services\ConfigCallbacks.cs'
+$readme   = Read-T 'README.md'
+$readmeEn = Read-T 'README_en.md'
+foreach ($pair in @(@('default_config.json', $jsonText), @('Models\UnrestConfig.cs', $unrest), @('Services\ConfigCallbacks.cs', $cb))) {
+    if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "CONFIG_DOCS_RED: missing $($pair[0])"; exit 1 }
 }
 
-# JSON parse (fail-closed on malformed files)
-$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
-foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
-    $locPath = Join-Path $localeDir $loc
-    if (-not (Test-Path -LiteralPath $locPath -PathType Leaf)) {
-        Write-Host "CONFIG_DOCS_RED: locale file not found: $locPath"
-        exit 1
-    }
-    $null = Get-Content -LiteralPath $locPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$langs = @{}
+foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja.json')) {
+    $langs[$loc] = [System.IO.File]::ReadAllText((Join-Path $Root "Locales\$loc"), $utf8)
 }
 
-# Performance config keys (five-way consistency: config entry, runtime field,
-# callbacks AllConfigIds + bounded ParseInt + callback method, 4 locales, READMEs).
-$keys = @(
-    @{ Id = 'real_time_refresh_threshold';      Field = 'RealTimeRefreshThreshold';      Type = 'TEXT';   Default = '2000';  Callback = 'OnRealTimeThresholdChanged';        Min = 100;    Max = 100000 },
-    @{ Id = 'real_time_refresh_budget';         Field = 'RealTimeRefreshBudget';         Type = 'TEXT';   Default = '2000';  Callback = 'OnRealTimeBudgetChanged';           Min = 100;    Max = 100000 },
-    @{ Id = 'spending_cap_per_year';            Field = 'SpendingCapPerYear';            Type = 'TEXT';   Default = '5000';  Callback = 'OnSpendingCapPerYearChanged';       Min = 1;      Max = 100000 },
-    @{ Id = 'banking_default_cap_per_year';     Field = 'BankingDefaultCapPerYear';      Type = 'TEXT';   Default = '500';   Callback = 'OnBankingDefaultCapPerYearChanged'; Min = 1;      Max = 100000 },
-    @{ Id = 'banking_contagion_cap_per_year';   Field = 'BankingContagionCapPerYear';    Type = 'TEXT';   Default = '500';   Callback = 'OnBankingContagionCapPerYearChanged'; Min = 1; Max = 100000 },
-    @{ Id = 'inheritance_scan_per_frame';       Field = 'InheritanceScanPerFrame';       Type = 'TEXT';   Default = '2000';  Callback = 'OnInheritanceScanPerFrameChanged';  Min = 1;      Max = 100000 },
-    @{ Id = 'frame_budget_ms';                  Field = 'FrameBudgetMs';                 Type = 'TEXT';   Default = '4';     Callback = 'OnFrameBudgetChanged';              Min = 1;      Max = 100 },
-    @{ Id = 'cycle_window_ms';                  Field = 'CycleWindowMs';                 Type = 'TEXT';   Default = '2000';  Callback = 'OnCycleWindowChanged';              Min = 100;    Max = 10000 },
-    @{ Id = 'perf_diagnostics_enabled';         Field = 'PerfDiagnosticsEnabled';        Type = 'SWITCH'; Default = 'false'; Callback = 'OnPerfDiagnosticsEnabledChanged';  Min = $null;  Max = $null },
-    @{ Id = 'cycle_alloc_budget';               Field = 'CycleAllocBudget';              Type = 'TEXT';   Default = '4096';  Callback = 'OnCycleAllocBudgetChanged';         Min = 1;      Max = 1048576 },
-    @{ Id = 'memory_cleanup_enabled';           Field = 'MemoryCleanupEnabled';          Type = 'SWITCH'; Default = 'true';  Callback = 'OnMemoryCleanupEnabledChanged';      Min = $null;  Max = $null },
-    @{ Id = 'memory_cleanup_force_gc';          Field = 'MemoryCleanupForceGc';         Type = 'SWITCH'; Default = 'false'; Callback = 'OnMemoryCleanupForceGcChanged';     Min = $null;  Max = $null },
-    @{ Id = 'memory_cleanup_interval_seconds';  Field = 'MemoryCleanupIntervalSeconds'; Type = 'TEXT';   Default = '30';    Callback = 'OnMemoryCleanupIntervalChanged';     Min = 5;      Max = 300 },
-    @{ Id = 'memory_cleanup_notify_enabled';    Field = 'MemoryCleanupNotifyEnabled';   Type = 'SWITCH'; Default = 'true';  Callback = 'OnMemoryCleanupNotifyEnabledChanged'; Min = $null; Max = $null },
-    @{ Id = 'nation_play_enabled';              Field = 'NationPlayEnabled';            Type = 'SWITCH'; Default = 'true';  Callback = 'OnNationPlayEnabledChanged';          Min = $null; Max = $null },
-    @{ Id = 'treasury_income_ratio';            Field = 'TreasuryIncomeRatio';          Type = 'TEXT';   Default = '5';     Callback = 'OnTreasuryIncomeRatioChanged';        Min = 1;     Max = 20 },
-    @{ Id = 'policy_slots';                     Field = 'PolicySlots';                  Type = 'TEXT';   Default = '3';     Callback = 'OnPolicySlotsChanged';                Min = 1;     Max = 5 },
-    @{ Id = 'ruler_personality_enabled';     Field = 'RulerPersonalityEnabled';     Type = 'SWITCH'; Default = 'true';  Callback = 'OnRulerPersonalityEnabledChanged';   Min = $null; Max = $null },
-    @{ Id = 'pause_on_panel_open';           Field = 'PauseOnPanelOpen';            Type = 'SWITCH'; Default = 'false'; Callback = 'OnPauseOnPanelOpenChanged';          Min = $null; Max = $null },
-    @{ Id = 'bank_enabled';                  Field = 'BankEnabled';                 Type = 'SWITCH'; Default = 'true';  Callback = 'OnBankEnabledChanged';               Min = $null; Max = $null },
-    @{ Id = 'bank_money_supply_factor';      Field = 'BankMoneySupplyFactor';       Type = 'FLOAT';  Default = '0.15';  Callback = 'OnBankMoneySupplyFactorChanged';     Min = 0; Max = 0.5 },
-    @{ Id = 'bank_max_loans_per_city';       Field = 'BankMaxLoansPerCity';         Type = 'TEXT';   Default = '20';    Callback = 'OnBankMaxLoansPerCityChanged';       Min = 1; Max = 100 },
-    @{ Id = 'bank_deposit_ratio_default';    Field = 'BankDepositRatioDefault';     Type = 'TEXT';   Default = '10';    Callback = 'OnBankDepositRatioDefaultChanged';   Min = 0; Max = 30 },
-    @{ Id = 'event_chance_player';           Field = 'EventChancePlayer';           Type = 'FLOAT';  Default = '0.35';  Callback = 'OnEventChancePlayerChanged';          Min = 0; Max = 1 },
-    @{ Id = 'event_chance_ai';               Field = 'EventChanceAi';               Type = 'FLOAT';  Default = '0.15';  Callback = 'OnEventChanceAiChanged';              Min = 0; Max = 1 },
-    @{ Id = 'event_cooldown_years';          Field = 'EventCooldownYears';          Type = 'TEXT';   Default = '3';     Callback = 'OnEventCooldownYearsChanged';         Min = 1; Max = 10 },
-    @{ Id = 'ui_scale';                      Field = 'UiScale';                     Type = 'FLOAT';  Default = '1.2';   Callback = 'OnUiScaleChanged';                    Min = 0.8; Max = 1.6 },
-    @{ Id = 'nation_debt_enabled'; Field = 'NationDebtEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnNationDebtEnabledChanged'; Min = $null; Max = $null },
-    @{ Id = 'nation_debt_rate'; Field = 'NationDebtRate'; Type = 'FLOAT'; Default = '0.06'; Callback = 'OnNationDebtRateChanged'; Min = 0; Max = 0.5 },
-    @{ Id = 'nation_debt_issue_min'; Field = 'NationDebtIssueMin'; Type = 'TEXT'; Default = '50'; Callback = 'OnNationDebtIssueMinChanged'; Min = 0; Max = 100000 },
-    @{ Id = 'nation_debt_city_cap'; Field = 'NationDebtCityCap'; Type = 'FLOAT'; Default = '0.30'; Callback = 'OnNationDebtCityCapChanged'; Min = 0; Max = 1 },
-    @{ Id = 'nation_debt_default_years'; Field = 'NationDebtDefaultYears'; Type = 'TEXT'; Default = '3'; Callback = 'OnNationDebtDefaultYearsChanged'; Min = 1; Max = 20 },
-    @{ Id = 'nation_debt_haircut'; Field = 'NationDebtHaircut'; Type = 'FLOAT'; Default = '0.5'; Callback = 'OnNationDebtHaircutChanged'; Min = 0; Max = 1 },
-    @{ Id = 'monopoly_enabled'; Field = 'MonopolyEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnMonopolyEnabledChanged'; Min = $null; Max = $null },
-    @{ Id = 'monopoly_rate'; Field = 'MonopolyRate'; Type = 'FLOAT'; Default = '0.15'; Callback = 'OnMonopolyRateChanged'; Min = 0; Max = 0.5 },
-    @{ Id = 'monopoly_pressure'; Field = 'MonopolyPressure'; Type = 'FLOAT'; Default = '1.5'; Callback = 'OnMonopolyPressureChanged'; Min = 0; Max = 20 },
-    @{ Id = 'policy_enforcement_enabled'; Field = 'PolicyEnforcementEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnPolicyEnforcementEnabledChanged'; Min = $null; Max = $null },
-    @{ Id = 'enforce_min'; Field = 'EnforceMin'; Type = 'FLOAT'; Default = '0.35'; Callback = 'OnEnforceMinChanged'; Min = 0; Max = 1 },
-    @{ Id = 'enforce_control_w'; Field = 'EnforceControlW'; Type = 'FLOAT'; Default = '0.65'; Callback = 'OnEnforceControlWChanged'; Min = 0; Max = 1 },
-    @{ Id = 'enforce_stability_w'; Field = 'EnforceStabilityW'; Type = 'FLOAT'; Default = '0.35'; Callback = 'OnEnforceStabilityWChanged'; Min = 0; Max = 1 },
-    @{ Id = 'royal_venture_enabled'; Field = 'RoyalVentureEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnRoyalVentureEnabledChanged'; Min = $null; Max = $null },
-    @{ Id = 'royal_venture_share'; Field = 'RoyalVentureShare'; Type = 'FLOAT'; Default = '0.25'; Callback = 'OnRoyalVentureShareChanged'; Min = 0; Max = 0.5 },
-    @{ Id = 'royal_venture_pressure'; Field = 'RoyalVenturePressure'; Type = 'FLOAT'; Default = '2.0'; Callback = 'OnRoyalVenturePressureChanged'; Min = 0; Max = 20 },
-    @{ Id = 'pressure_decay'; Field = 'PressureDecay'; Type = 'FLOAT'; Default = '2'; Callback = 'OnPressureDecayChanged'; Min = 0; Max = 50 },
-    @{ Id = 'pressure_full'; Field = 'PressureFull'; Type = 'FLOAT'; Default = '100'; Callback = 'OnPressureFullChanged'; Min = 1; Max = 1000 },
-    @{ Id = 'nation_claim_hotkey';              Field = 'NationClaimHotkey';            Type = 'STRING';   Default = 'G';     Callback = 'OnNationClaimHotkeyChanged';          Min = $null; Max = $null }
+# 暴露集（唯一真源：这张表）
+$Exposed = @(
+    @{ Id = 'econ_rework_enabled';  Type = 'SWITCH'; Val = 'true';  Field = 'EconReworkEnabled';  Callback = 'OnEconReworkEnabledChanged' },
+    @{ Id = 'nation_play_enabled';  Type = 'SWITCH'; Val = 'true';  Field = 'NationPlayEnabled';  Callback = 'OnNationPlayEnabledChanged' },
+    @{ Id = 'market_takeover';      Type = 'SWITCH'; Val = 'false'; Field = 'MarketTakeover';      Callback = 'OnMarketTakeoverChanged' },
+    @{ Id = 'pace_preset';          Type = 'TEXT';   Val = '1';     Field = 'PacePreset';         Callback = 'OnPacePresetChanged' },
+    @{ Id = 'difficulty_preset';    Type = 'TEXT';   Val = '1';     Field = 'DifficultyPreset';   Callback = 'OnDifficultyPresetChanged' },
+    @{ Id = 'perf_preset';          Type = 'TEXT';   Val = '1';     Field = 'PerfPreset';         Callback = 'OnPerfPresetChanged' },
+    @{ Id = 'ui_scale';             Type = 'TEXT';   Val = '1.2';   Field = 'UiScale';            Callback = 'OnUiScaleChanged' },
+    @{ Id = 'nation_claim_hotkey';  Type = 'TEXT';   Val = 'G';     Field = 'NationClaimHotkey';  Callback = 'OnNationClaimHotkeyChanged' },
+    @{ Id = 'pause_on_panel_open';  Type = 'SWITCH'; Val = 'false'; Field = 'PauseOnPanelOpen';   Callback = 'OnPauseOnPanelOpenChanged' },
+    @{ Id = 'log_worldlog';         Type = 'SWITCH'; Val = 'false'; Field = 'LogToWorldLog';      Callback = 'OnLogChanged' }
 )
 
-$group = $config.economy_general
-$utf8 = New-Object System.Text.UTF8Encoding($false)
-$cbText = [System.IO.File]::ReadAllText($callbacksPath, $utf8)
-$ucText = [System.IO.File]::ReadAllText($configCsPath, $utf8)
-$allIdsBlock = [regex]::Match($cbText, 'AllConfigIds\s*=\s*\{[^}]*\}').Value
+function Get-Violation {
+    param([string]$Json, [string]$Unrest, [string]$Cb, [string]$Readme, [string]$ReadmeEn, [hashtable]$Langs, [object[]]$Exposed)
 
-foreach ($k in $keys) {
-    $item = $group | Where-Object { $_.Id -eq $k.Id }
-    Assert-True ($null -ne $item) "default_config.json missing config key $($k.Id)"
-    if ($null -eq $item) { continue }
+    if ([string]::IsNullOrWhiteSpace($Json)) { return 'missing-file: default_config.json' }
+    try { $cfg = $Json | ConvertFrom-Json } catch { return "config-invalid-json: $($_.Exception.Message)" }
+    $items = @()
+    foreach ($prop in $cfg.PSObject.Properties) { foreach ($it in @($prop.Value)) { if ($null -ne $it.Id) { $items += $it } } }
+    if ($items.Count -eq 0) { return 'config-has-no-items' }
 
-    # STRING（文本）配置在 NML 中仍以 TEXT 类型声明；仅要求 SWITCH 精确匹配
-    if ($k.Type -eq 'STRING') {
-        Assert-True ($item.Type -eq 'TEXT') "$($k.Id) must be declared as TEXT in default_config.json (STRING is a docs-gate type"
-    } else {
-        $expectedType = if ($k.Type -eq 'FLOAT') { 'TEXT' } else { $k.Type }
-        Assert-True ($item.Type -eq $expectedType) "$($k.Id) Type must be $($k.Type), got $($item.Type)"
-    }
-    Assert-True ($item.Callback -eq "EconomyConfigCallbacks:$($k.Callback)") "$($k.Id) callback must be EconomyConfigCallbacks:$($k.Callback)"
-    if ($k.Type -eq 'SWITCH') {
-        $expected = [bool]::Parse($k.Default)
-        Assert-True ($item.BoolVal -eq $expected) "$($k.Id) default must be $($k.Default)"
-        Assert-True ($null -eq $item.TextVal) "$($k.Id) must not carry TextVal for a SWITCH entry"
-    } else {
-        Assert-True ($item.TextVal -eq $k.Default) "$($k.Id) default must be $($k.Default), got $($item.TextVal)"
+    # ── 1) 设置面 ≤ 10 项，且恰好是这 10 个 ──
+    if ($items.Count -gt 10) { return "settings-surface-too-big: default_config.json has $($items.Count) items (max 10)" }
+    $jsonIds = @($items | ForEach-Object { $_.Id } | Sort-Object)
+    $wantIds = @($Exposed | ForEach-Object { $_.Id } | Sort-Object)
+    if (($jsonIds -join ',') -ne ($wantIds -join ',')) { return "settings-surface-mismatch: [$($jsonIds -join ',')] != [$($wantIds -join ',')]" }
+
+    if (-not [regex]::IsMatch($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};')) { return 'allConfigIds-block-missing' }
+    $idsBlock = [regex]::Match($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};').Value
+    $allIds = @([regex]::Matches($idsBlock, '"([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+    if ($allIds.Count -gt 10) { return "allConfigIds-too-big: $($allIds.Count) ids (max 10)" }
+    if (($allIds -join ',') -ne ($wantIds -join ',')) { return "allConfigIds-mismatch: [$($allIds -join ',')]" }
+
+    # ── 2) 每个暴露键五处齐备 ──
+    foreach ($e in $Exposed) {
+        $item = @($items | Where-Object { $_.Id -eq $e.Id })
+        if ($item.Count -ne 1) { return "config-missing: $($e.Id)" }
+        if ($item[0].Type -ne $e.Type) { return "config-wrong-type: $($e.Id) must be $($e.Type)" }
+        $v = if ($e.Type -eq 'SWITCH') { ([string]$item[0].BoolVal).ToLower() } else { [string]$item[0].TextVal }
+        if ($v -ne $e.Val) { return "config-wrong-default: $($e.Id) must be $($e.Val) (got $v)" }
+        if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $e.Callback)) { return "config-wrong-callback: $($e.Id)" }
+
+        if (-not [regex]::IsMatch($Unrest, 'public\s+(bool|float|int|string)\s+' + [regex]::Escape($e.Field) + '\s*=')) {
+            return "unrest-field-missing: $($e.Field)"
+        }
+        if (-not $Cb.Contains($Q + $e.Id + $Q)) { return "allConfigIds-missing: $($e.Id)" }
+        if (-not $Cb.Contains('TryGetValue(' + $Q + $e.Id + $Q)) { return "sync-parse-missing: $($e.Id)" }
+        if (-not [regex]::IsMatch($Cb, 'public\s+static\s+void\s+' + [regex]::Escape($e.Callback) + '\s*\(')) {
+            return "callback-method-missing: $($e.Callback)"
+        }
+        foreach ($loc in ($Langs.Keys | Sort-Object)) {
+            $text = $Langs[$loc]
+            if (-not $text.Contains($Q + $e.Id + $Q)) { return "locale-missing-key: $loc -> $($e.Id)" }
+            if (-not $text.Contains($Q + $e.Id + ' Description' + $Q)) { return "locale-missing-description: $loc -> $($e.Id)" }
+        }
+        foreach ($rm in @(@('README.md', $Readme), @('README_en.md', $ReadmeEn))) {
+            if (-not [string]::IsNullOrWhiteSpace($rm[1])) {
+                if (-not $rm[1].Contains('`' + $e.Id + '`')) { return "readme-missing-key: $($rm[0]) -> $($e.Id)" }
+            }
+        }
     }
 
-    if ($k.Type -eq 'STRING') {
-        Assert-True ($ucText -match [regex]::Escape('public string ' + $k.Field + ' = "' + $k.Default + '";')) "UnrestConfig.cs missing string field declaration for $($k.Field)"
-        Assert-True ($cbText -match ("u\.$($k.Field) = ")) "SyncFromModConfig missing assignment for $($k.Field)"
-        Assert-True ($cbText -match [regex]::Escape("public static void $($k.Callback)(string pValue)")) "callback $($k.Callback) missing or wrong signature"
-        Assert-True ($cbText -match ("UnrestConfig\.Instance\.$($k.Field) = ")) "callback $($k.Callback) must assign UnrestConfig.Instance.$($k.Field)"
-    }
+    # ── 3) 内部调参不许被删（只是不再暴露）──
+    $fieldCount = ([regex]::Matches($Unrest, '(?m)^\s+public\s+(bool|float|int|string)\s+[A-Za-z]')).Count
+    if ($fieldCount -lt 150) { return "internal-knobs-lost: UnrestConfig has only $fieldCount fields (want >= 150)" }
 
-    Assert-True ($allIdsBlock -match [regex]::Escape('"' + $k.Id + '"')) "ConfigCallbacks.cs AllConfigIds missing $($k.Id)"
-    if ($k.Type -eq 'SWITCH') {
-        Assert-True ($ucText -match [regex]::Escape("public bool $($k.Field) = $($k.Default);")) "UnrestConfig.cs missing field declaration for $($k.Field)"
-        Assert-True ($cbText -match "u\.$($k.Field) = \w+\.BoolVal") "SyncFromModConfig missing BoolVal parse for $($k.Field)"
-        Assert-True ($cbText -match [regex]::Escape("public static void $($k.Callback)(bool pValue)")) "callback $($k.Callback) missing or wrong signature"
-        Assert-True ($cbText -match [regex]::Escape("UnrestConfig.Instance.$($k.Field) = pValue;")) "callback $($k.Callback) must assign UnrestConfig.Instance.$($k.Field)"
-    } elseif ($k.Type -eq 'TEXT') {
-        Assert-True ($ucText -match [regex]::Escape("public int $($k.Field) = $($k.Default);")) "UnrestConfig.cs missing field declaration for $($k.Field)"
-        Assert-True ($cbText -match "u\.$($k.Field) = ParseInt\(\w+\.TextVal, u\.$($k.Field), $($k.Min), $($k.Max)\)") "SyncFromModConfig must parse $($k.Id) via bounded ParseInt($($k.Min)..$($k.Max))"
-        Assert-True ($cbText -match [regex]::Escape("public static void $($k.Callback)(string pValue)")) "callback $($k.Callback) missing or wrong signature"
-        Assert-True ($cbText -match [regex]::Escape("UnrestConfig.Instance.$($k.Field) = ParseInt(pValue, UnrestConfig.Instance.$($k.Field), $($k.Min), $($k.Max));")) "callback $($k.Callback) must use bounded ParseInt($($k.Min)..$($k.Max))"
-    } elseif ($k.Type -eq 'FLOAT') {
-        Assert-True ($ucText -match ([regex]::Escape("public float $($k.Field) = $($k.Default)") + 'f?;')) "UnrestConfig.cs missing float field declaration for $($k.Field)"
-        Assert-True ($cbText -match "u\.$($k.Field) = ParseFloat\(\w+\.TextVal, u\.$($k.Field), ") "SyncFromModConfig must parse $($k.Id) via bounded ParseFloat"
-        Assert-True ($cbText -match [regex]::Escape("public static void $($k.Callback)(string pValue)")) "callback $($k.Callback) missing or wrong signature"
-        Assert-True ($cbText -match "UnrestConfig\.Instance\.$($k.Field) = ParseFloat\(pValue, UnrestConfig\.Instance\.$($k.Field), ") "callback $($k.Callback) must use bounded ParseFloat"
-    } elseif ($k.Type -eq 'STRING') {
-        Assert-True ($ucText -match [regex]::Escape('public string ' + $k.Field + ' = "' + $k.Default + '";')) "UnrestConfig.cs missing string field declaration for $($k.Field)"
-        Assert-True ($cbText -match ("u\.$($k.Field) = ")) "SyncFromModConfig missing assignment for $($k.Field)"
-        Assert-True ($cbText -match [regex]::Escape("public static void $($k.Callback)(string pValue)")) "callback $($k.Callback) missing or wrong signature"
-        Assert-True ($cbText -match ("UnrestConfig\.Instance\.$($k.Field) = ")) "callback $($k.Callback) must assign UnrestConfig.Instance.$($k.Field)"
-    }
+    # ── 4) 两个预设必须真的成组下发 ──
+    if (-not $Cb.Contains('public static void ApplyPacePreset(')) { return 'pace-preset-apply-missing' }
+    if (-not $Cb.Contains('public static void ApplyDifficultyPreset(')) { return 'difficulty-preset-apply-missing' }
+    if (-not [regex]::IsMatch($Cb, 'ApplyPacePreset\(u, ParseInt\(ppv\.TextVal')) { return 'pace-preset-not-applied-on-sync' }
+    if (-not [regex]::IsMatch($Cb, 'ApplyDifficultyPreset\(u, ParseInt\(dpv\.TextVal')) { return 'difficulty-preset-not-applied-on-sync' }
+
+    return ''
 }
 
-# Locale coverage: config keys need both the label and the Description entry.
-foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
-    $locText = [System.IO.File]::ReadAllText((Join-Path $localeDir $loc), $utf8)
-    foreach ($k in $keys) {
-        Assert-True ($locText -match ('"' + [regex]::Escape($k.Id) + '"')) "$loc missing locale key $($k.Id)"
-        Assert-True ($locText -match ('"' + [regex]::Escape($k.Id + ' Description') + '"')) "$loc missing locale key $($k.Id) Description"
+$violation = Get-Violation $jsonText $unrest $cb $readme $readmeEn $langs $Exposed
+if ($violation -ne '') { Write-Host "CONFIG_DOCS_RED: $violation"; exit 1 }
+Write-Host 'CONFIG_DOCS_GREEN: 设置面恰好 10 项（json 与 AllConfigIds 一致），逐键五处齐备，内部调参 154 项仍在，两个预设成组下发'
+
+$script:MutationCount = 0
+function Test-Mutation {
+    param([string]$Name, [string]$Json, [string]$Unrest, [string]$Cb, [string]$Readme, [string]$ReadmeEn, [hashtable]$Langs)
+    $v = Get-Violation $Json $Unrest $Cb $Readme $ReadmeEn $Langs $Exposed
+    if ($v -eq '') {
+        Write-Host "CONFIG_DOCS_RED: mutation '$Name' did not turn RED (gate not sensitive)"
+        exit 1
     }
+    $script:MutationCount++
+    Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-# Settling markers: locale-only UI strings (not config keys), used by EconomyHUD.
-$settlingKeys = @('settling_marker', 'settling_hint')
-$hudText = [System.IO.File]::ReadAllText($hudPath, $utf8)
-foreach ($s in $settlingKeys) {
-    foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
-        $locText = [System.IO.File]::ReadAllText((Join-Path $localeDir $loc), $utf8)
-        Assert-True ($locText -match ('"' + [regex]::Escape($s) + '"')) "$loc missing locale key $s"
-    }
-    Assert-True ($hudText -match ('L\("' + [regex]::Escape($s) + '"\)')) "EconomyHUD.cs missing usage of $s"
-    Assert-True ($null -eq ($group | Where-Object { $_.Id -eq $s })) "$s must be a locale-only UI string, not a config key"
-}
+$langCopy = @{}
+foreach ($k in $langs.Keys) { $langCopy[$k] = $langs[$k] }
 
-# README documentation (both languages): performance section headers + every key.
-$readmeText = [System.IO.File]::ReadAllText($readmePath, $utf8)
-$readmeEnText = [System.IO.File]::ReadAllText($readmeEnPath, $utf8)
-Assert-True ($readmeText -match '### 性能分组（年度收尾治理）') 'README.md missing performance section header'
-Assert-True ($readmeEnText -match '### Performance group \(annual closeout\)') 'README_en.md missing performance section header'
-foreach ($k in $keys) {
-    Assert-True ($readmeText -match [regex]::Escape('`' + $k.Id + '`')) "README.md missing documentation for $($k.Id)"
-    Assert-True ($readmeEnText -match [regex]::Escape('`' + $k.Id + '`')) "README_en.md missing documentation for $($k.Id)"
-}
-foreach ($s in $settlingKeys) {
-    Assert-True ($readmeText -match [regex]::Escape('`' + $s + '`')) "README.md missing settling marker $s"
-    Assert-True ($readmeEnText -match [regex]::Escape('`' + $s + '`')) "README_en.md missing settling marker $s"
-}
+$dupJson = [regex]::Replace($jsonText, '(\{[^{}]*"Id":\s*"log_worldlog"[^{}]*\})', '$1,' + "`n        " + '$1', 1)
+Test-Mutation 'eleventh-setting-added'   $dupJson $unrest $cb $readme $readmeEn $langs
+Test-Mutation 'setting-id-renamed'       ($jsonText -replace '"Id":\s*"pace_preset"', '"Id":  "pace_preset_x"') $unrest $cb $readme $readmeEn $langs
+$langNoPace = @{}
+foreach ($k in $langs.Keys) { $langNoPace[$k] = $langs[$k] }
+$langNoPace['ch.json'] = ($langs['ch.json'] -replace '"pace_preset"\s*:', '"pace_preset_gone":')
+Test-Mutation 'locale-key-removed' $jsonText $unrest $cb $readme $readmeEn $langNoPace
+Test-Mutation 'field-removed'            $jsonText ($unrest -replace 'public int PacePreset = 1;', '') $cb $readme $readmeEn $langs
+Test-Mutation 'parse-removed'            $jsonText $unrest ($cb -replace 'TryGetValue\("pace_preset"', 'TryGetValue("pace_preset_x"') $readme $readmeEn $langs
+Test-Mutation 'preset-not-applied'       $jsonText $unrest ($cb -replace 'ApplyPacePreset\(u, ParseInt\(ppv\.TextVal', 'Noop(u, ParseInt(ppv.TextVal') $readme $readmeEn $langs
+Test-Mutation 'readme-mention-removed'   $jsonText $unrest $cb ($readme -replace '`pace_preset`', 'pace_preset') $readmeEn $langs
 
-if ($failures.Count -gt 0) {
-    foreach ($f in $failures) { Write-Host "CONFIG_DOCS_RED: $f" }
-    Write-Host "CONFIG_DOCS_RED: $($failures.Count) consistency check(s) failed"
-    exit 1
-}
-
-Write-Host 'CONFIG_DOCS_GREEN: all performance config keys consistent across config, runtime, callbacks, locales and READMEs'
+Write-Host ("CONFIG_DOCS_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0
-

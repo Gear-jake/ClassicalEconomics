@@ -420,6 +420,7 @@
     "nation_pick_cooldown":  "[Kabinett] Länderwechsel auf Abklingzeit (alle {0} Jahre)",
     "nation_claim_hotkey":  "Kabinett-Hotkey",
     "nation_claim_hotkey Description":  "Auf ein Königreich auf der Karte zeigen und diese Taste drücken zum Übernehmen/Öffnen (Unity KeyCode-Name; leer deaktiviert)",
+ "pace_preset":  "Tempo-Voreinstellung (0=entspannt / 1=Standard / 2=schnell)",  "pace_preset Description":  "Dauer der Konjunkturphasen: entspannt = am längsten (min. 6 J., Obergrenzen 12/8/10/7), Standard = min. 4 J., Obergrenzen 10/7/8/6, schnell = min. 3 J., Obergrenzen 7/5/6/4. Setzt auch Epochenlänge und Abklingzeiten",  "difficulty_preset":  "Schwierigkeit (0=locker / 1=Standard / 2=hart)",  "difficulty_preset Description":  "Druck: Gini-Schwelle (0.95/0.90/0.85), Schonfrist (12/8/5 Jahre), Vermögensteuer (20%/30%/40%), Schuldzins (4%/6%/9%), Monopolanteil (10%/15%/20%), Unmut-Abbau (4/2/1)",
     "ui_scale":  "UI-Skalierung",
     "ui_scale Description":  "Gesamtskalierung von Schrift und Buttons des Kabinetts (0.8-1.6)",
     "pause_on_panel_open":  "Pause beim Öffnen von Panels",

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $perfPath = Join-Path $root 'Core\PerfDiagnostics.cs'
 $tempFiles = New-Object System.Collections.Generic.List[string]
@@ -66,27 +66,8 @@ try {
         Assert-Match $source 'UnrestConfig\.Instance\.FrameBudgetMs' `
             'PerfDiagnostics must compare stage time against the configured frame budget.'
 
-        # 7. Config chain: default_config.json + callbacks + bounded parse + AllConfigIds + field.
-        $perfItem = $config.economy_general | Where-Object { $_.Id -eq 'perf_diagnostics_enabled' }
-        if (-not $perfItem) {
-            $failures.Add('Config chain: default_config.json lacks perf_diagnostics_enabled.')
-        } else {
-            if ($perfItem.Type -ne 'SWITCH') { $failures.Add('Config chain: perf_diagnostics_enabled must be a SWITCH entry.') }
-            if ($perfItem.BoolVal -ne $false) { $failures.Add('Config chain: perf_diagnostics_enabled must default to false.') }
-            if ($perfItem.Callback -ne 'EconomyConfigCallbacks:OnPerfDiagnosticsEnabledChanged') {
-                $failures.Add('Config chain: perf_diagnostics_enabled must be wired to OnPerfDiagnosticsEnabledChanged.')
-            }
-        }
-        $allocItem = $config.economy_general | Where-Object { $_.Id -eq 'cycle_alloc_budget' }
-        if (-not $allocItem) {
-            $failures.Add('Config chain: default_config.json lacks cycle_alloc_budget.')
-        } else {
-            if ($allocItem.Type -ne 'TEXT') { $failures.Add('Config chain: cycle_alloc_budget must be a TEXT entry.') }
-            if ($allocItem.TextVal -ne '4096') { $failures.Add('Config chain: cycle_alloc_budget default must be 4096.') }
-            if ($allocItem.Callback -ne 'EconomyConfigCallbacks:OnCycleAllocBudgetChanged') {
-                $failures.Add('Config chain: cycle_alloc_budget must be wired to OnCycleAllocBudgetChanged.')
-            }
-        }
+        # 7. Config chain: 【2026-10-16 设置精简】两者已改为内部调参（设置界面不再暴露），
+        #    因此不再查 default_config.json / AllConfigIds，只查"内部默认值 + 解析 + 回调"（下面几条）。
         Assert-Match $callbackSource 'public\s+static\s+void\s+OnPerfDiagnosticsEnabledChanged\s*\(\s*bool\s+pValue\s*\)' `
             'Config chain: ConfigCallbacks.cs is missing OnPerfDiagnosticsEnabledChanged(bool pValue).'
         Assert-Match $callbackSource 'public\s+static\s+void\s+OnCycleAllocBudgetChanged\s*\(\s*string\s+pValue\s*\)' `
@@ -95,8 +76,7 @@ try {
             'Config chain: SyncFromModConfig must read perf_diagnostics_enabled into UnrestConfig.PerfDiagnosticsEnabled.'
         Assert-Match $callbackSource 'u\.CycleAllocBudget\s*=\s*ParseInt\(\s*cab\.TextVal\s*,\s*u\.CycleAllocBudget' `
             'Config chain: SyncFromModConfig must parse cycle_alloc_budget via bounded ParseInt.'
-        Assert-Match $callbackSource '"perf_diagnostics_enabled"' 'Config chain: AllConfigIds must include perf_diagnostics_enabled.'
-        Assert-Match $callbackSource '"cycle_alloc_budget"' 'Config chain: AllConfigIds must include cycle_alloc_budget.'
+        # 【2026-10-16 设置精简】两者不再出现在 AllConfigIds（内部调参）。
         Assert-Match $unrestSource 'public\s+int\s+CycleAllocBudget\s*=\s*4096\s*;' `
             'Config chain: UnrestConfig.cs must declare public int CycleAllocBudget = 4096;'
 

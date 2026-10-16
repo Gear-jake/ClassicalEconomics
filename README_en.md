@@ -1,3 +1,25 @@
+## Settings (10 items)
+
+`default_config.json` keeps only these 10 items (the other ~140 values are **internal tuning**: the defaults are the
+tuned recommended values, applied in groups by the two presets below, and can still be overridden by hand in the game
+folder's `config.json` — they are simply no longer shown in the settings UI):
+
+| Setting | Meaning |
+|---|---|
+| `econ_rework_enabled` | Master switch for the economic rework (treasury / market / specialty / control / estates / debt / monopoly / enforcement) |
+| `nation_play_enabled` | Play a nation: Cabinet (treasury / policies / laws / records) and claiming |
+| `market_takeover` | Market takeover: vanilla eating/refund uses this mod's market price (off by default) |
+| `pace_preset` | **Pace presets**: 0=relaxed (min 6 years per phase, caps 12/8/10/7) / 1=standard (min 4, caps 10/7/8/6) / 2=fast (min 3, caps 7/5/6/4) |
+| `difficulty_preset` | **Difficulty presets**: 0=easy / 1=standard / 2=harsh (Gini 0.95/0.90/0.85, grace 12/8/5 years, wealth tax 20/30/40%, debt rate 4/6/9%, monopoly cut 10/15/20%, pressure decay 4/2/1) |
+| `perf_preset` | Performance preset: 0=low / 1=standard / 2=high |
+| `ui_scale` | UI scale |
+| `nation_claim_hotkey` | Hotkey to claim a nation (default G) |
+| `pause_on_panel_open` | Pause the game while a panel is open |
+| `log_worldlog` | World log (diagnostics) |
+
+**Why phases no longer flip in under 2 years**: cycle phases now have a hard **minimum duration** (4 years on the
+standard preset) — until it elapses no Gini trend or cap can switch the phase (a bubble burst, being a crisis, is not
+blocked); and a Gini trend needs 5 consecutive years to count. So every phase lasts 4–10 years.
 # Classical Economics
 
 > WorldBox macroeconomics & nation-governance simulation mod ｜ Current version *2.3.0beta* ｜ Requires NeoModLoader (NML)
