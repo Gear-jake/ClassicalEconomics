@@ -211,7 +211,7 @@ private static PowersTab _tab;
                 {
                     var btnCabinet = PowerButtonCreator.CreateSimpleButton(
                         "ClassicalEconomicsHudEntry",
-                        () => { try { KingdomWindowIntegration.TryHotkeyOpen(); } catch (System.Exception) { } },
+                        () => { try { KingdomWindowIntegration.TryToolbarOpen(); } catch (System.Exception) { } },
                         UI.IconLoader.Get("ledger"),
                         _tab.transform);
                     RegisterTooltip(btnCabinet, "economy_hud_entry");
