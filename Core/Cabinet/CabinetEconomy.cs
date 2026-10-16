@@ -157,12 +157,13 @@ namespace EconomyMod.Core.Cabinet
             row.InterestDue = InterestDue(row.DebtStock);
             row.Pressure = 0;
 
-            // 专营：接管前没人下过令 ⇒ 恒无；但"可改道额度"用本年贸易流水预估（纯读聚合）
-            row.MonopolyId = null;
+            // 专营（R5.2）：镜像期从存档键读真实专营令（纯读）；"可改道额度"按本年贸易流水预估
+            row.MonopolyId = NationMonopoly.Of(k);
             try
             {
                 var flow = MoneyFlow.Aggregate(k);
-                row.MonopolySplit = MonopolyCut(flow.TradeIn, monopolyOn: !string.IsNullOrEmpty(row.MonopolyId));
+                bool on = !string.IsNullOrEmpty(row.MonopolyId) && NationMonopoly.Enabled();
+                row.MonopolySplit = MonopolyCut(flow.TradeIn, monopolyOn: on);
             }
             catch (System.Exception) { }
 

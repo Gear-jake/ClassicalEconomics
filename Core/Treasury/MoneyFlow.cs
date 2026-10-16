@@ -15,6 +15,7 @@ namespace EconomyMod.Core.Treasury
         Trade,
         Specialty,
         Debt,       // 【R5.1】国债：国库 ↔ 本国城市金库（发行/付息，两侧同额对搬）
+        Monopoly,   // 【R5.2】专营令：城际成交额中改道国库的那一份（拆同一笔钱，非新造）
     }
 
     /// <summary>
@@ -39,6 +40,8 @@ namespace EconomyMod.Core.Treasury
         internal long SpecialtyIn;
         /// <summary>【R5.1】国债类流入（发行所得 + 收到的利息）。</summary>
         internal long DebtIn;
+        /// <summary>【R5.2】本年经专营令改道进国库的成交额（拆账，不是新钱）。</summary>
+        internal long MonopolyIn;
         /// <summary>【R5.1】国债类流出（付息支出）。</summary>
         internal long DebtOut;
 
@@ -142,6 +145,7 @@ namespace EconomyMod.Core.Treasury
                         case FlowKind.Trade: result.TradeIn += e.Amount; break;
                         case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
                         case FlowKind.Debt: result.DebtIn += e.Amount; break;
+                        case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;
                     }
                 }
                 else
@@ -179,6 +183,8 @@ namespace EconomyMod.Core.Treasury
                     case FlowKind.Inheritance: result.InheritanceIn += e.Amount; break;
                     case FlowKind.Trade: result.TradeIn += e.Amount; break;
                     case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
+                    case FlowKind.Debt: result.DebtIn += e.Amount; break;
+                    case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;   // 【R5.2】全世界聚合也要算专营
                     case FlowKind.Salary: result.SalaryOut += e.Amount; break;
                     case FlowKind.PrivyPurse: result.PrivyPurseOut += e.Amount; break;
                     case FlowKind.Consumption: result.ConsumptionOut += e.Amount; break;

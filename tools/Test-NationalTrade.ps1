@@ -12,10 +12,12 @@ function Bad([string]$m) { Write-Host "NATIONAL_TRADE_FAIL: $m"; $script:fail++ 
 
 # 1) 守恒：先 Withdraw 买方、再 Deposit 卖方、差额退回买方；随后必须记流水
 if ($src -notmatch 'CityTreasury\.Withdraw\(buyer, amount, FlowKind\.Trade') { Bad '未从买方扣款（Withdraw）' }
-if ($src -notmatch 'CityTreasury\.Deposit\(seller, paid, FlowKind\.Trade') { Bad '未给卖方入账（Deposit）' }
-if ($src -notmatch 'if \(got != paid\)') { Bad '没有处理入账少于扣款的差额' }
-if ($src -notmatch 'Deposit\(buyer, paid - got') { Bad '差额未退回买方（守恒被破坏）' }
-if ($src -notmatch 'MoneyFlow\.Record\(buyer, seller, paid, FlowKind\.Trade') { Bad '每笔结算未记 MoneyFlow' }
+if ($src -notmatch 'CityTreasury\.Deposit\(seller, \(int\)toSeller, FlowKind\.Trade') { Bad '未给卖方入账（Deposit，按专营拆账后的实收）' }
+if ($src -notmatch 'if \(got != toSeller\)') { Bad '没有处理入账少于应得的差额' }
+if ($src -notmatch 'Deposit\(buyer, \(int\)\(toSeller - got\)') { Bad '卖方差额未退回买方（守恒被破坏）' }
+    if ($src -notmatch 'Deposit\(buyer, \(int\)\(cut - gotK\)') { Bad '国库差额未退回买方（守恒被破坏）' }
+if ($src -notmatch 'MoneyFlow\.Record\(buyer, seller, toSeller, FlowKind\.Trade') { Bad '每笔结算未记 MoneyFlow（卖方腿）' }
+    if ($src -notmatch 'MoneyFlow\.Record\(buyer, kingdom, cut, FlowKind\.Monopoly') { Bad '专营改道未记 MoneyFlow（国库腿）' }
 if ($src -match '\.money\s*[-+]?=') { Bad '直接改 actor.money（必须走金库 API）' }
 
 # 2) 无事不结算：无买家 / 无库存必须跳过

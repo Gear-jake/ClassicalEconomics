@@ -55,6 +55,9 @@ namespace EconomyMod.Core
         /// <summary>民怨压力（专营 / 皇店 / 国债违约的共同后果通道）。</summary>
         public const string NationPressure = "rb_nat_pressure";
 
+        /// <summary>【R5.2】专营令：该国被专营的特产 id（空/缺省 = 未启用）。</summary>
+        public const string NationMonopoly = "rb_nat_monopoly";
+
         // ===== 抉择事件 =====
         public const string EventPending = "rb_ev_pending";
         public const string EventCooldown = "rb_ev_cooldown";

@@ -32,7 +32,7 @@ $FrozenKeys = @(
 )
 $FrozenPrefixes = @('rb_nat_slot_', 'rb_law_law_', 'rb_law_policy_')
 $AddedPrefixes = @('rb_nat_debt_city_')   # R5.1 单城持债（前缀 + 城市 id）
-$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_debt_arrears', 'rb_nat_pressure')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）
+$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_debt_arrears', 'rb_nat_pressure')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）
 
 function Get-CodeText([string]$path) {
     # 去掉整行注释与行尾注释后再做字面量扫描：文档注释里提到键名是允许的

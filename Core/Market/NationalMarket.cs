@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using EconomyMod.Core;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Core.Data;
 using EconomyMod.Core.Treasury;
 using EconomyMod.Models;
@@ -31,6 +33,9 @@ namespace EconomyMod.Core.Market
         /// <summary>本年度成交金额（诊断用；守恒断言买卖两侧都等于它）。</summary>
         internal static long LastYearVolume;
 
+        /// <summary>【R5.2】本年经专营令改道进国库的成交额（拆账额，非新钱）。</summary>
+        internal static long LastYearMonopolyCut;
+
         // 池化（零分配）
         private static readonly List<City> _supply = new List<City>(64);
         private static readonly List<City> _demand = new List<City>(64);
@@ -42,6 +47,7 @@ namespace EconomyMod.Core.Market
         {
             LastYearTrades = 0;
             LastYearVolume = 0;
+            LastYearMonopolyCut = 0;
             try
             {
                 var world = World.world;
@@ -157,13 +163,13 @@ namespace EconomyMod.Core.Market
                 {
                     var cities = kingdom.cities;                        // public（已核实）
                     if (cities == null || cities.Count < 2) continue;
-                    SettleKingdom(cities, perCity, factor, maxMult);
+                    SettleKingdom(kingdom, cities, perCity, factor, maxMult);
                 }
                 catch (Exception) { }
             }
         }
 
-        private static void SettleKingdom(List<City> group, int perCity, float factor, float maxMult)
+        private static void SettleKingdom(Kingdom kingdom, List<City> group, int perCity, float factor, float maxMult)
         {
             // 供给：有特产且库存 > 0 的城，按特产 id 归类
             _bySpecialty.Clear();
@@ -227,16 +233,38 @@ namespace EconomyMod.Core.Market
 
                         int paid = CityTreasury.Withdraw(buyer, amount, FlowKind.Trade, "特产:" + kv.Key);
                         if (paid <= 0) continue;                         // 买方没钱 → 换下一买家
-                        int got = CityTreasury.Deposit(seller, paid, FlowKind.Trade, "特产:" + kv.Key);
-                        if (got != paid)
+
+                        // ── 【R5.2 专营令】拆同一笔钱（不是新造）：卖方少收、国库抽成 ──
+                        // 守恒铁律：Withdraw(买方, paid) == Deposit(卖方, paid-cut) + Deposit(国库, cut)
+                        // 两笔存入各自用"余额差"复核；对不上就把差额退回买方（绝不凭空造钱/销钱）。
+                        // 王国对象由 RunYear 传入（工程明令：City.kingdom 是 internal，禁止从城市反查王国）
+                        bool monopolyOn = NationMonopoly.IsActiveFor(kingdom, def.Id);
+                        long cut = NationMonopoly.CutOf(paid, monopolyOn);
+                        long toSeller = paid - cut;
+
+                        int got = CityTreasury.Deposit(seller, (int)toSeller, FlowKind.Trade, "特产:" + kv.Key);
+                        if (got != toSeller)
                         {
                             // 极不可能（Deposit 只受 int 上限约束）；差额退回买方以保持守恒
-                            try { CityTreasury.Deposit(buyer, paid - got, FlowKind.Trade, "特产:退款"); } catch (Exception) { }
+                            try { CityTreasury.Deposit(buyer, (int)(toSeller - got), FlowKind.Trade, "特产:退款"); } catch (Exception) { }
+                        }
+                        if (cut > 0L)
+                        {
+                            long gotK = KingdomTreasury.Deposit(kingdom, cut, FlowKind.Monopoly, "专营:" + kv.Key);
+                            if (gotK != cut)
+                            {
+                                // 国库实收不足（例如金额上限）⇒ 差额退回买方，守恒不破
+                                try { CityTreasury.Deposit(buyer, (int)(cut - gotK), FlowKind.Monopoly, "专营:退款"); } catch (Exception) { }
+                            }
+                            try { MoneyFlow.Record(buyer, kingdom, cut, FlowKind.Monopoly, def.Id); } catch (Exception) { }
+                            // 与民争利 ⇒ 生产城所在国每年民怨上升（每城每年一次，走共同通道）
+                            try { CabinetPressure.Add(kingdom, (int)Math.Round(NationMonopoly.PressurePerCity())); } catch (Exception) { }
+                            LastYearMonopolyCut += cut;
                         }
 
                         sData.SpecialtyStock -= qty;
                         CityEconomy.Of(buyer).SpecialtyStock += qty;
-                        try { MoneyFlow.Record(buyer, seller, paid, FlowKind.Trade, def.Id); } catch (Exception) { }
+                        try { MoneyFlow.Record(buyer, seller, toSeller, FlowKind.Trade, def.Id); } catch (Exception) { }
 
                         LastYearTrades++;
                         LastYearVolume += paid;
@@ -261,6 +289,7 @@ namespace EconomyMod.Core.Market
             _bySpecialty.Clear();
             LastYearTrades = 0;
             LastYearVolume = 0;
+            LastYearMonopolyCut = 0;
         }
     }
 }
