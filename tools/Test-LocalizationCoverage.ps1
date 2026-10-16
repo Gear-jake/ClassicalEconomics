@@ -16,7 +16,7 @@ $localeDir = Join-Path $Root 'Locales'
 
 # ===== 加载四个语言文件的键集合 =====
 $langKeys = @{}
-foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
+foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja.json')) {
     $locPath = Join-Path $localeDir $loc
     if (-not (Test-Path -LiteralPath $locPath -PathType Leaf)) {
         Write-Host "LOCALIZATION_COVERAGE_RED: locale file not found: $locPath"
@@ -106,14 +106,39 @@ foreach ($w in @('EconomyHUD', 'EventWindow', 'RichListWindow')) {
 # ===== 4) 组合键：工具栏按钮 tooltip（id 与 id_description）必须四语言齐全 =====
 # 【W1.5】economy_intervene（干预王国选择列表）已拆成 economy_incite / economy_suppress 两个权能
 # 【W1.6】economy_nation_pick：Tab 上的「选择扮演国家」选择器按钮
-$buttonIds = @('economy_toggle', 'economy_suppress', 'economy_collect', 'economy_clear',
-               'economy_rich', 'economy_events', 'economy_cycle_phase', 'economy_nation_pick')
-foreach ($id in $buttonIds) {
-    foreach ($loc in $langKeys.Keys) {
-        if (-not $langKeys[$loc].Contains($id)) { $failures.Add("$loc missing toolbar tooltip key '$id'") }
-        if (-not $langKeys[$loc].Contains($id + '_description')) { $failures.Add("$loc missing toolbar tooltip key '$($id)_description'") }
+$hardcodedButtonIds = @('economy_toggle', 'economy_suppress', 'economy_collect', 'economy_clear',
+                        'economy_rich', 'economy_events', 'economy_cycle_phase', 'economy_nation_pick')
+
+# 【2026-10-16 修复】工具提示 id 不再只靠硬编码清单 —— 改成**从 UI 源码推导**：
+# 硬编码清单曾漏掉 economy_hud_entry，导致工具栏那个按钮的提示框把
+# 'economy_hud_entry / economy_hud_entry_description' 两个**键名**直接显示给玩家。
+function Get-TooltipIdsFromSource {
+    $ids = New-Object System.Collections.Generic.List[string]
+    $uiDir = Join-Path $Root 'UI'
+    if (Test-Path -LiteralPath $uiDir) {
+        foreach ($f in (Get-ChildItem -LiteralPath $uiDir -Filter '*.cs' -File -Recurse)) {
+            $src = [System.IO.File]::ReadAllText($f.FullName, $utf8)
+            foreach ($m in [regex]::Matches($src, 'RegisterTooltip\([^,]+,\s*"([^"]+)"')) { [void]$ids.Add($m.Groups[1].Value) }
+        }
     }
+    return @($ids | Sort-Object -Unique)
 }
+
+function Get-TooltipFailures($keys, $ids) {
+    $bad = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $ids) {
+        foreach ($loc in ($keys.Keys | Sort-Object)) {
+            if (-not $keys[$loc].Contains($id)) { [void]$bad.Add("$loc missing toolbar tooltip key '$id'") }
+            if (-not $keys[$loc].Contains($id + '_description')) { [void]$bad.Add("$loc missing toolbar tooltip key '$($id)_description'") }
+        }
+    }
+    return $bad
+}
+
+$derivedTooltipIds = @(Get-TooltipIdsFromSource)
+$buttonIds = @($hardcodedButtonIds + $derivedTooltipIds | Sort-Object -Unique)
+foreach ($tf in (Get-TooltipFailures $langKeys $buttonIds)) { $failures.Add($tf) }
+if ($derivedTooltipIds.Count -lt 11) { $failures.Add("tooltip id derivation looks broken (found $($derivedTooltipIds.Count), want >= 11)") }
 
 if ($failures.Count -gt 0) {
     foreach ($f2 in $failures) { Write-Host "LOCALIZATION_COVERAGE_RED: $f2" }
@@ -121,5 +146,29 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Host "LOCALIZATION_COVERAGE_GREEN: $($referencedKeys.Count) referenced keys present in 4 locales; no hardcoded-CJK Notify; all window titles wired"
+# ===== 5) 变异自证：漏键必须变 RED =====
+$mutations = 0
+$mutKeys = @{}
+foreach ($k in $langKeys.Keys) { $mutKeys[$k] = $langKeys[$k] }
+$chCopy = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($x in $mutKeys['ch.json']) { [void]$chCopy.Add($x) }
+[void]$chCopy.Remove('economy_hud_entry')
+$mutKeys['ch.json'] = $chCopy
+if ((Get-TooltipFailures $mutKeys $buttonIds).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation missing-tooltip-key did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: missing-tooltip-key -> ch.json 少一个工具提示键即 RED'
+
+$fakeIds = @($buttonIds + 'economy_brand_new_btn')
+if ((Get-TooltipFailures $langKeys $fakeIds).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation new-button-without-locale did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: new-button-without-locale -> 新按钮没进语言包即 RED'
+
+Write-Host "LOCALIZATION_COVERAGE_GREEN: $($referencedKeys.Count) referenced keys present in $($langKeys.Count) locales; $($buttonIds.Count) tooltip ids covered; no hardcoded-CJK Notify; all window titles wired"
+Write-Host "LOCALIZATION_COVERAGE_OK: green anchors + $mutations mutations RED"
 exit 0

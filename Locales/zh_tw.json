@@ -3719,6 +3719,7 @@
     "economy_city_panel_description":  "開關「打開原版城市視窗時自動顯示城市面板」（本地行情 / 市場表 / 控制力 / 階層；唯讀，不觸碰原版視窗）",
     "economy_hud_reset":  "復位 HUD",
     "economy_hud_reset_description":  "把左側經濟 HUD 拉回預設位置與尺寸並顯示（面板被拖到螢幕外時用）",
+ "economy_hud_entry":  "通往內閣",  "economy_hud_entry_description":  "開啟內閣面板（認領國家 / 國庫 / 政策 / 法令 / 記錄）；在國家領地上也可按快捷鍵開啟",
     "kingdom_panel_title":  "王國面板",
     "kingdom_panel_no_kingdom":  "（未選中國家）",
     "kingdom_panel_hint":  "打開原版國家面板，或在地圖上點一個國家；本面板唯讀跟隨",

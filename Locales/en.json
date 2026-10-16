@@ -3719,6 +3719,7 @@
     "economy_city_panel_description":  "Toggle \"show the city panel whenever the vanilla city window opens\" (local quote / market board / control / estates; read-only, never touches vanilla windows)",
     "economy_hud_reset":  "Reset HUD",
     "economy_hud_reset_description":  "Pull the left economy HUD back to its default position and size and show it (use when it was dragged off screen)",
+ "economy_hud_entry":  "Cabinet",  "economy_hud_entry_description":  "Open the Cabinet panel (nation claim / treasury / policies / laws / records). You can also press the hotkey over a nation's territory",
     "kingdom_panel_title":  "Kingdom Panel",
     "kingdom_panel_no_kingdom":  "(no kingdom selected)",
     "kingdom_panel_hint":  "Open the vanilla kingdom window, or click a kingdom on the map; this panel follows it read-only",
