@@ -114,7 +114,7 @@ namespace EconomyMod.Services
         // ═══════════════════════════════════════════════════════════════════
 
         /// <summary>节奏预设：阶段最短年限 / 同向基尼年数 / 各阶段上限 / 时代长度 / 泡沫阈值 / 事件与改革冷却 / 重算频率。
-        /// 0=悠闲（阶段上限 450 年 / 下限 50）、1=标准（**上限 300 年 / 下限 30**）、2=紧凑（上限 120 / 下限 12）。</summary>
+        /// 0=悠闲（阶段上限 70 年 / 下限 20）、1=标准（**上限 50 年 / 下限 10**）、2=紧凑（上限 15 / 下限 4）。</summary>
         public static void ApplyPacePreset(UnrestConfig u, int pPreset)
         {
             int p = pPreset < 0 ? 0 : (pPreset > 2 ? 2 : pPreset);
@@ -122,27 +122,27 @@ namespace EconomyMod.Services
             switch (p)
             {
                 case 0:   // 悠闲
-                    u.CycleMinDuration = 50; u.CycleGiniPeriods = 90;
-                    u.BoomMaxDuration = 450; u.RecessionMaxDuration = 450;
-                    u.DepressionMaxDuration = 450; u.RecoveryMaxDuration = 450;
-                    u.EraDurationYears = 250; u.BubbleThreshold = 400000f;
+                    u.CycleMinDuration = 20; u.CycleGiniPeriods = 25;
+                    u.BoomMaxDuration = 70;  u.RecessionMaxDuration = 70;
+                    u.DepressionMaxDuration = 70; u.RecoveryMaxDuration = 70;
+                    u.EraDurationYears = 80; u.BubbleThreshold = 60000f;
                     u.EventCooldownYears = 5; u.PolicyCooldownYears = 12;
                     u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
                     break;
                 case 2:   // 紧凑
-                    u.CycleMinDuration = 12; u.CycleGiniPeriods = 25;
-                    u.BoomMaxDuration = 120; u.RecessionMaxDuration = 120;
-                    u.DepressionMaxDuration = 120; u.RecoveryMaxDuration = 120;
-                    u.EraDurationYears = 60; u.BubbleThreshold = 80000f;
+                    u.CycleMinDuration = 4;  u.CycleGiniPeriods = 6;
+                    u.BoomMaxDuration = 15;  u.RecessionMaxDuration = 15;
+                    u.DepressionMaxDuration = 15; u.RecoveryMaxDuration = 15;
+                    u.EraDurationYears = 25; u.BubbleThreshold = 20000f;
                     u.EventCooldownYears = 3; u.PolicyCooldownYears = 8;
                     u.EstatesRecomputeYears = 2; u.MarketRecomputeYears = 2;
                     break;
                 default:  // 标准
-                    // 标准档：四阶段 30–301 年（上限 300 = 用户要求"拉到 300 年"；下限 30 = 防抖动）
-                    u.CycleMinDuration = 30; u.CycleGiniPeriods = 60;
-                    u.BoomMaxDuration = 300; u.RecessionMaxDuration = 300;
-                    u.DepressionMaxDuration = 300; u.RecoveryMaxDuration = 300;
-                    u.EraDurationYears = 150; u.BubbleThreshold = 200000f;
+                    // 标准档：四阶段 10–51 年（上限 50；下限 10 = 只防抖动）
+                    u.CycleMinDuration = 10; u.CycleGiniPeriods = 12;
+                    u.BoomMaxDuration = 50;  u.RecessionMaxDuration = 50;
+                    u.DepressionMaxDuration = 50; u.RecoveryMaxDuration = 50;
+                    u.EraDurationYears = 60; u.BubbleThreshold = 40000f;
                     u.EventCooldownYears = 4; u.PolicyCooldownYears = 10;
                     u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
                     break;

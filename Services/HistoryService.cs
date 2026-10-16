@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using EconomyMod.Models;
@@ -14,9 +14,11 @@ namespace EconomyMod.Services
     /// </summary>
     public static class HistoryService
     {
-        // 只保留最近 50 期（图表/份额窗均只消费最近 50 条），超限覆盖最老条目即"删除"，
-        // 内存固定 ≤ 50 × EconomySnapshot，杜绝无界增长。
-        private const int Capacity = 50;
+        // 【2026-10-17 用户要求】图表要能显示**最近 300 年**的记录（原来只留 50 条 ⇒ 横轴只能铺约 50 年）。
+        // 一个快照 = 一年（年度管线每年 append 一次），所以容量 = 可显示的年数。
+        // 内存固定 ≤ 300 × EconomySnapshot（9 个字段的结构体）⇒ 约几十 KB，无界增长风险依旧为零。
+        // 这是**唯一真源**：所有图表/面板一律引用它，不许再写死 40/50（门禁会拦）。
+        public const int Capacity = 300;
 
         // 环形数组缓冲：_head 指向下一个写入位置，_count 为当前条数（≤Capacity）
         private static readonly EconomySnapshot[] _buffer = new EconomySnapshot[Capacity];

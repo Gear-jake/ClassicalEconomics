@@ -9,7 +9,7 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 | `econ_rework_enabled` | Master switch for the economic rework (treasury / market / specialty / control / estates / debt / monopoly / enforcement) |
 | `nation_play_enabled` | Play a nation: Cabinet (treasury / policies / laws / records) and claiming |
 | `market_takeover` | Market takeover: vanilla eating/refund uses this mod's market price (off by default) |
-| `pace_preset` | **Pace presets**: phase caps 450 (relaxed) / 300 (standard) / 120 (fast) years, floors 50 / 30 / 12 years (a floor only means "never shorter") |
+| `pace_preset` | **Pace presets**: phase caps 70 (relaxed) / 50 (standard) / 15 (fast) years, floors 20 / 10 / 4 years (a floor only means "never shorter") |
 | `difficulty_preset` | **Difficulty presets**: 0=easy / 1=standard / 2=harsh (Gini 0.95/0.90/0.85, grace 12/8/5 years, wealth tax 20/30/40%, debt rate 4/6/9%, monopoly cut 10/15/20%, pressure decay 4/2/1) |
 | `perf_preset` | Performance preset: 0=low / 1=standard / 2=high |
 | `ui_scale` | UI scale |
@@ -21,7 +21,7 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 the phase multiplier (boom 1.10 / recovery 0.90 / recession 0.80 / depression 0.55) and coins are deflated every year
 (recession 0.5%/yr, depression 2%/yr, proportional, applied to all civilized actors); boom and recovery never drain.
 Without this, wealth just crashed once and regrew at full speed, which did not look like a recession.
-**Why phases no longer flip in under 2 years**: cycle phases now have a **floor of 30 years and a cap of 300 years** on the standard preset, so every phase lasts 30–301 years (a 60-year Gini trend can end it early)
+**Why phases no longer flip in under 2 years**: cycle phases now have a **floor of 10 years and a cap of 50 years** on the standard preset, so every phase lasts 10–51 years (a 12-year Gini trend can end it early)
 standard preset) — until it elapses no Gini trend or cap can switch the phase (a bubble burst, being a crisis, is not
 blocked); and a Gini trend needs 5 consecutive years to count. So every phase lasts 4–10 years.
 # Classical Economics

@@ -18,7 +18,7 @@ namespace EconomyMod.UI
         {
             long mine = NationEngine.NationKingdomId;
             if (mine == 0) return;
-            var snaps = HistoryService.GetRecent(40);
+            var snaps = HistoryService.GetRecent(HistoryService.Capacity);   // 300 年窗口（唯一真源）
             if (snaps == null || snaps.Count < 3 || HasNationData(snaps, mine) < 2)
             {
                 AddLine(UIHelpers.L("cabinet_gdp_chart_short"), Muted, 11f);

@@ -79,7 +79,7 @@ namespace EconomyMod.UI
         /// 一次显示最近 50 条记录（历史缓冲容量 100，足够支撑）。
         /// 王国折线仅保留最近 15 期内进过 Top5 的国家（图例上限 10 条），防止历史累计膨胀。
         /// </summary>
-        private void AddGdpChart(int maxPoints = 50, int topN = 5)
+        private void AddGdpChart(int maxPoints = HistoryService.Capacity, int topN = 5)
         {
             var snaps = HistoryService.GetRecent(maxPoints);
             if (snaps.Count < 2)
@@ -280,7 +280,7 @@ namespace EconomyMod.UI
         /// 直观呈现"贫富差距驱动周期阶段"的因果，与财富图并列展示。
         /// 一次显示最近 50 条记录。
         /// </summary>
-        private void AddGiniChart(int maxPoints = 50)
+        private void AddGiniChart(int maxPoints = HistoryService.Capacity)
         {
             var snaps = HistoryService.GetRecent(maxPoints);
             if (snaps.Count < 2)
