@@ -3,17 +3,17 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 【内阁入口按钮契约】2026-10-16 用户反馈「这个按钮没有用」。
+# 【内阁入口契约】2026-10-16
 #
-# 根因：工具栏那个按钮与大地图快捷键共用 TryHotkeyOpen()，而后者只认**鼠标悬停的城市**；
-# 点工具栏按钮时鼠标在按钮上 ⇒ 悬停不到城市 ⇒ 静默什么都做（等于死按钮）。
+# 背景：工具栏那个「通往内阁」按钮先在 747a351 被修活（原来与快捷键共用只认"鼠标悬停城市"的实现，
+# 点按钮时鼠标在按钮上 ⇒ 静默无反应 = 死按钮），随后用户拍板 **直接删掉**（"没啥用"）。
 #
-# 契约（本门禁钉死）：
-#   1. 按钮走**自己**的入口 TryToolbarOpen()，不许再共用只认悬停的快捷键实现；
-#   2. 该入口必须四条分支齐全，**任何情况下都有反应**：
-#      ① 玩法关闭 → 提示；② 已认领 → 直接开内阁；③ 鼠标在城市上 → 认领 + 开内阁；
-#      ④ 兜底 → 打开「选择扮演国家」列表 + 提示（没有这条就等于死按钮）；
-#   3. 兜底分支必须真的 Show() 列表并给出提示键（键本身由语言覆盖门禁查齐全）。
+# 本门禁把"删干净了 + 剩下的入口没被碰坏"钉死：
+#   1. 那个按钮与其专用入口不许复活（ClassicalEconomicsHudEntry / TryToolbarOpen / economy_hud_entry 键）；
+#   2. 内阁的**保留入口**必须完整：
+#      ① 大地图快捷键 → TryHotkeyOpen（认领 + 开内阁）；
+#      ② 「选择扮演国家」列表 → 点行/点「打开内阁」时开内阁；
+#      ③ 内阁窗口本身仍在 EconomyUI.Initialize 里创建。
 #
 # 含变异自证。
 # ─────────────────────────────────────────────────────────────────────────────
@@ -29,43 +29,55 @@ function Read-T([string]$rel) {
 
 $ui = Read-T 'UI\EconomyUI.cs'
 $kw = Read-T 'Core\KingdomWindowIntegration.cs'
-foreach ($pair in @(@('UI\EconomyUI.cs', $ui), @('Core\KingdomWindowIntegration.cs', $kw))) {
+$np = Read-T 'UI\NationPickWindow.cs'
+$main = Read-T 'EconomyModMain.cs'
+if ($null -eq $main) { $main = Read-T 'Core\EconomyModMain.cs' }
+foreach ($pair in @(@('UI\EconomyUI.cs', $ui), @('Core\KingdomWindowIntegration.cs', $kw), @('UI\NationPickWindow.cs', $np), @('EconomyModMain.cs', $main))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "CABINET_ENTRY_RED: missing $($pair[0])"; exit 1 }
 }
 
+$localeSets = @{}
+foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja.json')) {
+    $j = Get-Content -LiteralPath (Join-Path $Root "Locales\$loc") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $localeSets[$loc] = @($j.PSObject.Properties.Name)
+}
+
+$deadKeys = @('economy_hud_entry', 'economy_hud_entry_description', 'toast_cabinet_pick_nation')
+
 function Get-Violation {
-    param([string]$Ui, [string]$Kw)
+    param([string]$Ui, [string]$Kw, [string]$Np, [string]$Main, [hashtable]$Locales)
 
-    # ── 1) 按钮走自己的入口 ──
-    if ($Ui -notmatch 'KingdomWindowIntegration\.TryToolbarOpen\(\)') { return 'entry-button-must-use-its-own-open-path' }
-    if ($Ui -match 'KingdomWindowIntegration\.TryHotkeyOpen\(\)') { return 'entry-button-must-not-share-the-hover-only-hotkey-path' }
-    if ($Ui -notmatch 'RegisterTooltip\(btnCabinet, "economy_hud_entry"\)') { return 'entry-button-must-keep-its-tooltip-id' }
+    # ── 1) 删除必须彻底 ──
+    if ($Ui -match 'ClassicalEconomicsHudEntry') { return 'deleted-entry-button-came-back' }
+    if ($Ui -match 'economy_hud_entry') { return 'deleted-entry-button-tooltip-came-back' }
+    if ($Kw -match 'TryToolbarOpen') { return 'deleted-entry-point-came-back' }
+    foreach ($loc in ($Locales.Keys | Sort-Object)) {
+        foreach ($k in $deadKeys) {
+            if ($Locales[$loc] -contains $k) { return "dead-locale-key-left-behind: $loc/$k" }
+        }
+    }
 
-    # ── 2) 四条分支 ──
-    if ($Kw -notmatch 'public static void TryToolbarOpen\(\)') { return 'TryToolbarOpen-missing' }
-    $body = $Kw.Substring($Kw.IndexOf('public static void TryToolbarOpen()'))
-    if ($body -notmatch 'if \(cfg == null \|\| !cfg\.NationPlayEnabled\)') { return 'must-tell-the-player-when-nation-play-is-off' }
-    if ($body -notmatch 'GameHelpers\.NotifyLocalized\("nation_pick_disabled"\)') { return 'nation-play-off-must-notify' }
-    if ($body -match 'TryHotkeyOpen\(\);') { return 'toolbar-entry-must-be-self-contained-not-a-hotkey-alias' }
-    if ($body -notmatch 'if \(NationEngine\.NationKingdomId != 0\)') { return 'claimed-nation-must-open-the-cabinet' }
-    if ($body -notmatch 'int year;') { return 'hover-city-branch-must-still-claim' }
-
-    # ── 3) 兜底分支（没有它 = 死按钮）──
-    if ($body -notmatch 'UI\.NationPickWindow\.Instance') { return 'no-fallback-means-dead-button' }
-    if ($body -notmatch 'picker\.Show\(\);') { return 'fallback-must-actually-show-the-nation-list' }
-    if ($body -notmatch 'GameHelpers\.NotifyLocalized\("toast_cabinet_pick_nation"\)') { return 'fallback-must-tell-the-player-what-happened' }
+    # ── 2) 保留入口完整 ──
+    if ($Main -notmatch 'KingdomWindowIntegration\.TryHotkeyOpen\(\)') { return 'hotkey-entry-lost' }
+    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)') { return 'TryHotkeyOpen-missing' }
+    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1400}?NationEngine\.Claim\(') { return 'hotkey-must-still-claim-the-hovered-nation' }
+    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?CabinetWindow\.Instance') { return 'hotkey-must-still-open-the-cabinet' }
+    if ($Np -notmatch 'CabinetWindow\.Instance\s*!=\s*null\)\s*CabinetWindow\.Instance\.Show\(\)') { return 'nation-picker-must-still-open-the-cabinet' }
+    if ($Ui -notmatch 'CabinetWindow\.Create\(\)') { return 'cabinet-window-must-still-be-created' }
+    if ($Ui -notmatch 'RegisterTooltip\(btnPick, "economy_nation_pick"\)') { return 'nation-picker-button-must-stay' }
 
     return ''
 }
 
-$violation = Get-Violation $ui $kw
+$violation = Get-Violation $ui $kw $np $main $localeSets
 if ($violation -ne '') { Write-Host "CABINET_ENTRY_RED: $violation"; exit 1 }
-Write-Host 'CABINET_ENTRY_GREEN: 内阁入口按钮四分支齐全（玩法关/已认领/悬停城市/兜底列表），任何情况下都有反应'
+Write-Host 'CABINET_ENTRY_GREEN: 重复的「通往内阁」按钮已删净；快捷键 / 国家列表 / 内阁创建三条保留入口完整'
 
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Ui, [string]$Kw)
-    $v = Get-Violation $Ui $Kw
+    param([string]$Name, [string]$Ui, [string]$Kw, [string]$Np, [string]$Main, [hashtable]$Locales = $null)
+    if ($null -eq $Locales) { $Locales = $localeSets }
+    $v = Get-Violation $Ui $Kw $Np $Main $Locales
     if ($v -eq '') {
         Write-Host "CABINET_ENTRY_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -74,14 +86,20 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-Test-Mutation 'button-back-to-hover-only'  ($ui -replace 'TryToolbarOpen\(\)', 'TryHotkeyOpen()') $kw
-Test-Mutation 'fallback-list-removed'      $ui ($kw -replace 'var picker = UI\.NationPickWindow\.Instance;', '' -replace 'picker\.Show\(\);', '' -replace 'GameHelpers\.NotifyLocalized\("toast_cabinet_pick_nation"\);', '')
-Test-Mutation 'fallback-without-show'      $ui ($kw -replace 'picker\.Show\(\);', '')
-Test-Mutation 'fallback-without-notify'    $ui ($kw -replace 'GameHelpers\.NotifyLocalized\("toast_cabinet_pick_nation"\);', '')
-Test-Mutation 'claimed-branch-removed'     $ui ($kw -replace 'if \(NationEngine\.NationKingdomId != 0\)', 'if (false)')
-Test-Mutation 'nation-play-off-silent'     $ui ($kw -replace 'GameHelpers\.NotifyLocalized\("nation_pick_disabled"\);', 'return;')
-Test-Mutation 'delegates-to-hotkey-again'  $ui ($kw -replace 'public static void TryToolbarOpen\(\)', 'public static void TryToolbarOpen() { TryHotkeyOpen(); } private static void Unused()')
-Test-Mutation 'tooltip-id-renamed'         ($ui -replace 'RegisterTooltip\(btnCabinet, "economy_hud_entry"\)', 'RegisterTooltip(btnCabinet, "economy_hud_entry_x")') $kw
+Test-Mutation 'button-came-back'          ($ui -replace 'var btnRich', 'PowerButtonCreator.CreateSimpleButton("ClassicalEconomicsHudEntry", null, null, _tab.transform); var btnRich') $kw $np $main
+Test-Mutation 'tooltip-key-came-back'     ($ui -replace 'RegisterTooltip\(btnRich', 'RegisterTooltip(btnRich, "economy_hud_entry"); RegisterTooltip(btnRich') $kw $np $main
+Test-Mutation 'entry-point-came-back'     $ui ($kw -replace 'public static void TryHotkeyOpen\(\)', 'public static void TryHotkeyOpen() { } public static void TryToolbarOpen()') $np $main
+Test-Mutation 'hotkey-wiring-removed'     $ui $kw $np ($main -replace 'KingdomWindowIntegration\.TryHotkeyOpen\(\)', '')
+Test-Mutation 'hotkey-stops-claiming'     $ui ($kw -replace 'if \(NationEngine\.Claim\(kingdom, year, out _\)\)', 'if (false)') $np $main
+Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'CabinetWindow\.Instance\.Show\(\)', '') $main
+Test-Mutation 'cabinet-window-not-created' ($ui -replace 'CabinetWindow\.Create\(\);', '') $kw $np $main
+Test-Mutation 'picker-button-removed'     ($ui -replace 'RegisterTooltip\(btnPick, "economy_nation_pick"\)', '') $kw $np $main
+
+# 变异：语言里残留死键
+$deadLocales = @{}
+foreach ($k in $localeSets.Keys) { $deadLocales[$k] = @($localeSets[$k]) }
+$deadLocales['ch.json'] = @($deadLocales['ch.json'] + 'economy_hud_entry')
+Test-Mutation 'dead-locale-key'           $ui $kw $np $main $deadLocales
 
 Write-Host ("CABINET_ENTRY_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

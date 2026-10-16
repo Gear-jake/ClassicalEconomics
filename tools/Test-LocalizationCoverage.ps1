@@ -138,7 +138,7 @@ function Get-TooltipFailures($keys, $ids) {
 $derivedTooltipIds = @(Get-TooltipIdsFromSource)
 $buttonIds = @($hardcodedButtonIds + $derivedTooltipIds | Sort-Object -Unique)
 foreach ($tf in (Get-TooltipFailures $langKeys $buttonIds)) { $failures.Add($tf) }
-if ($derivedTooltipIds.Count -lt 11) { $failures.Add("tooltip id derivation looks broken (found $($derivedTooltipIds.Count), want >= 11)") }
+if ($derivedTooltipIds.Count -lt 10) { $failures.Add("tooltip id derivation looks broken (found $($derivedTooltipIds.Count), want >= 10)") }   # 2026-10-16 删掉「通往内阁」按钮后由 11 降到 10
 
 if ($failures.Count -gt 0) {
     foreach ($f2 in $failures) { Write-Host "LOCALIZATION_COVERAGE_RED: $f2" }
@@ -152,7 +152,7 @@ $mutKeys = @{}
 foreach ($k in $langKeys.Keys) { $mutKeys[$k] = $langKeys[$k] }
 $chCopy = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($x in $mutKeys['ch.json']) { [void]$chCopy.Add($x) }
-[void]$chCopy.Remove('economy_hud_entry')
+[void]$chCopy.Remove('economy_rich')   # 用一个**当前仍在用**的提示键做变异（economy_hud_entry 已随按钮删除）
 $mutKeys['ch.json'] = $chCopy
 if ((Get-TooltipFailures $mutKeys $buttonIds).Count -eq 0) {
     Write-Host 'LOCALIZATION_COVERAGE_RED: mutation missing-tooltip-key did not turn RED'

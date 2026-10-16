@@ -350,66 +350,6 @@ namespace EconomyMod.Core
             catch (System.Exception) { }
         }
 
-        /// <summary>
-        /// 【工具栏按钮入口】2026-10-16 用户反馈「这个按钮没有用」：
-        /// 原实现与大地图快捷键共用 TryHotkeyOpen，而后者只认**鼠标悬停的城市**；
-        /// 点工具栏按钮时鼠标在按钮上 ⇒ 悬停不到城市 ⇒ 静默什么都不做（看起来像坏按钮）。
-        ///
-        /// 现在按钮有确定语义，**任何情况下都有反应**：
-        ///   ① 玩法关闭（nation_play_enabled=false）→ 提示已关闭；
-        ///   ② 已认领国家 → 直接开内阁（"通往内阁"名副其实）；
-        ///   ③ 未认领但鼠标恰好悬停某国城市 → 认领并开内阁（与快捷键同路）；
-        ///   ④ 未认领且鼠标不在城市上 → 打开「选择扮演国家」列表（点一行即认领）。
-        /// </summary>
-        public static void TryToolbarOpen()
-        {
-            try
-            {
-                if (World.world == null) return;
-
-                var cfg = UnrestConfig.Instance;
-                if (cfg == null || !cfg.NationPlayEnabled)
-                {
-                    GameHelpers.NotifyLocalized("nation_pick_disabled");
-                    return;
-                }
-
-                // ② 已认领：直接开内阁
-                if (NationEngine.NationKingdomId != 0)
-                {
-                    if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
-                    return;
-                }
-
-                // ③ 未认领但鼠标已在某国城市上：就地认领 + 开内阁
-                if (!World.world.isBusyWithUI())
-                {
-                    var tile = World.world.getMouseTilePos();
-                    var zone = tile != null ? tile.zone : null;
-                    var city = zone != null ? zone.city : null;
-                    var kingdom = city != null ? GetCityKingdom(city) : null;
-                    if (kingdom != null && kingdom.data != null)
-                    {
-                        int year;
-                        try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { year = 0; }
-                        if (NationEngine.Claim(kingdom, year, out _))
-                        {
-                            if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
-                            return;
-                        }
-                    }
-                }
-
-                // ④ 兜底：打开国家列表（否则按钮在"未认领 + 鼠标不在城市上"时就是死按钮）
-                var picker = UI.NationPickWindow.Instance;
-                if (picker != null)
-                {
-                    picker.Show();
-                    GameHelpers.NotifyLocalized("toast_cabinet_pick_nation");
-                }
-            }
-            catch (System.Exception) { }
-        }
         // ===== 法典摘要（原版窗口内展示任意国家的法律/国策状态）=====
 
         private const string SummaryName = "ClassicalEconomicsLawSummary";
