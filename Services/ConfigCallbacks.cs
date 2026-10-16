@@ -238,8 +238,6 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("unrest_max_cities", out var mc))  u.MaxAffectedPerKingdom = ParseInt(mc.TextVal, u.MaxAffectedPerKingdom, 1, 5);
                 // 国家政策（降基尼）
                 if (group.TryGetValue("policy_enabled", out var pe2))     u.PolicyEnabled = pe2.BoolVal;
-                if (group.TryGetValue("regime_change_enabled", out var rc)) u.RegimeChangeEnabled = rc.BoolVal;
-                if (group.TryGetValue("gini_collapse_enabled", out var gc)) u.GiniCollapseEnabled = gc.BoolVal;
                 if (group.TryGetValue("policy_gini_threshold", out var pgt)) u.PolicyGiniThreshold = ParseFloat(pgt.TextVal, u.PolicyGiniThreshold, 0.5f, 0.95f);
                 if (group.TryGetValue("policy_attempt_chance", out var pac)) u.PolicyAttemptChance = ParseFloat(pac.TextVal, u.PolicyAttemptChance, 0f, 1f);
                 if (group.TryGetValue("policy_cooldown_years", out var pcy)) u.PolicyCooldownYears = ParseInt(pcy.TextVal, u.PolicyCooldownYears, 0, 50);
@@ -264,13 +262,7 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("survival_line", out var sl))      u.SurvivalLine = ParseFloat(sl.TextVal, u.SurvivalLine, 0.5f, 10f);
                 if (group.TryGetValue("war_plunder_ratio", out var wp))  u.WarPlunderRatio = ParseFloat(wp.TextVal, u.WarPlunderRatio, 0f, 0.5f);
                 if (group.TryGetValue("war_waste_ratio", out var ww))    u.WarWasteRatio = ParseFloat(ww.TextVal, u.WarWasteRatio, 0f, 1f);
-                if (group.TryGetValue("revolution_delay_years", out var rd)) u.RevolutionDelayYears = ParseInt(rd.TextVal, u.RevolutionDelayYears, 1, 10);
-                if (group.TryGetValue("revolution_kill_ratio", out var rk)) u.RevolutionKillRatio = ParseFloat(rk.TextVal, u.RevolutionKillRatio, 0.1f, 0.8f);
                 // 街头起义（政权崩塌）
-                if (group.TryGetValue("uprising_gini_threshold", out var ug)) u.UprisingGiniThreshold = ParseFloat(ug.TextVal, u.UprisingGiniThreshold, 0.7f, 1f);
-                if (group.TryGetValue("uprising_delay_years", out var uy))    u.UprisingDelayYears = ParseInt(uy.TextVal, u.UprisingDelayYears, 1, 10);
-                if (group.TryGetValue("kill_rich_ratio", out var kr))         u.KillRichRatio = ParseFloat(kr.TextVal, u.KillRichRatio, 0.01f, 0.3f);
-                if (group.TryGetValue("kill_rich_redist_ratio", out var krr)) u.KillRichRedistRatio = ParseFloat(krr.TextVal, u.KillRichRedistRatio, 0.1f, 1f);
                 // 年度累进税
                 if (group.TryGetValue("wealth_tax_enabled", out var wt))       u.WealthTaxEnabled = wt.BoolVal;
                 if (group.TryGetValue("wealth_tax_ratio", out var wtr))        u.WealthTaxRatio = ParseFloat(wtr.TextVal, u.WealthTaxRatio, 0f, 0.5f);
@@ -550,15 +542,7 @@ namespace EconomyMod.Services
 
         // ===== 【W1】政权更替 / 基尼崩溃 开关回调 =====
 
-        public static void OnRegimeChangeChanged(bool pValue)
-        {
-            UnrestConfig.Instance.RegimeChangeEnabled = pValue;
-        }
 
-        public static void OnGiniCollapseChanged(bool pValue)
-        {
-            UnrestConfig.Instance.GiniCollapseEnabled = pValue;
-        }
 
         public static void OnPolicyGiniThresholdChanged(string pValue)
         {
@@ -655,35 +639,11 @@ namespace EconomyMod.Services
             UnrestConfig.Instance.WarWasteRatio = ParseFloat(pValue, UnrestConfig.Instance.WarWasteRatio, 0f, 1f);
         }
 
-        public static void OnRevolutionDelayChanged(string pValue)
-        {
-            UnrestConfig.Instance.RevolutionDelayYears = ParseInt(pValue, UnrestConfig.Instance.RevolutionDelayYears, 1, 10);
-        }
 
-        public static void OnRevolutionKillRatioChanged(string pValue)
-        {
-            UnrestConfig.Instance.RevolutionKillRatio = ParseFloat(pValue, UnrestConfig.Instance.RevolutionKillRatio, 0.1f, 0.8f);
-        }
 
-        public static void OnUprisingGiniThresholdChanged(string pValue)
-        {
-            UnrestConfig.Instance.UprisingGiniThreshold = ParseFloat(pValue, UnrestConfig.Instance.UprisingGiniThreshold, 0.7f, 1f);
-        }
 
-        public static void OnUprisingDelayYearsChanged(string pValue)
-        {
-            UnrestConfig.Instance.UprisingDelayYears = ParseInt(pValue, UnrestConfig.Instance.UprisingDelayYears, 1, 10);
-        }
 
-        public static void OnKillRichRatioChanged(string pValue)
-        {
-            UnrestConfig.Instance.KillRichRatio = ParseFloat(pValue, UnrestConfig.Instance.KillRichRatio, 0.01f, 0.3f);
-        }
 
-        public static void OnKillRichRedistRatioChanged(string pValue)
-        {
-            UnrestConfig.Instance.KillRichRedistRatio = ParseFloat(pValue, UnrestConfig.Instance.KillRichRedistRatio, 0.1f, 1f);
-        }
 
         // ===== 年度累进税回调 =====
 
