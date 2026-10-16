@@ -113,8 +113,8 @@ namespace EconomyMod.Services
         // 【设置精简】两个预设：把"节奏"和"难度"各自的十几个数值收成一组
         // ═══════════════════════════════════════════════════════════════════
 
-        /// <summary>节奏预设：阶段最短年限 / 同向基尼年数 / 各阶段上限 / 时代长度 / 事件与改革冷却 / 重算频率。
-        /// 0=悠闲（阶段更长，历史感更强）、1=标准、2=紧凑（快节奏）。</summary>
+        /// <summary>节奏预设：阶段最短年限 / 同向基尼年数 / 各阶段上限 / 时代长度 / 泡沫阈值 / 事件与改革冷却 / 重算频率。
+        /// 0=悠闲（阶段 ≈70 年）、1=标准（**阶段 ≈50 年**）、2=紧凑（阶段 ≈15 年）。</summary>
         public static void ApplyPacePreset(UnrestConfig u, int pPreset)
         {
             int p = pPreset < 0 ? 0 : (pPreset > 2 ? 2 : pPreset);
@@ -122,24 +122,28 @@ namespace EconomyMod.Services
             switch (p)
             {
                 case 0:   // 悠闲
-                    u.CycleMinDuration = 6;  u.CycleGiniPeriods = 6;
-                    u.BoomMaxDuration = 12;  u.RecessionMaxDuration = 8;
-                    u.DepressionMaxDuration = 10; u.RecoveryMaxDuration = 7;
-                    u.EraDurationYears = 25; u.EventCooldownYears = 5; u.PolicyCooldownYears = 12;
+                    u.CycleMinDuration = 60; u.CycleGiniPeriods = 25;
+                    u.BoomMaxDuration = 70;  u.RecessionMaxDuration = 70;
+                    u.DepressionMaxDuration = 70; u.RecoveryMaxDuration = 70;
+                    u.EraDurationYears = 80; u.BubbleThreshold = 60000f;
+                    u.EventCooldownYears = 5; u.PolicyCooldownYears = 12;
                     u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
                     break;
                 case 2:   // 紧凑
-                    u.CycleMinDuration = 3;  u.CycleGiniPeriods = 3;
-                    u.BoomMaxDuration = 7;   u.RecessionMaxDuration = 5;
-                    u.DepressionMaxDuration = 6; u.RecoveryMaxDuration = 4;
-                    u.EraDurationYears = 12; u.EventCooldownYears = 3; u.PolicyCooldownYears = 8;
+                    u.CycleMinDuration = 10; u.CycleGiniPeriods = 12;
+                    u.BoomMaxDuration = 15;  u.RecessionMaxDuration = 15;
+                    u.DepressionMaxDuration = 15; u.RecoveryMaxDuration = 15;
+                    u.EraDurationYears = 25; u.BubbleThreshold = 20000f;
+                    u.EventCooldownYears = 3; u.PolicyCooldownYears = 8;
                     u.EstatesRecomputeYears = 2; u.MarketRecomputeYears = 2;
                     break;
                 default:  // 标准
-                    u.CycleMinDuration = 4;  u.CycleGiniPeriods = 5;
-                    u.BoomMaxDuration = 10;  u.RecessionMaxDuration = 7;
-                    u.DepressionMaxDuration = 8; u.RecoveryMaxDuration = 6;
-                    u.EraDurationYears = 20; u.EventCooldownYears = 4; u.PolicyCooldownYears = 10;
+                    // 标准档：四阶段 [45, 50] 年（用户要求"将近 50 年"）
+                    u.CycleMinDuration = 45; u.CycleGiniPeriods = 20;
+                    u.BoomMaxDuration = 50;  u.RecessionMaxDuration = 50;
+                    u.DepressionMaxDuration = 50; u.RecoveryMaxDuration = 50;
+                    u.EraDurationYears = 60; u.BubbleThreshold = 40000f;
+                    u.EventCooldownYears = 4; u.PolicyCooldownYears = 10;
                     u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
                     break;
             }
@@ -246,14 +250,14 @@ namespace EconomyMod.Services
                     u.CycleGiniHigh = UnityEngine.Mathf.Clamp(u.CycleGiniLow + 0.05f, 0.3f, 0.9f);
                     if (u.CycleGiniHigh > 0.9f) u.CycleGiniLow = u.CycleGiniHigh - 0.05f;
                 }
-                if (group.TryGetValue("cycle_gini_periods", out var gp)) u.CycleGiniPeriods = ParseInt(gp.TextVal, u.CycleGiniPeriods, 1, 5);
+                if (group.TryGetValue("cycle_gini_periods", out var gp)) u.CycleGiniPeriods = ParseInt(gp.TextVal, u.CycleGiniPeriods, 1, 100);
                 if (group.TryGetValue("boom_stimulus_ratio", out var bs)) u.BoomStimulusRatio = ParseFloat(bs.TextVal, u.BoomStimulusRatio, 0f, 0.1f);
                 if (group.TryGetValue("boom_bubble_factor", out var bf)) u.BoomBubbleFactor = ParseFloat(bf.TextVal, u.BoomBubbleFactor, 0.05f, 0.5f);
-                if (group.TryGetValue("bubble_threshold", out var bt))   u.BubbleThreshold = ParseFloat(bt.TextVal, u.BubbleThreshold, 1000f, 50000f);
-                if (group.TryGetValue("boom_max_duration", out var bm))  u.BoomMaxDuration = ParseInt(bm.TextVal, u.BoomMaxDuration, 2, 20);
-                if (group.TryGetValue("recession_max_duration", out var rem)) u.RecessionMaxDuration = ParseInt(rem.TextVal, u.RecessionMaxDuration, 1, 20);
-                if (group.TryGetValue("depression_max_duration", out var dem)) u.DepressionMaxDuration = ParseInt(dem.TextVal, u.DepressionMaxDuration, 1, 20);
-                if (group.TryGetValue("recovery_max_duration", out var rcm)) u.RecoveryMaxDuration = ParseInt(rcm.TextVal, u.RecoveryMaxDuration, 1, 20);
+                if (group.TryGetValue("bubble_threshold", out var bt))   u.BubbleThreshold = ParseFloat(bt.TextVal, u.BubbleThreshold, 1000f, 500000f);
+                if (group.TryGetValue("boom_max_duration", out var bm))  u.BoomMaxDuration = ParseInt(bm.TextVal, u.BoomMaxDuration, 2, 200);
+                if (group.TryGetValue("recession_max_duration", out var rem)) u.RecessionMaxDuration = ParseInt(rem.TextVal, u.RecessionMaxDuration, 1, 200);
+                if (group.TryGetValue("depression_max_duration", out var dem)) u.DepressionMaxDuration = ParseInt(dem.TextVal, u.DepressionMaxDuration, 1, 200);
+                if (group.TryGetValue("recovery_max_duration", out var rcm)) u.RecoveryMaxDuration = ParseInt(rcm.TextVal, u.RecoveryMaxDuration, 1, 200);
                 if (group.TryGetValue("survival_line", out var sl))      u.SurvivalLine = ParseFloat(sl.TextVal, u.SurvivalLine, 0.5f, 10f);
                 if (group.TryGetValue("war_plunder_ratio", out var wp))  u.WarPlunderRatio = ParseFloat(wp.TextVal, u.WarPlunderRatio, 0f, 0.5f);
                 if (group.TryGetValue("war_waste_ratio", out var ww))    u.WarWasteRatio = ParseFloat(ww.TextVal, u.WarWasteRatio, 0f, 1f);
@@ -274,7 +278,7 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("population_overcrowd", out var po)) u.OvercrowdRatio = ParseFloat(po.TextVal, u.OvercrowdRatio, 0.5f, 1.0f);
                 // 王国时代事件（盛世/复兴/强盛期/经济崩溃）
                 if (group.TryGetValue("era_enabled", out var ee))              u.EraEnabled = ee.BoolVal;
-                if (group.TryGetValue("era_duration_years", out var ed))       u.EraDurationYears = ParseInt(ed.TextVal, u.EraDurationYears, 1, 50);
+                if (group.TryGetValue("era_duration_years", out var ed))       u.EraDurationYears = ParseInt(ed.TextVal, u.EraDurationYears, 1, 300);
                 if (group.TryGetValue("collapse_drop_ratio", out var cdr))     u.CollapseDropRatio = ParseFloat(cdr.TextVal, u.CollapseDropRatio, 0.05f, 0.8f);
                 if (group.TryGetValue("collapse_duration_years", out var cdy)) u.CollapseDurationYears = ParseInt(cdy.TextVal, u.CollapseDurationYears, 1, 20);
                 if (group.TryGetValue("flourish_military_ratio", out var fmr)) u.FlourishMilitaryRatio = ParseFloat(fmr.TextVal, u.FlourishMilitaryRatio, 0.05f, 0.9f);
@@ -593,7 +597,7 @@ namespace EconomyMod.Services
 
         public static void OnGiniPeriodsChanged(string pValue)
         {
-            UnrestConfig.Instance.CycleGiniPeriods = ParseInt(pValue, UnrestConfig.Instance.CycleGiniPeriods, 1, 5);
+            UnrestConfig.Instance.CycleGiniPeriods = ParseInt(pValue, UnrestConfig.Instance.CycleGiniPeriods, 1, 100);
         }
 
         public static void OnBoomStimulusChanged(string pValue)
@@ -608,27 +612,27 @@ namespace EconomyMod.Services
 
         public static void OnBubbleThresholdChanged(string pValue)
         {
-            UnrestConfig.Instance.BubbleThreshold = ParseFloat(pValue, UnrestConfig.Instance.BubbleThreshold, 1000f, 50000f);
+            UnrestConfig.Instance.BubbleThreshold = ParseFloat(pValue, UnrestConfig.Instance.BubbleThreshold, 1000f, 500000f);
         }
 
         public static void OnBoomMaxDurationChanged(string pValue)
         {
-            UnrestConfig.Instance.BoomMaxDuration = ParseInt(pValue, UnrestConfig.Instance.BoomMaxDuration, 2, 20);
+            UnrestConfig.Instance.BoomMaxDuration = ParseInt(pValue, UnrestConfig.Instance.BoomMaxDuration, 2, 200);
         }
 
         public static void OnRecessionMaxDurationChanged(string pValue)
         {
-            UnrestConfig.Instance.RecessionMaxDuration = ParseInt(pValue, UnrestConfig.Instance.RecessionMaxDuration, 1, 20);
+            UnrestConfig.Instance.RecessionMaxDuration = ParseInt(pValue, UnrestConfig.Instance.RecessionMaxDuration, 1, 200);
         }
 
         public static void OnDepressionMaxDurationChanged(string pValue)
         {
-            UnrestConfig.Instance.DepressionMaxDuration = ParseInt(pValue, UnrestConfig.Instance.DepressionMaxDuration, 1, 20);
+            UnrestConfig.Instance.DepressionMaxDuration = ParseInt(pValue, UnrestConfig.Instance.DepressionMaxDuration, 1, 200);
         }
 
         public static void OnRecoveryMaxDurationChanged(string pValue)
         {
-            UnrestConfig.Instance.RecoveryMaxDuration = ParseInt(pValue, UnrestConfig.Instance.RecoveryMaxDuration, 1, 20);
+            UnrestConfig.Instance.RecoveryMaxDuration = ParseInt(pValue, UnrestConfig.Instance.RecoveryMaxDuration, 1, 200);
         }
 
         public static void OnSurvivalLineChanged(string pValue)
@@ -728,7 +732,7 @@ namespace EconomyMod.Services
 
         public static void OnEraDurationYearsChanged(string pValue)
         {
-            UnrestConfig.Instance.EraDurationYears = ParseInt(pValue, UnrestConfig.Instance.EraDurationYears, 1, 50);
+            UnrestConfig.Instance.EraDurationYears = ParseInt(pValue, UnrestConfig.Instance.EraDurationYears, 1, 300);
         }
 
         public static void OnCollapseDropRatioChanged(string pValue)

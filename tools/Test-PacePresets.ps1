@@ -46,13 +46,13 @@ function Get-Violation {
 
     # ── 1) 阶段最短年限 + 推荐数值 ──
     if ($null -eq (Num $Cfg 'CycleMinDuration')) { return 'cycle-min-duration-missing' }
-    if ((Num $Cfg 'CycleMinDuration') -ne 4) { return "cycle-min-duration-must-be-4 (got $(Num $Cfg 'CycleMinDuration'))" }
-    if ((Num $Cfg 'BoomMaxDuration') -ne 10)       { return 'boom-cap-must-be-10' }
-    if ((Num $Cfg 'RecessionMaxDuration') -ne 7)   { return 'recession-cap-must-be-7' }
-    if ((Num $Cfg 'DepressionMaxDuration') -ne 8)  { return 'depression-cap-must-be-8' }
-    if ((Num $Cfg 'RecoveryMaxDuration') -ne 6)    { return 'recovery-cap-must-be-6' }
-    if ((Num $Cfg 'CycleGiniPeriods') -ne 5)       { return 'gini-periods-must-be-5' }
-    if ((Num $Cfg 'EraDurationYears') -lt 15)      { return 'era-must-last-at-least-15-years' }
+    if ((Num $Cfg 'CycleMinDuration') -ne 45) { return "cycle-min-duration-must-be-45 (got $(Num $Cfg 'CycleMinDuration'))" }
+    if ((Num $Cfg 'BoomMaxDuration') -ne 50)       { return 'boom-cap-must-be-50' }
+    if ((Num $Cfg 'RecessionMaxDuration') -ne 50)   { return 'recession-cap-must-be-50' }
+    if ((Num $Cfg 'DepressionMaxDuration') -ne 50)  { return 'depression-cap-must-be-50' }
+    if ((Num $Cfg 'RecoveryMaxDuration') -ne 50)    { return 'recovery-cap-must-be-50' }
+    if ((Num $Cfg 'CycleGiniPeriods') -ne 20)      { return 'gini-periods-must-be-20' }
+    if ((Num $Cfg 'EraDurationYears') -lt 50)      { return 'era-must-last-at-least-50-years' }
 
     $min = Num $Cfg 'CycleMinDuration'
     foreach ($cap in @('BoomMaxDuration', 'RecessionMaxDuration', 'DepressionMaxDuration', 'RecoveryMaxDuration')) {
@@ -75,14 +75,14 @@ function Get-Violation {
     $paceBody = if ($iPace -ge 0 -and $iDiff -gt $iPace) { $Cb.Substring($iPace, $iDiff - $iPace) } else { '' }
     if ($paceBody -notmatch 'case 0:') { return 'pace-preset-case-0-missing' }
     if ($paceBody -notmatch 'case 2:') { return 'pace-preset-case-2-missing' }
-    foreach ($pair in @(@('6', '4', '3', 'CycleMinDuration'), @('12', '10', '7', 'BoomMaxDuration'),
-                        @('25', '20', '12', 'EraDurationYears'))) {
+    foreach ($pair in @(@('60', '45', '10', 'CycleMinDuration'), @('70', '50', '15', 'BoomMaxDuration'),
+                        @('80', '60', '25', 'EraDurationYears'))) {
         $ok = $paceBody.Contains("u.$($pair[3]) = $($pair[0]);")
         if (-not $ok) { return "pace-preset-relaxed-missing: $($pair[3])" }
     }
     $relaxedMin = [regex]::Match($paceBody, 'u\.CycleMinDuration = ([0-9]+);').Groups[1].Value
     $fastMin = [regex]::Match($paceBody, '(?s)case 2:.*?u\.CycleMinDuration = ([0-9]+);').Groups[1].Value
-    if ([int]$relaxedMin -le 4 -or [int]$fastMin -ge 4) { return "pace-preset-not-monotonic: relaxed=$relaxedMin fast=$fastMin" }
+    if ([int]$relaxedMin -le 45 -or [int]$fastMin -ge 45) { return "pace-preset-not-monotonic: relaxed=$relaxedMin fast=$fastMin" }
 
     $diffBody = if ($iDiff -ge 0 -and $iAfter -gt $iDiff) { $Cb.Substring($iDiff, $iAfter - $iDiff) } else { '' }
     $gEasy = [regex]::Match($diffBody, 'u\.GiniThreshold = ([0-9.]+)f;').Groups[1].Value
@@ -119,10 +119,10 @@ function Test-Mutation {
 Test-Mutation 'min-duration-removed'      $cfg ($Mod -replace 'bool maySwitch = PhaseDuration >= cfg\.CycleMinDuration;', 'bool maySwitch = true;') $cb
 Test-Mutation 'one-transition-unguarded'  $cfg ($mod -replace '(?s)(case EconomyPhase\.Depression:.*?)maySwitch && \(', '$1(') $cb
 Test-Mutation 'bubble-burst-gated-too'    $cfg ($mod -replace 'if \(bubbleExceeded \|\|', 'if (maySwitch && bubbleExceeded ||') $cb
-Test-Mutation 'min-duration-zeroed'       ($cfg -replace 'public int CycleMinDuration = 4;', 'public int CycleMinDuration = 0;') $mod $cb
-Test-Mutation 'cap-shrunk-under-min'      ($cfg -replace 'public int RecoveryMaxDuration = 6;', 'public int RecoveryMaxDuration = 3;') $mod $cb
-Test-Mutation 'gini-periods-back-to-2'    ($cfg -replace 'public int CycleGiniPeriods = 5;', 'public int CycleGiniPeriods = 2;') $mod $cb
-Test-Mutation 'preset-branches-swapped'   $cfg $mod ($cb -replace 'u\.CycleMinDuration = 6;', 'u.CycleMinDuration = 2;')
+Test-Mutation 'min-duration-zeroed'       ($cfg -replace 'public int CycleMinDuration = 45;', 'public int CycleMinDuration = 0;') $mod $cb
+Test-Mutation 'cap-shrunk-under-min'      ($cfg -replace 'public int RecoveryMaxDuration = 50;', 'public int RecoveryMaxDuration = 3;') $mod $cb
+Test-Mutation 'gini-periods-back-to-2'    ($cfg -replace 'public int CycleGiniPeriods = 20;', 'public int CycleGiniPeriods = 2;') $mod $cb
+Test-Mutation 'preset-branches-swapped'   $cfg $mod ($cb -replace 'u\.CycleMinDuration = 60;', 'u.CycleMinDuration = 2;')
 Test-Mutation 'difficulty-not-monotonic'  $cfg $mod ($cb -replace 'u\.GiniThreshold = 0.95f;', 'u.GiniThreshold = 0.70f;')
 Test-Mutation 'preset-not-applied'      $cfg $mod ($cb -replace 'ApplyPacePreset\(u, ParseInt\(ppv\.TextVal, u\.PacePreset, 0, 2\)\);', '')
 

@@ -9,7 +9,7 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 | `econ_rework_enabled` | Master switch for the economic rework (treasury / market / specialty / control / estates / debt / monopoly / enforcement) |
 | `nation_play_enabled` | Play a nation: Cabinet (treasury / policies / laws / records) and claiming |
 | `market_takeover` | Market takeover: vanilla eating/refund uses this mod's market price (off by default) |
-| `pace_preset` | **Pace presets**: 0=relaxed (min 6 years per phase, caps 12/8/10/7) / 1=standard (min 4, caps 10/7/8/6) / 2=fast (min 3, caps 7/5/6/4) |
+| `pace_preset` | **Pace presets**: 0=relaxed (~70 years per phase, min 60) / 1=standard (**~50 years per phase, min 45**) / 2=fast (~15 years, min 10) |
 | `difficulty_preset` | **Difficulty presets**: 0=easy / 1=standard / 2=harsh (Gini 0.95/0.90/0.85, grace 12/8/5 years, wealth tax 20/30/40%, debt rate 4/6/9%, monopoly cut 10/15/20%, pressure decay 4/2/1) |
 | `perf_preset` | Performance preset: 0=low / 1=standard / 2=high |
 | `ui_scale` | UI scale |
