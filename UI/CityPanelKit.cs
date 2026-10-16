@@ -49,6 +49,15 @@ namespace EconomyMod.UI
         /// <summary>市场表缓冲（本类私有；每次构建重建，不跨调用持有 ⇒ 不存在"遍历中被覆盖"）。</summary>
         private static readonly List<SpecialtyQuote> _rows = new List<SpecialtyQuote>(MarketBoard.MaxRows);
 
+        /// <summary>市场表行数上限（面板上"上限 N 行·按需求降序"那句用）。</summary>
+        internal static int MarketMaxRows => MarketBoard.MaxRows;
+
+        /// <summary>市场表列定义（静态缓存：列结构不变，避免每次刷新重复分配）。</summary>
+        internal static readonly TableColumn[] MarketColumnsCache = TableKit.MarketColumns();
+
+        /// <summary>法典效果表列定义（效果 / 幅度）。</summary>
+        internal static readonly TableColumn[] EffectColumnsCache = TableKit.EffectColumns();
+
         /// <summary>语义色 → 配色常量（城市页与城市侧面板共用，保证两处同色）。</summary>
         internal static Color ColorOf(PanelLineTone tone)
         {
@@ -125,31 +134,41 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>市场表（王国口径，照「经济重生」形态）：上限 24 行、需求降序、逐商品一行。</summary>
-        internal static void BuildMarketBoard(long kingdomId, PanelText into)
+        /// <summary>
+        /// 【2026-10-16 表格化】市场表数据源：只产出**单元格数组**，由面板交给 <see cref="TableKit"/> 画成真表格。
+        /// 为什么改：原来是 `商品｜需求城｜库存…` 拼成一行，游戏字体是比例字体 ⇒ 列必然错位（实机截图已证）。
+        /// 口径不变：上限 24 行、需求降序、逐商品一行。
+        /// </summary>
+        internal static int FillMarketRows(long kingdomId, List<string[]> into)
         {
-            if (into == null) return;
-
+            if (into == null) return 0;
+            into.Clear();
             MarketBoard.KingdomBoard(kingdomId, _rows);
-            if (_rows.Count == 0)
-            {
-                into.Row(UIHelpers.L("cabinet_market_empty"), PanelLineTone.Muted);
-                into.Row(UIHelpers.L("cabinet_market_note"), PanelLineTone.Muted);
-                return;
-            }
-
-            into.Row(UIHelpers.Lf("cabinet_market_hdr", MarketBoard.MaxRows), PanelLineTone.Info);
             for (int i = 0; i < _rows.Count; i++)
             {
                 var r = _rows[i];
                 float meet = r.DemandCities <= 0 ? 1f : (float)r.SupplyCities / r.DemandCities;
                 if (meet > 1f) meet = 1f;
-                into.Row(UIHelpers.Lf("cabinet_market_row",
-                        UIHelpers.L(r.NameKey), r.DemandCities, r.SupplyCities, r.KingdomStock,
-                        (meet * 100f).ToString("F0"), r.Price),
-                    meet < 0.5f ? PanelLineTone.Warn : PanelLineTone.Primary);
+                into.Add(new[]
+                {
+                    UIHelpers.L(r.NameKey),
+                    r.DemandCities.ToString(),
+                    r.SupplyCities.ToString(),
+                    r.KingdomStock.ToString(),
+                    (meet * 100f).ToString("F0") + "%",
+                    r.Price.ToString()
+                });
             }
-            into.Row(UIHelpers.L("cabinet_market_note"), PanelLineTone.Muted);
+            return into.Count;
+        }
+
+        /// <summary>市场表第 i 行的语义底色（满足率不足 50% 泛红；否则交给表格斑马纹）。</summary>
+        internal static Color? MarketRowTint(int index)
+        {
+            if (index < 0 || index >= _rows.Count) return null;
+            var r = _rows[index];
+            float meet = r.DemandCities <= 0 ? 1f : (float)r.SupplyCities / r.DemandCities;
+            return meet < 0.5f ? TableKit.WarnBg : (Color?)null;
         }
 
         /// <summary>控制力 / 税基 / 财富（市场价值口径）。</summary>
@@ -257,8 +276,8 @@ namespace EconomyMod.UI
                 into.Row(UIHelpers.Lf("cabinet_kingdom_lawsum", lawsOn, LawEngine.LawKeys.Length), PanelLineTone.Primary);
                 into.Row(UIHelpers.Lf("cabinet_kingdom_polsum", polsOn, LawEngine.PolicyKeys.Length), PanelLineTone.Primary);
 
-                into.Row(UIHelpers.L("cabinet_kingdom_effects"), PanelLineTone.Muted);
-                BuildLawEffects(kingdomId, into);
+                // 【2026-10-16 表格化】法典效果清单不再拼进文本行（原来 3 项用「｜」拼一行，列对不齐），
+                // 改由调用方取 FillLawEffectCells 的数据画成「效果 / 幅度」两列表格，见面板与内阁法典页。
 
                 into.Row(UIHelpers.L("cabinet_kingdom_tiers"), PanelLineTone.Muted);
                 for (int kind = 0; kind < NationEngine.PolicyKindCount; kind++)
@@ -273,18 +292,31 @@ namespace EconomyMod.UI
             catch (System.Exception) { }
         }
 
-        /// <summary>法典聚合乘数（与内阁法典页同一份口径，三列一行）。</summary>
-        internal static void BuildLawEffects(long kingdomId, PanelText into)
+        /// <summary>
+        /// 【2026-10-16 表格化】法典聚合乘数 → **两列表格数据**（效果 / 幅度）。
+        /// 口径与内阁法典页完全同一份（都读 <see cref="LawEngine.GetMods"/>），只是不再拼成一行文本。
+        /// 返回行数；返回 0 表示没有任何偏离中性的条目（调用方显示 cabinet_law_effect_none）。
+        /// </summary>
+        internal static int FillLawEffectCells(long kingdomId, List<string[]> into)
         {
-            if (into == null) return;
+            if (into == null) return 0;
+            into.Clear();
             try
             {
                 var m = LawEngine.GetMods(kingdomId);
-                var parts = new List<string>(12);
                 System.Action<string, float> addPct = (key, v) =>
                 {
                     if (System.Math.Abs(v - 1f) > 0.0001f)
-                        parts.Add(UIHelpers.L(key) + (v > 1f ? " +" : " -") + (System.Math.Abs(v - 1f) * 100f).ToString("F1") + "%");
+                        into.Add(new[]
+                        {
+                            UIHelpers.L(key),
+                            (v > 1f ? "+" : "-") + (System.Math.Abs(v - 1f) * 100f).ToString("F1") + "%"
+                        });
+                };
+                System.Action<string, float> addRaw = (key, v) =>
+                {
+                    if (System.Math.Abs(v) > 0.0001f)
+                        into.Add(new[] { UIHelpers.L(key), (v > 0f ? "+" : "-") + System.Math.Abs(v).ToString("F2") });
                 };
                 addPct("law_eff_production", m.Productivity);
                 addPct("law_eff_tax", m.TaxRate);
@@ -296,23 +328,12 @@ namespace EconomyMod.UI
                 addPct("law_eff_unrest", m.UnrestAccum);
                 addPct("law_eff_happy", m.Happiness);
                 addPct("law_eff_birth", m.Birth);
-                if (System.Math.Abs(m.GiniShift) > 0.0001f)
-                    parts.Add(UIHelpers.L("law_eff_gini") + (m.GiniShift > 0f ? " +" : " -") + System.Math.Abs(m.GiniShift).ToString("F2"));
+                addRaw("law_eff_gini", m.GiniShift);
                 if (System.Math.Abs(m.Military) > 0.0001f)
-                    parts.Add(UIHelpers.L("law_eff_military") + (m.Military > 0f ? " +" : " -") + System.Math.Abs(m.Military).ToString("F1"));
-
-                if (parts.Count == 0)
-                {
-                    into.Row(UIHelpers.L("cabinet_law_effect_none"), PanelLineTone.Muted);
-                    return;
-                }
-                for (int i = 0; i < parts.Count; i += 3)
-                {
-                    int end = System.Math.Min(parts.Count, i + 3);
-                    into.Row(string.Join("｜", parts.GetRange(i, end - i).ToArray()), PanelLineTone.Info);
-                }
+                    into.Add(new[] { UIHelpers.L("law_eff_military"), (m.Military > 0f ? "+" : "-") + System.Math.Abs(m.Military).ToString("F1") });
             }
             catch (System.Exception) { }
+            return into.Count;
         }
 
         /// <summary>政绩大事记（与内阁财政页同一份数据源）。</summary>

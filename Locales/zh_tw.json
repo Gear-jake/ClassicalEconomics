@@ -3728,5 +3728,17 @@
     "economy_kingdom_panel":  "王國面板",
     "economy_kingdom_panel_description":  "開關「打開原版國家面板時自動顯示王國面板」（總規劃 / 趨勢 / 特產分布；唯讀，不觸碰原版視窗）",
     "build_native_house_t2":  "簡居",
-    "build_native_house_t4":  "上等宅院"
+    "build_native_house_t4":  "上等宅院",
+    "market_col_goods":  "商品",
+    "market_col_demand":  "需求城",
+    "market_col_supply":  "供給城",
+    "market_col_stock":  "庫存",
+    "market_col_met":  "滿足率",
+    "market_col_price":  "價格",
+    "law_eff_col_name":  "法典效果",
+    "law_eff_col_delta":  "幅度",
+    "rich_col_rank":  "名次",
+    "rich_col_name":  "姓名",
+    "rich_col_kingdom":  "所屬國",
+    "rich_col_wealth":  "財富"
 }

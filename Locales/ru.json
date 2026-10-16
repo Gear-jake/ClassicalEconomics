@@ -3728,5 +3728,17 @@
     "economy_kingdom_panel":  "Панель королевства",
     "economy_kingdom_panel_description":  "Переключатель «показывать панель королевства при открытии окна королевства» (план / тренд / специализации; только чтение)",
     "build_native_house_t2":  "Простой дом",
-    "build_native_house_t4":  "Хороший дом"
+    "build_native_house_t4":  "Хороший дом",
+    "market_col_goods":  "Товар",
+    "market_col_demand":  "Спрос",
+    "market_col_supply":  "Предложение",
+    "market_col_stock":  "Запас",
+    "market_col_met":  "Покрытие",
+    "market_col_price":  "Цена",
+    "law_eff_col_name":  "Эффект кодекса",
+    "law_eff_col_delta":  "Отклонение",
+    "rich_col_rank":  "№",
+    "rich_col_name":  "Имя",
+    "rich_col_kingdom":  "Королевство",
+    "rich_col_wealth":  "Богатство"
 }

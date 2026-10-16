@@ -3783,5 +3783,17 @@
     "economy_kingdom_panel":  "Königreich-Panel",
     "economy_kingdom_panel_description":  "Schalter „Königreich-Panel automatisch beim Original-Königreichsfenster anzeigen“ (Plan / Trend / Spezialitäten; nur lesend)",
     "build_native_house_t2":  "Einfaches Haus",
-    "build_native_house_t4":  "Feines Haus"
+    "build_native_house_t4":  "Feines Haus",
+    "market_col_goods":  "Ware",
+    "market_col_demand":  "Nachfrage",
+    "market_col_supply":  "Angebot",
+    "market_col_stock":  "Bestand",
+    "market_col_met":  "Deckung",
+    "market_col_price":  "Preis",
+    "law_eff_col_name":  "Kodex-Effekt",
+    "law_eff_col_delta":  "Abweichung",
+    "rich_col_rank":  "Nr.",
+    "rich_col_name":  "Name",
+    "rich_col_kingdom":  "Königreich",
+    "rich_col_wealth":  "Reichtum"
 }

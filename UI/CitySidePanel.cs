@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -66,6 +67,8 @@ namespace EconomyMod.UI
         private const float PollInterval = 0.25f;
 
         private readonly PanelText _panelText = new PanelText();
+        /// <summary>市场表数据缓冲（表格的行 = string[]，与 PanelText 的文本行分开）。</summary>
+        private readonly List<string[]> _marketRows = new List<string[]>(24);
 
         /// <summary>轮询"原版城市窗口是否在展示"，据此显示/隐藏并跟随切换的城市。</summary>
         private void Update()
@@ -181,12 +184,23 @@ namespace EconomyMod.UI
             CityPanelKit.BuildLocalQuote(city, kid, _panelText);
             EmitPanelText(_panelText, 11f);
 
-            // 市场表
+            // 市场表（真表格：列宽分格 + 表头 + 数值右对齐；原来用「｜」拼一行会错位）
             AddDivider(DividerColor);
             AddLine(UIHelpers.L("cabinet_city_market"), UIStyles.Gold, 13f);
-            _panelText.Clear();
-            CityPanelKit.BuildMarketBoard(kid, _panelText);
-            EmitPanelText(_panelText, 11f);
+            AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
+            _marketRows.Clear();
+            int marketCount = CityPanelKit.FillMarketRows(kid, _marketRows);
+            if (marketCount == 0)
+            {
+                AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+            }
+            else
+            {
+                var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                    CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
+                if (table != null) _lines.Add(table);
+            }
+            AddLine(UIHelpers.L("cabinet_market_note"), UIStyles.TextMuted, 10f);
 
             // 控制力 / 税基 / 财富 / 阶层 / 震荡
             AddDivider(DividerColor);

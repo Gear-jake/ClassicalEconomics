@@ -58,42 +58,24 @@ namespace EconomyMod.UI
             AddLine(UIHelpers.L(own ? "cabinet_econ_own" : "cabinet_econ_foreign"), Muted, 12f);
         }
 
-        /// <summary>法典聚合总览：直接读 LawMods，把偏离中性的乘数实时格式化展示（无需等年度）。</summary>
+        /// <summary>法典聚合总览：直接读 LawMods，把偏离中性的乘数实时格式化展示（无需等年度）。
+        /// 【2026-10-16 表格化】原来把 3 项用「｜」拼一行（比例字体下列对不齐），现在画成「效果 / 幅度」两列表格。</summary>
         private void BuildLawEffectSummary(long kid)
         {
-            var m = LawEngine.GetMods(kid);
-            var parts = new List<string>();
-            System.Action<string, float> addPct = (key, v) =>
-            {
-                if (System.Math.Abs(v - 1f) > 0.0001f)
-                    parts.Add(UIHelpers.L(key) + (v > 1f ? " +" : " -") + (System.Math.Abs(v - 1f) * 100f).ToString("F1") + "%");
-            };
-            addPct("law_eff_production", m.Productivity);
-            addPct("law_eff_tax", m.TaxRate);
-            addPct("law_eff_price", m.Price);
-            addPct("law_eff_consume", m.Consumer);
-            addPct("law_eff_disaster", m.DisasterResist);
-            addPct("law_eff_build", m.BuildCost);
-            addPct("law_eff_wage", m.Wage);
-            addPct("law_eff_unrest", m.UnrestAccum);
-            addPct("law_eff_happy", m.Happiness);
-            addPct("law_eff_birth", m.Birth);
-            if (System.Math.Abs(m.GiniShift) > 0.0001f)
-                parts.Add(UIHelpers.L("law_eff_gini") + (m.GiniShift > 0f ? " +" : " -") + System.Math.Abs(m.GiniShift).ToString("F2"));
-            if (System.Math.Abs(m.Military) > 0.0001f)
-                parts.Add(UIHelpers.L("law_eff_military") + (m.Military > 0f ? " +" : " -") + System.Math.Abs(m.Military).ToString("F1"));
-
-            if (parts.Count == 0)
+            _effectRows.Clear();
+            if (CityPanelKit.FillLawEffectCells(kid, _effectRows) == 0)
             {
                 AddLine(UIHelpers.L("cabinet_law_effect_none"), Muted, 11f);
                 return;
             }
-            for (int i = 0; i < parts.Count; i += 3)
-            {
-                int end = System.Math.Min(parts.Count, i + 3);
-                AddLine(string.Join("｜", parts.GetRange(i, end - i).ToArray()), UIStyles.Info, 12f);
-            }
+            var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                CityPanelKit.EffectColumnsCache, _effectRows, null, null);
+            if (table != null) _lines.Add(table);
         }
+
+        /// <summary>法典效果表数据缓冲（表格行 = string[]）。</summary>
+        private readonly System.Collections.Generic.List<string[]> _effectRows =
+            new System.Collections.Generic.List<string[]>(16);
 
         private void BuildLawRow(Kingdom kingdom, string key)
         {

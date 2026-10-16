@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -64,6 +65,9 @@ namespace EconomyMod.UI
         private const float PollInterval = 0.25f;
 
         private readonly PanelText _panelText = new PanelText();
+        /// <summary>表格数据缓冲（市场表 / 法典效果表：行 = string[]，与 PanelText 的文本行分开）。</summary>
+        private readonly List<string[]> _marketRows = new List<string[]>(24);
+        private readonly List<string[]> _effectRows = new List<string[]>(16);
 
         private void Update()
         {
@@ -176,6 +180,20 @@ namespace EconomyMod.UI
             CityPanelKit.BuildKingdomPlan(kid, _panelText);
             EmitPanelText(_panelText, 11f);
 
+            // 法典聚合效果（真表格：效果 / 幅度）
+            AddLine(UIHelpers.L("cabinet_kingdom_effects"), UIStyles.Info, 11f);
+            _effectRows.Clear();
+            if (CityPanelKit.FillLawEffectCells(kid, _effectRows) == 0)
+            {
+                AddLine(UIHelpers.L("cabinet_law_effect_none"), Muted, 11f);
+            }
+            else
+            {
+                var lawTable = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                    CityPanelKit.EffectColumnsCache, _effectRows, null, null);
+                if (lawTable != null) _lines.Add(lawTable);
+            }
+
             // 趋势：GDP 折线图 + 大事记
             AddDivider(DividerColor);
             AddLine(UIHelpers.L("cabinet_kingdom_trend"), UIStyles.Gold, 13f);
@@ -189,12 +207,21 @@ namespace EconomyMod.UI
             CityPanelKit.BuildRecords(_panelText, 8);
             EmitPanelText(_panelText, 11f);
 
-            // 特产分布
+            // 特产分布（真表格：与城市面板同一份数据源 + 同一套列）
             AddDivider(DividerColor);
             AddLine(UIHelpers.L("cabinet_kingdom_board"), UIStyles.Gold, 13f);
-            _panelText.Clear();
-            CityPanelKit.BuildMarketBoard(kid, _panelText);
-            EmitPanelText(_panelText, 11f);
+            AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
+            _marketRows.Clear();
+            if (CityPanelKit.FillMarketRows(kid, _marketRows) == 0)
+            {
+                AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+            }
+            else
+            {
+                var marketTable = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                    CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
+                if (marketTable != null) _lines.Add(marketTable);
+            }
             AddLine(UIHelpers.L("cabinet_kingdom_note"), UIStyles.TextMuted, 10f);
         }
 

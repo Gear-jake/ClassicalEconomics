@@ -3786,5 +3786,17 @@
     "economy_kingdom_panel":  "王国パネル",
     "economy_kingdom_panel_description":  "「バニラの王国パネルを開いたら王国パネルを自動表示」の切替（総計画 / 趨勢 / 特産分布。読み取り専用）",
     "build_native_house_t2":  "簡素な家",
-    "build_native_house_t4":  "上等な家"
+    "build_native_house_t4":  "上等な家",
+    "market_col_goods":  "商品",
+    "market_col_demand":  "需要都市",
+    "market_col_supply":  "供給都市",
+    "market_col_stock":  "在庫",
+    "market_col_met":  "充足率",
+    "market_col_price":  "価格",
+    "law_eff_col_name":  "法典効果",
+    "law_eff_col_delta":  "変動",
+    "rich_col_rank":  "順位",
+    "rich_col_name":  "名前",
+    "rich_col_kingdom":  "所属国",
+    "rich_col_wealth":  "富"
 }

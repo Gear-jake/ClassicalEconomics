@@ -81,14 +81,26 @@ namespace EconomyMod.UI
                 return;
             }
 
+            // 【2026-10-16 表格化】原来用 rich_row 模板拼一行（名次/姓名/国家/财富挤在一起，列对不齐），
+            // 现在画成真表格：名次（右对齐）/ 姓名 / 所属国 / 财富（右对齐），第 1 名整行金色高亮。
+            _rows.Clear();
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
                 string kingdom = string.IsNullOrEmpty(e.Kingdom) ? UIHelpers.L("rich_nok") : e.Kingdom;
-                // 第1名金色高亮，其余白色
-                var color = i == 0 ? GoldRow : TextColor;
-                AddLine(UIHelpers.Lf("rich_row", i + 1, e.Name, kingdom, e.Wealth.ToString("F0")), color, 12f);
+                _rows.Add(new[] { (i + 1).ToString(), e.Name, kingdom, e.Wealth.ToString("F0") });
             }
+            var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                _wealthColumns, _rows,
+                i => i == 0 ? new Color(1f, 0.84f, 0.2f, 0.15f) : (Color?)null,
+                i => i == 0 ? GoldRow : TextColor);
+            if (table != null) _lines.Add(table);
         }
+
+        /// <summary>富豪榜表格列（静态缓存）。</summary>
+        private static readonly TableColumn[] _wealthColumns = TableKit.WealthColumns();
+        /// <summary>表格数据缓冲（行 = string[]）。</summary>
+        private readonly System.Collections.Generic.List<string[]> _rows =
+            new System.Collections.Generic.List<string[]>(10);
     }
 }

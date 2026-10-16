@@ -3728,5 +3728,17 @@
     "economy_kingdom_panel":  "Kingdom Panel",
     "economy_kingdom_panel_description":  "Toggle \"show the kingdom panel whenever the vanilla kingdom window opens\" (plan / trend / specialty spread; read-only, never touches vanilla windows)",
     "build_native_house_t2":  "Simple House",
-    "build_native_house_t4":  "Fine House"
+    "build_native_house_t4":  "Fine House",
+    "market_col_goods":  "Good",
+    "market_col_demand":  "Demand",
+    "market_col_supply":  "Supply",
+    "market_col_stock":  "Stock",
+    "market_col_met":  "Met",
+    "market_col_price":  "Price",
+    "law_eff_col_name":  "Codex effect",
+    "law_eff_col_delta":  "Delta",
+    "rich_col_rank":  "#",
+    "rich_col_name":  "Name",
+    "rich_col_kingdom":  "Kingdom",
+    "rich_col_wealth":  "Wealth"
 }

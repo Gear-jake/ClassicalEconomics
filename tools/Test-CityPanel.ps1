@@ -32,6 +32,7 @@ $paths = @{
     Cabinet = Join-Path $Root 'UI\CabinetWindow.cs'
     Pages   = Join-Path $Root 'UI\CabinetWindow.Pages.cs'
     Kit     = Join-Path $Root 'UI\CityPanelKit.cs'
+    Table   = Join-Path $Root 'UI\TableKit.cs'
     City    = Join-Path $Root 'UI\CitySidePanel.cs'
     King    = Join-Path $Root 'UI\KingdomSidePanel.cs'
     Probe   = Join-Path $Root 'UI\VanillaWindowProbe.cs'
@@ -128,7 +129,7 @@ function Get-Violation {
     $kingCode = Strip-Comments $King
     if ($City -notmatch 'class CitySidePanel : FloatingWindow') { return 'city-panel-must-derive-FloatingWindow' }
     if ($King -notmatch 'class KingdomSidePanel : FloatingWindow') { return 'kingdom-panel-must-derive-FloatingWindow' }
-    foreach ($pair in @(@('城市', $cityCode, 'IsCityWindowOpen', 'SelectedMetas\.selected_city', 'CityPanelKit\.BuildMarketBoard'),
+    foreach ($pair in @(@('城市', $cityCode, 'IsCityWindowOpen', 'SelectedMetas\.selected_city', 'CityPanelKit\.FillMarketRows'),
                         @('王国', $kingCode, 'IsKingdomWindowOpen', 'SelectedMetas\.selected_kingdom', 'CityPanelKit\.BuildKingdomPlan'))) {
         $who = $pair[0]; $code = $pair[1]
         if ($code -match 'Harmony') { return "$who-panel-must-not-use-Harmony" }
@@ -143,9 +144,9 @@ function Get-Violation {
         if ($code -notmatch '_visible\)[\s\S]{0,60}?Hide\(\);') { return "$who-panel-must-hide-when-the-vanilla-window-closes" }
     }
     if ($kingCode -notmatch 'CityPanelKit\.CreateGdpTrendCard') { return 'kingdom-panel-must-render-the-trend-chart' }
-    foreach ($fn in @('BuildLocalQuote','BuildMarketBoard','BuildControlWealth','BuildEstates','BuildUnrest',
-                      'BuildKingdomSummary','BuildKingdomPlan','BuildLawEffects','BuildRecords','CreateGdpTrendCard')) {
-        if ($Kit -notmatch ('internal static (void|GameObject) ' + $fn + '\(')) { return "kit-missing-$fn" }
+    foreach ($fn in @('BuildLocalQuote','FillMarketRows','FillLawEffectCells','BuildControlWealth','BuildEstates','BuildUnrest',
+                      'BuildKingdomSummary','BuildKingdomPlan','BuildRecords','CreateGdpTrendCard')) {
+        if ($Kit -notmatch ('internal static (void|GameObject|int) ' + $fn + '\(')) { return "kit-missing-$fn" }
     }
     if ((Strip-Comments $Kit) -match 'Harmony') { return 'kit-must-not-use-Harmony' }
 
@@ -159,6 +160,26 @@ function Get-Violation {
     if ($Ui -notmatch 'KingdomSidePanel\.ToggleAuto\(\)') { return 'toolbar-button-must-drive-the-kingdom-panel-auto-switch' }
     if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-city-panel-on-world-exit' }
     if ($Ui -notmatch 'KingdomSidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-kingdom-panel-on-world-exit' }
+    # ── 5.5) 【2026-10-16 表格化】市场表必须是**真表格**，不许再拼「｜」 ──
+    # 实机问题：比例字体下 `商品｜需求城｜库存` 拼一行，列永远对不齐（用户截图已证）。
+    $table = $F.Table   # 必须走参数（变异会换掉它），不能用脚本级 $files
+    foreach ($who in @('city', 'kingdom')) {
+        if ($who -eq 'city'  -and $cityCode -notmatch 'TableKit\.Create\(') { return 'city-panel-must-render-a-real-table' }
+        if ($who -eq 'kingdom' -and $kingCode -notmatch 'TableKit\.Create\(') { return 'kingdom-panel-must-render-a-real-table' }
+    }
+    if ($cityCode -notmatch 'CityPanelKit\.MarketColumnsCache') { return 'city-panel-must-use-the-shared-column-spec' }
+    if ($kingCode -notmatch 'CityPanelKit\.MarketColumnsCache') { return 'kingdom-panel-must-use-the-shared-column-spec' }
+    if ($kingCode -notmatch 'CityPanelKit\.EffectColumnsCache') { return 'kingdom-panel-must-render-the-law-effect-table' }
+    if ($cityCode -notmatch 'CityPanelKit\.MarketRowTint') { return 'city-panel-must-keep-the-meet-rate-tint' }
+    # 表格构件本身：列宽按权重分、数值列右对齐、表头 + 斑马纹、最后一列吃掉取整误差
+    if ($table -notmatch 'Mathf\.Round\(avail \* pCols\[i\]\.Weight\)') { return 'table-must-distribute-width-by-weight' }
+    if ($table -notmatch 'avail - used') { return 'table-last-column-must-absorb-rounding' }
+    if ($table -notmatch 'pCols\[i\]\.Right \? TextAnchor\.MiddleRight : TextAnchor\.MiddleLeft') { return 'table-must-right-align-numeric-columns' }
+    if ($table -notmatch 'pHeader \? HeaderBg :') { return 'table-must-paint-a-header-row' }
+    if ($table -notmatch '\(i % 2\) == 1') { return 'table-must-have-zebra-rows' }
+    if ($table -notmatch 'PerfCounters\.AddUiCreated') { return 'table-must-count-its-ui-objects' }
+    # 全 UI 目录：不许再有「｜」拼行的伪表格
+    if ($uiAll -match 'string\.Join\("｜"') { return 'no-pipe-joined-fake-tables-allowed' }
     if ($Main -notmatch 'ShowDefaultExpanded\(\)') { return 'HUD-must-be-shown-by-default-when-the-world-is-ready' }
 
     return ''
@@ -166,6 +187,16 @@ function Get-Violation {
 
 $files = @{}
 foreach ($k in $paths.Keys) { $files[$k] = [System.IO.File]::ReadAllText($paths[$k], $utf8) }
+
+# 全部 UI 源码（用于"不许再有 ｜ 拼行的伪表格"这条全局检查）
+$uiAll = ''
+foreach ($f in (Get-ChildItem (Join-Path $Root 'UI') -Filter '*.cs' -File)) {
+    $uiAll += [System.IO.File]::ReadAllText($f.FullName, $utf8) + "`n"
+}
+function Get-PipeTableViolation([string]$ui) {
+    if ($ui -match 'string\.Join\("｜"') { return 'no-pipe-joined-fake-tables-allowed' }
+    return ''
+}
 
 $violation = Get-Violation $files
 if ($violation -ne '') {
@@ -202,6 +233,7 @@ if ($missingTotal -gt 0) {
 Write-Host ("CITY_PANEL_GREEN: 只读市场源 + 内阁回到 6 页 + 两块面板跟随原版窗口（只读查询 ScrollWindow）+ 共用口径 + {0} 键 × 6 语言齐全" -f $usedKeys.Count)
 
 # ───────────────────────────── 变异测试开始 ─────────────────────────────
+$script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [hashtable]$F)
     $v = Get-Violation $F
@@ -209,6 +241,7 @@ function Test-Mutation {
         Write-Host "CITY_PANEL_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
     }
+    $script:MutationCount++
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
@@ -237,7 +270,7 @@ Test-Mutation 'city-panel-stops-reading-selection' (Mut $files 'City' 'SelectedM
 Test-Mutation 'city-panel-never-hides'     (Mut $files 'City' '_visible\)[\s\S]{0,60}?Hide\(\);' 'false) Hide();')
 Test-Mutation 'city-panel-gains-harmony'   (Mut $files 'City' 'private void SyncToVanillaWindow' 'private void SyncToVanillaWindowHarmony')
 Test-Mutation 'city-panel-references-vanilla-window-type' (Mut $files 'City' 'var sel = SelectedMetas\.selected_city;' 'CityWindow probe_ = null; var sel = SelectedMetas.selected_city;')
-Test-Mutation 'city-panel-inlines-its-own-board' (Mut $files 'City' 'CityPanelKit\.BuildMarketBoard' 'LocalBoardCopy')
+Test-Mutation 'city-panel-inlines-its-own-board' (Mut $files 'City' 'CityPanelKit\.FillMarketRows' 'LocalBoardCopy')
 Test-Mutation 'kingdom-panel-ignores-the-window' (Mut $files 'King' 'VanillaWindowProbe\.IsKingdomWindowOpen\(\)' 'true')
 Test-Mutation 'kingdom-panel-drops-legacy-window-id' (Mut $files 'King' 'SelectedMetas\.selected_kingdom' 'SomeCache.selected_kingdom')
 Test-Mutation 'kingdom-panel-drops-the-plan' (Mut $files 'King' 'CityPanelKit\.BuildKingdomPlan' 'PlanInline')
@@ -246,11 +279,34 @@ Test-Mutation 'kingdom-panel-never-hides'  (Mut $files 'King' '_visible\)[\s\S]{
 Test-Mutation 'kingdom-panel-gains-harmony' (Mut $files 'King' 'private void SyncToVanillaWindow' 'private void SyncToVanillaWindowHarmony')
 Test-Mutation 'kit-loses-estates'          (Mut $files 'Kit' 'internal static void BuildEstates\(' 'internal static void BuildEstatesRenamed(')
 Test-Mutation 'kit-loses-the-trend-card'   (Mut $files 'Kit' 'internal static GameObject CreateGdpTrendCard\(' 'internal static GameObject CreateTrendCardRenamed(')
-Test-Mutation 'kit-loses-law-effects'      (Mut $files 'Kit' 'internal static void BuildLawEffects\(' 'internal static void BuildLawEffectsRenamed(')
+Test-Mutation 'kit-loses-law-effects'      (Mut $files 'Kit' 'internal static int FillLawEffectCells\(' 'internal static int FillLawEffectCellsRenamed(')
 Test-Mutation 'city-panel-not-created'     (Mut $files 'Ui' 'CitySidePanel\.Create\(\);' '')
 Test-Mutation 'kingdom-panel-not-created'  (Mut $files 'Ui' 'KingdomSidePanel\.Create\(\);' '')
 Test-Mutation 'toolbar-button-no-longer-toggles-auto' (Mut $files 'Ui' 'CitySidePanel\.ToggleAuto\(\)' 'CitySidePanel.Instance?.Toggle()')
 Test-Mutation 'hud-stays-hidden'           (Mut $files 'Main' 'ShowDefaultExpanded\(\)' 'NoSuchCall()')
 
-Write-Host 'CITY_PANEL_OK: green anchors + 34 mutations RED'
+# ── 7.5) 表格契约的变异自证（每条表断言都要证明"改坏了会 RED"）──
+Test-Mutation 'city-panel-drops-the-table'   (Mut $files 'City' 'TableKit\.Create\(' 'TableKitCreate(')
+Test-Mutation 'kingdom-drops-column-spec'    (Mut $files 'King' 'CityPanelKit\.MarketColumnsCache' 'MarketColumnsCacheX')
+Test-Mutation 'kingdom-drops-effect-table'   (Mut $files 'King' 'CityPanelKit\.EffectColumnsCache' 'EffectColumnsCacheX')
+Test-Mutation 'table-right-align-dropped'    (Mut $files 'Table' 'TextAnchor\.MiddleRight' 'TextAnchor.MiddleLeft')
+Test-Mutation 'table-zebra-dropped'          (Mut $files 'Table' '\(i % 2\) == 1' 'false')
+Test-Mutation 'table-header-dropped'         (Mut $files 'Table' 'pHeader \? HeaderBg : ' '')
+Test-Mutation 'table-weight-dropped'         (Mut $files 'Table' 'Mathf\.Round\(avail \* pCols\[i\]\.Weight\)' '24f')
+Test-Mutation 'table-ui-count-dropped'       (Mut $files 'Table' 'PerfCounters\.AddUiCreated' 'PerfCountersNoop')
+Test-Mutation 'meet-tint-dropped'            (Mut $files 'City' 'CityPanelKit\.MarketRowTint' 'MarketRowTintX')
+
+# ── 8) 全局：UI 里不许再有「｜」拼行的伪表格 ──
+$pipeBad = Get-PipeTableViolation $uiAll
+if ($pipeBad -ne '') {
+    Write-Host "CITY_PANEL_RED: $pipeBad"
+    exit 1
+}
+if ((Get-PipeTableViolation ($uiAll + "`nstring.Join(`"｜`", parts)")) -eq '') {
+    Write-Host "CITY_PANEL_RED: mutation 'pipe-table-reintroduced' did not turn RED (gate not sensitive)"
+    exit 1
+}
+Write-Host 'MUTATION_RED_OK: pipe-table-reintroduced -> no-pipe-joined-fake-tables-allowed'
+Write-Host 'CITY_PANEL_GREEN: no pipe-joined fake tables remain in UI/'
+Write-Host ("CITY_PANEL_OK: green anchors + " + $script:MutationCount + " mutations RED")
 exit 0

@@ -160,6 +160,19 @@ namespace EconomyMod.UI
             return size * Mathf.Clamp(scale, 0.8f, 1.6f);
         }
 
+        /// <summary>
+        /// 【表格/图表用】内容区可用宽度（面板宽 − 两侧 padding − 内缩）。
+        /// 表格的列宽按它分配，这样窗口尺寸或 ui_scale 变化时表格依旧铺满且不会溢出。
+        /// </summary>
+        protected float ContentWidth
+        {
+            get
+            {
+                try { return Mathf.Max(200f, _panelRect.rect.width - Padding * 2f - 16f); }
+                catch (System.Exception) { return 240f; }
+            }
+        }
+
         protected virtual void BuildPanel()
         {
             var canvas = GetComponent<Canvas>();
