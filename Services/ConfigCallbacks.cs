@@ -114,7 +114,7 @@ namespace EconomyMod.Services
         // ═══════════════════════════════════════════════════════════════════
 
         /// <summary>节奏预设：阶段最短年限 / 同向基尼年数 / 各阶段上限 / 时代长度 / 泡沫阈值 / 事件与改革冷却 / 重算频率。
-        /// 0=悠闲（阶段 ≈70 年）、1=标准（**阶段 ≈50 年**）、2=紧凑（阶段 ≈15 年）。</summary>
+        /// 0=悠闲（阶段上限 70 年 / 下限 20）、1=标准（**上限 50 年 / 下限 10**）、2=紧凑（上限 15 / 下限 4）。</summary>
         public static void ApplyPacePreset(UnrestConfig u, int pPreset)
         {
             int p = pPreset < 0 ? 0 : (pPreset > 2 ? 2 : pPreset);
@@ -122,7 +122,7 @@ namespace EconomyMod.Services
             switch (p)
             {
                 case 0:   // 悠闲
-                    u.CycleMinDuration = 60; u.CycleGiniPeriods = 25;
+                    u.CycleMinDuration = 20; u.CycleGiniPeriods = 25;
                     u.BoomMaxDuration = 70;  u.RecessionMaxDuration = 70;
                     u.DepressionMaxDuration = 70; u.RecoveryMaxDuration = 70;
                     u.EraDurationYears = 80; u.BubbleThreshold = 60000f;
@@ -130,7 +130,7 @@ namespace EconomyMod.Services
                     u.EstatesRecomputeYears = 3; u.MarketRecomputeYears = 3;
                     break;
                 case 2:   // 紧凑
-                    u.CycleMinDuration = 10; u.CycleGiniPeriods = 12;
+                    u.CycleMinDuration = 4;  u.CycleGiniPeriods = 6;
                     u.BoomMaxDuration = 15;  u.RecessionMaxDuration = 15;
                     u.DepressionMaxDuration = 15; u.RecoveryMaxDuration = 15;
                     u.EraDurationYears = 25; u.BubbleThreshold = 20000f;
@@ -138,8 +138,8 @@ namespace EconomyMod.Services
                     u.EstatesRecomputeYears = 2; u.MarketRecomputeYears = 2;
                     break;
                 default:  // 标准
-                    // 标准档：四阶段 [45, 50] 年（用户要求"将近 50 年"）
-                    u.CycleMinDuration = 45; u.CycleGiniPeriods = 20;
+                    // 标准档：四阶段 10–51 年（上限 50 = 用户要求"将近 50 年"；下限 10 = 用户要求"不要太高"）
+                    u.CycleMinDuration = 10; u.CycleGiniPeriods = 12;
                     u.BoomMaxDuration = 50;  u.RecessionMaxDuration = 50;
                     u.DepressionMaxDuration = 50; u.RecoveryMaxDuration = 50;
                     u.EraDurationYears = 60; u.BubbleThreshold = 40000f;

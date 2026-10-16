@@ -146,6 +146,26 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
+# ===== 4.5) 【2026-10-16 反复踩坑】每个键必须**独占一行** =====
+# 背景：插入新键时 PowerShell 曾把两个键拼到同一行（JSON 仍然合法，所以校验/门禁都发现不了），
+# 后来用"按行替换描述"的脚本改那一行时，把同行的另一个键**连带删掉**（已发生两次：
+# economy_hud_entry、difficulty_preset）。这里把"一键一行"钉成契约。
+function Get-FlattenedKeyLines($keys) {
+    $bad = New-Object System.Collections.Generic.List[string]
+    foreach ($loc in ($keys.Keys | Sort-Object)) {
+        $lineNo = 0
+        foreach ($line in ([System.IO.File]::ReadAllLines((Join-Path $Root "Locales\$loc"), $utf8))) {
+            $lineNo++
+            # 一行里出现 >=2 个 "键": 形式 ⇒ 两个键被拼到同一行
+            $defs = [regex]::Matches($line, '"[A-Za-z0-9_ ]+"\s*:')
+            if ($defs.Count -ge 2) { [void]$bad.Add("${loc}:$lineNo has $($defs.Count) keys on one line: $($defs[0].Value.Trim()) ...") }
+        }
+    }
+    return $bad
+}
+
+$flattened = Get-FlattenedKeyLines $langKeys
+foreach ($f3 in $flattened) { $failures.Add("keys-must-own-their-line: $f3") }
 # ===== 5) 变异自证：漏键必须变 RED =====
 $mutations = 0
 $mutKeys = @{}

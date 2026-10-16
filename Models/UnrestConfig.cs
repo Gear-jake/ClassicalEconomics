@@ -59,7 +59,7 @@ namespace EconomyMod.Models
         public float CycleGiniLow = 0.40f;
 
         /// <summary>基尼越线持续期数：连续 N 期满足条件才转移阶段（防抖，决定阶段过渡节奏）。</summary>
-        public int CycleGiniPeriods = 20;
+        public int CycleGiniPeriods = 12;
 
         /// <summary>
         /// 【2026-10-16 用户要求】经济周期**阶段最短年限**（硬下限）。
@@ -67,10 +67,11 @@ namespace EconomyMod.Models
         /// 于是阶段可能只持续 2 年 —— 用户观察到的"不少阶段持续都不过 2 年"。
         /// 现在：阶段不足本年限时**任何条件都不切阶段**（泡沫破裂除外，那是危机不是周期切换）。
         /// 有效期：CycleMinDuration ≤ PhaseDuration 才允许切换。
-        /// 【2026-10-16 二次调整】用户要求"四种阶段能持续将近 50 年" ⇒ 标准档最短 45 年、上限 50 年，
-        /// 于是每个阶段必然落在 45–50 年（泡沫破裂这类危机不受最短年限限制，见 EconomyCycleModulator）。
+        /// 【2026-10-16 二次调整】用户要求"四种阶段能持续将近 50 年"，但**下限不要太高**：
+        /// 标准档下限 10 年、上限 50 年 ⇒ 阶段落在 10–51 年（连续 12 年同向基尼可在 ~12 年收段，
+        /// 否则跑满上限；泡沫破裂这类危机不受下限限制，见 EconomyCycleModulator）。
         /// </summary>
-        public int CycleMinDuration = 45;
+        public int CycleMinDuration = 10;
 
         /// <summary>【设置精简】节奏预设：0=悠闲（阶段更长）/1=标准/2=紧凑。改这里会连带改一整套周期数值。</summary>
         public int PacePreset = 1;
