@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Reflection;
 using UnityEngine;
 
@@ -6,7 +6,6 @@ namespace EconomyMod.Core
 {
     /// <summary>
     /// 【W1.5】把原「干预王国」工具按钮（打开国家选择列表）拆成两个**真正的权能**（GodPower）：
-    ///   · 煽动 economy_incite   —— 选中后点击地图上的王国，立即引发叛乱
     ///   · 镇压 economy_suppress —— 选中后点击地图上的王国，平息其社会动荡
     /// 交互从「开列表 -> 找国家 -> 点小按钮」变成「选权能 -> 点地图」，与游戏其他权能一致。
     ///
@@ -16,7 +15,6 @@ namespace EconomyMod.Core
     /// </summary>
     internal static class KingdomPowers
     {
-        public const string InciteId = "economy_incite";
         public const string SuppressId = "economy_suppress";
 
         // City.kingdom 是 internal 字段（编译期不可见）——与 WorldIdentity 读 MapBox.map_stats 同款做法：
@@ -27,7 +25,6 @@ namespace EconomyMod.Core
         /// <summary>注册两个权能资产（幂等；失败只记日志，不影响模组加载）。</summary>
         public static void Register()
         {
-            AddPower(InciteId, "iconIncite", OnIncite);
             AddPower(SuppressId, "iconSuppress", OnSuppress);
         }
 
@@ -79,21 +76,6 @@ namespace EconomyMod.Core
             catch (Exception) { return null; }
         }
 
-        /// <summary>煽动权能：点击地图上的王国 -> 立即触发叛乱。</summary>
-        private static bool OnIncite(WorldTile pTile, string pPowerID)
-        {
-            var kingdom = KingdomAt(pTile);
-            if (kingdom == null || kingdom.data == null)
-            {
-                GameHelpers.NotifyLocalized("power_nokingdom");
-                return false;
-            }
-            string name = GameHelpers.SafeKingdomName(kingdom);
-            int n = UnrestEngine.Incite(kingdom);
-            GameHelpers.NotifyLocalized(n > 0 ? "picker_done" : "picker_failed", name);
-            if (n > 0) RefreshAfterManualAction();
-            return n > 0;
-        }
 
         /// <summary>镇压权能：点击地图上的王国 -> 平息其社会动荡。</summary>
         private static bool OnSuppress(WorldTile pTile, string pPowerID)

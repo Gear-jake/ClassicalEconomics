@@ -132,41 +132,9 @@ namespace EconomyMod.Core
                             }
                         }
                     }
-                    // 暴动后基尼仍 ≥ 起义阈值持续 UprisingDelayYears 年 → 街头起义（政权崩塌：全城暴动+杀富济贫+推翻国王）
-                    // 遗孤城守卫：王国只剩一座城市时不触发起义——起义推翻国王+全城暴动，会让单城国家直接灭国，
-                    // 剩余城市继续保留高基尼震荡（普通暴动仍可触发，叛军可扩军复国）。
-                    // 【W1】基尼崩溃总开关（默认关）：关闭时不会因基尼过高而「政权崩塌」（街头起义）；
-                    // 普通暴动照常触发（社会稳定依旧受损），但国王不会被推翻。
-                    // 【修复】起义会直接推翻国王 —— 必须同时满足「街头起义开关」与「政权更替总开关」。
-                    // 原实现只看 GiniCollapseEnabled，导致用户关掉"政权更替"后国王仍会被推翻。
-                    else if (cfg.GiniCollapseEnabled && cfg.RegimeChangeEnabled
-                             && st.HasRebelled && !st.HasUprising && stats.GiniCoefficient >= cfg.UprisingGiniThreshold
-                             && KingdomCityCount(kingdom) >= 2)
-                    {
-                        if (st.UprisingStartYear < 0) st.UprisingStartYear = currentYear;
-                        int uElapsed = currentYear - st.UprisingStartYear;
-                        if (uElapsed >= cfg.UprisingDelayYears)
-                        {
-                            // 返回值 = 处决富豪数或全城暴动数（任一 > 0 即起义实质爆发）
-                            int result = TriggerUprising(kingdom, stats);
-                            if (result > 0)
-                            {
-                                st.HasUprising = true;
-                                EventStreamService.Record(EventStreamService.TypeUprising, stats.KingdomName, result);
-                                GameHelpers.NotifyLocalized("toast_uprising", stats.KingdomName, result);
-                                if (cfg.LogToWorldLog)
-                                {
-                                    Debug.Log($"[ClassicalEconomics] 街头起义 王国<{stats.KingdomName}> " +
-                                              $"叛乱后基尼仍超起义阈值{uElapsed}年 基尼={stats.GiniCoefficient:F2} 处决富豪={result}");
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // 基尼在动荡阈值以上但未达起义条件：若曾进入起义累积，重置计时
-                        st.UprisingStartYear = -1;
-                    }
+                    // 【2026-10-16 用户指令】街头起义 / 政权崩塌 已删除：
+                    // 除「基尼过高持续 UnrestDelayYears(=10) 年 → 暴动」这一条外，
+                    // 模组不再提供任何暴动 / 革命 / 政权更替方式（原版自身的叛乱法则仍独立生效）。
                 }
                 else
                 {
@@ -439,34 +407,6 @@ namespace EconomyMod.Core
             return 0;
         }
 
-        /// <summary>
-        /// 手动煽动：对指定王国立即施加国家特质 + 触发叛乱，并标记为暴动中。
-        /// </summary>
-        public static int Incite(Kingdom kingdom)
-        {
-            try
-            {
-            if (kingdom == null || kingdom.units == null || kingdom.units.Count == 0) return 0;
-            if (!EconomyEngine.KingdomStats.TryGetValue(kingdom.data.id, out var stats))
-            {
-                stats = new KingdomStats { KingdomName = kingdom.data.name };
-            }
-            int affected = TriggerAndMark(kingdom, stats);
-            if (affected > 0)
-            {
-                EventStreamService.Record(EventStreamService.TypeIncite, stats.KingdomName, affected);
-                if (UnrestConfig.Instance.LogToWorldLog)
-                {
-                    Debug.Log($"[ClassicalEconomics] 手动煽动 王国<{kingdom.data.name}> 影响={affected}");
-                }
-            }
-            return affected;
-            }
-            finally
-            {
-                ClearWorldReferences();
-            }
-        }
 
         /// <summary>
         /// 触发内战：对指定王国立即引发叛乱（城市暴动、叛军与原王国交战，
@@ -486,50 +426,7 @@ namespace EconomyMod.Core
             catch (System.Exception) { return true; }
         }
 
-        public static int TriggerCivilWar(Kingdom kingdom)
-        {
-            try
-            {
-            if (!VanillaRebellionsEnabled()) return 0; // 【W1】原版叛乱法则已关闭
-            if (kingdom == null || kingdom.units == null || kingdom.units.Count == 0) return 0;
-            if (!EconomyEngine.KingdomStats.TryGetValue(kingdom.data.id, out var stats))
-            {
-                stats = new KingdomStats { KingdomName = kingdom.data.name };
-            }
-            int affected = TriggerAndMark(kingdom, stats);
-            if (affected > 0 && UnrestConfig.Instance.LogToWorldLog)
-            {
-                Debug.Log($"[ClassicalEconomics] 内战爆发 王国<{stats.KingdomName}> 影响={affected}");
-            }
-            return affected;
-            }
-            finally
-            {
-                ClearWorldReferences();
-            }
-        }
 
-        /// <summary>
-        /// 触发叛乱并登记震荡状态（供手动煽动/内战复用；仅在实质爆发时登记）。
-        /// 返回受影响城市数。
-        /// </summary>
-        private static int TriggerAndMark(Kingdom kingdom, KingdomStats stats)
-        {
-            if (!VanillaRebellionsEnabled()) return 0; // 【W1】原版叛乱法则已关闭：不强行制造暴动
-            int affected = TriggerUnrest(kingdom, stats);
-            if (affected > 0)
-            {
-                if (!_states.TryGetValue(kingdom.data.id, out var st))
-                {
-                    st = new UnrestState();
-                    _states[kingdom.data.id] = st;
-                }
-                st.StartYear = EconomyModMain.GetCurrentGameYear();
-                st.RebelYear = EconomyModMain.GetCurrentGameYear();
-                st.HasRebelled = true;
-            }
-            return affected;
-        }
 
         /// <summary>
         /// 手动镇压：移除指定王国的动荡特质，平息社会震荡并清除状态。
@@ -683,56 +580,6 @@ namespace EconomyMod.Core
             }
         }
 
-        private static int TriggerUprising(Kingdom kingdom, KingdomStats stats)
-        {
-            var cfg = UnrestConfig.Instance;
-
-            // 1. 杀富济贫：处决 Top 富豪（比例按人口），财富分给最穷公民
-            int civCount = 0;
-            if (kingdom.units != null)
-                foreach (var a in kingdom.units)
-                    if (GameHelpers.IsCivilizedActor(a)) civCount++;
-            if (civCount < 4) return 0; // 人口过少不触发（避免误杀国王/唯一富户）
-
-            int richCount = Mathf.Max(1, Mathf.RoundToInt(civCount * cfg.KillRichRatio));
-            int poorCount = Mathf.Max(3, Mathf.RoundToInt(civCount * 0.15f));
-            int killed = GameHelpers.KillRichGiveToPoor(kingdom, richCount, poorCount, cfg.KillRichRedistRatio);
-
-            // 2. 全城暴动：全部城市叛乱（街头起义，不受数量上限限制）
-            int affected = 0;
-            var cities = kingdom.cities;
-            if (cities != null)
-            {
-                var cityList = _cityPool;
-                cityList.Clear();
-                cityList.AddRange(cities);
-                foreach (var city in cityList)
-                {
-                    if (city == null) continue;
-                    Actor leader = PickCityActor(city, kingdom);
-                    if (leader == null) continue;
-                    try
-                    {
-                        var plot = new Plot();
-                        DiplomacyHelpersRebellion.startRebellion(leader, plot, true);
-                        RecordRebelKingdom(kingdom);
-                        affected++;
-                    }
-                    catch (System.Exception) { }
-                }
-            }
-
-            // 3. 推翻国王：政权崩塌（起义军处决暴君）
-            if (UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom))
-            {
-                if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=街头起义");
-            }
-
-            // 4. 施加国家特质（保持暴动状态直至城市收回）
-            kingdom.addTrait(UnrestTraitId, true);
-
-            return killed > 0 ? killed : affected;
-        }
 
         /// <summary>
         /// 对王国施加国家特质并触发原生叛乱。
@@ -759,7 +606,12 @@ namespace EconomyMod.Core
             // 现在：只有政权更替总开关（RegimeChangeEnabled）开启时才走原版叛乱路径；
             // 关闭时退化为**非领土性**的社会震荡（国家特质 + 劫富济贫 + 通知），
             // 兑现配置描述里"政权不会因此崩塌"的承诺。
-            bool allowRebellion = cfg.RegimeChangeEnabled;
+            //
+            // 【2026-10-16 用户指令】本路径成为**唯一**的暴动路径（其余暴动/革命/政权更替方式已删除）；
+            // 其门控改为**原版世界法则**（外交 -> 叛乱 world_law_rebellions）：
+            //   · 玩家在原版里关掉叛乱法则 ⇒ 我们也不制造叛乱（只留国家特质 + 劫富济贫 + 通知）；
+            //   · 旧的 regime_change_enabled 开关随"政权更替方式"一起删除，不再参与判定。
+            bool allowRebellion = VanillaRebellionsEnabled();
             var cities = kingdom.cities;
             if (allowRebellion && cities != null)
             {

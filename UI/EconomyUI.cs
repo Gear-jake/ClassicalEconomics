@@ -164,12 +164,10 @@ private static PowersTab _tab;
             // 【W1.5】原「干预王国」按钮（打开国家选择列表，再点国家内的小按钮）
             // 拆成两个**真正的权能**：选中后直接点击地图上的王国即可生效。
             // GodPower 资产在 Core/KingdomPowers.Register() 里注册，这里只创建标签按钮。
+            // 【2026-10-16 用户指令】原「煽动」（economy_incite）权能已删除 ——
+            // 除「基尼过高持续 10 年 → 暴动」外，模组不再提供任何制造暴动/革命/政权更替的方式。
+            // 保留「镇压」（economy_suppress）：它是平息动荡的治理手段，不是制造动荡的方式。
             KingdomPowers.Register();
-
-            var btnIncite = PowerButtonCreator.CreateGodPowerButton(
-                KingdomPowers.InciteId, IconLoader.Get("flame"));
-            RegisterTooltip(btnIncite, KingdomPowers.InciteId);
-            PowerButtonCreator.AddButtonToTab(btnIncite, _tab, null);
 
             var btnSuppress = PowerButtonCreator.CreateGodPowerButton(
                 KingdomPowers.SuppressId, IconLoader.Get("shield"));

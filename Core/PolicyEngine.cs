@@ -197,99 +197,14 @@ namespace EconomyMod.Core
                 return;
             }
 
-            // 【W1】政权更替总开关（默认关）：关闭时改革失败只降民众支持，不改变政权。
-            // 这是社区投诉「设置里能禁的都禁了，还是会莫名一直政权更替」的根因之一 ——
-            // 原先没有任何开关能把「改革本身」与「改革失败 -> 换王」分开。
-            if (!UnrestConfig.Instance.RegimeChangeEnabled)
-            {
-                GameHelpers.NotifyLocalized("toast_policy_fail_benign", kName);
-                EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 5); // 5 = 改革未果（无政权变动）
-                if (UnrestConfig.Instance.LogToWorldLog)
-                    Debug.Log($"[ClassicalEconomics] 政策失败(无政权变动) 王国<{kName}> 基尼={stats.GiniCoefficient:F2}");
-                return;
-            }
-
-            // 贫富调节失败：严重后果降频（原 40% 退位 / 30% 驾崩 / 30% 内战
-            //   -> 现 40% 未果 / 25% 退位 / 20% 驾崩 / 15% 内战）
-            float roll = Random.value;
-
-            // 0) 未果（40%）：仅表达不满，不改变政权
-            if (roll >= 0.60f)
-            {
-                GameHelpers.NotifyLocalized("toast_policy_fail_benign", kName);
-                EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 5);
-                if (UnrestConfig.Instance.LogToWorldLog)
-                    Debug.Log($"[ClassicalEconomics] 政策失败(未果) 王国<{kName}> 基尼={stats.GiniCoefficient:F2}");
-                return;
-            }
-
-            // 1) 退位（25%）
-            if (roll < 0.25f)
-            {
-                bool deposed = UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom);
-                if (deposed)
-                {
-                    if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
-                    GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
-                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
-                }
-                else
-                {
-                    // 【A】交给原版决策系统：国王可能被推翻/退位，也可能无动作
-                    string deposedDec;
-                    bool deposedOk = GameHelpers.TryVanillaDecision(kingdom, out deposedDec);
-                    if (UnrestConfig.Instance.LogToWorldLog)
-                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 交由原版决策 决策={(deposedOk ? deposedDec : "无动作")}（基尼={stats.GiniCoefficient:F2}）");
-                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
-                }
-                return;
-            }
-
-            // 2) 驾崩（20%）
-            if (roll < 0.45f)
-            {
-                var king = kingdom.king;
-                if (king != null && king.isAlive() && !king.hasDied())
-                {
-                    try { king.dieAndDestroy(AttackType.Other); } catch (System.Exception) { }
-                    GameHelpers.NotifyLocalized("toast_policy_fail_death", kName);
-                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 2);
-                    if (UnrestConfig.Instance.LogToWorldLog)
-                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 国王死亡（基尼={stats.GiniCoefficient:F2}）");
-                }
-                return;
-            }
-
-            // 3) 内战（15%）：王国尚未在内战中 → 触发内战；已在内战或内战无法爆发（无人口/城市）→ 回退国王退位。
-            // 注：显式拆开判断，避免原 `A || B == 0` 的短路歧义（A 为真时 B 完全不执行）。
-            // 【W1】尊重原版世界法则：玩家在「外交 -> 叛乱」里关掉 world_law_rebellions 时，
-            // 模组不得强行制造内战（社区反馈「禁止叛乱却仍内战」）。
-            bool alreadyRebelling = !UnrestEngine.VanillaRebellionsEnabled()
-                                  || UnrestEngine.GetState(kingdom.data.id, out _) == 2;
-            if (!alreadyRebelling && UnrestEngine.TriggerCivilWar(kingdom) > 0)
-            {
-                GameHelpers.NotifyLocalized("toast_policy_fail_civilwar", kName);
-                EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 3);
-                if (UnrestConfig.Instance.LogToWorldLog)
-                    Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 内战爆发（基尼={stats.GiniCoefficient:F2}）");
-                return;
-            }
-                bool deposed2 = UnrestConfig.Instance.RegimeChangeEnabled && kingdom.hasKing() && GameHelpers.TryRemoveKing(kingdom);
-                if (deposed2)
-                {
-                    if (UnrestConfig.Instance.LogToWorldLog) Debug.Log("[经济] 政权更替 王国=" + GameHelpers.SafeKingdomName(kingdom) + " 触发者=政策失败");
-                    GameHelpers.NotifyLocalized("toast_policy_fail_abdicate", kName);
-                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
-                }
-                else
-                {
-                    // 【A】交给原版决策系统：国王可能被推翻/退位，也可能无动作
-                    string deposed2Dec;
-                    bool deposed2Ok = GameHelpers.TryVanillaDecision(kingdom, out deposed2Dec);
-                    if (UnrestConfig.Instance.LogToWorldLog)
-                        Debug.Log($"[ClassicalEconomics] 政策失败 王国<{kName}> 交由原版决策 决策={(deposed2Ok ? deposed2Dec : "无动作")}（内战回退，基尼={stats.GiniCoefficient:F2}）");
-                    EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 1);
-                }
+            // 【2026-10-16 用户指令】除「基尼过高持续 10 年 → 暴动」外，**删除所有暴动/革命/政权更替方式**：
+            // 改革失败不再改朝、不再让国王驾崩、不再触发内战，也不再把裁决权交给原版决策系统
+            //（原版决策同样可能推翻统治者 —— 那也是一条"政权更替方式"）。
+            // 失败只表达"改革未果"：记事件 + 打日志；经济后果照旧（政策没生效，基尼不变）。
+            GameHelpers.NotifyLocalized("toast_policy_fail_benign", kName);
+            EventStreamService.Record(EventStreamService.TypePolicyFail, kName, 5); // 5 = 改革未果（无政权变动）
+            if (UnrestConfig.Instance.LogToWorldLog)
+                Debug.Log($"[ClassicalEconomics] 政策失败(未果·政权更替路径已删除) 王国<{kName}> 基尼={stats.GiniCoefficient:F2}");
         }
     }
 }

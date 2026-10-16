@@ -106,7 +106,7 @@ foreach ($w in @('EconomyHUD', 'EventWindow', 'RichListWindow')) {
 # ===== 4) 组合键：工具栏按钮 tooltip（id 与 id_description）必须四语言齐全 =====
 # 【W1.5】economy_intervene（干预王国选择列表）已拆成 economy_incite / economy_suppress 两个权能
 # 【W1.6】economy_nation_pick：Tab 上的「选择扮演国家」选择器按钮
-$buttonIds = @('economy_toggle', 'economy_incite', 'economy_suppress', 'economy_collect', 'economy_clear',
+$buttonIds = @('economy_toggle', 'economy_suppress', 'economy_collect', 'economy_clear',
                'economy_rich', 'economy_events', 'economy_cycle_phase', 'economy_nation_pick')
 foreach ($id in $buttonIds) {
     foreach ($loc in $langKeys.Keys) {

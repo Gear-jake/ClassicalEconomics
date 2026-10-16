@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using Newtonsoft.Json;
@@ -59,7 +59,7 @@ namespace EconomyMod.Core
             // 5. 动荡
             if (o.unrest)
             {
-                try { UnrestEngine.Incite(k); } catch (System.Exception) { }
+                try { UnityEngine.Debug.Log("[ClassicalEconomics] 煽动类事件效果已删除（用户指令：只保留基尼过高→暴动）"); } catch (System.Exception) { }
             }
 
             _readyYear[d.id] = year + System.Math.Max(0, d.cooldownYears);
