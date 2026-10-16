@@ -791,6 +791,114 @@
       "Type": "TEXT",
       "TextVal": "1.2",
       "Callback": "EconomyConfigCallbacks:OnUiScaleChanged"
+    },
+    {
+      "Id": "nation_debt_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnNationDebtEnabledChanged"
+    },
+    {
+      "Id": "nation_debt_rate",
+      "Type": "TEXT",
+      "TextVal": "0.06",
+      "Callback": "EconomyConfigCallbacks:OnNationDebtRateChanged"
+    },
+    {
+      "Id": "nation_debt_issue_min",
+      "Type": "TEXT",
+      "TextVal": "50",
+      "Callback": "EconomyConfigCallbacks:OnNationDebtIssueMinChanged"
+    },
+    {
+      "Id": "nation_debt_city_cap",
+      "Type": "TEXT",
+      "TextVal": "0.30",
+      "Callback": "EconomyConfigCallbacks:OnNationDebtCityCapChanged"
+    },
+    {
+      "Id": "nation_debt_default_years",
+      "Type": "TEXT",
+      "TextVal": "3",
+      "Callback": "EconomyConfigCallbacks:OnNationDebtDefaultYearsChanged"
+    },
+    {
+      "Id": "nation_debt_haircut",
+      "Type": "TEXT",
+      "TextVal": "0.5",
+      "Callback": "EconomyConfigCallbacks:OnNationDebtHaircutChanged"
+    },
+    {
+      "Id": "monopoly_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnMonopolyEnabledChanged"
+    },
+    {
+      "Id": "monopoly_rate",
+      "Type": "TEXT",
+      "TextVal": "0.15",
+      "Callback": "EconomyConfigCallbacks:OnMonopolyRateChanged"
+    },
+    {
+      "Id": "monopoly_pressure",
+      "Type": "TEXT",
+      "TextVal": "1.5",
+      "Callback": "EconomyConfigCallbacks:OnMonopolyPressureChanged"
+    },
+    {
+      "Id": "policy_enforcement_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnPolicyEnforcementEnabledChanged"
+    },
+    {
+      "Id": "enforce_min",
+      "Type": "TEXT",
+      "TextVal": "0.35",
+      "Callback": "EconomyConfigCallbacks:OnEnforceMinChanged"
+    },
+    {
+      "Id": "enforce_control_w",
+      "Type": "TEXT",
+      "TextVal": "0.65",
+      "Callback": "EconomyConfigCallbacks:OnEnforceControlWChanged"
+    },
+    {
+      "Id": "enforce_stability_w",
+      "Type": "TEXT",
+      "TextVal": "0.35",
+      "Callback": "EconomyConfigCallbacks:OnEnforceStabilityWChanged"
+    },
+    {
+      "Id": "royal_venture_enabled",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "EconomyConfigCallbacks:OnRoyalVentureEnabledChanged"
+    },
+    {
+      "Id": "royal_venture_share",
+      "Type": "TEXT",
+      "TextVal": "0.25",
+      "Callback": "EconomyConfigCallbacks:OnRoyalVentureShareChanged"
+    },
+    {
+      "Id": "royal_venture_pressure",
+      "Type": "TEXT",
+      "TextVal": "2.0",
+      "Callback": "EconomyConfigCallbacks:OnRoyalVenturePressureChanged"
+    },
+    {
+      "Id": "pressure_decay",
+      "Type": "TEXT",
+      "TextVal": "2",
+      "Callback": "EconomyConfigCallbacks:OnPressureDecayChanged"
+    },
+    {
+      "Id": "pressure_full",
+      "Type": "TEXT",
+      "TextVal": "100",
+      "Callback": "EconomyConfigCallbacks:OnPressureFullChanged"
     }
   ]
 }

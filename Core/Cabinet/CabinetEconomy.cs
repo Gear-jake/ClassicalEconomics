@@ -37,23 +37,31 @@ namespace EconomyMod.Core.Cabinet
             internal int Pressure;               // R5.x 民怨压力（接管后来自存档键）
         }
 
-        // ── R5.0 镜像期常量：R5.0b 会把它们换成配置键（五处同步），值不变 ──
-        private const float MirrorDebtRate = 0.06f;        // → nation_debt_rate
-        private const float MirrorMonopolyRate = 0.15f;    // → monopoly_rate
-        private const float MirrorEnforceMin = 0.35f;      // → enforce_min
-        private const float MirrorEnforceControlW = 0.65f; // → enforce_control_w
-        private const float MirrorEnforceStabW = 0.35f;    // → enforce_stability_w
-        private const float MirrorPressureFull = 100f;     // → pressure_full
-        private const float MirrorRoyalShare = 0.25f;      // → royal_venture_share
+        // ── 【R5.0b】参数一律走配置键（18 个新键五处同步：json / UnrestConfig / ConfigCallbacks / 6 语言 / 门禁表）──
+        // 兜底常量只在配置实例取不到时用（值 = 配置键默认值），保证"配置没加载"也不会崩。
+        private const float FallbackDebtRate = 0.06f;        // nation_debt_rate
+        private const float FallbackMonopolyRate = 0.15f;    // monopoly_rate
+        private const float FallbackEnforceMin = 0.35f;      // enforce_min
+        private const float FallbackEnforceControlW = 0.65f; // enforce_control_w
+        private const float FallbackEnforceStabW = 0.35f;    // enforce_stability_w
+        private const float FallbackPressureFull = 100f;     // pressure_full
+        private const float FallbackRoyalShare = 0.25f;      // royal_venture_share
 
-        /// <summary>R5.3 执行度：E = clamp(min + w1·control + w2·stability, min, 1)。</summary>
+        private static float DebtRate() { var c = UnrestConfig.Instance; return c != null ? c.NationDebtRate : FallbackDebtRate; }
+        private static float MonopolyRate() { var c = UnrestConfig.Instance; return c != null ? c.MonopolyRate : FallbackMonopolyRate; }
+        private static float RoyalShare() { var c = UnrestConfig.Instance; return c != null ? c.RoyalVentureShare : FallbackRoyalShare; }
+        private static float PressureFull() { var c = UnrestConfig.Instance; float v = c != null ? c.PressureFull : FallbackPressureFull; return v > 1f ? v : FallbackPressureFull; }
+
+        /// <summary>R5.3 执行度：E = clamp(min + w1·control + w2·stability, min, 1)（参数全走配置）。</summary>
         internal static float Enforcement(float control, int pressure)
         {
-            float stability = 1f - Clamp01(pressure / MirrorPressureFull);
-            float e = MirrorEnforceMin
-                      + MirrorEnforceControlW * Clamp01(control)
-                      + MirrorEnforceStabW * stability;
-            if (e < MirrorEnforceMin) return MirrorEnforceMin;
+            var cfg = UnrestConfig.Instance;
+            float min = cfg != null ? cfg.EnforceMin : FallbackEnforceMin;
+            float wControl = cfg != null ? cfg.EnforceControlW : FallbackEnforceControlW;
+            float wStab = cfg != null ? cfg.EnforceStabilityW : FallbackEnforceStabW;
+            float stability = 1f - Clamp01(pressure / PressureFull());
+            float e = min + wControl * Clamp01(control) + wStab * stability;
+            if (e < min) return min;
             if (e > 1f) return 1f;
             return e;
         }
@@ -62,7 +70,7 @@ namespace EconomyMod.Core.Cabinet
         internal static long MonopolyCut(long tradeAmount, bool monopolyOn)
         {
             if (!monopolyOn || tradeAmount <= 0) return 0L;
-            long cut = (long)(tradeAmount * MirrorMonopolyRate);
+            long cut = (long)(tradeAmount * MonopolyRate());
             if (cut < 0L) cut = 0L;
             if (cut > tradeAmount) cut = tradeAmount;
             return cut;
@@ -79,14 +87,14 @@ namespace EconomyMod.Core.Cabinet
         internal static long InterestDue(long debtStock)
         {
             if (debtStock <= 0L) return 0L;
-            return (long)(debtStock * MirrorDebtRate);
+            return (long)(debtStock * DebtRate());
         }
 
         /// <summary>R5.4 皇店预算：国库 × share。</summary>
         internal static long RoyalBudget(long treasury)
         {
             if (treasury <= 0L) return 0L;
-            return (long)(treasury * MirrorRoyalShare);
+            return (long)(treasury * RoyalShare());
         }
 
         private static float Clamp01(float v)

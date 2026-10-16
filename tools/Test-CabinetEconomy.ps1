@@ -62,13 +62,20 @@ function Get-Violation {
     foreach ($fn in @('Enforcement(', 'MonopolyCut(', 'DebtNeed(', 'InterestDue(', 'RoyalBudget(')) {
         if ($code -notmatch [regex]::Escape($fn)) { return "missing-mirror-function: $fn" }
     }
-    if ($code -notmatch 'if \(e < MirrorEnforceMin\) return MirrorEnforceMin;') { return 'enforcement-must-clamp-low' }
+    if ($code -notmatch 'if \(e < min\) return min;') { return 'enforcement-must-clamp-low' }
     if ($code -notmatch 'if \(e > 1f\) return 1f;') { return 'enforcement-must-clamp-high' }
     if ($code -notmatch 'if \(cut > tradeAmount\) cut = tradeAmount;') { return 'monopoly-cut-must-not-exceed-amount' }
     if ($code -notmatch 'return need > 0L \? need : 0L;') { return 'debt-need-must-be-non-negative' }
     if ($code -notmatch 'if \(debtStock <= 0L\) return 0L;') { return 'interest-must-be-zero-without-debt' }
     if ($code -notmatch 'if \(treasury <= 0L\) return 0L;') { return 'royal-budget-must-be-zero-without-treasury' }
 
+    # ── 2.5) 【R5.0b】参数必须来自配置键（18 键五处同步），不许硬编码 ──
+    foreach ($need in @('EnforceMin', 'EnforceControlW', 'EnforceStabilityW', 'NationDebtRate', 'MonopolyRate', 'RoyalVentureShare', 'PressureFull')) {
+        if ($code -notmatch [regex]::Escape($need)) { return "mirror-parameter-must-come-from-config: $need" }
+    }
+    if ($code -match 'MirrorDebtRate|MirrorMonopolyRate|MirrorEnforceMin|MirrorEnforceControlW|MirrorEnforceStabW|MirrorPressureFull|MirrorRoyalShare') {
+        return 'mirror-must-not-keep-hardcoded-mirror-constants'
+    }
     # ── 3) 接线：位置 / try-catch / 阶段名 ──
     if ($annualCode -notmatch 'CabinetEconomy\.MirrorAll\(') { return 'annual-must-run-the-cabinet-mirror' }
     $idxMirror = $annualCode.IndexOf('CabinetEconomy.MirrorAll(')
@@ -107,11 +114,13 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
+Test-Mutation 'mirror-parameter-hardcoded'  ($cabinet -replace 'c\.NationDebtRate : FallbackDebtRate', '0.06f') $annual
+Test-Mutation 'mirror-keeps-old-constants'  ($cabinet -replace 'private const float FallbackDebtRate', 'private const float MirrorDebtRate') $annual
 Test-Mutation 'mirror-transfers-money'      ($cabinet -replace 'row\.RoyalBudget = RoyalBudget\(row\.Treasury\);', 'row.RoyalBudget = RoyalBudget(row.Treasury); KingdomTreasury.Deposit(k, 1L, "x");') $annual
 Test-Mutation 'mirror-withdraws'            ($cabinet -replace 'internal static long RoyalBudget\(long treasury\)', 'internal static long RoyalBudget(long treasury) { CityTreasury.Withdraw(null, 1, default(FlowKind), "x"); ') $annual
 Test-Mutation 'mirror-sets-custom-data'     ($cabinet -replace 'row\.Pressure = 0;', 'row.Pressure = 0; k.data.custom_data_long["x"] = 1L;') $annual
 Test-Mutation 'mirror-records-flow'         ($cabinet -replace 'row\.Pressure = 0;', 'row.Pressure = 0; MoneyFlow.Record(null, null, 1L, default(FlowKind), "x");') $annual
-Test-Mutation 'enforcement-loses-low-clamp' ($cabinet -replace 'if \(e < MirrorEnforceMin\) return MirrorEnforceMin;', '') $annual
+Test-Mutation 'enforcement-loses-low-clamp' ($cabinet -replace 'if \(e < min\) return min;', '') $annual
 Test-Mutation 'enforcement-loses-high-clamp' ($cabinet -replace 'if \(e > 1f\) return 1f;', '') $annual
 Test-Mutation 'monopoly-cut-unbounded'      ($cabinet -replace 'if \(cut > tradeAmount\) cut = tradeAmount;', '') $annual
 Test-Mutation 'debt-need-can-go-negative'   ($cabinet -replace 'return need > 0L \? need : 0L;', 'return need;') $annual

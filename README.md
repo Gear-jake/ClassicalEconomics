@@ -165,3 +165,26 @@ R1 落地 8 条流动：市民税 **80% 入城市金库 / 20% 城主提成**（F
 ---
 
 作者：Jake ｜ 仓库：github.com/Gear-jake/ClassicalEconomics
+
+## R5 内阁经济线配置（2026-10-16）
+
+国债 / 专营令 / 政策执行度 / 王室专营的可调参数。全部默认开启；把某项设成关闭即等于回到 R0–R4 行为。
+
+- `nation_debt_enabled` — 国债系统（国库向本国城市金库举债）（默认 true）
+- `nation_debt_rate` — 国债年息（默认 0.06）
+- `nation_debt_issue_min` — 国债最小发行额（低于此不发债）（默认 50）
+- `nation_debt_city_cap` — 单城认购上限（占该城金库比例）（默认 0.30）
+- `nation_debt_default_years` — 连续欠息几年即违约（默认 3）
+- `nation_debt_haircut` — 违约时债务核销比例（默认 0.5）
+- `monopoly_enabled` — 专营令（特产成交抽成入国库）（默认 true）
+- `monopoly_rate` — 专营抽成率（默认 0.15）
+- `monopoly_pressure` — 专营招致的民怨（每城每年）（默认 1.5）
+- `policy_enforcement_enabled` — 政策执行度（法典乘数按控制力打折）（默认 true）
+- `enforce_min` — 执行度下限（默认 0.35）
+- `enforce_control_w` — 执行度·控制力权重（默认 0.65）
+- `enforce_stability_w` — 执行度·稳定度权重（默认 0.35）
+- `royal_venture_enabled` — 王室专营（皇店买卖特产）（默认 true）
+- `royal_venture_share` — 皇店投入占国库比例（默认 0.25）
+- `royal_venture_pressure` — 皇店招致的民怨（默认 2.0）
+- `pressure_decay` — 民怨年衰减（默认 2）
+- `pressure_full` — 民怨满值（执行度用）（默认 100）

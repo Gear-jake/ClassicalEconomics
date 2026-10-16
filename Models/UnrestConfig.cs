@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace EconomyMod.Models
 {
@@ -362,6 +362,27 @@ namespace EconomyMod.Models
 
         /// <summary>【R1】国王内帑率：国库**本年流入**里归国王个人的比例。默认 0.10。</summary>
         public float PrivyPurseRate = 0.10f;
+
+        // ===== 【R5 内阁经济线】国债 / 专营令 / 政策执行度 / 王室专营（2026-10-16） =====
+        public bool NationDebtEnabled = true;
+        public float NationDebtRate = 0.06f;
+        public int NationDebtIssueMin = 50;
+        public float NationDebtCityCap = 0.30f;
+        public int NationDebtDefaultYears = 3;
+        public float NationDebtHaircut = 0.5f;
+        public bool MonopolyEnabled = true;
+        public float MonopolyRate = 0.15f;
+        public float MonopolyPressure = 1.5f;
+        public bool PolicyEnforcementEnabled = true;
+        public float EnforceMin = 0.35f;
+        public float EnforceControlW = 0.65f;
+        public float EnforceStabilityW = 0.35f;
+        public bool RoyalVentureEnabled = true;
+        public float RoyalVentureShare = 0.25f;
+        public float RoyalVenturePressure = 2.0f;
+        public float PressureDecay = 2f;
+        public float PressureFull = 100f;
+
 
         /// <summary>【R1】自然死亡遗产的家人份额（其余入金库；无家人则全部入金库）。默认 0.7。</summary>
         public float InheritFamilyRate = 0.7f;

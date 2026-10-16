@@ -67,6 +67,24 @@ $keys = @(
     @{ Id = 'event_chance_ai';               Field = 'EventChanceAi';               Type = 'FLOAT';  Default = '0.15';  Callback = 'OnEventChanceAiChanged';              Min = 0; Max = 1 },
     @{ Id = 'event_cooldown_years';          Field = 'EventCooldownYears';          Type = 'TEXT';   Default = '3';     Callback = 'OnEventCooldownYearsChanged';         Min = 1; Max = 10 },
     @{ Id = 'ui_scale';                      Field = 'UiScale';                     Type = 'FLOAT';  Default = '1.2';   Callback = 'OnUiScaleChanged';                    Min = 0.8; Max = 1.6 },
+    @{ Id = 'nation_debt_enabled'; Field = 'NationDebtEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnNationDebtEnabledChanged'; Min = $null; Max = $null },
+    @{ Id = 'nation_debt_rate'; Field = 'NationDebtRate'; Type = 'FLOAT'; Default = '0.06'; Callback = 'OnNationDebtRateChanged'; Min = 0; Max = 0.5 },
+    @{ Id = 'nation_debt_issue_min'; Field = 'NationDebtIssueMin'; Type = 'TEXT'; Default = '50'; Callback = 'OnNationDebtIssueMinChanged'; Min = 0; Max = 100000 },
+    @{ Id = 'nation_debt_city_cap'; Field = 'NationDebtCityCap'; Type = 'FLOAT'; Default = '0.30'; Callback = 'OnNationDebtCityCapChanged'; Min = 0; Max = 1 },
+    @{ Id = 'nation_debt_default_years'; Field = 'NationDebtDefaultYears'; Type = 'TEXT'; Default = '3'; Callback = 'OnNationDebtDefaultYearsChanged'; Min = 1; Max = 20 },
+    @{ Id = 'nation_debt_haircut'; Field = 'NationDebtHaircut'; Type = 'FLOAT'; Default = '0.5'; Callback = 'OnNationDebtHaircutChanged'; Min = 0; Max = 1 },
+    @{ Id = 'monopoly_enabled'; Field = 'MonopolyEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnMonopolyEnabledChanged'; Min = $null; Max = $null },
+    @{ Id = 'monopoly_rate'; Field = 'MonopolyRate'; Type = 'FLOAT'; Default = '0.15'; Callback = 'OnMonopolyRateChanged'; Min = 0; Max = 0.5 },
+    @{ Id = 'monopoly_pressure'; Field = 'MonopolyPressure'; Type = 'FLOAT'; Default = '1.5'; Callback = 'OnMonopolyPressureChanged'; Min = 0; Max = 20 },
+    @{ Id = 'policy_enforcement_enabled'; Field = 'PolicyEnforcementEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnPolicyEnforcementEnabledChanged'; Min = $null; Max = $null },
+    @{ Id = 'enforce_min'; Field = 'EnforceMin'; Type = 'FLOAT'; Default = '0.35'; Callback = 'OnEnforceMinChanged'; Min = 0; Max = 1 },
+    @{ Id = 'enforce_control_w'; Field = 'EnforceControlW'; Type = 'FLOAT'; Default = '0.65'; Callback = 'OnEnforceControlWChanged'; Min = 0; Max = 1 },
+    @{ Id = 'enforce_stability_w'; Field = 'EnforceStabilityW'; Type = 'FLOAT'; Default = '0.35'; Callback = 'OnEnforceStabilityWChanged'; Min = 0; Max = 1 },
+    @{ Id = 'royal_venture_enabled'; Field = 'RoyalVentureEnabled'; Type = 'SWITCH'; Default = 'true'; Callback = 'OnRoyalVentureEnabledChanged'; Min = $null; Max = $null },
+    @{ Id = 'royal_venture_share'; Field = 'RoyalVentureShare'; Type = 'FLOAT'; Default = '0.25'; Callback = 'OnRoyalVentureShareChanged'; Min = 0; Max = 0.5 },
+    @{ Id = 'royal_venture_pressure'; Field = 'RoyalVenturePressure'; Type = 'FLOAT'; Default = '2.0'; Callback = 'OnRoyalVenturePressureChanged'; Min = 0; Max = 20 },
+    @{ Id = 'pressure_decay'; Field = 'PressureDecay'; Type = 'FLOAT'; Default = '2'; Callback = 'OnPressureDecayChanged'; Min = 0; Max = 50 },
+    @{ Id = 'pressure_full'; Field = 'PressureFull'; Type = 'FLOAT'; Default = '100'; Callback = 'OnPressureFullChanged'; Min = 1; Max = 1000 },
     @{ Id = 'nation_claim_hotkey';              Field = 'NationClaimHotkey';            Type = 'STRING';   Default = 'G';     Callback = 'OnNationClaimHotkeyChanged';          Min = $null; Max = $null }
 )
 
@@ -171,3 +189,4 @@ if ($failures.Count -gt 0) {
 
 Write-Host 'CONFIG_DOCS_GREEN: all performance config keys consistent across config, runtime, callbacks, locales and READMEs'
 exit 0
+

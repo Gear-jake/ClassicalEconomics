@@ -1,4 +1,4 @@
-using EconomyMod.Models;
+﻿using EconomyMod.Models;
 using EconomyMod.UI;
 using NeoModLoader.General;
 
@@ -90,6 +90,7 @@ namespace EconomyMod.Services
             "ruler_personality_enabled",
             "econ_rework_enabled", "treasury_enabled", "market_enabled",
             "specialty_enabled", "control_enabled", "estates_enabled",
+            "nation_debt_enabled", "nation_debt_rate", "nation_debt_issue_min", "nation_debt_city_cap", "nation_debt_default_years", "nation_debt_haircut", "monopoly_enabled", "monopoly_rate", "monopoly_pressure", "policy_enforcement_enabled", "enforce_min", "enforce_control_w", "enforce_stability_w", "royal_venture_enabled", "royal_venture_share", "royal_venture_pressure", "pressure_decay", "pressure_full",
             "leader_cut", "privy_purse_rate", "inherit_family_rate",
             "salary_village", "salary_town", "salary_city", "market_leak_rate",
             // 经济重构（R2）：阶层与控制力
@@ -284,6 +285,24 @@ namespace EconomyMod.Services
                 // 经济重构（R1）：金库与流动的数值
                 if (group.TryGetValue("leader_cut", out var lc)) u.LeaderCut = ParseFloat(lc.TextVal, u.LeaderCut, 0f, 1f);
                 if (group.TryGetValue("privy_purse_rate", out var ppr)) u.PrivyPurseRate = ParseFloat(ppr.TextVal, u.PrivyPurseRate, 0f, 1f);
+            if (group.TryGetValue("nation_debt_enabled", out var vR50)) u.NationDebtEnabled = vR50.BoolVal;
+            if (group.TryGetValue("nation_debt_rate", out var vR51)) u.NationDebtRate = ParseFloat(vR51.TextVal, u.NationDebtRate, 0.0f, 0.5f);
+            if (group.TryGetValue("nation_debt_issue_min", out var vR52)) u.NationDebtIssueMin = ParseInt(vR52.TextVal, u.NationDebtIssueMin, 0, 100000);
+            if (group.TryGetValue("nation_debt_city_cap", out var vR53)) u.NationDebtCityCap = ParseFloat(vR53.TextVal, u.NationDebtCityCap, 0.0f, 1.0f);
+            if (group.TryGetValue("nation_debt_default_years", out var vR54)) u.NationDebtDefaultYears = ParseInt(vR54.TextVal, u.NationDebtDefaultYears, 1, 20);
+            if (group.TryGetValue("nation_debt_haircut", out var vR55)) u.NationDebtHaircut = ParseFloat(vR55.TextVal, u.NationDebtHaircut, 0.0f, 1.0f);
+            if (group.TryGetValue("monopoly_enabled", out var vR56)) u.MonopolyEnabled = vR56.BoolVal;
+            if (group.TryGetValue("monopoly_rate", out var vR57)) u.MonopolyRate = ParseFloat(vR57.TextVal, u.MonopolyRate, 0.0f, 0.5f);
+            if (group.TryGetValue("monopoly_pressure", out var vR58)) u.MonopolyPressure = ParseFloat(vR58.TextVal, u.MonopolyPressure, 0.0f, 20.0f);
+            if (group.TryGetValue("policy_enforcement_enabled", out var vR59)) u.PolicyEnforcementEnabled = vR59.BoolVal;
+            if (group.TryGetValue("enforce_min", out var vR510)) u.EnforceMin = ParseFloat(vR510.TextVal, u.EnforceMin, 0.0f, 1.0f);
+            if (group.TryGetValue("enforce_control_w", out var vR511)) u.EnforceControlW = ParseFloat(vR511.TextVal, u.EnforceControlW, 0.0f, 1.0f);
+            if (group.TryGetValue("enforce_stability_w", out var vR512)) u.EnforceStabilityW = ParseFloat(vR512.TextVal, u.EnforceStabilityW, 0.0f, 1.0f);
+            if (group.TryGetValue("royal_venture_enabled", out var vR513)) u.RoyalVentureEnabled = vR513.BoolVal;
+            if (group.TryGetValue("royal_venture_share", out var vR514)) u.RoyalVentureShare = ParseFloat(vR514.TextVal, u.RoyalVentureShare, 0.0f, 0.5f);
+            if (group.TryGetValue("royal_venture_pressure", out var vR515)) u.RoyalVenturePressure = ParseFloat(vR515.TextVal, u.RoyalVenturePressure, 0.0f, 20.0f);
+            if (group.TryGetValue("pressure_decay", out var vR516)) u.PressureDecay = ParseFloat(vR516.TextVal, u.PressureDecay, 0.0f, 50.0f);
+            if (group.TryGetValue("pressure_full", out var vR517)) u.PressureFull = ParseFloat(vR517.TextVal, u.PressureFull, 1.0f, 1000.0f);
                 if (group.TryGetValue("inherit_family_rate", out var ifr)) u.InheritFamilyRate = ParseFloat(ifr.TextVal, u.InheritFamilyRate, 0f, 1f);
                 if (group.TryGetValue("salary_village", out var sv)) u.SalaryVillage = ParseInt(sv.TextVal, u.SalaryVillage, 0, 100000);
                 if (group.TryGetValue("salary_town", out var st)) u.SalaryTown = ParseInt(st.TextVal, u.SalaryTown, 0, 100000);
@@ -1144,5 +1163,97 @@ public static void OnPauseOnPanelOpenChanged(bool pValue)
             UnrestConfig.Instance.PauseOnPanelOpen = pValue;
             UI.UIPauseCoordinator.OnSwitchChanged(pValue);
         }
+
+        // ===== 【R5 内阁经济线】回调（设置页改键立即生效） =====
+        public static void OnNationDebtEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.NationDebtEnabled = pValue;
+        }
+
+        public static void OnNationDebtRateChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationDebtRate = ParseFloat(pValue, UnrestConfig.Instance.NationDebtRate, 0.0f, 0.5f);
+        }
+
+        public static void OnNationDebtIssueMinChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationDebtIssueMin = ParseInt(pValue, UnrestConfig.Instance.NationDebtIssueMin, 0, 100000);
+        }
+
+        public static void OnNationDebtCityCapChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationDebtCityCap = ParseFloat(pValue, UnrestConfig.Instance.NationDebtCityCap, 0.0f, 1.0f);
+        }
+
+        public static void OnNationDebtDefaultYearsChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationDebtDefaultYears = ParseInt(pValue, UnrestConfig.Instance.NationDebtDefaultYears, 1, 20);
+        }
+
+        public static void OnNationDebtHaircutChanged(string pValue)
+        {
+            UnrestConfig.Instance.NationDebtHaircut = ParseFloat(pValue, UnrestConfig.Instance.NationDebtHaircut, 0.0f, 1.0f);
+        }
+
+        public static void OnMonopolyEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.MonopolyEnabled = pValue;
+        }
+
+        public static void OnMonopolyRateChanged(string pValue)
+        {
+            UnrestConfig.Instance.MonopolyRate = ParseFloat(pValue, UnrestConfig.Instance.MonopolyRate, 0.0f, 0.5f);
+        }
+
+        public static void OnMonopolyPressureChanged(string pValue)
+        {
+            UnrestConfig.Instance.MonopolyPressure = ParseFloat(pValue, UnrestConfig.Instance.MonopolyPressure, 0.0f, 20.0f);
+        }
+
+        public static void OnPolicyEnforcementEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.PolicyEnforcementEnabled = pValue;
+        }
+
+        public static void OnEnforceMinChanged(string pValue)
+        {
+            UnrestConfig.Instance.EnforceMin = ParseFloat(pValue, UnrestConfig.Instance.EnforceMin, 0.0f, 1.0f);
+        }
+
+        public static void OnEnforceControlWChanged(string pValue)
+        {
+            UnrestConfig.Instance.EnforceControlW = ParseFloat(pValue, UnrestConfig.Instance.EnforceControlW, 0.0f, 1.0f);
+        }
+
+        public static void OnEnforceStabilityWChanged(string pValue)
+        {
+            UnrestConfig.Instance.EnforceStabilityW = ParseFloat(pValue, UnrestConfig.Instance.EnforceStabilityW, 0.0f, 1.0f);
+        }
+
+        public static void OnRoyalVentureEnabledChanged(bool pValue)
+        {
+            UnrestConfig.Instance.RoyalVentureEnabled = pValue;
+        }
+
+        public static void OnRoyalVentureShareChanged(string pValue)
+        {
+            UnrestConfig.Instance.RoyalVentureShare = ParseFloat(pValue, UnrestConfig.Instance.RoyalVentureShare, 0.0f, 0.5f);
+        }
+
+        public static void OnRoyalVenturePressureChanged(string pValue)
+        {
+            UnrestConfig.Instance.RoyalVenturePressure = ParseFloat(pValue, UnrestConfig.Instance.RoyalVenturePressure, 0.0f, 20.0f);
+        }
+
+        public static void OnPressureDecayChanged(string pValue)
+        {
+            UnrestConfig.Instance.PressureDecay = ParseFloat(pValue, UnrestConfig.Instance.PressureDecay, 0.0f, 50.0f);
+        }
+
+        public static void OnPressureFullChanged(string pValue)
+        {
+            UnrestConfig.Instance.PressureFull = ParseFloat(pValue, UnrestConfig.Instance.PressureFull, 1.0f, 1000.0f);
+        }
+
     }
 }

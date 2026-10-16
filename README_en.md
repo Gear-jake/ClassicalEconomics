@@ -141,3 +141,26 @@ R1 implements 8 flows: citizen tax **80 % into the city treasury / 20 % to the c
 ---
 
 Author: Jake ｜ Repo: github.com/Gear-jake/ClassicalEconomics
+
+## R5 cabinet economy config (2026-10-16)
+
+Tunables for national debt, monopoly, policy enforcement and the royal venture. All default to on; turning one off restores the pre-R5 behaviour.
+
+- `nation_debt_enabled` — National debt (crown borrows from its own city treasuries)（默认 true）
+- `nation_debt_rate` — Annual interest on national debt（默认 0.06）
+- `nation_debt_issue_min` — Minimum debt issue size（默认 50）
+- `nation_debt_city_cap` — Per-city subscription cap (share of city treasury)（默认 0.30）
+- `nation_debt_default_years` — Years of arrears before default（默认 3）
+- `nation_debt_haircut` — Haircut applied on default（默认 0.5）
+- `monopoly_enabled` — Royal monopoly (tax a specialty trade into the treasury)（默认 true）
+- `monopoly_rate` — Monopoly cut rate（默认 0.15）
+- `monopoly_pressure` — Unrest pressure per city per year from monopoly（默认 1.5）
+- `policy_enforcement_enabled` — Policy enforcement (codex multipliers scaled by control)（默认 true）
+- `enforce_min` — Enforcement floor（默认 0.35）
+- `enforce_control_w` — Enforcement weight of control（默认 0.65）
+- `enforce_stability_w` — Enforcement weight of stability（默认 0.35）
+- `royal_venture_enabled` — Royal venture (crown trades specialty stock)（默认 true）
+- `royal_venture_share` — Share of treasury invested in the royal shop（默认 0.25）
+- `royal_venture_pressure` — Unrest pressure from the royal shop（默认 2.0）
+- `pressure_decay` — Yearly pressure decay（默认 2）
+- `pressure_full` — Pressure value that counts as full（默认 100）
