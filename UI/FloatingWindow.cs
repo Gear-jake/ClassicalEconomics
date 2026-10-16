@@ -100,6 +100,7 @@ namespace EconomyMod.UI
             if (_visible) RefreshNow();
             if (_panelRoot != null) _panelRoot.SetActive(_visible);
             OnVisibilityChanged(_visible);
+            try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, _visible);
         }
 
@@ -109,6 +110,7 @@ namespace EconomyMod.UI
             _visible = true;
             if (_panelRoot != null) { _panelRoot.SetActive(true); if (UseVanillaSkin) ApplyVanillaSkin(); RefreshNow(); }
             OnVisibilityChanged(true);
+            try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, true);
         }
 
@@ -118,6 +120,7 @@ namespace EconomyMod.UI
             _visible = false;
             if (_panelRoot != null) _panelRoot.SetActive(false);
             OnVisibilityChanged(false);
+            try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, false);
         }
 

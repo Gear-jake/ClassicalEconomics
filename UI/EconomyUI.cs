@@ -122,6 +122,7 @@ private static PowersTab _tab;
             if (_initialized) return;
             _initialized = true;
             _tooltips.Clear();
+            StateButton.Clear();   // 状态按钮登记随 Tab 重建（避免持有已销毁的按钮对象）
             // 创建悬浮 HUD（Canvas 上的非模态面板）
             EconomyHUD.Create();
             // 【§6.6】创建即打日志（位置/尺寸/可见），给出"看不到 HUD"时的第一个证据点。
@@ -155,11 +156,16 @@ private static PowersTab _tab;
             // 创建切换 HUD 显示的按钮（带账本图标），挂到 Tab 上
             var btn = PowerButtonCreator.CreateSimpleButton(
                 "economy_toggle",
-                () => EconomyHUD.Instance?.Toggle(),
+                () =>
+                {
+                    EconomyHUD.Instance?.Toggle();
+                    StateButton.Refresh();
+                },
                 IconLoader.Get("ledger"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btn, "economy_toggle");
             PowerButtonCreator.AddButtonToTab(btn, _tab, null);
+            StateButton.Mark(btn, () => EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible);
 
             // 【W1.5】原「干预王国」按钮（打开国家选择列表，再点国家内的小按钮）
             // 拆成两个**真正的权能**：选中后直接点击地图上的王国即可生效。
@@ -218,11 +224,16 @@ private static PowersTab _tab;
             // 点击弹出工具框显示财富前 10 的存活开智生物
             var btnRich = PowerButtonCreator.CreateSimpleButton(
                 "economy_rich",
-                () => RichListWindow.Instance?.Toggle(),
+                () =>
+                {
+                    RichListWindow.Instance?.Toggle();
+                    StateButton.Refresh();
+                },
                 IconLoader.Get("crown"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnRich, "economy_rich");
             PowerButtonCreator.AddButtonToTab(btnRich, _tab, null);
+            StateButton.Mark(btnRich, () => RichListWindow.Instance != null && RichListWindow.Instance.IsVisible);
 
             // 创建"选择扮演国家"按钮（带旗帜图标）：打开国家列表选择器，点一行即认领该国。
             // 关掉 nation_play_enabled 时不挂这个按钮（玩法关闭时不留死入口）。
@@ -230,11 +241,16 @@ private static PowersTab _tab;
             {
                 var btnPick = PowerButtonCreator.CreateSimpleButton(
                     "economy_nation_pick",
-                    () => NationPickWindow.Instance?.Toggle(),
+                    () =>
+                    {
+                        NationPickWindow.Instance?.Toggle();
+                        StateButton.Refresh();
+                    },
                     IconLoader.Get("nation"),
                     _tab.transform, Vector2.zero);
                 RegisterTooltip(btnPick, "economy_nation_pick");
                 PowerButtonCreator.AddButtonToTab(btnPick, _tab, null);
+                StateButton.Mark(btnPick, () => NationPickWindow.Instance != null && NationPickWindow.Instance.IsVisible);
             }
 
             // 【§6.4 改版·2026-10-16 用户要求】城市面板 = 「打开原版城市窗口就自动出现」的总开关。
@@ -243,20 +259,30 @@ private static PowersTab _tab;
             // 入口只放在**我们自己的工具栏**上 —— 原版窗口零接触（§5.4 红线）。
             var btnCityPanel = PowerButtonCreator.CreateSimpleButton(
                 "economy_city_panel",
-                () => CitySidePanel.ToggleAuto(),
+                () =>
+                {
+                    CitySidePanel.ToggleAuto();
+                    StateButton.Refresh();
+                },
                 IconLoader.Get("ledger"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnCityPanel, "economy_city_panel");
             PowerButtonCreator.AddButtonToTab(btnCityPanel, _tab, null);
+            StateButton.Mark(btnCityPanel, () => CitySidePanel.AutoMode);
 
             // 【2026-10-16 用户要求】王国面板 = 「打开原版国家面板就自动出现」的总开关（默认开）。
             var btnKingdomPanel = PowerButtonCreator.CreateSimpleButton(
                 "economy_kingdom_panel",
-                () => KingdomSidePanel.ToggleAuto(),
+                () =>
+                {
+                    KingdomSidePanel.ToggleAuto();
+                    StateButton.Refresh();
+                },
                 IconLoader.Get("crown"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnKingdomPanel, "economy_kingdom_panel");
             PowerButtonCreator.AddButtonToTab(btnKingdomPanel, _tab, null);
+            StateButton.Mark(btnKingdomPanel, () => KingdomSidePanel.AutoMode);
 
             // 【§6.6】HUD 一键复位：把被拖到屏幕外的 HUD 拉回默认锚点/位置/尺寸并显示。
             var btnHudReset = PowerButtonCreator.CreateSimpleButton(
@@ -270,11 +296,16 @@ private static PowersTab _tab;
             // 创建"经济事件"工具按钮（带铃铛图标）：切换事件流悬浮窗显隐
             var btnEvents = PowerButtonCreator.CreateSimpleButton(
                 "economy_events",
-                () => EventWindow.Instance?.Toggle(),
+                () =>
+                {
+                    EventWindow.Instance?.Toggle();
+                    StateButton.Refresh();
+                },
                 IconLoader.Get("bell"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnEvents, "economy_events");
             PowerButtonCreator.AddButtonToTab(btnEvents, _tab, null);
+            StateButton.Mark(btnEvents, () => EventWindow.Instance != null && EventWindow.Instance.IsVisible);
 
             // 创建"切换经济阶段"按钮（循环切换：繁荣→衰退→萧条→复苏→繁荣）
             // 合并原4个阶段按钮，降低工具栏认知负荷（11→8按钮）
