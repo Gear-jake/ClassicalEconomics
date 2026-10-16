@@ -396,6 +396,16 @@ namespace EconomyMod.UI
                 ("hall", "_0", "build_native_hall", "hall_human_0"),
                 ("windmill", "_0", "build_native_windmill", "windmill_human_0"),
                 ("bonfire", "", "build_native_bonfire", "bonfire"),
+                // 【2026-10-17 用户要求「加入」】以下 6 个原版建筑已在反编译库里核实存在
+                // （library_human / market_human / temple_human / tent_human / docks_human /
+                //  fishing_docks_human），全部走种族后缀 "@" 模式；末尾的存在性过滤仍会兜底
+                // （取不到 id 就不显示并打日志），所以以后游戏改 id 也不会出现死按钮。
+                ("library", "@", "build_native_library", "library"),
+                ("market", "@", "build_native_market", "market"),
+                ("temple", "@", "build_native_temple", "temple"),
+                ("tent", "@", "build_native_tent", "tent"),
+                ("docks", "@", "build_native_docks", "docks"),
+                ("fishing_docks", "@", "build_native_fishing_docks", "fishing_docks"),
             };
 
             // 先按存在性过滤成"可放置"清单，再排版（保证不出现点了没反应的按钮）

@@ -204,13 +204,23 @@ function Get-BuildListViolation {
     if ($Cab -notmatch 'pSuffix == "@"') { return 'compose-must-handle-race-suffix-mode' }
     if ($Cab -notmatch 'pBase \+ "_" \+ race \+ pSuffix') { return 'compose-must-handle-tier-suffix-mode' }
     if ($Cab -notmatch 'string\.IsNullOrEmpty\(pSuffix\)\) return pPlain') { return 'compose-must-handle-plain-id-mode' }
-    # ⑤ 两档新房屋的文案六语言齐全
+    # ⑤ 2026-10-17 用户要求「加入」的 6 个原版建筑：必须走种族后缀，且六语言标签齐全
+    #（这 6 个 id 已在反编译库里核实存在：library_human / market_human / temple_human /
+    #  tent_human / docks_human / fishing_docks_human）
+    foreach ($b in @('library', 'market', 'temple', 'tent', 'docks', 'fishing_docks')) {
+        if ($Cab -notmatch ('\("' + $b + '", "@"')) { return "$b-must-use-race-suffix" }
+        if ($Cab -match ('\("' + $b + '", ""')) { return "$b-must-not-use-plain-id" }
+    }
+    # ⑥ 建筑文案六语言齐全（两档房屋 + 6 个新建筑）
     foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'de.json', 'ja.json', 'ru.json')) {
         $lp = Join-Path $LocaleDir $loc
         if (-not (Test-Path -LiteralPath $lp -PathType Leaf)) { return "locale-missing: $loc" }
         $lt = [System.IO.File]::ReadAllText($lp, [System.Text.Encoding]::UTF8)
         if ($lt -notmatch '"build_native_house_t2"') { return "$loc missing build_native_house_t2" }
         if ($lt -notmatch '"build_native_house_t4"') { return "$loc missing build_native_house_t4" }
+        foreach ($b in @('library', 'market', 'temple', 'tent', 'docks', 'fishing_docks')) {
+            if ($lt -notmatch ('"build_native_' + $b + '"')) { return "$loc missing build_native_$b" }
+        }
     }
     return ''
 }
@@ -230,6 +240,16 @@ function Test-BuildListMutation {
 $locDirPath = Join-Path $Root 'Locales'
 Test-BuildListMutation 'house-tier-2-removed'   ($cabinet -replace '\("house", "_2", "build_native_house_t2", "house_2"\),', '') $locDirPath
 Test-BuildListMutation 'house-tier-4-removed'   ($cabinet -replace '\("house", "_4", "build_native_house_t4", "house_4"\),', '') $locDirPath
+
+Test-BuildListMutation 'new-building-removed'      ($cabinet -replace '\(.market., .@., .build_native_market., .market.\),', '') $locDirPath
+Test-BuildListMutation 'new-building-plain-id'     ($cabinet -replace '\(.temple., .@., .build_native_temple., .temple.\),', '("temple", "", "build_native_temple", "temple"),') $locDirPath
+$locNoLib = Join-Path $env:TEMP ('economy_loc_' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $locNoLib -Force | Out-Null
+foreach ($f in (Get-ChildItem $locDirPath -Filter '*.json')) {
+    [System.IO.File]::WriteAllText((Join-Path $locNoLib $f.Name), ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8) -replace '"build_native_library"\s*:', '"build_native_library_x":'), [System.Text.Encoding]::UTF8)
+}
+Test-BuildListMutation 'new-building-locale-missing' $cabinet $locNoLib
+Remove-Item $locNoLib -Recurse -Force -ErrorAction SilentlyContinue
 Test-BuildListMutation 'barracks-back-to-plain' ($cabinet -replace '\("barracks", "@"', '("barracks", ""') $locDirPath
 Test-BuildListMutation 'watch-tower-back-to-plain' ($cabinet -replace '\("watch_tower", "@"', '("watch_tower", ""') $locDirPath
 Test-BuildListMutation 'existence-filter-removed' ($cabinet -replace 'if \(!NativeBuildExists\(id\)\)', 'if (false)') $locDirPath

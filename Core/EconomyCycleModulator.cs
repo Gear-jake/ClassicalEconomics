@@ -206,7 +206,12 @@ namespace EconomyMod.Core
             // 重置基尼连续期数：否则切阶段后旧 streak 立即满足下一跳条件，造成阶段双跳（M1 修复）
             _highGiniStreak = 0;
             _lowGiniStreak = 0;
-            GameHelpers.Log($"[ClassicalEconomics] 经济周期 → {logName}（贫富差距 {EconomyEngine.GiniCoefficient:F2}，增长率 {GrowthRate.ToString("+0.0%;-0.0%")}，人均 {EconomyEngine.AvgWealth:F1}）");
+            // 【2026-10-17】日志带上"第 N 年"与"本阶段持续了多少年"：
+            // 用户在实机核对"四种阶段是否接近 50 年"时，需要能从日志直接读出阶段时长
+            //（原先只有贫富差距/增长率，无法算时长）。
+            int nowYear = 0;
+            try { nowYear = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { }
+            GameHelpers.Log($"[ClassicalEconomics] 经济周期 → {logName}（第 {nowYear} 年，上一阶段持续 {PhaseDuration} 年，贫富差距 {EconomyEngine.GiniCoefficient:F2}，增长率 {GrowthRate.ToString("+0.0%;-0.0%")}，人均 {EconomyEngine.AvgWealth:F1}）");
         }
 
         // ===== 阶段政策 =====
