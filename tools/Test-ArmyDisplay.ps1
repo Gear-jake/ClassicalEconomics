@@ -3,21 +3,22 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 【军队编号与命名】2026-10-18（用户需求）
+# 【军队：数量 + 名称】2026-10-18
 #
-# 需求原话：「可以加一下经济新生的军队显示数字和军队名（城市+军）吗」
-#   ⇒ 军队要有**编号**（第 N 军）和**军队名 = 城市名 + 军**。
+# 需求原话（两轮）：
+#   ① 「可以加一下经济新生的军队显示数字和军队名（城市+军）吗」
+#   ② 纠正：「我说的不是军队编号，而是像 0.22dlc 那样显示军队**数量和名称**」
+#   ⇒ 面板要显示 **兵力数量**（不是"第 N 军"的编号）+ **军队名 = 城市名 + 军**。
 #
-# 实现契约：
-#   A. 命名（唯一的写路径）：`ArmyRegistry.RunYear()` 把军队名改成 `<城市名>军`
-#      （无城退化为 `<王国名>军`），并置 `data.custom_name = true` —— 原版
-#      `Army.generateName` 见到 custom_name 就提前返回，名字不会被原版再覆盖。
-#      **幂等**：名字已相同就不写。
-#   B. 编号（纯只读）：同王国内按创建顺序（`data.id` 升序）编号，只用于本模组面板。
-#   C. 门控：`EconReworkEnabled && NationPlayEnabled`；关掉 ⇒ 一个写调用都不做。
-#   D. 面板：城市面板加"驻军"段落（编号 + 军名 + 近战/远程 + 队长）；
-#      王国面板加一行"军队 N 支：…"。**面板只读**（写只发生在年度阶段里）。
-#   E. 六语言都要有这 9 个键。
+# 契约：
+#   A. 命名（唯一写路径）：军队名 → `<城市名>军`（无城退化 `<王国名>军`），
+#      置 `data.custom_name = true`（原版 generateName 见之即返回），幂等。
+#   B. 数量（只读）：`StrengthOf = countMelee() + countRange()`；面板按"名字 + 数量"显示。
+#      **禁止**再出现编号（`_ordinal` / `OrdinalOf` / "第 N 军"文案）。
+#   C. 门控 `EconReworkEnabled && NationPlayEnabled`；关掉 ⇒ 一个写调用都不做。
+#   D. 面板：城市面板「驻军」= `名字 · N 人` + `近战 a · 远程 b` + 队长；
+#      王国面板 = `军队 N 支 · 共 M 人：名字（x 人） · …`。面板只读。
+#   E. 六语言：数量占位符必须在文案里（`{1}`），王国行要有 3 个占位符。
 # ─────────────────────────────────────────────────────────────────────────────
 
 $ErrorActionPreference = 'Stop'
@@ -40,13 +41,19 @@ foreach ($pair in @(@('ArmyRegistry.cs', $reg), @('AnnualEconomy.cs', $annual), 
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "ARMY_RED: missing $($pair[0])"; exit 1 }
 }
 
-$ArmyKeys = @('army_suffix', 'army_unnamed', 'army_label_fmt', 'panel_army_head', 'panel_army_none',
-              'panel_army_row_fmt', 'panel_army_captain_fmt', 'kingdom_army_fmt', 'kingdom_army_none')
 $LangFiles = @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')
+$langs = @{}
+foreach ($lf in $LangFiles) { $langs[$lf] = Read-T ('Locales\' + $lf) }
 
 function Strip-Comments([string]$s) {
     $s = [regex]::Replace($s, '(?s)/\*.*?\*/', '')
     return ($s -replace '(?m)//.*$', '')
+}
+
+function Get-LocValue([string]$Body, [string]$Key) {
+    $m = [regex]::Match($Body, '"' + [regex]::Escape($Key) + '"\s*:\s*"([^"]*)"')
+    if (-not $m.Success) { return $null }
+    return $m.Groups[1].Value
 }
 
 function Get-Violation {
@@ -58,12 +65,7 @@ function Get-Violation {
     }
     if ($Reg -notmatch 'if \(!Enabled\(\)\) return 0;') { return 'runyear-must-bail-when-disabled' }
 
-    # ── B. 编号：按王国分组 + 按创建顺序 ──
-    if ($Reg -notmatch 'group\.Sort\(CompareByCreation\)') { return 'ordinal-must-sort-by-creation-order' }
-    if ($Reg -notmatch '_ordinal\[a\.data\.id\] = i \+ 1;') { return 'ordinal-assignment-missing' }
-    if ($Reg -notmatch '(?s)CompareByCreation\(Army x, Army y\)\s*\{[^}]*x\.data\.id') { return 'creation-compare-must-use-data-id' }
-
-    # ── A. 命名：城市名 + 后缀，回退王国名；custom_name 锁定；幂等 ──
+    # ── A. 命名 ──
     if ($Reg -notmatch 'internal static string DesiredName\(Army a, string suffix\)') { return 'desired-name-missing' }
     if ($Reg -notmatch 'return cn \+ suffix;') { return 'name-must-be-city-plus-suffix' }
     if ($Reg -notmatch 'return kn \+ suffix;') { return 'name-must-fall-back-to-kingdom' }
@@ -73,20 +75,25 @@ function Get-Violation {
         return 'rename-must-be-idempotent'
     }
 
-    # ── 列表：按 id_city / id_kingdom 过滤 ──
+    # ── B. 数量：必须存在，且**不许**再有编号 ──
+    if ($Reg -notmatch '(?s)internal static int StrengthOf\(Army a\)\s*\{(?:(?!internal static).){0,500}?countMelee\(\)(?:(?!internal static).){0,300}?countRange\(\)') {
+        return 'strength-must-be-melee-plus-range'
+    }
+    if ($Reg -match '_ordinal|OrdinalOf') { return 'army-must-not-display-an-ordinal' }
+    if ($Reg -match '第\s*\{0\}\s*军') { return 'army-must-not-display-an-ordinal' }
+    if ($Kit -match 'OrdinalOf') { return 'panel-must-not-display-an-ordinal' }
+
+    # ── 列表过滤 + 清缓存 + 只读纪律 ──
     if ($Reg -notmatch 'if \(a\.data\.id_city != cityId\) continue;') { return 'city-filter-missing' }
     if ($Reg -notmatch 'if \(a\.data\.id_kingdom != kingdomId\) continue;') { return 'kingdom-filter-missing' }
-    if ($Reg -notmatch '(?s)internal static void ClearWorldReferences\(\)\s*\{[^}]*_ordinal\.Clear\(\)') {
+    if ($Reg -notmatch '(?s)internal static void ClearWorldReferences\(\)\s*\{[^}]*_buffer\.Clear\(\)') {
         return 'army-caches-must-be-cleared'
     }
-    # 只读纪律：ArmyRegistry 里不许出现其它写调用
-    $writes = [regex]::Matches($Reg, '\.set\(|\.add\(|addMoney|\.set\w+\(')
-    foreach ($m in $writes) {
-        $v = $m.Value
-        if ($v -ne '.setName(') { return "army-registry-must-only-write-names: $v" }
+    foreach ($m in [regex]::Matches($Reg, '\.set\(|\.add\(|addMoney|\.set\w+\(')) {
+        if ($m.Value -ne '.setName(') { return "army-registry-must-only-write-names: $($m.Value)" }
     }
 
-    # ── D. 年度阶段 + 面板 ──
+    # ── D. 年度阶段 + 面板（数量必须进面板） ──
     if ($Annual -notmatch 'Core\.Military\.ArmyRegistry\.RunYear\(\)') { return 'annual-pipeline-must-run-army-stage' }
     if ($Annual -notmatch 'PerfCounters\.EndSub\("ArmyNaming"') { return 'army-stage-must-be-timed' }
     if ($Annual -notmatch 'Core\.Military\.ArmyRegistry\.ClearWorldReferences\(\);') { return 'reset-must-clear-army-caches' }
@@ -95,36 +102,48 @@ function Get-Violation {
     if ($Kit -notmatch 'internal static void BuildKingdomArmies\(long kingdomId, PanelText into\)') { return 'kingdom-army-builder-missing' }
     if ($Kit -notmatch 'Core\.Military\.ArmyRegistry\.CollectCity\(city\.data\.id, _armies\)') { return 'city-builder-must-collect-city-armies' }
     if ($Kit -notmatch 'Core\.Military\.ArmyRegistry\.CollectKingdom\(kingdomId, _armies\)') { return 'kingdom-builder-must-collect-kingdom-armies' }
-    if ($Kit -notmatch 'UIHelpers\.L\("panel_army_head"\)') { return 'city-panel-head-key-missing' }
-    if ($Kit -notmatch 'UIHelpers\.Lf\("panel_army_row_fmt"') { return 'city-panel-row-key-missing' }
-    if ($Kit -notmatch 'UIHelpers\.Lf\("kingdom_army_fmt"') { return 'kingdom-panel-line-key-missing' }
+    if ($Kit -notmatch 'UIHelpers\.Lf\("panel_army_row_fmt", label,\s*Core\.Military\.ArmyRegistry\.StrengthOf\(a\)\)') {
+        return 'city-panel-must-show-troop-count'
+    }
+    if ($Kit -notmatch 'UIHelpers\.Lf\("panel_army_detail_fmt"') { return 'city-panel-must-show-melee-range-detail' }
+    if ($Kit -notmatch '(?s)int totalTroops = 0;\s*for[^}]*totalTroops \+= Core\.Military\.ArmyRegistry\.StrengthOf') {
+        return 'kingdom-line-must-sum-troops'
+    }
+    if ($Kit -notmatch 'UIHelpers\.Lf\("kingdom_army_fmt", _armies\.Count, totalTroops') { return 'kingdom-line-must-print-armies-and-troops' }
+    if ($Kit -notmatch 'UIHelpers\.Lf\("army_label_fmt"') { return 'kingdom-roster-must-use-name-count-format' }
     if ($CityPanel -notmatch 'CityPanelKit\.BuildArmies\(city, _panelText\)') { return 'city-panel-not-wired' }
     if ($KingPanel -notmatch 'CityPanelKit\.BuildKingdomArmies\(kid, _panelText\)') { return 'kingdom-panel-not-wired' }
-    # 面板只读：两个 builder 体内不许有写调用
     foreach ($fn in @('BuildArmies', 'BuildKingdomArmies')) {
         $i = $Kit.IndexOf("internal static void $fn(")
         if ($i -lt 0) { return "$fn-missing" }
-        $seg = $Kit.Substring($i, [Math]::Min(2000, $Kit.Length - $i))
+        $seg = $Kit.Substring($i, [Math]::Min(2200, $Kit.Length - $i))
         if ($seg -match 'setName\(|custom_name\s*=|\.data\.set\(') { return "$fn-must-be-read-only" }
     }
 
-    # ── E. 六语言 ──
-    foreach ($k in $ArmyKeys) {
-        foreach ($lf in $LangFiles) {
-            $body = $Langs[$lf]
-            if ($null -eq $body) { return "locale-missing: $lf" }
-            if ($body -notmatch ('"' + [regex]::Escape($k) + '"\s*:')) { return "locale-key-missing: $lf/$k" }
+    # ── E. 六语言：数量占位符必须在文案里 ──
+    foreach ($lf in $LangFiles) {
+        $body = $Langs[$lf]
+        if ([string]::IsNullOrWhiteSpace($body)) { return "locale-missing: $lf" }
+        foreach ($k in @('army_suffix', 'army_unnamed', 'panel_army_head', 'panel_army_none',
+                         'panel_army_row_fmt', 'panel_army_detail_fmt', 'panel_army_captain_fmt',
+                         'kingdom_army_fmt', 'kingdom_army_none', 'army_label_fmt')) {
+            if ($null -eq (Get-LocValue $body $k)) { return "locale-key-missing: $lf/$k" }
         }
+        $row = Get-LocValue $body 'panel_army_row_fmt'
+        if ($row -notmatch '\{1\}') { return "locale-row-must-include-count: $lf" }
+        $kl = Get-LocValue $body 'kingdom_army_fmt'
+        if ($kl -notmatch '\{0\}' -or $kl -notmatch '\{1\}' -or $kl -notmatch '\{2\}') { return "locale-kingdom-line-must-have-3-placeholders: $lf" }
+        $rl = Get-LocValue $body 'army_label_fmt'
+        if ($rl -notmatch '\{0\}' -or $rl -notmatch '\{1\}') { return "locale-roster-must-have-name-and-count: $lf" }
+        $dt = Get-LocValue $body 'panel_army_detail_fmt'
+        if ($dt -notmatch '\{0\}' -or $dt -notmatch '\{1\}') { return "locale-detail-must-have-two-placeholders: $lf" }
     }
     return ''
 }
 
-$langs = @{}
-foreach ($lf in $LangFiles) { $langs[$lf] = Read-T ('Locales\' + $lf) }
-
 $v = Get-Violation (Strip-Comments $reg) (Strip-Comments $annual) (Strip-Comments $kit) (Strip-Comments $cityPanel) (Strip-Comments $kingPanel) (Strip-Comments $nationSave) $langs
 if ($v -ne '') { Write-Host "ARMY_RED: $v"; exit 1 }
-Write-Host 'ARMY_GREEN: 编号（王国内按创建顺序）+ 命名（城市名+军，custom_name 锁定，幂等）+ 门控（经济总开关+国家经营）+ 年度阶段计时 + 城市/王国面板只读挂载 + 六语言 9 键'
+Write-Host 'ARMY_GREEN: 显示"数量 + 名称"（StrengthOf = 近战+远程；无编号）+ 命名（城市名+军，custom_name 锁定，幂等）+ 门控（经济总开关+国家经营）+ 年度/读档两处生效 + 城市/王国面板只读 + 六语言数量占位符齐备'
 
 $script:MutationCount = 0
 function Test-Mutation {
@@ -138,8 +157,8 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $vv"
 }
 
-$langsNoKey = @{}
-foreach ($lf in $LangFiles) { $langsNoKey[$lf] = ($langs[$lf] -replace '"panel_army_head"\s*:[^\r\n]*,?', '') }
+$langsNoRow = @{}
+foreach ($lf in $LangFiles) { $langsNoRow[$lf] = ($langs[$lf] -replace '"panel_army_row_fmt"\s*:\s*"[^"]*"', '"panel_army_row_fmt":  "{0} 支"') }
 
 Test-Mutation -Name 'gate-dropped' -Reg2 ($reg -replace 'c\.EconReworkEnabled && c\.NationPlayEnabled', 'true') `
     -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
@@ -147,10 +166,16 @@ Test-Mutation -Name 'idempotence-dropped' -Reg2 ($reg -replace 'if \(string\.Equ
     -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
 Test-Mutation -Name 'custom-name-unlocked' -Reg2 ($reg -replace 'a\.data\.custom_name = true;', '') `
     -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
-Test-Mutation -Name 'ordinal-sort-dropped' -Reg2 ($reg -replace 'group\.Sort\(CompareByCreation\);', '') `
+Test-Mutation -Name 'strength-dropped' -Reg2 ($reg -replace 'try \{ melee = a\.countMelee\(\); \} catch \(Exception\) \{ \}', '') `
     -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
-Test-Mutation -Name 'city-filter-dropped' -Reg2 ($reg -replace 'if \(a\.data\.id_city != cityId\) continue;', '') `
+Test-Mutation -Name 'ordinal-display-back' -Reg2 ($reg -replace 'internal static string LabelOf\(Army a\)', "internal static int OrdinalOf(Army a) { return 1; }`r`n        internal static string LabelOf(Army a)") `
     -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
+Test-Mutation -Name 'panel-count-dropped' -Reg2 $reg -Annual2 $annual `
+    -Kit2 ($kit -replace 'UIHelpers\.Lf\("panel_army_row_fmt", label,\s*Core\.Military\.ArmyRegistry\.StrengthOf\(a\)\)', 'UIHelpers.Lf("panel_army_row_fmt", label, 0)') `
+    -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
+Test-Mutation -Name 'kingdom-total-dropped' -Reg2 $reg -Annual2 $annual `
+    -Kit2 ($kit -replace 'UIHelpers\.Lf\("kingdom_army_fmt", _armies\.Count, totalTroops', 'UIHelpers.Lf("kingdom_army_fmt", _armies.Count, 0') `
+    -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
 Test-Mutation -Name 'annual-stage-dropped' -Reg2 $reg -Annual2 ($annual -replace 'Core\.Military\.ArmyRegistry\.RunYear\(\)', '') `
     -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel -NationSave2 $nationSave -Langs2 $langs
 Test-Mutation -Name 'panel-write-added' -Reg2 $reg -Annual2 $annual `
@@ -160,8 +185,8 @@ Test-Mutation -Name 'kingdom-line-unwired' -Reg2 $reg -Annual2 $annual -Kit2 $ki
     -KingPanel2 ($kingPanel -replace 'CityPanelKit\.BuildKingdomArmies\(kid, _panelText\);', '') -NationSave2 $nationSave -Langs2 $langs
 Test-Mutation -Name 'world-ready-stage-dropped' -Reg2 $reg -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel `
     -NationSave2 ($nationSave -replace 'Core\.Military\.ArmyRegistry\.RunYear\(\)', '') -Langs2 $langs
-Test-Mutation -Name 'locale-key-removed' -Reg2 $reg -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel `
-    -NationSave2 $nationSave -Langs2 $langsNoKey
+Test-Mutation -Name 'locale-count-placeholder-removed' -Reg2 $reg -Annual2 $annual -Kit2 $kit -CityPanel2 $cityPanel -KingPanel2 $kingPanel `
+    -NationSave2 $nationSave -Langs2 $langsNoRow
 
 Write-Host ("ARMY_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

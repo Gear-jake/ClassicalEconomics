@@ -3820,11 +3820,12 @@
     "toast_nation_debt_default":  "[内阁] {0} 的国债违约：债务被核销，民怨上升",
     "army_suffix":  "军",
     "army_unnamed":  "无名军",
-    "army_label_fmt":  "第 {0} 军 · {1}",
+    "army_label_fmt":  "{0}（{1} 人）",
     "panel_army_head":  "驻军",
     "panel_army_none":  "暂无驻军",
-    "panel_army_row_fmt":  "{0} · 近战 {1} · 远程 {2}",
+    "panel_army_row_fmt":  "{0} · {1} 人",
     "panel_army_captain_fmt":  "队长 {0}",
-    "kingdom_army_fmt":  "军队 {0} 支：{1}",
-    "kingdom_army_none":  "军队 0 支"
+    "kingdom_army_fmt":  "军队 {0} 支 · 共 {1} 人：{2}",
+    "kingdom_army_none":  "军队 0 支",
+    "panel_army_detail_fmt":  "近战 {0} · 远程 {1}"
 }

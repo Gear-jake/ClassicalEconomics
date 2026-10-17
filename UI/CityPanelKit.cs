@@ -253,9 +253,12 @@ namespace EconomyMod.UI
                 {
                     var a = _armies[i];
                     string label = Core.Military.ArmyRegistry.LabelOf(a);
+                    // 【2026-10-18】按用户口径：显示**数量**（兵力）与**名称**，不是"第 N 军"编号
                     into.Row(UIHelpers.Lf("panel_army_row_fmt", label,
+                        Core.Military.ArmyRegistry.StrengthOf(a)), PanelLineTone.Info);
+                    into.Row(UIHelpers.Lf("panel_army_detail_fmt",
                         Core.Military.ArmyRegistry.MeleeOf(a),
-                        Core.Military.ArmyRegistry.RangeOf(a)), PanelLineTone.Info);
+                        Core.Military.ArmyRegistry.RangeOf(a)), PanelLineTone.Muted);
                     string cap = Core.Military.ArmyRegistry.CaptainOf(a);
                     if (!string.IsNullOrEmpty(cap))
                         into.Row(UIHelpers.Lf("panel_army_captain_fmt", cap), PanelLineTone.Muted);
@@ -280,13 +283,17 @@ namespace EconomyMod.UI
                 }
                 var sb = new System.Text.StringBuilder(160);
                 int shown = _armies.Count < 6 ? _armies.Count : 6;
+                int totalTroops = 0;
+                for (int i = 0; i < _armies.Count; i++) totalTroops += Core.Military.ArmyRegistry.StrengthOf(_armies[i]);
                 for (int i = 0; i < shown; i++)
                 {
                     if (i > 0) sb.Append(" · ");
-                    sb.Append(Core.Military.ArmyRegistry.LabelOf(_armies[i]));
+                    sb.Append(UIHelpers.Lf("army_label_fmt",
+                        Core.Military.ArmyRegistry.LabelOf(_armies[i]),
+                        Core.Military.ArmyRegistry.StrengthOf(_armies[i])));
                 }
                 if (_armies.Count > shown) sb.Append(" …");
-                into.Row(UIHelpers.Lf("kingdom_army_fmt", _armies.Count, sb.ToString()), PanelLineTone.Info);
+                into.Row(UIHelpers.Lf("kingdom_army_fmt", _armies.Count, totalTroops, sb.ToString()), PanelLineTone.Info);
             }
             catch (System.Exception) { }
         }

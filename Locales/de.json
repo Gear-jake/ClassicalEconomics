@@ -3875,11 +3875,12 @@
     "toast_nation_debt_default":  "[Kabinett] {0} ist bei den Staatsschulden ausgefallen: Schulden abgeschrieben, Unruhe steigt",
     "army_suffix":  "-Armee",
     "army_unnamed":  "Namenlose Armee",
-    "army_label_fmt":  "Armee {0} · {1}",
+    "army_label_fmt":  "{0} ({1} Soldaten)",
     "panel_army_head":  "Garnison",
     "panel_army_none":  "Keine Garnison",
-    "panel_army_row_fmt":  "{0} · Nahkampf {1} · Fernkampf {2}",
+    "panel_army_row_fmt":  "{0} · {1} Soldaten",
     "panel_army_captain_fmt":  "Hauptmann {0}",
-    "kingdom_army_fmt":  "Armeen {0}: {1}",
-    "kingdom_army_none":  "Keine Armeen"
+    "kingdom_army_fmt":  "Armeen {0} · {1} Soldaten: {2}",
+    "kingdom_army_none":  "Keine Armeen",
+    "panel_army_detail_fmt":  "Nahkampf {0} · Fernkampf {1}"
 }

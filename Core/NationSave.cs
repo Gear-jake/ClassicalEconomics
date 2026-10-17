@@ -226,12 +226,12 @@ namespace EconomyMod.Core
                 if (World.world == null) return;
                 UnityEngine.Debug.Log("[ClassicalEconomics] 世界就绪锚点触发（finishingUpLoading）");
 
-                // 【2026-10-18】军队编号与命名：读档/新世界立刻生效（不必等第一次年度结算）。
+                // 【2026-10-18】军队命名（城市名+军，数量由面板统计）：读档/新世界立刻生效（不必等第一次年度结算）。
                 // 幂等 + 受 EconReworkEnabled && NationPlayEnabled 门控 ⇒ 关掉时一个写调用都不做。
                 try
                 {
                     int renamed = Core.Military.ArmyRegistry.RunYear();
-                    UnityEngine.Debug.Log("[ClassicalEconomics] 军队编号/命名就绪（改名 " + renamed + " 支）");
+                    UnityEngine.Debug.Log("[ClassicalEconomics] 军队命名就绪（改名 " + renamed + " 支）");
                 }
                 catch (System.Exception) { }
 

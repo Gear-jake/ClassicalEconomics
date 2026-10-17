@@ -3878,11 +3878,12 @@
     "toast_nation_debt_default":  "[内閣] {0} が国債を債務不履行：債務を削減、民怨上昇",
     "army_suffix":  "軍",
     "army_unnamed":  "無名軍",
-    "army_label_fmt":  "第{0}軍 · {1}",
+    "army_label_fmt":  "{0}（{1} 人）",
     "panel_army_head":  "駐屯軍",
     "panel_army_none":  "駐屯軍なし",
-    "panel_army_row_fmt":  "{0} · 近接 {1} · 遠隔 {2}",
+    "panel_army_row_fmt":  "{0} · {1} 人",
     "panel_army_captain_fmt":  "隊長 {0}",
-    "kingdom_army_fmt":  "軍隊 {0} 隊：{1}",
-    "kingdom_army_none":  "軍隊なし"
+    "kingdom_army_fmt":  "軍隊 {0} 隊 · 計 {1} 人：{2}",
+    "kingdom_army_none":  "軍隊なし",
+    "panel_army_detail_fmt":  "近接 {0} · 遠隔 {1}"
 }
