@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "[內閣] 點擊本國領土放置：{0}（右鍵取消）",
     "toast_nation_place_cancelled":  "[內閣] 已取消建築放置",
     "toast_nation_place_land":  "[內閣] 必須放置在陸地上",
+ "toast_nation_place_water":  "港口/漁港必須放置在海上",
+ "toast_nation_place_water Description":  "港口/漁港必須放置在海上",
     "toast_nation_place_territory":  "[內閣] 必須放置在本國領土內",
     "nation_build_native":  "興建建築",
     "cabinet_build_native":  "興建原版建築（點擊地圖放置）",

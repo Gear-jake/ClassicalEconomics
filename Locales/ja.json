@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "設置モード：{0}｜左クリック設置・右クリック取消",
     "toast_nation_place_cancelled":  "設置モード終了",
     "toast_nation_place_land":  "海上には設置できません",
+ "toast_nation_place_water":  "港・漁港は海上に設置してください",
+ "toast_nation_place_water Description":  "港・漁港は海上に設置してください",
     "toast_nation_place_territory":  "本国領土内にのみ設置できます",
     "nation_build_native":  "建築を建てる",
     "cabinet_build_native":  "原生建築設置（地図クリック）",

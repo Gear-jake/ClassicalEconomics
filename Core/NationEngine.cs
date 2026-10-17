@@ -885,22 +885,36 @@ namespace EconomyMod.Core
 
                 var tile = World.world.getMouseTilePos();
                 if (tile == null) return;
-                if (tile.Type != null && (tile.Type.ocean || tile.Type.liquid))
+
+                BuildingAsset asset = null;
+                try { asset = AssetManager.buildings.get(_nativeBuildId); } catch (System.Exception) { }
+                if (asset == null) { CancelNativePlacement(); return; }
+
+                // 【2026-10-17 用户反馈】港口/渔港是**水上建筑**（原版 `can_be_placed_on_liquid`），
+                // 原来这里一律拒绝 ocean/liquid 瓦片 ⇒ 这两类建筑永远放不下去。
+                // 现在按建筑自己的原版标记分流：水上建筑必须放在海上，陆地建筑必须放在陆地。
+                bool needsLiquid = asset.can_be_placed_on_liquid;
+                bool tileLiquid = tile.Type != null && (tile.Type.ocean || tile.Type.liquid);
+                if (tileLiquid && !needsLiquid)
                 {
                     GameHelpers.NotifyLocalized("toast_nation_place_land");
                     return;
                 }
+                if (!tileLiquid && needsLiquid)
+                {
+                    GameHelpers.NotifyLocalized("toast_nation_place_water");
+                    return;
+                }
+
+                // 领地校验：陆地瓦片看自己的 zone；海上瓦片没有 zone ⇒ 退化为"找相邻陆地上的本国城市"
                 var city = tile.zone != null ? tile.zone.city : null;
+                if (city == null && tileLiquid) city = OwnedCityNear(tile);
                 var kingdom = city != null ? GameHelpers.GetKingdomOfCity(city) : null;
                 if (kingdom == null || kingdom.data == null || kingdom.data.id != _nationKingdomId)
                 {
                     GameHelpers.NotifyLocalized("toast_nation_place_territory");
                     return;
                 }
-
-                BuildingAsset asset = null;
-                try { asset = AssetManager.buildings.get(_nativeBuildId); } catch (System.Exception) { }
-                if (asset == null) { CancelNativePlacement(); return; }
 
                 long fee = NativeFee(asset);
                 if (!TrySpend(fee))
@@ -922,6 +936,29 @@ namespace EconomyMod.Core
                 // 连续放置：不退出模式（右键结束）
             }
             catch (System.Exception) { CancelNativePlacement(); }
+        }
+
+        /// <summary>
+        /// 【2026-10-17】海上瓦片没有 zone ⇒ 找 8 邻格里的陆地城市，用来判定"这片海是不是本国的"。
+        /// 只在放置水上建筑（港口/渔港）时用到。
+        /// </summary>
+        private static City OwnedCityNear(WorldTile tile)
+        {
+            try
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        if (dx == 0 && dy == 0) continue;
+                        var n = World.world.GetTile(tile.x + dx, tile.y + dy);
+                        if (n == null || n.zone == null || n.zone.city == null) continue;
+                        return n.zone.city;
+                    }
+                }
+            }
+            catch (System.Exception) { }
+            return null;
         }
 
         /// <summary>原版建筑放置：统一走 GameHelpers.PlaceNativeBuilding（真实 5 参签名，结果校验）。</summary>

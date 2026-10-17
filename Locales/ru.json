@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "[Кабинет] Кликните по своей территории: {0} (ПКМ отменяет)",
     "toast_nation_place_cancelled":  "[Кабинет] Размещение отменено",
     "toast_nation_place_land":  "[Кабинет] Ставить можно только на сушу",
+ "toast_nation_place_water":  "Порты и рыбацкие причалы нужно ставить на воде",
+ "toast_nation_place_water Description":  "Порты и рыбацкие причалы нужно ставить на воде",
     "toast_nation_place_territory":  "[Кабинет] Ставить можно только на своей территории",
     "nation_build_native":  "Строительство",
     "cabinet_build_native":  "Оригинальные здания (клик по карте для установки)",

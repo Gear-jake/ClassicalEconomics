@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "Platzierungsmodus: {0} | Linksklick platzieren · Rechtsklick abbrechen",
     "toast_nation_place_cancelled":  "Platzierungsmodus beendet",
     "toast_nation_place_land":  "Kann nicht auf Wasser platziert werden",
+ "toast_nation_place_water":  "Häfen und Fischerdocks müssen auf dem Wasser stehen",
+ "toast_nation_place_water Description":  "Häfen und Fischerdocks müssen auf dem Wasser stehen",
     "toast_nation_place_territory":  "Nur innerhalb des eigenen Hoheitsgebiets",
     "nation_build_native":  "Gebäude errichten",
     "cabinet_build_native":  "Vanille-Gebäude platzieren (Karte klicken)",

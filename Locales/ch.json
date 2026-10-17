@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "[内阁] 点击本国领土放置：{0}（右键取消）",
     "toast_nation_place_cancelled":  "[内阁] 已取消建筑放置",
     "toast_nation_place_land":  "[内阁] 必须放置在陆地上",
+ "toast_nation_place_water":  "港口/渔港必须放置在海上",
+ "toast_nation_place_water Description":  "港口/渔港必须放置在海上",
     "toast_nation_place_territory":  "[内阁] 必须放置在本国领土内",
     "nation_build_native":  "兴建建筑",
     "cabinet_build_native":  "兴建原版建筑（点击地图放置）",

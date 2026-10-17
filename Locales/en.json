@@ -482,6 +482,8 @@
     "toast_nation_place_mode":  "[Cabinet] Click your territory to place: {0} (right-click cancels)",
     "toast_nation_place_cancelled":  "[Cabinet] Building placement cancelled",
     "toast_nation_place_land":  "[Cabinet] Must be placed on land",
+ "toast_nation_place_water":  "Harbours and fishing docks must be placed on water",
+ "toast_nation_place_water Description":  "Harbours and fishing docks must be placed on water",
     "toast_nation_place_territory":  "[Cabinet] Must be placed inside your nation",
     "nation_build_native":  "Build Structure",
     "cabinet_build_native":  "Vanilla buildings (click map to place)",
