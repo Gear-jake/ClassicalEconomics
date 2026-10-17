@@ -38,6 +38,7 @@ $paths = @{
     Probe   = Join-Path $Root 'UI\VanillaWindowProbe.cs'
     Ui      = Join-Path $Root 'UI\EconomyUI.cs'
     Main    = Join-Path $Root 'EconomyModMain.cs'
+    Side    = Join-Path $Root 'UI\SideBar.cs'   # 【W6.2】面板/开关入口的所在地
 }
 $localeDir = Join-Path $Root 'Locales'
 
@@ -70,9 +71,9 @@ $usedKeys = @(
     'cabinet_gdp_chart_short','cabinet_no_records','cabinet_record_row','cabinet_record_open',
     'city_panel_title','city_panel_no_city','city_panel_hint','city_panel_auto_hint','city_panel_src_vanilla',
     'kingdom_panel_title','kingdom_panel_no_kingdom','kingdom_panel_hint','kingdom_panel_auto_hint',
-    'economy_city_panel','economy_city_panel_description',
-    'economy_kingdom_panel','economy_kingdom_panel_description',
-    'economy_hud_reset','economy_hud_reset_description'
+    'sidebar_city_panel','sidebar_city_panel_desc',
+    'sidebar_kingdom_panel','sidebar_kingdom_panel_desc',
+    'sidebar_reset','sidebar_reset_desc'
 )
 
 function Get-Violation {
@@ -153,11 +154,18 @@ function Get-Violation {
     # ── 6) 入口接线 + HUD 默认展开（§6.6） ──
     if ($Ui -notmatch 'CitySidePanel\.Create\(\)') { return 'EconomyUI-must-create-the-city-panel' }
     if ($Ui -notmatch 'KingdomSidePanel\.Create\(\)') { return 'EconomyUI-must-create-the-kingdom-panel' }
-    if ($Ui -notmatch '"economy_city_panel"') { return 'EconomyUI-must-expose-economy_city_panel-button' }
-    if ($Ui -notmatch '"economy_kingdom_panel"') { return 'EconomyUI-must-expose-economy_kingdom_panel-button' }
-    if ($Ui -notmatch '"economy_hud_reset"') { return 'EconomyUI-must-expose-economy_hud_reset-button' }
-    if ($Ui -notmatch 'CitySidePanel\.ToggleAuto\(\)') { return 'toolbar-button-must-drive-the-city-panel-auto-switch' }
-    if ($Ui -notmatch 'KingdomSidePanel\.ToggleAuto\(\)') { return 'toolbar-button-must-drive-the-kingdom-panel-auto-switch' }
+    # 【W6.2 · 2026-10-18】开关按钮从 tab 搬到右侧侧栏（用户：tab 只留权能和模组设置）。
+    # 契约不变：必须存在「城市面板总开关」，且它绑定 CitySidePanel 的 AutoMode。
+    $side = $F['Side']
+    if ($side -notmatch 'Id = "citypanel"') { return 'sidebar-must-expose-city-panel-switch' }
+    if ($side -notmatch 'Fire = \(\) => CitySidePanel\.ToggleAuto\(\), IsOn = \(\) => CitySidePanel\.AutoMode') { return 'city-panel-switch-must-bind-AutoMode' }
+    if ($side -notmatch 'Id = "kingdompanel"') { return 'sidebar-must-expose-kingdom-panel-switch' }
+    if ($side -notmatch 'Fire = \(\) => KingdomSidePanel\.ToggleAuto\(\), IsOn = \(\) => KingdomSidePanel\.AutoMode') { return 'kingdom-panel-switch-must-bind-AutoMode' }
+    # 【W6.2 · 2026-10-18】重置布局也搬进侧栏（系统组）。
+    if ($side -notmatch 'Id = "reset"') { return 'sidebar-must-expose-hud-reset' }
+    if ($side -notmatch 'Fire = \(\) => EconomyHUD\.Instance\?\.ResetLayout\(\)') { return 'hud-reset-entry-must-reset-the-layout' }
+    if ($side -notmatch 'Fire = \(\) => CitySidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-city-panel-auto-switch' }
+    if ($side -notmatch 'Fire = \(\) => KingdomSidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-kingdom-panel-auto-switch' }
     if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-city-panel-on-world-exit' }
     if ($Ui -notmatch 'KingdomSidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-kingdom-panel-on-world-exit' }
     # ── 5.5) 【2026-10-16 表格化】市场表必须是**真表格**，不许再拼「｜」 ──
@@ -282,7 +290,7 @@ Test-Mutation 'kit-loses-the-trend-card'   (Mut $files 'Kit' 'internal static Ga
 Test-Mutation 'kit-loses-law-effects'      (Mut $files 'Kit' 'internal static int FillLawEffectCells\(' 'internal static int FillLawEffectCellsRenamed(')
 Test-Mutation 'city-panel-not-created'     (Mut $files 'Ui' 'CitySidePanel\.Create\(\);' '')
 Test-Mutation 'kingdom-panel-not-created'  (Mut $files 'Ui' 'KingdomSidePanel\.Create\(\);' '')
-Test-Mutation 'toolbar-button-no-longer-toggles-auto' (Mut $files 'Ui' 'CitySidePanel\.ToggleAuto\(\)' 'CitySidePanel.Instance?.Toggle()')
+Test-Mutation 'toolbar-button-no-longer-toggles-auto' (Mut $files 'Side' 'CitySidePanel\.ToggleAuto\(\)' 'CitySidePanel.Instance?.Toggle()')
 Test-Mutation 'hud-stays-hidden'           (Mut $files 'Main' 'ShowDefaultExpanded\(\)' 'NoSuchCall()')
 
 # ── 7.5) 表格契约的变异自证（每条表断言都要证明"改坏了会 RED"）──

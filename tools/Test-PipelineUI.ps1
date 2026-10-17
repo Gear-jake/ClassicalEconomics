@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -42,10 +42,12 @@ Test-Anchor $ui 'public static void ApplySettlingState\(bool settling\)' 'Econom
 Test-Anchor $ui 'if \(_settling == settling\) return;' 'ApplySettlingState must skip redundant work when state is unchanged'
 
 # 3) buttons are disabled during settlement and restored after
-Test-Anchor $ui 'SetButtonInteractable\(_btnCollect, settling\);' 'ApplySettlingState must disable the collect button'
-Test-Anchor $ui 'SetButtonInteractable\(_btnCyclePhase, settling\);' 'ApplySettlingState must disable the cycle-phase button'
-Test-Anchor $ui 'if \(settling\) b\.interactable = false;' 'Settlement must disable the collect/phase buttons'
-Test-Anchor $ui 'else b\.interactable = true;' 'Settlement end must restore the collect/phase buttons'
+Test-Anchor $ui 'SideBar\.SetSettling\(settling\);' 'ApplySettlingState must disable the collect button (via W6.2 sidebar)'
+$side = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\SideBar.cs'), [System.Text.Encoding]::UTF8)
+Test-Anchor $side 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;' 'sidebar must block collect/phase while settling'
+Test-Anchor $side 'b\.interactable = !pSettling;' 'sidebar must disable collect/phase buttons while settling'
+Test-Anchor $side 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;' 'Settlement must disable the collect/phase entries'
+Test-Anchor $side '_settling = pSettling;' 'Settlement end must restore the collect/phase buttons (state must persist for the click guard)'
 
 # 4) the panel renders the settling marker + hint while settlement is in flight
 Test-Anchor $hud 'if \(AnnualPipeline\.IsSettling\)' 'RefreshCurrentSection must branch on AnnualPipeline.IsSettling'
@@ -66,30 +68,36 @@ foreach ($localeFile in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
 
 Write-Host 'PIPELINE_UI_GREEN: all anchors match'
 
+# ---- W6.2：结算期的禁用逻辑已从 tab 按钮搬到侧栏条目（SetButtonInteractable → SideBar.SetSettling）----
+$sidePath = Join-Path $Root 'UI\SideBar.cs'
+$side = [System.IO.File]::ReadAllText($sidePath, [System.Text.Encoding]::UTF8)
+$cSide = [System.Text.RegularExpressions.Regex]::Replace($side, '(?s)/\*.*?\*/', '')
+$cSide = [System.Text.RegularExpressions.Regex]::Replace($cSide, '(?m)//.*$', '')
 # ---- mutation suite: every mutation must turn RED ----
 
-function Test-PipelineContent([string]$cMain, [string]$cUi, [string]$cHud) {
+function Test-PipelineContent([string]$cMain, [string]$cUi, [string]$cHud, [string]$cSide) {
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cMain, 'EconomyUI\.ApplySettlingState\(AnnualPipeline\.IsSettling\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'public static void ApplySettlingState\(bool settling\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'if \(_settling == settling\) return;', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'SetButtonInteractable\(_btnCollect, settling\);', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'SetButtonInteractable\(_btnCyclePhase, settling\);', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'if \(settling\) b\.interactable = false;', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'else b\.interactable = true;', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, 'b\.interactable = !pSettling;', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, '_settling = pSettling;', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'SideBar\.SetSettling\(settling\);', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cHud, 'if \(AnnualPipeline\.IsSettling\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cHud, 'AddLine\(UIHelpers\.L\("settling_marker"\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cHud, 'UIHelpers\.L\("settling_hint"\)', $singleline)) { return $false }
     return $true
 }
 
-function Test-Mutation([string]$name, [string]$cMain, [string]$cUi, [string]$cHud) {
-    if (Test-PipelineContent $cMain $cUi $cHud) {
+function Test-Mutation([string]$name, [string]$cMain, [string]$cUi, [string]$cHud, [string]$cSideMut = $null) {
+    if (-not $cSideMut) { $cSideMut = $cSide }
+    if (Test-PipelineContent $cMain $cUi $cHud $cSideMut) {
         Fail "mutation '$name' did not turn RED (gate not sensitive)"
     }
     Write-Host "MUTATION_RED_OK: $name"
 }
 
-if (-not (Test-PipelineContent $main $ui $hud)) {
+if (-not (Test-PipelineContent $main $ui $hud $side)) {
     Fail 'green sources fail pipeline-UI anchors'
 }
 
@@ -97,13 +105,13 @@ if (-not (Test-PipelineContent $main $ui $hud)) {
 Test-Mutation 'marker-removed' $main $ui ($hud -replace 'AddLine\(UIHelpers\.L\("settling_marker"\)[^;]+;', 'AddLine(UIHelpers.L("chart_no_data"));')
 
 # M2: disable guard removed (buttons stay enabled during settlement)
-Test-Mutation 'disable-guard' $main ($ui -replace 'if \(settling\) b\.interactable = false;', 'if (settling) { b.interactable = true; }') $hud
+Test-Mutation 'disable-guard' $main $ui $hud ($side -replace 'b\.interactable = !pSettling;', 'b.interactable = true;') # true; }') $hud
 
 # M3: restore path removed (buttons stay disabled after settlement)
-Test-Mutation 'restore-removed' $main ($ui -replace 'else b\.interactable = true;', 'else b.interactable = false;') $hud
+Test-Mutation 'restore-removed' $main $ui $hud ($side -replace '_settling = pSettling;', '_settling = false;')
 
 # M4: cycle-phase call site removed (cycle-phase button stays enabled during settlement)
-Test-Mutation 'cycle-phase-call-removed' $main ($ui -replace 'SetButtonInteractable\(_btnCyclePhase, settling\);', '') $hud
+Test-Mutation 'cycle-phase-call-removed' $main ($ui -replace 'SideBar\.SetSettling\(settling\);', '') $hud
 
 Write-Host 'PIPELINE_UI_OK: green anchors + 4 mutations RED'
 exit 0

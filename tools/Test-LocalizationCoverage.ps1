@@ -138,7 +138,21 @@ function Get-TooltipFailures($keys, $ids) {
 $derivedTooltipIds = @(Get-TooltipIdsFromSource)
 $buttonIds = @($hardcodedButtonIds + $derivedTooltipIds | Sort-Object -Unique)
 foreach ($tf in (Get-TooltipFailures $langKeys $buttonIds)) { $failures.Add($tf) }
-if ($derivedTooltipIds.Count -lt 10) { $failures.Add("tooltip id derivation looks broken (found $($derivedTooltipIds.Count), want >= 10)") }   # 2026-10-16 删掉「通往内阁」按钮后由 11 降到 10
+# 【W6.2 · 2026-10-18】面板/开关入口搬到侧栏后，tab 只剩「镇压权能 + 模组设置」，
+# 工具提示自然只剩 1 个；覆盖面由**侧栏条目键**（标签 + 长按说明）接过来。
+$sideSrc = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\SideBar.cs'), $utf8)
+$sideKeys = @()
+foreach ($m in [regex]::Matches($sideSrc, 'LabelKey = "([a-z_]+)"')) { $sideKeys += $m.Groups[1].Value }
+foreach ($m in [regex]::Matches($sideSrc, 'DescKey = "([a-z_]+)"')) { $sideKeys += $m.Groups[1].Value }
+$sideKeys = @($sideKeys | Sort-Object -Unique)
+if ($sideKeys.Count -lt 20) { $failures.Add("sidebar key derivation looks broken (found $($sideKeys.Count), want >= 20)") }
+foreach ($sk in $sideKeys) {
+    foreach ($loc in $langKeys.Keys) {
+        if (-not $langKeys[$loc].Contains($sk)) { $failures.Add("$loc missing sidebar key '$sk'") }
+    }
+}
+if ($derivedTooltipIds.Count -lt 1) { $failures.Add("tooltip id derivation looks broken (found $($derivedTooltipIds.Count), want >= 1)") }
+if (-not ($derivedTooltipIds -contains 'economy_settings')) { $failures.Add("toolbar tooltip 'economy_settings' must be declared") }   # 2026-10-16 删掉「通往内阁」按钮后由 11 降到 10
 
 if ($failures.Count -gt 0) {
     foreach ($f2 in $failures) { Write-Host "LOCALIZATION_COVERAGE_RED: $f2" }

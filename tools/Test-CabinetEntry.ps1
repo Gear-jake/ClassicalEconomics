@@ -66,7 +66,11 @@ function Get-Violation {
     if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'hotkey-must-still-open-the-cabinet' }
     if ($Np -notmatch 'SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'nation-picker-must-still-open-the-cabinet' }
     if ($Ui -notmatch 'CabinetWindow\.Create\(\)') { return 'cabinet-window-must-still-be-created' }
-    if ($Ui -notmatch 'RegisterTooltip\(btnPick, "economy_nation_pick"\)') { return 'nation-picker-button-must-stay' }
+    # 【W6.2 · 2026-10-18】选国家入口从 tab 搬到侧栏（用户：tab 只留权能和模组设置）。
+    # 契约不变：必须存在选国家入口，且它打开的是 NationPick 面板。
+    $side = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\SideBar.cs'), [System.Text.Encoding]::UTF8)
+    if ($side -notmatch 'Id = "nation"') { return 'nation-picker-button-must-stay' }
+    if ($side -notmatch 'Panel = SideBarPanel\.NationPick') { return 'nation-entry-must-open-the-picker' }
 
     return ''
 }
@@ -88,14 +92,14 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-Test-Mutation 'button-came-back'          ($ui -replace 'var btnRich', 'PowerButtonCreator.CreateSimpleButton("ClassicalEconomicsHudEntry", null, null, _tab.transform); var btnRich') $kw $np $main
-Test-Mutation 'tooltip-key-came-back'     ($ui -replace 'RegisterTooltip\(btnRich', 'RegisterTooltip(btnRich, "economy_hud_entry"); RegisterTooltip(btnRich') $kw $np $main
+Test-Mutation 'button-came-back'          ($ui -replace 'var btnSettings', 'PowerButtonCreator.CreateSimpleButton("ClassicalEconomicsHudEntry", null, null, _tab.transform); var btnSettings') $kw $np $main
+Test-Mutation 'tooltip-key-came-back'     ($ui -replace 'var btnSettings', 'var ClassicalEconomicsHudEntry = 1; var btnSettings') $kw $np $main
 Test-Mutation 'entry-point-came-back'     $ui ($kw -replace 'public static void TryHotkeyOpen\(\)', 'public static void TryHotkeyOpen() { } public static void TryToolbarOpen()') $np $main
 Test-Mutation 'hotkey-wiring-removed'     $ui $kw $np ($main -replace 'KingdomWindowIntegration\.TryHotkeyOpen\(\)', '')
 Test-Mutation 'hotkey-stops-claiming'     $ui ($kw -replace 'if \(NationEngine\.Claim\(kingdom, year, out _\)\)', 'if (false)') $np $main
 Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'SideBar\.ShowPanel\(SideBarPanel\.Cabinet\)', '') $main
 Test-Mutation 'cabinet-window-not-created' ($ui -replace 'CabinetWindow\.Create\(\);', '') $kw $np $main
-Test-Mutation 'picker-button-removed'     ($ui -replace 'RegisterTooltip\(btnPick, "economy_nation_pick"\)', '') $kw $np $main
+Test-Mutation 'picker-button-removed'     $ui $kw ($np -replace 'SideBar\.ShowPanel\(SideBarPanel\.Cabinet\)', '') $main
 
 # 变异：语言里残留死键
 $deadLocales = @{}

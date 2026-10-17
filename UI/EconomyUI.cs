@@ -17,8 +17,6 @@ namespace EconomyMod.UI
 private static PowersTab _tab;
         private static bool _initialized;
         // 结算期按钮引用与状态（年度收尾在途时禁用，完成后恢复；由 EconomyTickRunner.Update 每帧驱动）
-        private static PowerButton _btnCollect;
-        private static PowerButton _btnCyclePhase;
         private static bool _settling;
 
         /// <summary>
@@ -121,6 +119,9 @@ private static PowersTab _tab;
             if (!UiEnabled) { UnityEngine.Debug.Log("[ClassicalEconomics] UI_OFF_DIAG: 已按诊断关闭整套自建 UI"); return; }
             if (_initialized) return;
             _initialized = true;
+            // 【W6.2】界面偏好（侧栏收起/动画）从 ui_prefs.json 载入；动画总开关同步到 UIFx
+            Services.UiPrefs.Load();
+            UIFx.AnimationsEnabled = Services.UiPrefs.Animations;
             _tooltips.Clear();
             StateButton.Clear();   // 状态按钮登记随 Tab 重建（避免持有已销毁的按钮对象）
             // 创建悬浮 HUD（Canvas 上的非模态面板）
@@ -143,6 +144,8 @@ private static PowersTab _tab;
             CabinetWindow.Create();
             // 创建「选择扮演国家」选择器（Tab 国家按钮打开：列表点选即认领，见 NationPickWindow）
             NationPickWindow.Create();
+            // 【W6.2】模组设置窗口（tab 只留它和权能）
+            SettingsWindow.Create();
             // 创建抉择事件小窗（非模态，快照尾按需弹出；S4-1：不在 RefreshOverview 里刷新）
             EventChoiceWindow.Create();
 
@@ -157,173 +160,32 @@ private static PowersTab _tab;
             _tab = TabManager.CreateTab("economy", TabNameKey, TabDescKey,
                 IconLoader.Get("coin"), "");
 
-            // 创建切换 HUD 显示的按钮（带账本图标），挂到 Tab 上
-            var btn = PowerButtonCreator.CreateSimpleButton(
-                "economy_toggle",
-                () =>
-                {
-                    SideBar.TogglePanel(SideBarPanel.Hud);
-                    StateButton.Refresh();
-                },
-                IconLoader.Get("ledger"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btn, "economy_toggle");
-            PowerButtonCreator.AddButtonToTab(btn, _tab, null);
-            StateButton.Mark(btn, () => SideBar.IsOpen(SideBarPanel.Hud));
-
-            // 【W1.5】原「干预王国」按钮（打开国家选择列表，再点国家内的小按钮）
-            // 拆成两个**真正的权能**：选中后直接点击地图上的王国即可生效。
-            // GodPower 资产在 Core/KingdomPowers.Register() 里注册，这里只创建标签按钮。
-            // 【2026-10-16 用户指令】原「煽动」（economy_incite）权能已删除 ——
-            // 除「基尼过高持续 10 年 → 暴动」外，模组不再提供任何制造暴动/革命/政权更替的方式。
-            // 保留「镇压」（economy_suppress）：它是平息动荡的治理手段，不是制造动荡的方式。
-            KingdomPowers.Register();
-
+            // 【W6.2 · 2026-10-18 用户裁定】tab 只留「权能 + 模组设置」，其余 9 个按钮全部搬进右侧侧栏。
+            //   · 权能：镇压（economy_suppress）—— 需要「选中后点地图」，属于地图权能，留在 tab；
+            //   · 设置：打开 SettingsWindow（界面缩放 / 侧栏收起 / 动画 / 重置布局 / 性能诊断）。
+            // 其余入口全在 SideBar 的条目表里：面板(4) / 国家(3) / 系统(5)。
+            // 【W1.5】权能说明：GodPower 资产在 Core/KingdomPowers.Register() 里注册，这里只创建标签按钮。
+            // 【2026-10-16 用户指令】原「煽动」（economy_incite）已删除 —— 除「基尼过高持续 10 年 → 暴动」外，
+            // 模组不再提供任何制造暴动/革命/政权更替的方式。保留「镇压」：它是平息动荡的治理手段。
             var btnSuppress = PowerButtonCreator.CreateGodPowerButton(
                 KingdomPowers.SuppressId, IconLoader.Get("shield"));
             RegisterTooltip(btnSuppress, KingdomPowers.SuppressId);
             PowerButtonCreator.AddButtonToTab(btnSuppress, _tab, null);
 
-            // 创建"立即采集"工具按钮（带刷新图标）：手动执行一次数据采集与重算
-            var btnCollect = PowerButtonCreator.CreateSimpleButton(
-                "economy_collect",
+            var btnSettings = PowerButtonCreator.CreateSimpleButton(
+                "economy_settings",
                 () =>
                 {
-                    EconomyModMain.ManualCollect(); // 采集 + 同步计算发布 + 富豪税 + 刷新
-                },
-                IconLoader.Get("collect"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnCollect, "economy_collect");
-            PowerButtonCreator.AddButtonToTab(btnCollect, _tab, null);
-            _btnCollect = btnCollect;
-
-            // 创建"清除历史"工具按钮（带垃圾桶图标）：清空历史快照（内存 + history.json）
-            var btnClear = PowerButtonCreator.CreateSimpleButton(
-                "economy_clear",
-                () =>
-                {
-                    HistoryService.ClearHistory();
-                    RefreshOverview(true);
-                },
-                IconLoader.Get("trash"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnClear, "economy_clear");
-            PowerButtonCreator.AddButtonToTab(btnClear, _tab, null);
-                // 【2026-10-16 用户要求】原「通往内阁」工具栏按钮**已删除**（用户："直接删掉吧，没啥用"）。
-                // 内阁入口保留：① 大地图上在国家领地上按快捷键（默认 B）；② 「选择扮演国家」列表里
-                // 点某行 / 点「打开内阁」；③ 认领成功时自动打开。少一个重复入口，工具栏少一格。
-
-            // 创建"全球富豪榜"工具按钮（带皇冠图标，与悬浮窗按钮并列），
-            // 点击弹出工具框显示财富前 10 的存活开智生物
-            var btnRich = PowerButtonCreator.CreateSimpleButton(
-                "economy_rich",
-                () =>
-                {
-                    SideBar.TogglePanel(SideBarPanel.RichList);
+                    SideBar.TogglePanel(SideBarPanel.Settings);
                     StateButton.Refresh();
                 },
-                IconLoader.Get("crown"),
+                IconLoader.Get("settings"),
                 _tab.transform, Vector2.zero);
-            RegisterTooltip(btnRich, "economy_rich");
-            PowerButtonCreator.AddButtonToTab(btnRich, _tab, null);
-            StateButton.Mark(btnRich, () => SideBar.IsOpen(SideBarPanel.RichList));
+            RegisterTooltip(btnSettings, "economy_settings");
+            PowerButtonCreator.AddButtonToTab(btnSettings, _tab, null);
+            StateButton.Mark(btnSettings, () => SideBar.IsOpen(SideBarPanel.Settings));
 
-            // 创建"选择扮演国家"按钮（带旗帜图标）：打开国家列表选择器，点一行即认领该国。
-            // 关掉 nation_play_enabled 时不挂这个按钮（玩法关闭时不留死入口）。
-            if (UnrestConfig.Instance == null || UnrestConfig.Instance.NationPlayEnabled)
-            {
-                var btnPick = PowerButtonCreator.CreateSimpleButton(
-                    "economy_nation_pick",
-                    () =>
-                    {
-                        SideBar.TogglePanel(SideBarPanel.NationPick);
-                        StateButton.Refresh();
-                    },
-                    IconLoader.Get("nation"),
-                    _tab.transform, Vector2.zero);
-                RegisterTooltip(btnPick, "economy_nation_pick");
-                PowerButtonCreator.AddButtonToTab(btnPick, _tab, null);
-                StateButton.Mark(btnPick, () => SideBar.IsOpen(SideBarPanel.NationPick));
-            }
-
-            // 【§6.4 改版·2026-10-16 用户要求】城市面板 = 「打开原版城市窗口就自动出现」的总开关。
-            // 默认开：原版城市窗口一开，我们的只读面板就贴右侧出现（判定走 ScrollWindow.isCurrentWindow("city")，
-            // 零补丁、零原版窗口类型引用）；关掉后彻底不出现。
-            // 入口只放在**我们自己的工具栏**上 —— 原版窗口零接触（§5.4 红线）。
-            var btnCityPanel = PowerButtonCreator.CreateSimpleButton(
-                "economy_city_panel",
-                () =>
-                {
-                    CitySidePanel.ToggleAuto();
-                    StateButton.Refresh();
-                },
-                IconLoader.Get("ledger"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnCityPanel, "economy_city_panel");
-            PowerButtonCreator.AddButtonToTab(btnCityPanel, _tab, null);
-            StateButton.Mark(btnCityPanel, () => CitySidePanel.AutoMode);
-
-            // 【2026-10-16 用户要求】王国面板 = 「打开原版国家面板就自动出现」的总开关（默认开）。
-            var btnKingdomPanel = PowerButtonCreator.CreateSimpleButton(
-                "economy_kingdom_panel",
-                () =>
-                {
-                    KingdomSidePanel.ToggleAuto();
-                    StateButton.Refresh();
-                },
-                IconLoader.Get("crown"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnKingdomPanel, "economy_kingdom_panel");
-            PowerButtonCreator.AddButtonToTab(btnKingdomPanel, _tab, null);
-            StateButton.Mark(btnKingdomPanel, () => KingdomSidePanel.AutoMode);
-
-            // 【§6.6】HUD 一键复位：把被拖到屏幕外的 HUD 拉回默认锚点/位置/尺寸并显示。
-            var btnHudReset = PowerButtonCreator.CreateSimpleButton(
-                "economy_hud_reset",
-                () => EconomyHUD.Instance?.ResetLayout(),
-                IconLoader.Get("collect"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnHudReset, "economy_hud_reset");
-            PowerButtonCreator.AddButtonToTab(btnHudReset, _tab, null);
-
-            // 创建"经济事件"工具按钮（带铃铛图标）：切换事件流悬浮窗显隐
-            var btnEvents = PowerButtonCreator.CreateSimpleButton(
-                "economy_events",
-                () =>
-                {
-                    SideBar.TogglePanel(SideBarPanel.Events);
-                    StateButton.Refresh();
-                },
-                IconLoader.Get("bell"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnEvents, "economy_events");
-            PowerButtonCreator.AddButtonToTab(btnEvents, _tab, null);
-            StateButton.Mark(btnEvents, () => SideBar.IsOpen(SideBarPanel.Events));
-
-            // 创建"切换经济阶段"按钮（循环切换：繁荣→衰退→萧条→复苏→繁荣）
-            // 合并原4个阶段按钮，降低工具栏认知负荷（11→8按钮）
-            var btnCyclePhase = PowerButtonCreator.CreateSimpleButton(
-                "economy_cycle_phase",
-                () =>
-                {
-                    EconomyPhase next;
-                    switch (EconomyCycleModulator.CurrentPhase)
-                    {
-                        case EconomyPhase.Boom:       next = EconomyPhase.Recession; break;
-                        case EconomyPhase.Recession:  next = EconomyPhase.Depression; break;
-                        case EconomyPhase.Depression: next = EconomyPhase.Recovery; break;
-                        default:                      next = EconomyPhase.Boom; break;
-                    }
-                    EconomyCycleModulator.SetPhaseManual(next);
-                    RefreshOverview(true);
-                },
-                IconLoader.Get("phase_boom"),
-                _tab.transform, Vector2.zero);
-            RegisterTooltip(btnCyclePhase, "economy_cycle_phase");
-            PowerButtonCreator.AddButtonToTab(btnCyclePhase, _tab, null);
-            _btnCyclePhase = btnCyclePhase;
-
-            Debug.Log("[ClassicalEconomics] EconomyUI 初始化完成（悬浮HUD + 煽动/镇压权能 + 富豪榜工具 + 事件流窗口 + 阶段切换）");
+            Debug.Log("[ClassicalEconomics] EconomyUI 初始化完成（tab 只留 镇压权能 + 模组设置；其余入口收进右侧侧栏 W6.2）");
         }
 
         /// <summary>
@@ -334,22 +196,13 @@ private static PowersTab _tab;
         {
             if (_settling == settling) return;
             _settling = settling;
-            SetButtonInteractable(_btnCollect, settling);
-            SetButtonInteractable(_btnCyclePhase, settling);
+            SideBar.SetSettling(settling);   // 【W6.2】结算在途禁用侧栏的「立即采集/切换阶段」
             if (EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible)
             {
                 EconomyHUD.Instance.RefreshCurrentSection();
             }
         }
 
-        private static void SetButtonInteractable(PowerButton btn, bool settling)
-        {
-            if (btn == null) return;
-            var b = btn.GetComponent<Button>();
-            if (b == null) return;
-            if (settling) b.interactable = false;
-            else b.interactable = true;
-        }
 
         /// <summary>
         /// 刷新概览数据（采集周期或手动采集后调用）。

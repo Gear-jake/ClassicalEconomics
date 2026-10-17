@@ -73,6 +73,7 @@ namespace EconomyMod.UI
         protected GameObject _panelRoot;
         protected RectTransform _panelRect;
         protected GameObject _content;
+        protected CanvasGroup _canvasGroup;   // 【W6.2】淡入淡出用
         protected readonly List<GameObject> _lines = new List<GameObject>();
         /// <summary>【W4-UI 池化】回收行对象，避免每次刷新销毁重建（原实现每年销毁重建约 250 个 GO）。</summary>
         protected readonly List<GameObject> _linePool = new List<GameObject>();
@@ -99,6 +100,7 @@ namespace EconomyMod.UI
             _visible = !_visible;
             if (_visible) RefreshNow();
             if (_panelRoot != null) _panelRoot.SetActive(_visible);
+            if (_visible) UIFx.FadeIn(_canvasGroup, _panelRect); else FadeOutThenHide();
             OnVisibilityChanged(_visible);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, _visible);
@@ -109,6 +111,7 @@ namespace EconomyMod.UI
             bool was = _visible;
             _visible = true;
             if (_panelRoot != null) { _panelRoot.SetActive(true); if (UseVanillaSkin) ApplyVanillaSkin(); RefreshNow(); }
+            UIFx.FadeIn(_canvasGroup, _panelRect);      // 【W6.2】打开淡入（切换面板时自然形成交叉淡入）
             OnVisibilityChanged(true);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, true);
@@ -121,7 +124,7 @@ namespace EconomyMod.UI
             // 【W6】面板自己关了（X / Esc / 世界卸载）⇒ 通知侧栏清高亮。
             // 侧栏切换期间（_switching）本调用不响应，避免"切换 → Hide 回流 → 状态抖动"。
             UI.SideBar.NotifyClosed(this);
-            if (_panelRoot != null) _panelRoot.SetActive(false);
+            FadeOutThenHide();                          // 【W6.2】先淡出，结束再隐藏（回调复查 _visible，避免快速开关打架）
             OnVisibilityChanged(false);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, false);
@@ -133,6 +136,16 @@ namespace EconomyMod.UI
         {
             if (wasVisible == nowVisible) return;
             UIPauseCoordinator.SetVisible(nowVisible);
+        }
+
+        /// <summary>【W6.2】淡出后隐藏：回调里复查 _visible —— 若期间又被 Show()，就不要再关掉。</summary>
+        private void FadeOutThenHide()
+        {
+            var root = _panelRoot;
+            UIFx.FadeOut(_canvasGroup, () =>
+            {
+                try { if (!_visible && root != null) root.SetActive(false); } catch (System.Exception) { }
+            });
         }
 
         /// <summary>可见性变化钩子：子类在此挂遮罩/随窗资源（关闭按钮走基类 Hide，必须经此钩子）。</summary>
@@ -186,6 +199,8 @@ namespace EconomyMod.UI
             _panelRect = UIHelpers.CreatePanelRoot(transform, WindowName + "Panel",
                 AnchorMin, AnchorMax, Pivot, AnchoredPosition, Size, BgColor);
             _panelRoot = _panelRect.gameObject;
+            _canvasGroup = _panelRoot.GetComponent<CanvasGroup>();
+            if (_canvasGroup == null) _canvasGroup = _panelRoot.AddComponent<CanvasGroup>();
             // 优先级：自定义底图（报纸风等） > 本体皮肤 > 自绘圆角
             var customPanel = CustomPanelSprite;
             if (customPanel != null)

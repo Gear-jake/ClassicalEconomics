@@ -1,31 +1,15 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using EconomyMod.Core;
 using EconomyMod.Models;
+using EconomyMod.Services;
 
 namespace EconomyMod.UI
 {
-    /// <summary>
-    /// 【W6 · 2026-10-18】屏幕**右侧竖列按钮条**（「文3 风格」，用户 2026-10-16 提出）。
-    ///
-    /// ## 用户原话（契约来源）
-    /// 「把现在分散的入口（工具栏图标 + HUD + 各悬浮窗）收敛成屏幕右侧的一条竖列按钮条」：
-    ///   1. 第一次点某按钮 ⇒ 打开对应面板；**再点同一个** ⇒ 收回（toggle）；
-    ///   2. 已打开 A 时点 B ⇒ **直接切换**成 B（不叠加、不留 A、不用先关 A）；
-    ///   3. 竖列贴**屏幕右侧**（原工具栏在左侧）。
-    ///
-    /// ## 契约（门禁化，见 tools/Test-SideBar.ps1）
-    ///   · 同一时刻**至多一个**面板可见（互斥）；
-    ///   · 按钮高亮 = 当前打开的面板；关闭后取消高亮（含用 X / Esc 关掉时）；
-    ///   · 键盘/工具栏与侧栏点击等价 —— 全部走**同一条** <see cref="TogglePanel"/> 路径；
-    ///   · 面板可见状态由**一个**入口维护：本类的 <see cref="_current"/> 是唯一状态源，
-    ///     禁止各面板各自记 `_visible` 后互相不知道（<see cref="NotifyClosed"/> 负责回流）。
-    ///
-    /// ## 不在 W6 范围
-    /// 城市面板 / 王国面板 —— 它们**跟随原版窗口自动出现**（用户 2026-10-16 拍板），
-    /// 不是"点按钮打开"的那种，硬塞进侧栏会与"跟随原版窗口"这条契约冲突。
-    /// </summary>
+    /// <summary>侧栏可打开的面板（互斥状态机的取值域）。</summary>
     internal enum SideBarPanel
     {
         None = 0,
@@ -34,61 +18,181 @@ namespace EconomyMod.UI
         RichList = 3,
         Events = 4,
         NationPick = 5,
+        Settings = 6,
     }
 
+    /// <summary>侧栏条目类型：面板（互斥+高亮）/ 动作（点一次就完）/ 开关（高亮=开）。</summary>
+    internal enum SideBarKind { Panel, Action, Switch }
+
+    /// <summary>
+    /// 【W6.2 · 2026-10-18】屏幕右侧竖列按钮条 v2。
+    ///
+    /// ## 用户 2026-10-18 的选定（原话）
+    ///   · 「效果不错，有点小，而且没有动画，我是想适配手机和电脑的，同时减少 tab 内的按钮」
+    ///   · 尺寸：**1-C 图标化大按钮（40px 图标 + 文字）**
+    ///   · 动画：**2-B 切换面板交叉淡入** + **2-D 侧栏滑入**
+    ///   · 形态：**3-B 可折叠**（收起成细条 + 箭头，**手机默认收起**）
+    ///   · tab：**只留权能和模组设置，其他都放入侧栏**
+    ///   · 附加：**分组 + 细分隔线**、**长按显示说明**（手机没有 hover）
+    ///   · 手机：模组已实测可直接在手机上跑（只需响应式 + 触控，无需额外加载器工作）
+    ///
+    /// ## 契约（门禁化，见 tools/Test-SideBar.ps1）
+    ///   · 同一时刻**至多一个**面板可见（互斥）；点已开的面板 ⇒ 收回；点别的 ⇒ 直接切换；
+    ///   · 高亮 = 当前打开的面板 / 开关为开；关闭（含 X / Esc）后取消高亮；
+    ///   · 键盘 / tab / 侧栏点击**全部**走 <see cref="TogglePanel"/> 这一条路径；
+    ///   · 可见状态由 <see cref="_current"/> 一个入口维护；
+    ///   · 尺寸按屏分级（手机 120×48 / 桌面 96×40，图标 40 / 32），并叠加 `ui_scale` 与安全区；
+    ///   · 动画只走 <see cref="UIFx"/>（可关；关掉立刻落终态）。
+    ///
+    /// ## 不在范围
+    /// 城市面板 / 王国面板本身（跟随原版窗口自动出现，用户 2026-10-16 拍板）—— 它们在侧栏里只作为**开关**出现。
+    /// </summary>
     internal static class SideBar
     {
-        /// <summary>竖列顺序（自上而下）。</summary>
-        private static readonly SideBarPanel[] Order =
-        {
-            SideBarPanel.Hud, SideBarPanel.Cabinet, SideBarPanel.RichList,
-            SideBarPanel.Events, SideBarPanel.NationPick,
-        };
+        // ───────────────────────── 条目定义 ─────────────────────────
 
-        /// <summary>本地化键（按钮短标签）。</summary>
-        private static readonly string[] LabelKeys =
+        private sealed class Entry
         {
-            "sidebar_hud", "sidebar_cabinet", "sidebar_rich", "sidebar_events", "sidebar_nation",
-        };
+            internal string Id;
+            internal string Icon;          // "vanilla:ui/Icons/xxx" 或 mod Icons/ 下的名字
+            internal string LabelKey;
+            internal string DescKey;
+            internal int Group;            // 0 面板 / 1 国家 / 2 系统
+            internal SideBarKind Kind;
+            internal SideBarPanel Panel;
+            internal Action Fire;
+            internal Func<bool> IsOn;
+            internal Func<bool> Visible;   // 玩法关掉时隐藏该条目（不留死入口）
+        }
 
-        /// <summary>唯一状态源：当前打开的面板（None = 全关）。</summary>
+        // 分组用细分隔线表达（用户选定「分组 + 细分隔线」）；组名进长按说明，不占竖列空间。
+
+        private static List<Entry> _entries;
+
+        private static List<Entry> Entries()
+        {
+            if (_entries != null) return _entries;
+            _entries = new List<Entry>
+            {
+                // ① 面板类
+                new Entry { Id = "hud", Icon = "vanilla:ui/Icons/iconResPie", LabelKey = "sidebar_hud",
+                    DescKey = "sidebar_hud_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Hud },
+                new Entry { Id = "cabinet", Icon = "vanilla:ui/Icons/iconKings", LabelKey = "sidebar_cabinet",
+                    DescKey = "sidebar_cabinet_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Cabinet },
+                new Entry { Id = "richlist", Icon = "vanilla:ui/Icons/iconCrown", LabelKey = "sidebar_rich",
+                    DescKey = "sidebar_rich_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.RichList },
+                new Entry { Id = "events", Icon = "vanilla:ui/Icons/iconPlotList", LabelKey = "sidebar_events",
+                    DescKey = "sidebar_events_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Events },
+
+                // ② 国家类
+                new Entry { Id = "nation", Icon = "vanilla:ui/Icons/iconKingdomList", LabelKey = "sidebar_nation",
+                    DescKey = "sidebar_nation_desc", Group = 1, Kind = SideBarKind.Panel, Panel = SideBarPanel.NationPick,
+                    Visible = () => UnrestConfig.Instance == null || UnrestConfig.Instance.NationPlayEnabled },
+                new Entry { Id = "citypanel", Icon = "vanilla:ui/Icons/iconCity", LabelKey = "sidebar_city_panel",
+                    DescKey = "sidebar_city_panel_desc", Group = 1, Kind = SideBarKind.Switch,
+                    Fire = () => CitySidePanel.ToggleAuto(), IsOn = () => CitySidePanel.AutoMode },
+                new Entry { Id = "kingdompanel", Icon = "vanilla:ui/Icons/iconKingdom", LabelKey = "sidebar_kingdom_panel",
+                    DescKey = "sidebar_kingdom_panel_desc", Group = 1, Kind = SideBarKind.Switch,
+                    Fire = () => KingdomSidePanel.ToggleAuto(), IsOn = () => KingdomSidePanel.AutoMode },
+
+                // ③ 系统类（原 tab 上的按钮全部搬到这里 —— 用户：tab 只留权能和模组设置）
+                new Entry { Id = "collect", Icon = "vanilla:ui/Icons/iconTax", LabelKey = "sidebar_collect",
+                    DescKey = "sidebar_collect_desc", Group = 2, Kind = SideBarKind.Action,
+                    Fire = () => EconomyModMain.ManualCollect() },
+                new Entry { Id = "phase", Icon = "vanilla:ui/Icons/iconPlay", LabelKey = "sidebar_phase",
+                    DescKey = "sidebar_phase_desc", Group = 2, Kind = SideBarKind.Action, Fire = CyclePhase },
+                new Entry { Id = "clear", Icon = "trash", LabelKey = "sidebar_clear",
+                    DescKey = "sidebar_clear_desc", Group = 2, Kind = SideBarKind.Action,
+                    Fire = () => { HistoryService.ClearHistory(); EconomyUI.RefreshOverview(true); } },
+                new Entry { Id = "reset", Icon = "reset", LabelKey = "sidebar_reset",
+                    DescKey = "sidebar_reset_desc", Group = 2, Kind = SideBarKind.Action,
+                    Fire = () => EconomyHUD.Instance?.ResetLayout() },
+                new Entry { Id = "settings", Icon = "settings", LabelKey = "sidebar_settings",
+                    DescKey = "sidebar_settings_desc", Group = 2, Kind = SideBarKind.Panel, Panel = SideBarPanel.Settings },
+            };
+            return _entries;
+        }
+
+        private static void CyclePhase()
+        {
+            EconomyPhase next;
+            switch (EconomyCycleModulator.CurrentPhase)
+            {
+                case EconomyPhase.Boom: next = EconomyPhase.Recession; break;
+                case EconomyPhase.Recession: next = EconomyPhase.Depression; break;
+                case EconomyPhase.Depression: next = EconomyPhase.Recovery; break;
+                default: next = EconomyPhase.Boom; break;
+            }
+            EconomyCycleModulator.SetPhaseManual(next);
+            EconomyUI.RefreshOverview(true);
+        }
+
+        // ───────────────────────── 状态（唯一来源） ─────────────────────────
+
         private static SideBarPanel _current = SideBarPanel.None;
-
-        /// <summary>切换中标志：切换期间面板的 Hide() 回流不得改写状态（防递归/防状态抖动）。</summary>
         private static bool _switching;
-
-        private static RectTransform _root;
-        private static Font _font;
-        private static float _builtScale = -1f;
-        private static readonly Dictionary<SideBarPanel, Image> _bg = new Dictionary<SideBarPanel, Image>();
-
-        private const float ButtonW = 74f;
-        private const float ButtonH = 26f;
-        private const float ButtonGap = 4f;
-        private const float RightMargin = 6f;
+        private static bool _collapsed;
 
         internal static SideBarPanel Current { get { return _current; } }
-
-        /// <summary>当前打开的面板（供诊断/门禁）。</summary>
-        internal static int PanelCount { get { return Order.Length; } }
-
-        internal static SideBarPanel PanelAt(int pIndex)
-        {
-            if (pIndex < 0 || pIndex >= Order.Length) return SideBarPanel.None;
-            return Order[pIndex];
-        }
+        internal static int PanelCount { get { return Entries().Count; } }
+        internal static bool Collapsed { get { return _collapsed; } }
 
         // ───────────────────────── 构建 ─────────────────────────
 
-        /// <summary>幂等构建；ui_scale 变化时重建。由 EconomyUI 在首帧与设置变更后调用。</summary>
+        private static RectTransform _root;      // 画布根
+        private static RectTransform _bar;       // 竖列容器（滑动动画作用于它）
+        private static Font _font;
+        private static float _builtScale = -1f;
+        private static int _builtTier = -1;
+        private static readonly Dictionary<string, Image> _bg = new Dictionary<string, Image>();
+        private static readonly Dictionary<string, Text> _label = new Dictionary<string, Text>();
+        private static readonly Dictionary<string, Button> _btn = new Dictionary<string, Button>();
+        private static bool _settling;
+        private static GameObject _strip;        // 收起态：右边缘细条
+        private static Image _stripArrow;
+        private static RectTransform _tip;       // 长按说明气泡
+        private static Text _tipText;
+
+        private const float PhoneButtonW = 120f, PhoneButtonH = 48f, PhoneIcon = 40f, PhoneLabel = 14f, PhoneGap = 6f;
+        private const float DeskButtonW = 96f, DeskButtonH = 40f, DeskIcon = 32f, DeskLabel = 12f, DeskGap = 5f;
+        private const float PadX = 6f, PadY = 8f;
+        private const float StripW = 14f;
+
+        /// <summary>屏分级：手机（高 DPI）/ 桌面。用户要求同时适配两端。</summary>
+        internal static bool IsPhoneTier()
+        {
+            try
+            {
+                if (Screen.dpi >= 250f) return true;                      // 手机/平板：DPI 判定最稳
+                if (Screen.dpi <= 0f) return Mathf.Min(Screen.width, Screen.height) < 900;
+                return false;
+            }
+            catch (System.Exception) { return false; }
+        }
+
+        /// <summary>安全区右内缩（刘海/圆角屏），换算到画布坐标。</summary>
+        private static float SafeRightInset()
+        {
+            try
+            {
+                var sa = Screen.safeArea;
+                float rightGap = Mathf.Max(0f, Screen.width - (sa.x + sa.width));
+                if (rightGap <= 1f) return 0f;
+                float scale = Screen.height > 0 ? (1080f / Screen.height) : 1f;
+                return Mathf.Clamp(rightGap * scale, 0f, 120f);
+            }
+            catch (System.Exception) { return 0f; }
+        }
+
         internal static void EnsureBuilt()
         {
             try
             {
                 float scale = UnrestConfig.Instance != null ? UnrestConfig.Instance.UiScale : 1.2f;
                 scale = Mathf.Clamp(scale, 0.8f, 1.6f);
-                if (_root != null && Mathf.Abs(_builtScale - scale) < 0.001f) return;
-                Build(scale);
+                int tier = IsPhoneTier() ? 1 : 0;
+                if (_root != null && Mathf.Abs(_builtScale - scale) < 0.001f && _builtTier == tier) return;
+                Build(scale, tier);
             }
             catch (System.Exception e)
             {
@@ -96,55 +200,285 @@ namespace EconomyMod.UI
             }
         }
 
-        private static void Build(float pScale)
+        private static void Build(float pScale, int pTier)
         {
             _font = LocalizedTextManager.current_font;
             if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
             if (_root != null) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
-            _bg.Clear();
+            _bg.Clear(); _label.Clear(); _btn.Clear();
 
             var go = new GameObject("EconomySideBar", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
-            var canvas = go.GetComponent<Canvas>();
-            UIHelpers.SetupCanvas(canvas, 32500f);          // 高于所有自建窗口（HUD 32000 级）
+            UIHelpers.SetupCanvas(go.GetComponent<Canvas>(), 32500f);
             _root = go.GetComponent<RectTransform>();
             _root.SetParent(null, false);
 
-            float h = ButtonH * pScale;
-            float w = ButtonW * pScale;
-            float gap = ButtonGap * pScale;
-            float total = Order.Length * h + (Order.Length - 1) * gap;
+            bool phone = pTier == 1;
+            float bw = (phone ? PhoneButtonW : DeskButtonW) * pScale;
+            float bh = (phone ? PhoneButtonH : DeskButtonH) * pScale;
+            float icon = (phone ? PhoneIcon : DeskIcon) * pScale;
+            float label = (phone ? PhoneLabel : DeskLabel) * pScale;
+            float gap = (phone ? PhoneGap : DeskGap) * pScale;
+            float padY = PadY * pScale;
+            float padX = PadX * pScale;
+            float inset = SafeRightInset();
 
-            for (int i = 0; i < Order.Length; i++)
+            var entries = new List<Entry>();
+            for (int i = 0; i < Entries().Count; i++)
             {
-                SideBarPanel id = Order[i];
-                var btn = UIHelpers.CreateButton(UIHelpers.L(LabelKeys[i]), _root, w, h, _font,
-                    UIStyles.PanelBg, Fs(11f, pScale));
-                // 点击与键盘走**同一条**路径：只调 TogglePanel，禁止在按钮里直接调面板的 Toggle
-                btn.onClick.AddListener(() => TogglePanel(id));
-                var rt = btn.GetComponent<RectTransform>();
-                // 贴屏幕右侧、垂直居中：anchor/pivot 都在右中，y 从中心向上排
-                rt.anchorMin = new Vector2(1f, 0.5f);
-                rt.anchorMax = new Vector2(1f, 0.5f);
-                rt.pivot = new Vector2(1f, 0.5f);
-                rt.anchoredPosition = new Vector2(-RightMargin, total * 0.5f - h * 0.5f - i * (h + gap));
-                var img = btn.GetComponent<Image>();
-                if (img != null) _bg[id] = img;
+                var e0 = Entries()[i];
+                bool vis = true;
+                try { if (e0.Visible != null) vis = e0.Visible(); } catch (System.Exception) { vis = true; }
+                if (vis) entries.Add(e0);
             }
+            float total = padY * 2f;
+            int lastGroup = -1;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Group != lastGroup) { total += gap + 7f * pScale + gap; lastGroup = entries[i].Group; }
+                total += bh + gap;
+            }
+            total -= gap;
+
+            var barGo = new GameObject("Bar", typeof(RectTransform), typeof(Image));
+            _bar = barGo.GetComponent<RectTransform>();
+            _bar.SetParent(_root, false);
+            _bar.anchorMin = new Vector2(1f, 0.5f);
+            _bar.anchorMax = new Vector2(1f, 0.5f);
+            _bar.pivot = new Vector2(1f, 0.5f);
+            _bar.sizeDelta = new Vector2(bw + padX * 2f, total);
+            _bar.anchoredPosition = new Vector2(-(6f + inset), 0f);
+            var barBg = barGo.GetComponent<Image>();
+            barBg.color = new Color(0.03f, 0.04f, 0.07f, phone ? 0.55f : 0.42f);   // 手机更实一点，保证可读
+            barBg.raycastTarget = false;
+
+            float y = total * 0.5f - padY;
+            lastGroup = -1;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                if (e.Group != lastGroup)
+                {
+                    if (lastGroup >= 0)
+                    {
+                        y -= gap;
+                        var divGo = new GameObject("Div_" + e.Group, typeof(RectTransform), typeof(Image));
+                        var drt = divGo.GetComponent<RectTransform>();
+                        drt.SetParent(_bar, false);
+                        drt.anchorMin = new Vector2(0.5f, 0.5f);
+                        drt.anchorMax = new Vector2(0.5f, 0.5f);
+                        drt.pivot = new Vector2(0.5f, 0.5f);
+                        drt.sizeDelta = new Vector2(bw * 0.8f, 1.5f);
+                        drt.anchoredPosition = new Vector2(0f, y - 3f * pScale);
+                        var dimg = divGo.GetComponent<Image>();
+                        dimg.color = UIStyles.DividerGold;
+                        dimg.raycastTarget = false;
+                        y -= 7f * pScale + gap;
+                    }
+                    lastGroup = e.Group;
+                }
+                BuildEntryButton(e, bw, bh, icon, label, pScale, y);
+                y -= bh + gap;
+            }
+
+            BuildStrip(bh, pScale, inset);
+            BuildTip(pScale);
+
             _builtScale = pScale;
-            RefreshHighlight();
-            UnityEngine.Debug.Log("[ClassicalEconomics] W6 侧栏已构建：右侧竖列 " + Order.Length + " 项（互斥 + toggle + 高亮）");
+            _builtTier = pTier;
+            _collapsed = UiPrefs.ResolveStartCollapsed(phone);
+            ApplyCollapsed(true);
+            UnityEngine.Debug.Log("[ClassicalEconomics] W6 侧栏 v2 已构建：" + entries.Count + " 项 / "
+                + (phone ? "手机档" : "桌面档") + " / 图标化大按钮 / 可折叠 / 动画=" + (UIFx.AnimationsEnabled ? "开" : "关"));
         }
 
-        private static float Fs(float size, float scale) { return size * scale; }
+        private static void BuildEntryButton(Entry pEntry, float bw, float bh, float iconSize, float labelSize, float scale, float y)
+        {
+            var btn = UIHelpers.CreateButton(string.Empty, _bar, bw, bh, _font, UIStyles.CardBg, labelSize);
+            var rt = btn.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            _bg[pEntry.Id] = btn.GetComponent<Image>();
+            _btn[pEntry.Id] = btn;
+
+            // 图标（原版 Resources 或 mod Icons/；取不到就只显示文字，功能不受影响）
+            var spr = SideBarIcon.Get(pEntry.Icon);
+            if (spr != null)
+            {
+                var icoGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                var irt = icoGo.GetComponent<RectTransform>();
+                irt.SetParent(btn.transform, false);
+                irt.anchorMin = new Vector2(0f, 0.5f);
+                irt.anchorMax = new Vector2(0f, 0.5f);
+                irt.pivot = new Vector2(0f, 0.5f);
+                irt.sizeDelta = new Vector2(iconSize, iconSize);
+                irt.anchoredPosition = new Vector2(6f * scale, 0f);
+                var img = icoGo.GetComponent<Image>();
+                img.sprite = spr;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+
+            var txtGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            var trt = txtGo.GetComponent<RectTransform>();
+            trt.SetParent(btn.transform, false);
+            trt.anchorMin = new Vector2(0f, 0f);
+            trt.anchorMax = new Vector2(1f, 1f);
+            trt.offsetMin = new Vector2(iconSize + 10f * scale, 0f);
+            trt.offsetMax = new Vector2(-6f * scale, 0f);
+            var txt = txtGo.GetComponent<Text>();
+            txt.text = UIHelpers.L(pEntry.LabelKey);
+            txt.font = _font;
+            txt.fontSize = Mathf.RoundToInt(labelSize);
+            txt.color = Color.white;
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.horizontalOverflow = HorizontalWrapMode.Overflow;   // 长语言（俄/德）不换行
+            txt.raycastTarget = false;
+            _label[pEntry.Id] = txt;
+
+            var fx = btn.gameObject.AddComponent<SideBarButtonFx>();
+            fx.Bind(pEntry.Id, pEntry.DescKey);
+            btn.onClick.AddListener(() => OnEntryClicked(pEntry));
+        }
+
+        private static void BuildStrip(float bh, float scale, float inset)
+        {
+            var go = new GameObject("Strip", typeof(RectTransform), typeof(Image), typeof(Button));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(_root, false);
+            rt.anchorMin = new Vector2(1f, 0.5f);
+            rt.anchorMax = new Vector2(1f, 0.5f);
+            rt.pivot = new Vector2(1f, 0.5f);
+            rt.sizeDelta = new Vector2(StripW * scale, bh * 3f);
+            rt.anchoredPosition = new Vector2(-inset, 0f);
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.06f, 0.07f, 0.11f, 0.85f);
+            var btn = go.GetComponent<Button>();
+            btn.onClick.AddListener(() => SetCollapsed(false));
+            _strip = go;
+
+            var arrow = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
+            var art = arrow.GetComponent<RectTransform>();
+            art.SetParent(go.transform, false);
+            art.anchorMin = new Vector2(0.5f, 0.5f);
+            art.anchorMax = new Vector2(0.5f, 0.5f);
+            art.pivot = new Vector2(0.5f, 0.5f);
+            art.sizeDelta = new Vector2(10f * scale, 16f * scale);
+            var aimg = arrow.GetComponent<Image>();
+            aimg.sprite = SideBarIcon.Get("chevron");
+            aimg.preserveAspect = true;
+            aimg.raycastTarget = false;
+            _stripArrow = aimg;
+        }
+
+        private static void BuildTip(float scale)
+        {
+            var go = new GameObject("Tip", typeof(RectTransform), typeof(Image));
+            _tip = go.GetComponent<RectTransform>();
+            _tip.SetParent(_root, false);
+            _tip.anchorMin = new Vector2(1f, 0.5f);
+            _tip.anchorMax = new Vector2(1f, 0.5f);
+            _tip.pivot = new Vector2(1f, 0.5f);
+            _tip.sizeDelta = new Vector2(220f * scale, 56f * scale);
+            var bg = go.GetComponent<Image>();
+            bg.color = new Color(0.05f, 0.06f, 0.1f, 0.96f);
+            bg.raycastTarget = false;
+
+            var t = new GameObject("TipText", typeof(RectTransform), typeof(Text));
+            var trt = t.GetComponent<RectTransform>();
+            trt.SetParent(go.transform, false);
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8f, 6f); trt.offsetMax = new Vector2(-8f, -6f);
+            _tipText = t.GetComponent<Text>();
+            _tipText.font = _font;
+            _tipText.fontSize = Mathf.RoundToInt(11f * scale);
+            _tipText.color = UIStyles.TextSecondary;
+            _tipText.alignment = TextAnchor.MiddleLeft;
+            _tipText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _tipText.verticalOverflow = VerticalWrapMode.Overflow;
+            _tipText.raycastTarget = false;
+            go.SetActive(false);
+        }
+
+        // ───────────────────────── 折叠 ─────────────────────────
+
+        /// <summary>收起/展开（用户：可折叠，手机默认收起）。</summary>
+        internal static void SetCollapsed(bool pCollapsed)
+        {
+            if (_collapsed == pCollapsed) return;
+            _collapsed = pCollapsed;
+            UiPrefs.SideBarCollapsed = pCollapsed;
+            UiPrefs.Save();
+            ApplyCollapsed(false);
+        }
+
+        internal static void ToggleCollapsed() { SetCollapsed(!_collapsed); }
+
+        private static void ApplyCollapsed(bool instant)
+        {
+            if (_bar == null) return;
+            if (_strip != null) _strip.SetActive(_collapsed);
+            var entries = Entries();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Image img;
+                if (_bg.TryGetValue(entries[i].Id, out img) && img != null)
+                    img.transform.parent.gameObject.SetActive(!_collapsed);
+            }
+            if (_stripArrow != null) _stripArrow.sprite = SideBarIcon.Get(_collapsed ? "chevron" : "chevron_right");
+            float targetX = _collapsed ? (_bar.sizeDelta.x - StripW) : 0f;
+            float fromX = _bar.anchoredPosition.x;
+            if (instant || !UIFx.AnimationsEnabled) _bar.anchoredPosition = new Vector2(targetX, _bar.anchoredPosition.y);
+            else UIFx.SlideX(_bar, fromX, targetX);
+            RefreshHighlight();
+        }
+
+        // ───────────────────────── 点击与长按 ─────────────────────────
+
+        private static void OnEntryClicked(Entry pEntry)
+        {
+            try
+            {
+                if (SideBarButtonFx.ConsumeLongPress(pEntry.Id)) return;   // 长按只看说明，不触发动作
+                // 年度结算在途时禁用「立即采集/切换阶段」（与旧 tab 按钮同一条不变量）
+                if (_settling && (pEntry.Id == "collect" || pEntry.Id == "phase")) return;
+                if (pEntry.Kind == SideBarKind.Panel) TogglePanel(pEntry.Panel);
+                else if (pEntry.Fire != null) pEntry.Fire();
+                StateButton.Refresh();
+                RefreshHighlight();
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 侧栏条目点击失败(" + pEntry.Id + "): " + e.Message);
+            }
+        }
+
+        /// <summary>长按/悬停显示说明（手机没有 hover）。由 <see cref="SideBarButtonFx"/> 调用。</summary>
+        internal static void ShowTip(string pDescKey, RectTransform pButton)
+        {
+            try
+            {
+                if (_tip == null || _tipText == null) return;
+                _tipText.text = UIHelpers.L(pDescKey);
+                float y = _bar != null ? _bar.anchoredPosition.y : 0f;
+                if (pButton != null) y += pButton.anchoredPosition.y;
+                float x = _bar != null ? -(_bar.sizeDelta.x + 8f) : -220f;
+                _tip.anchoredPosition = new Vector2(x, y);
+                _tip.gameObject.SetActive(true);
+            }
+            catch (System.Exception) { }
+        }
+
+        internal static void HideTip()
+        {
+            try { if (_tip != null) _tip.gameObject.SetActive(false); } catch (System.Exception) { }
+        }
 
         // ───────────────────────── 状态机（唯一入口） ─────────────────────────
 
-        /// <summary>
-        /// **唯一**的开关入口：点击 / 键盘 / 工具栏按钮全部走这里（禁止两套逻辑）。
-        /// 语义：点已打开的面板 ⇒ 收回；点别的面板 ⇒ 直接切换（先关旧的，不叠加）。
-        /// </summary>
         internal static void TogglePanel(SideBarPanel pId)
         {
             if (pId == SideBarPanel.None) { HideAll(); return; }
@@ -152,7 +486,6 @@ namespace EconomyMod.UI
             ShowPanel(pId);                                 // 点别的 ⇒ 切换
         }
 
-        /// <summary>打开指定面板（互斥：先关掉其余全部）。</summary>
         internal static void ShowPanel(SideBarPanel pId)
         {
             if (pId == SideBarPanel.None) { HideAll(); return; }
@@ -179,7 +512,6 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>全部收回。</summary>
         internal static void HideAll()
         {
             _switching = true;
@@ -189,18 +521,14 @@ namespace EconomyMod.UI
 
         private static void HideAllInternal()
         {
-            for (int i = 0; i < Order.Length; i++)
+            for (int p = 1; p <= 6; p++)
             {
-                var w = WindowOf(Order[i]);
+                var w = WindowOf((SideBarPanel)p);
                 if (w != null && w.IsVisible) w.Hide();
             }
             _current = SideBarPanel.None;
         }
 
-        /// <summary>
-        /// 面板自己关了（X 按钮 / Esc / 世界卸载）⇒ 回流状态与高亮。
-        /// 由 <see cref="FloatingWindow.Hide"/> 调用；切换期间（<see cref="_switching"/>）不响应。
-        /// </summary>
         internal static void NotifyClosed(FloatingWindow pWindow)
         {
             if (_switching || pWindow == null) return;
@@ -213,7 +541,6 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>该面板当前是否"由侧栏打开且可见"（状态按钮/门禁的唯一判据）。</summary>
         internal static bool IsOpen(SideBarPanel pId)
         {
             if (_current != pId) return false;
@@ -231,6 +558,7 @@ namespace EconomyMod.UI
             if (pWindow is RichListWindow) return SideBarPanel.RichList;
             if (pWindow is EventWindow) return SideBarPanel.Events;
             if (pWindow is NationPickWindow) return SideBarPanel.NationPick;
+            if (pWindow is SettingsWindow) return SideBarPanel.Settings;
             return SideBarPanel.None;
         }
 
@@ -243,28 +571,160 @@ namespace EconomyMod.UI
                 case SideBarPanel.RichList: return RichListWindow.Instance;
                 case SideBarPanel.Events: return EventWindow.Instance;
                 case SideBarPanel.NationPick: return NationPickWindow.Instance;
+                case SideBarPanel.Settings: return SettingsWindow.Instance;
                 default: return null;
             }
         }
 
-        /// <summary>高亮 = 当前打开的面板（绿）；其余原色。状态没变也照写（成本极低且避免漏刷）。</summary>
+        /// <summary>高亮：面板 = 当前打开；开关 = 当前为开；动作 = 不高亮。</summary>
         internal static void RefreshHighlight()
         {
-            for (int i = 0; i < Order.Length; i++)
+            var entries = Entries();
+            for (int i = 0; i < entries.Count; i++)
             {
+                var e = entries[i];
                 Image img;
-                if (!_bg.TryGetValue(Order[i], out img) || img == null) continue;
-                img.color = IsOpen(Order[i]) ? StateButton.OnColor : StateButton.OffColor;
+                if (!_bg.TryGetValue(e.Id, out img) || img == null) continue;
+                bool on = false;
+                if (e.Kind == SideBarKind.Panel) on = IsOpen(e.Panel);
+                else if (e.Kind == SideBarKind.Switch)
+                {
+                    try { on = e.IsOn != null && e.IsOn(); } catch (System.Exception) { on = false; }
+                }
+                Color c = on ? StateButton.OnColor : StateButton.OffColor;
+                c.a = on ? 0.95f : 0.85f;
+                img.color = c;
             }
         }
 
-        /// <summary>世界卸载 / UI 重建：清状态与按钮引用（不销毁面板本身，面板各自管生命周期）。</summary>
+        /// <summary>年度结算在途：禁用「立即采集/切换阶段」（原 tab 按钮的行为，搬到侧栏后不变量不变）。</summary>
+        internal static void SetSettling(bool pSettling)
+        {
+            _settling = pSettling;
+            string[] ids = { "collect", "phase" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                Button b;
+                if (_btn.TryGetValue(ids[i], out b) && b != null) b.interactable = !pSettling;
+            }
+        }
+
         internal static void Clear()
         {
             _current = SideBarPanel.None;
-            _bg.Clear();
+            _collapsed = false;
+            _bg.Clear(); _label.Clear(); _btn.Clear();
             if (_root != null) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
-            _builtScale = -1f;
+            _bar = null; _strip = null; _tip = null; _tipText = null; _stripArrow = null;
+            _builtScale = -1f; _builtTier = -1;
+        }
+    }
+
+    /// <summary>侧栏图标解析：`vanilla:` 前缀走原版 Resources，其余走 mod 的 Icons/ 目录。</summary>
+    internal static class SideBarIcon
+    {
+        private static readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
+        private static readonly HashSet<string> _failed = new HashSet<string>();
+
+        internal static Sprite Get(string pName)
+        {
+            if (string.IsNullOrEmpty(pName)) return null;
+            Sprite s;
+            if (_cache.TryGetValue(pName, out s)) return s;
+            if (_failed.Contains(pName)) return null;
+            try
+            {
+                if (pName.StartsWith("vanilla:", StringComparison.Ordinal))
+                {
+                    string path = pName.Substring("vanilla:".Length);
+                    // 原版资源目录大小写在游戏源码里两种写法都出现过 → 逐个候选试，避免大小写踩空
+                    string[] candidates = { path, path.ToLowerInvariant(), SwapIconCase(path) };
+                    for (int i = 0; i < candidates.Length; i++)
+                    {
+                        if (string.IsNullOrEmpty(candidates[i])) continue;
+                        s = SpriteTextureLoader.getSprite(candidates[i]);
+                        if (s != null) { _cache[pName] = s; return s; }
+                    }
+                    _failed.Add(pName);
+                    UnityEngine.Debug.LogWarning("[ClassicalEconomics] 原版图标未取到（该按钮只显示文字）: " + path);
+                    return null;
+                }
+                s = IconLoader.Get(pName);
+                if (s != null) { _cache[pName] = s; return s; }
+                _failed.Add(pName);
+                return null;
+            }
+            catch (System.Exception) { _failed.Add(pName); return null; }
+        }
+
+        private static string SwapIconCase(string pPath)
+        {
+            try
+            {
+                if (pPath.Contains("/Icons/")) return pPath.Replace("/Icons/", "/icons/");
+                if (pPath.Contains("/icons/")) return pPath.Replace("/icons/", "/Icons/");
+                return null;
+            }
+            catch (System.Exception) { return null; }
+        }
+    }
+
+    /// <summary>
+    /// 侧栏按钮的指针反馈 + **长按显示说明**（用户要求：手机没有 hover）。
+    /// 长按 0.6s 弹出说明气泡；长按触发后**抑制这次点击**（只读说明，不误触动作）。
+    /// </summary>
+    internal sealed class SideBarButtonFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerEnterHandler
+    {
+        private const float LongPressSeconds = 0.6f;
+        private static readonly HashSet<string> _longPressed = new HashSet<string>();
+
+        private string _id;
+        private string _descKey;
+        private float _downAt = -1f;
+        private bool _fired;
+
+        internal void Bind(string pId, string pDescKey) { _id = pId; _descKey = pDescKey; }
+
+        /// <summary>取走「这次点击来自长按」的标记（取走即清，不影响下一次点击）。</summary>
+        internal static bool ConsumeLongPress(string pId)
+        {
+            if (pId == null) return false;
+            bool was = _longPressed.Contains(pId);
+            if (was) _longPressed.Remove(pId);
+            return was;
+        }
+
+        public void OnPointerDown(PointerEventData pEvent)
+        {
+            _downAt = Time.unscaledTime;
+            _fired = false;
+        }
+
+        public void OnPointerEnter(PointerEventData pEvent)
+        {
+            if (!SideBar.IsPhoneTier()) SideBar.ShowTip(_descKey, transform as RectTransform);   // 桌面 hover 也显示
+        }
+
+        public void OnPointerExit(PointerEventData pEvent)
+        {
+            _downAt = -1f;
+            SideBar.HideTip();
+        }
+
+        public void OnPointerUp(PointerEventData pEvent)
+        {
+            if (_downAt > 0f && !_fired && (Time.unscaledTime - _downAt) >= LongPressSeconds)
+                _longPressed.Add(_id);           // 抑制紧随其后的 onClick
+            _downAt = -1f;
+        }
+
+        private void Update()
+        {
+            if (_downAt <= 0f || _fired) return;
+            if ((Time.unscaledTime - _downAt) < LongPressSeconds) return;
+            _fired = true;
+            _longPressed.Add(_id);               // 手指不动也要抑制这次点击
+            SideBar.ShowTip(_descKey, transform as RectTransform);
         }
     }
 }

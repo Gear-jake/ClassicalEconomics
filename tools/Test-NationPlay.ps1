@@ -171,8 +171,11 @@ if (-not (Test-Path -LiteralPath $pickPath -PathType Leaf)) {
 } else {
     $pick = Read-Source $pickPath
     Assert ($ui -match 'NationPickWindow') 'EconomyUI must create/toggle the nation picker window'
-    Assert ($ui -match 'economy_nation_pick') 'EconomyUI must expose the economy_nation_pick button id'
-    Assert ($ui -match 'NationPlayEnabled') 'picker button must be gated on nation_play_enabled'
+    # 【W6.2 · 2026-10-18】选国家入口从 tab 搬到侧栏；契约不变：入口存在、打开选择器、且随玩法开关显隐。
+    $side = Read-Source (Join-Path $Root 'UI\SideBar.cs')
+    Assert ($side -match 'Id = "nation"') 'SideBar must expose the nation picker entry'
+    Assert ($side -match 'Panel = SideBarPanel\.NationPick') 'nation entry must open the nation picker'
+    Assert ($side -match 'Visible = \(\) => UnrestConfig\.Instance == null \|\| UnrestConfig\.Instance\.NationPlayEnabled') 'nation entry must be gated on nation_play_enabled'
     Assert ($pick -match 'NationEngine\.Claim') 'picker must claim through NationEngine.Claim (cooldown + startup funds live there)'
     Assert ($pick -notmatch '_nationKingdomId\s*=') 'picker must not write the binding field directly'
     Assert ($pick -match 'NationPlayEnabled') 'picker must re-check nation_play_enabled at build time'
