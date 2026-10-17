@@ -72,6 +72,8 @@ namespace EconomyMod.Core
         // ===== 内部状态 =====
 
         private static float _prevGDP;
+        /// <summary>【2026-10-17】上一个繁荣年度的**实际**注入额（泡沫阈值按它换算"能撑多少年"）。</summary>
+        private static float _lastBoomStimulus;
         private static bool _initialized;   // 首期无上期数据，跳过阶段判定
         private static int _highGiniStreak; // 基尼 ≥ 危险线的连续期数
         private static int _lowGiniStreak;  // 基尼 ≤ 健康线的连续期数
@@ -91,6 +93,7 @@ namespace EconomyMod.Core
             BubbleValue = 0f;
             GrowthRate = 0f;
             _prevGDP = 0f;
+            _lastBoomStimulus = 0f;
             _initialized = false;
             _highGiniStreak = 0;
             _lowGiniStreak = 0;
@@ -157,10 +160,19 @@ namespace EconomyMod.Core
                     // 阈值平滑动态缩放（v2.0.5）：固定绝对值 -> 大图繁荣极短、小图繁荣极长；
                     // 改为 BubbleThreshold 与 GDP 的调和比例——两种世界规模下繁荣期长度趋同，
                     // 出现经济增长点时总量能连续复利上涨而不被瞬时阈值打断。
+                    // 【2026-10-17 实机修复】原来小世界走 `gdp * 0.1f`（GDP 222 ⇒ 阈值 22 金），
+                    // 而繁荣期一年的实际泡沫累积就有几十~几百金 ⇒ 阈值第一年就被越过，
+                    // **繁荣只持续 1 年**（实机日志：第 116 年进繁荣、第 117 年就衰退；色带上几乎看不见绿色）。
+                    //
+                    // 现在把阈值换成**与年累积同单位**的口径：
+                    //   年泡沫 ≈ 上年实际注入额 × 泡沫系数
+                    //   阈值   = max(配置绝对阈值, 年泡沫 × 繁荣上限年数)
+                    // ⇒ 正常速率下泡沫正好"撑满繁荣上限"才可能破（繁荣不会再被秒杀）；
+                    //    只有**通胀加速**（CPI>1 的额外泡沫项）才会让它提前破裂 —— 泡沫破裂因此重新变成
+                    //    "过热才会爆"的危机，而不是"每次进繁荣必秒爆"的固定计时器。
                     float gdp = EconomyEngine.GlobalGDP;
-                    float bubbleThreshold = gdp > cfg.BubbleThreshold
-                        ? Mathf.Max(cfg.BubbleThreshold, gdp * (cfg.BubbleThreshold / (cfg.BubbleThreshold + gdp)))
-                        : gdp * 0.1f;
+                    float yearBubble = Mathf.Max(1f, _lastBoomStimulus) * cfg.BoomBubbleFactor;
+                    float bubbleThreshold = Mathf.Max(cfg.BubbleThreshold, yearBubble * cfg.BoomMaxDuration);
                     bool bubbleExceeded = bubbleThreshold > 0f && BubbleValue >= bubbleThreshold;
                     if (bubbleExceeded ||
                         (maySwitch && (_highGiniStreak >= cfg.CycleGiniPeriods ||
@@ -200,6 +212,9 @@ namespace EconomyMod.Core
         private static void SetPhase(EconomyPhase next, string logName)
         {
             if (next == CurrentPhase) return;
+            // 【2026-10-17】先记下"上一阶段持续了多少年"再清零 —— 原来先清零后打印，
+            // 导致实机日志里恒为"上一阶段持续 1 年"，无法核对阶段时长。
+            int lastedYears = PhaseDuration;
             CurrentPhase = next;
             PhaseDuration = 1;
             BubbleValue = 0f;
@@ -211,7 +226,7 @@ namespace EconomyMod.Core
             //（原先只有贫富差距/增长率，无法算时长）。
             int nowYear = 0;
             try { nowYear = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { }
-            GameHelpers.Log($"[ClassicalEconomics] 经济周期 → {logName}（第 {nowYear} 年，上一阶段持续 {PhaseDuration} 年，贫富差距 {EconomyEngine.GiniCoefficient:F2}，增长率 {GrowthRate.ToString("+0.0%;-0.0%")}，人均 {EconomyEngine.AvgWealth:F1}）");
+            GameHelpers.Log($"[ClassicalEconomics] 经济周期 → {logName}（第 {nowYear} 年，上一阶段持续 {lastedYears} 年，贫富差距 {EconomyEngine.GiniCoefficient:F2}，增长率 {GrowthRate.ToString("+0.0%;-0.0%")}，人均 {EconomyEngine.AvgWealth:F1}）");
         }
 
         // ===== 阶段政策 =====
@@ -288,9 +303,14 @@ namespace EconomyMod.Core
         private static void ApplyBoomPolicy(UnrestConfig cfg)
         {
             // 1. 信用扩张：按 GDP 比例折算成人均注入，均匀发给全体文明
+            // 【2026-10-17 实机修复】原来这里用 `Mathf.Max(1, 人均额)` 保底，把"意图注入"放大成
+            // "至少每人 1 金"：GDP 222、文明 513 人时意图只有 3 金（1.5%），保底后却真注入 513 金
+            // ——**154 倍的凭空造钱**，同时把泡沫值一年顶到阈值以上（繁荣秒爆）。
+            // 现在：人均向下取整；**不足 1 金/人就本年不注资**（经济太小，刺激额确实分不到每人 1 金），
+            // 绝不放大。宁可"小经济无刺激"，也不许凭空多造钱。
             float stimulus = EconomyEngine.GlobalGDP * cfg.BoomStimulusRatio;
-            int perActor = stimulus > 0f && EconomyEngine.AliveActorCount > 0
-                ? Mathf.Max(1, Mathf.RoundToInt(stimulus / EconomyEngine.AliveActorCount))
+            int perActor = EconomyEngine.AliveActorCount > 0
+                ? (int)Mathf.Floor(stimulus / EconomyEngine.AliveActorCount)
                 : 0;
             float actualStimulus = 0f;
             if (perActor > 0)
@@ -300,6 +320,11 @@ namespace EconomyMod.Core
                 if (count > 0)
                     GameHelpers.Log($"[ClassicalEconomics] 繁荣期刺激 人均+{perActor} 覆盖{count}人");
             }
+            else if (UnrestConfig.Instance != null && UnrestConfig.Instance.LogToWorldLog)
+            {
+                GameHelpers.Log($"[ClassicalEconomics] 繁荣期刺激跳过：人均不足 1 金（意图 {stimulus:F1} 金 / {EconomyEngine.AliveActorCount} 人）");
+            }
+            _lastBoomStimulus = actualStimulus;   // 供泡沫阈值换算"还能撑几年"
 
             // 货币供给追踪：按实际成功注入额增加 M
             MoneySupply += actualStimulus;
