@@ -92,7 +92,7 @@ function Get-Violation {
 
     # ── 4) 预设必须先下发（手工单项值才能覆盖）──
     $iPreset = $Cb.IndexOf('ApplyPacePreset(u, ParseInt(ppv.TextVal')
-    $iFirstRead = $Cb.IndexOf('group.TryGetValue("unrest_enabled"')
+    $iFirstRead = $Cb.IndexOf('case "unrest_enabled"')
     if ($iPreset -lt 0) { return 'pace-preset-not-applied-on-sync' }
     if ($iFirstRead -lt 0) { return 'sync-first-read-missing' }
     if ($iPreset -gt $iFirstRead) { return 'presets-must-be-applied-before-individual-values' }

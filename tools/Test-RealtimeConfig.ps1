@@ -45,11 +45,11 @@ foreach ($entry in @(
 
 # 2) SyncFromModConfig parses both keys with bounded ParseInt (100..100000).
 $cb = [System.IO.File]::ReadAllText($cbPath)
-if ($cb -notmatch 'u\.RealTimeRefreshThreshold = ParseInt\(rtt\.TextVal, u\.RealTimeRefreshThreshold, 100, 100000\)') {
+if ($cb -notmatch 'u\.RealTimeRefreshThreshold = ParseInt\(v\.TextVal, u\.RealTimeRefreshThreshold, 100, 100000\)') {
     Write-Host 'REALTIME_CONFIG_RED: SyncFromModConfig must parse real_time_refresh_threshold via bounded ParseInt'
     exit 1
 }
-if ($cb -notmatch 'u\.RealTimeRefreshBudget = ParseInt\(rtb\.TextVal, u\.RealTimeRefreshBudget, 100, 100000\)') {
+if ($cb -notmatch 'u\.RealTimeRefreshBudget = ParseInt\(v\.TextVal, u\.RealTimeRefreshBudget, 100, 100000\)') {
     Write-Host 'REALTIME_CONFIG_RED: SyncFromModConfig must parse real_time_refresh_budget via bounded ParseInt'
     exit 1
 }

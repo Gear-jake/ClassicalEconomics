@@ -85,7 +85,7 @@ if ($config -notmatch 'public int InheritanceScanPerFrame = 2000;') {
 }
 
 $cbText = [System.IO.File]::ReadAllText($cbPath)
-if ($cbText -notmatch 'u\.InheritanceScanPerFrame = ParseInt\(ispf\.TextVal, u\.InheritanceScanPerFrame, 1, 100000\);') {
+if ($cbText -notmatch 'u\.InheritanceScanPerFrame = ParseInt\(v\.TextVal, u\.InheritanceScanPerFrame, 1, 100000\);') {
     Write-Host 'INHERITANCE_SLICED_RED: SyncFromModConfig must parse inheritance_scan_per_frame via bounded ParseInt'
     exit 1
 }

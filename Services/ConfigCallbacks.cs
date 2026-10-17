@@ -213,9 +213,156 @@ namespace EconomyMod.Services
                 if (group.TryGetValue("pace_preset", out var ppv))       ApplyPacePreset(u, ParseInt(ppv.TextVal, u.PacePreset, 0, 2));
                 if (group.TryGetValue("difficulty_preset", out var dpv)) ApplyDifficultyPreset(u, ParseInt(dpv.TextVal, u.DifficultyPreset, 0, 2));
 
-                if (group.TryGetValue("unrest_enabled", out var on))   u.Enabled = on.BoolVal;
-                if (group.TryGetValue("log_worldlog", out var log))    u.LogToWorldLog = log.BoolVal;
-                if (group.TryGetValue("gini_threshold", out var g))    u.GiniThreshold = ParseFloat(g.TextVal, u.GiniThreshold, 0.1f, 1.0f);
+                // ─────────────────────────────────────────────────────────────────────
+                // 【W3.1 配置单一来源】本段**由生成脚本产出**：一个 switch 覆盖全部标量配置键。
+                // 新增标量键只需在这一段加一行（原来是 json / UnrestConfig / ConfigCallbacks /
+                // 6 语言 / 门禁表 五处同步）。RHS 由脚本按原语义重建：
+                //   数值键 → ParseInt/ParseFloat(v.TextVal, u.Field, 原最小值, 原最大值)
+                //   布尔键 → v.Bool / v.BoolVal（保持原写法）
+                // 特殊逻辑（预设、字符串热键、多行分支）仍留在下面手写，不受本段影响。
+                // ─────────────────────────────────────────────────────────────────────
+                foreach (var kvp in group)
+                {
+                    var v = kvp.Value;
+                    switch (kvp.Key)
+                    {
+                    case "unrest_enabled": u.Enabled = v.BoolVal; break;
+                    case "log_worldlog": u.LogToWorldLog = v.BoolVal; break;
+                    case "gini_threshold": u.GiniThreshold = ParseFloat(v.TextVal, u.GiniThreshold, 0.1f, 1.0f); break;
+                    case "chart_show_global_wealth": u.ChartShowGlobalWealth = v.BoolVal; break;
+                    case "unrest_grace_years": u.MinUnrestStartYear = ParseInt(v.TextVal, u.MinUnrestStartYear, 0, 50); break;
+                    case "unrest_max_cities": u.MaxAffectedPerKingdom = ParseInt(v.TextVal, u.MaxAffectedPerKingdom, 1, 5); break;
+                    case "policy_enabled": u.PolicyEnabled = v.BoolVal; break;
+                    case "policy_gini_threshold": u.PolicyGiniThreshold = ParseFloat(v.TextVal, u.PolicyGiniThreshold, 0.5f, 0.95f); break;
+                    case "policy_attempt_chance": u.PolicyAttemptChance = ParseFloat(v.TextVal, u.PolicyAttemptChance, 0f, 1f); break;
+                    case "policy_cooldown_years": u.PolicyCooldownYears = ParseInt(v.TextVal, u.PolicyCooldownYears, 0, 50); break;
+                    case "cycle_enabled": u.CycleEnabled = v.BoolVal; break;
+                    case "cycle_gini_high": u.CycleGiniHigh = ParseFloat(v.TextVal, u.CycleGiniHigh, 0.3f, 0.9f); break;
+                    case "cycle_gini_low": u.CycleGiniLow = ParseFloat(v.TextVal, u.CycleGiniLow, 0.2f, 0.7f); break;
+                    case "cycle_gini_periods": u.CycleGiniPeriods = ParseInt(v.TextVal, u.CycleGiniPeriods, 1, 1000); break;
+                    case "boom_stimulus_ratio": u.BoomStimulusRatio = ParseFloat(v.TextVal, u.BoomStimulusRatio, 0f, 0.1f); break;
+                    case "boom_bubble_factor": u.BoomBubbleFactor = ParseFloat(v.TextVal, u.BoomBubbleFactor, 0.05f, 0.5f); break;
+                    case "bubble_threshold": u.BubbleThreshold = ParseFloat(v.TextVal, u.BubbleThreshold, 1000f, 5000000f); break;
+                    case "boom_max_duration": u.BoomMaxDuration = ParseInt(v.TextVal, u.BoomMaxDuration, 2, 5000); break;
+                    case "recession_max_duration": u.RecessionMaxDuration = ParseInt(v.TextVal, u.RecessionMaxDuration, 1, 5000); break;
+                    case "depression_max_duration": u.DepressionMaxDuration = ParseInt(v.TextVal, u.DepressionMaxDuration, 1, 5000); break;
+                    case "recovery_max_duration": u.RecoveryMaxDuration = ParseInt(v.TextVal, u.RecoveryMaxDuration, 1, 5000); break;
+                    case "survival_line": u.SurvivalLine = ParseFloat(v.TextVal, u.SurvivalLine, 0.5f, 10f); break;
+                    case "war_plunder_ratio": u.WarPlunderRatio = ParseFloat(v.TextVal, u.WarPlunderRatio, 0f, 0.5f); break;
+                    case "war_waste_ratio": u.WarWasteRatio = ParseFloat(v.TextVal, u.WarWasteRatio, 0f, 1f); break;
+                    case "wealth_tax_enabled": u.WealthTaxEnabled = v.BoolVal; break;
+                    case "wealth_tax_ratio": u.WealthTaxRatio = ParseFloat(v.TextVal, u.WealthTaxRatio, 0f, 0.5f); break;
+                    case "wealth_tax_line": u.WealthTaxLineMult = ParseFloat(v.TextVal, u.WealthTaxLineMult, 1f, 3f); break;
+                    case "population_enabled": u.PopulationEnabled = v.BoolVal; break;
+                    case "population_overcrowd": u.OvercrowdRatio = ParseFloat(v.TextVal, u.OvercrowdRatio, 0.5f, 1.0f); break;
+                    case "era_enabled": u.EraEnabled = v.BoolVal; break;
+                    case "era_duration_years": u.EraDurationYears = ParseInt(v.TextVal, u.EraDurationYears, 1, 5000); break;
+                    case "collapse_drop_ratio": u.CollapseDropRatio = ParseFloat(v.TextVal, u.CollapseDropRatio, 0.05f, 0.8f); break;
+                    case "collapse_duration_years": u.CollapseDurationYears = ParseInt(v.TextVal, u.CollapseDurationYears, 1, 20); break;
+                    case "flourish_military_ratio": u.FlourishMilitaryRatio = ParseFloat(v.TextVal, u.FlourishMilitaryRatio, 0.05f, 0.9f); break;
+                    case "flourish_periods": u.FlourishPeriods = ParseInt(v.TextVal, u.FlourishPeriods, 1, 10); break;
+                    case "labor_enabled": u.LaborEnabled = v.BoolVal; break;
+                    case "labor_wage_base": u.LaborWageBase = ParseFloat(v.TextVal, u.LaborWageBase, 0f, 5f); break;
+                    case "real_time_refresh": u.RealTimeRefresh = v.BoolVal; break;
+                    case "real_time_interval": u.RealTimeInterval = ParseFloat(v.TextVal, u.RealTimeInterval, 1f, 60f); break;
+                    case "real_time_refresh_threshold": u.RealTimeRefreshThreshold = ParseInt(v.TextVal, u.RealTimeRefreshThreshold, 100, 100000); break;
+                    case "real_time_refresh_budget": u.RealTimeRefreshBudget = ParseInt(v.TextVal, u.RealTimeRefreshBudget, 100, 100000); break;
+                    case "money_velocity": u.MoneyVelocity = ParseFloat(v.TextVal, u.MoneyVelocity, 0.1f, 2f); break;
+                    case "inflation_bubble_boost": u.InflationBubbleBoost = ParseFloat(v.TextVal, u.InflationBubbleBoost, 0f, 0.5f); break;
+                    case "disaster_enabled": u.DisasterEnabled = v.BoolVal; break;
+                    case "disaster_wealth_loss": u.DisasterWealthLoss = ParseFloat(v.TextVal, u.DisasterWealthLoss, 0f, 0.8f); break;
+                    case "disaster_mine_bonus": u.DisasterMineBonus = ParseFloat(v.TextVal, u.DisasterMineBonus, 0f, 1f); break;
+                    case "banking_enabled": u.BankingEnabled = v.BoolVal; break;
+                    case "credit_rate": u.CreditRate = ParseFloat(v.TextVal, u.CreditRate, 0.01f, 0.5f); break;
+                    case "default_rate_depression": u.DefaultRateDepression = ParseFloat(v.TextVal, u.DefaultRateDepression, 0.1f, 0.8f); break;
+                    case "crisis_contagion_threshold": u.CrisisContagionThreshold = ParseFloat(v.TextVal, u.CrisisContagionThreshold, 0.05f, 0.5f); break;
+                    case "spending_cap_per_year": u.SpendingCapPerYear = ParseInt(v.TextVal, u.SpendingCapPerYear, 1, 100000); break;
+                    case "banking_default_cap_per_year": u.BankingDefaultCapPerYear = ParseInt(v.TextVal, u.BankingDefaultCapPerYear, 1, 100000); break;
+                    case "banking_contagion_cap_per_year": u.BankingContagionCapPerYear = ParseInt(v.TextVal, u.BankingContagionCapPerYear, 1, 100000); break;
+                    case "inheritance_scan_per_frame": u.InheritanceScanPerFrame = ParseInt(v.TextVal, u.InheritanceScanPerFrame, 1, 100000); break;
+                    case "frame_budget_ms": u.FrameBudgetMs = ParseInt(v.TextVal, u.FrameBudgetMs, 1, 100); break;
+                    case "cycle_window_ms": u.CycleWindowMs = ParseInt(v.TextVal, u.CycleWindowMs, 100, 10000); break;
+                    case "perf_diagnostics_enabled": u.PerfDiagnosticsEnabled = v.BoolVal; break;
+                    case "cycle_alloc_budget": u.CycleAllocBudget = ParseInt(v.TextVal, u.CycleAllocBudget, 1, 1048576); break;
+                    case "memory_cleanup_enabled": u.MemoryCleanupEnabled = v.BoolVal; break;
+                    case "memory_cleanup_force_gc": u.MemoryCleanupForceGc = v.BoolVal; break;
+                    case "memory_cleanup_interval_seconds": u.MemoryCleanupIntervalSeconds = ParseInt(v.TextVal, u.MemoryCleanupIntervalSeconds, 5, 300); break;
+                    case "memory_cleanup_notify_enabled": u.MemoryCleanupNotifyEnabled = v.BoolVal; break;
+                    case "nation_play_enabled": u.NationPlayEnabled = v.BoolVal; break;
+                    case "treasury_income_ratio": u.TreasuryIncomeRatio = ParseInt(v.TextVal, u.TreasuryIncomeRatio, 1, 20); break;
+                    case "policy_slots": u.PolicySlots = ParseInt(v.TextVal, u.PolicySlots, 1, 5); break;
+                    case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 1.6f); break;
+                    case "pause_on_panel_open": u.PauseOnPanelOpen = v.BoolVal; break;
+                    case "event_chance_player": u.EventChancePlayer = ParseFloat(v.TextVal, u.EventChancePlayer, 0f, 1f); break;
+                    case "event_chance_ai": u.EventChanceAi = ParseFloat(v.TextVal, u.EventChanceAi, 0f, 1f); break;
+                    case "event_cooldown_years": u.EventCooldownYears = ParseInt(v.TextVal, u.EventCooldownYears, 1, 10); break;
+                    case "bank_enabled": u.BankEnabled = v.BoolVal; break;
+                    case "bank_money_supply_factor": u.BankMoneySupplyFactor = ParseFloat(v.TextVal, u.BankMoneySupplyFactor, 0f, 0.5f); break;
+                    case "bank_max_loans_per_city": u.BankMaxLoansPerCity = ParseInt(v.TextVal, u.BankMaxLoansPerCity, 1, 100); break;
+                    case "bank_deposit_ratio_default": u.BankDepositRatioDefault = ParseInt(v.TextVal, u.BankDepositRatioDefault, 0, 30); break;
+                    case "ruler_personality_enabled": u.RulerPersonalityEnabled = v.BoolVal; break;
+                    case "econ_rework_enabled": u.EconReworkEnabled = v.BoolVal; break;
+                    case "treasury_enabled": u.TreasuryEnabled = v.BoolVal; break;
+                    case "market_enabled": u.MarketEnabled = v.BoolVal; break;
+                    case "specialty_enabled": u.SpecialtyEnabled = v.BoolVal; break;
+                    case "control_enabled": u.ControlEnabled = v.BoolVal; break;
+                    case "estates_enabled": u.EstatesEnabled = v.BoolVal; break;
+                    case "leader_cut": u.LeaderCut = ParseFloat(v.TextVal, u.LeaderCut, 0f, 1f); break;
+                    case "privy_purse_rate": u.PrivyPurseRate = ParseFloat(v.TextVal, u.PrivyPurseRate, 0f, 1f); break;
+                    case "nation_debt_enabled": u.NationDebtEnabled = v.BoolVal; break;
+                    case "nation_debt_rate": u.NationDebtRate = ParseFloat(v.TextVal, u.NationDebtRate, 0.0f, 0.5f); break;
+                    case "nation_debt_issue_min": u.NationDebtIssueMin = ParseInt(v.TextVal, u.NationDebtIssueMin, 0, 100000); break;
+                    case "nation_debt_city_cap": u.NationDebtCityCap = ParseFloat(v.TextVal, u.NationDebtCityCap, 0.0f, 1.0f); break;
+                    case "nation_debt_default_years": u.NationDebtDefaultYears = ParseInt(v.TextVal, u.NationDebtDefaultYears, 1, 20); break;
+                    case "nation_debt_haircut": u.NationDebtHaircut = ParseFloat(v.TextVal, u.NationDebtHaircut, 0.0f, 1.0f); break;
+                    case "monopoly_enabled": u.MonopolyEnabled = v.BoolVal; break;
+                    case "monopoly_rate": u.MonopolyRate = ParseFloat(v.TextVal, u.MonopolyRate, 0.0f, 0.5f); break;
+                    case "monopoly_pressure": u.MonopolyPressure = ParseFloat(v.TextVal, u.MonopolyPressure, 0.0f, 20.0f); break;
+                    case "policy_enforcement_enabled": u.PolicyEnforcementEnabled = v.BoolVal; break;
+                    case "enforce_min": u.EnforceMin = ParseFloat(v.TextVal, u.EnforceMin, 0.0f, 1.0f); break;
+                    case "enforce_control_w": u.EnforceControlW = ParseFloat(v.TextVal, u.EnforceControlW, 0.0f, 1.0f); break;
+                    case "enforce_stability_w": u.EnforceStabilityW = ParseFloat(v.TextVal, u.EnforceStabilityW, 0.0f, 1.0f); break;
+                    case "royal_venture_enabled": u.RoyalVentureEnabled = v.BoolVal; break;
+                    case "royal_venture_share": u.RoyalVentureShare = ParseFloat(v.TextVal, u.RoyalVentureShare, 0.0f, 0.5f); break;
+                    case "royal_venture_pressure": u.RoyalVenturePressure = ParseFloat(v.TextVal, u.RoyalVenturePressure, 0.0f, 20.0f); break;
+                    case "pressure_decay": u.PressureDecay = ParseFloat(v.TextVal, u.PressureDecay, 0.0f, 50.0f); break;
+                    case "pressure_full": u.PressureFull = ParseFloat(v.TextVal, u.PressureFull, 1.0f, 1000.0f); break;
+                    case "inherit_family_rate": u.InheritFamilyRate = ParseFloat(v.TextVal, u.InheritFamilyRate, 0f, 1f); break;
+                    case "salary_village": u.SalaryVillage = ParseInt(v.TextVal, u.SalaryVillage, 0, 100000); break;
+                    case "salary_town": u.SalaryTown = ParseInt(v.TextVal, u.SalaryTown, 0, 100000); break;
+                    case "salary_city": u.SalaryCity = ParseInt(v.TextVal, u.SalaryCity, 0, 100000); break;
+                    case "market_leak_rate": u.MarketLeakRate = ParseFloat(v.TextVal, u.MarketLeakRate, 0f, 1f); break;
+                    case "estate_burgher_percentile": u.EstateBurgherPercentile = ParseFloat(v.TextVal, u.EstateBurgherPercentile, 0f, 1f); break;
+                    case "estate_capacity_noble": u.EstateCapacityNoble = ParseInt(v.TextVal, u.EstateCapacityNoble, 0, 100000); break;
+                    case "estate_capacity_soldier": u.EstateCapacitySoldier = ParseInt(v.TextVal, u.EstateCapacitySoldier, 0, 100000); break;
+                    case "estate_capacity_burgher": u.EstateCapacityBurgher = ParseInt(v.TextVal, u.EstateCapacityBurgher, 0, 100000); break;
+                    case "estate_capacity_commoner": u.EstateCapacityCommoner = ParseInt(v.TextVal, u.EstateCapacityCommoner, 0, 100000); break;
+                    case "estate_rate_noble": u.EstateRateNoble = ParseFloat(v.TextVal, u.EstateRateNoble, 0f, 1f); break;
+                    case "estate_rate_soldier": u.EstateRateSoldier = ParseFloat(v.TextVal, u.EstateRateSoldier, 0f, 1f); break;
+                    case "estate_rate_burgher": u.EstateRateBurgher = ParseFloat(v.TextVal, u.EstateRateBurgher, 0f, 1f); break;
+                    case "estate_rate_commoner": u.EstateRateCommoner = ParseFloat(v.TextVal, u.EstateRateCommoner, 0f, 1f); break;
+                    case "estate_tolerance_noble": u.EstateToleranceNoble = ParseFloat(v.TextVal, u.EstateToleranceNoble, 0f, 1f); break;
+                    case "estate_tolerance_soldier": u.EstateToleranceSoldier = ParseFloat(v.TextVal, u.EstateToleranceSoldier, 0f, 1f); break;
+                    case "estate_tolerance_burgher": u.EstateToleranceBurgher = ParseFloat(v.TextVal, u.EstateToleranceBurgher, 0f, 1f); break;
+                    case "estate_tolerance_commoner": u.EstateToleranceCommoner = ParseFloat(v.TextVal, u.EstateToleranceCommoner, 0f, 1f); break;
+                    case "control_decay_per_tile": u.ControlDecayPerTile = ParseFloat(v.TextVal, u.ControlDecayPerTile, 0f, 10f); break;
+                    case "control_base": u.ControlBase = ParseFloat(v.TextVal, u.ControlBase, 0f, 1f); break;
+                    case "control_unrest_factor": u.ControlUnrestFactor = ParseFloat(v.TextVal, u.ControlUnrestFactor, 0f, 1f); break;
+                    case "control_unrest_threshold": u.ControlUnrestThreshold = ParseFloat(v.TextVal, u.ControlUnrestThreshold, 0f, 1f); break;
+                    case "market_elasticity": u.MarketElasticity = ParseFloat(v.TextVal, u.MarketElasticity, 0f, 3f); break;
+                    case "market_price_min": u.MarketPriceMin = ParseFloat(v.TextVal, u.MarketPriceMin, 0.05f, 1f); break;
+                    case "market_price_max": u.MarketPriceMax = ParseFloat(v.TextVal, u.MarketPriceMax, 1f, 10f); break;
+                    case "market_smooth_old": u.MarketSmoothOld = ParseFloat(v.TextVal, u.MarketSmoothOld, 0f, 0.95f); break;
+                    case "market_food_base_cost": u.MarketFoodBaseCost = ParseFloat(v.TextVal, u.MarketFoodBaseCost, 0.5f, 50f); break;
+                    case "market_demand_food_base": u.MarketDemandFoodBase = ParseFloat(v.TextVal, u.MarketDemandFoodBase, 0f, 3f); break;
+                    case "market_demand_noble": u.MarketDemandNoble = ParseFloat(v.TextVal, u.MarketDemandNoble, 0f, 3f); break;
+                    case "market_demand_burgher": u.MarketDemandBurgher = ParseFloat(v.TextVal, u.MarketDemandBurgher, 0f, 3f); break;
+                    case "market_demand_commoner": u.MarketDemandCommoner = ParseFloat(v.TextVal, u.MarketDemandCommoner, 0f, 3f); break;
+                    case "market_demand_soldier": u.MarketDemandSoldier = ParseFloat(v.TextVal, u.MarketDemandSoldier, 0f, 3f); break;
+                    case "market_takeover": u.MarketTakeover = v.BoolVal; break;
+                    }
+                }
+
                 if (group.TryGetValue("specialty_output_base", out var vA))
                     u.SpecialtyOutputBase = ParseInt(vA.TextVal, u.SpecialtyOutputBase, 1, 200);
                 if (group.TryGetValue("specialty_scarcity_factor", out var vB))
@@ -224,7 +371,6 @@ namespace EconomyMod.Services
                     u.SpecialtyPriceMax = ParseFloat(vC.TextVal, u.SpecialtyPriceMax, 1f, 10f);
                 if (group.TryGetValue("national_trade_max_per_city", out var vD))
                     u.NationalTradeMaxPerCity = ParseInt(vD.TextVal, u.NationalTradeMaxPerCity, 1, 20);
-                if (group.TryGetValue("chart_show_global_wealth", out var cgw)) u.ChartShowGlobalWealth = cgw.BoolVal;
                 if (group.TryGetValue("perf_preset", out var pp))
                 {
                     u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
@@ -234,16 +380,7 @@ namespace EconomyMod.Services
                     u.EstatesRecomputeYears = ParseInt(ery.TextVal, u.EstatesRecomputeYears, 1, 10);
                 if (group.TryGetValue("market_recompute_years", out var mry))
                     u.MarketRecomputeYears = ParseInt(mry.TextVal, u.MarketRecomputeYears, 1, 10);
-                if (group.TryGetValue("unrest_grace_years", out var gr)) u.MinUnrestStartYear = ParseInt(gr.TextVal, u.MinUnrestStartYear, 0, 50);
-                if (group.TryGetValue("unrest_max_cities", out var mc))  u.MaxAffectedPerKingdom = ParseInt(mc.TextVal, u.MaxAffectedPerKingdom, 1, 5);
                 // 国家政策（降基尼）
-                if (group.TryGetValue("policy_enabled", out var pe2))     u.PolicyEnabled = pe2.BoolVal;
-                if (group.TryGetValue("policy_gini_threshold", out var pgt)) u.PolicyGiniThreshold = ParseFloat(pgt.TextVal, u.PolicyGiniThreshold, 0.5f, 0.95f);
-                if (group.TryGetValue("policy_attempt_chance", out var pac)) u.PolicyAttemptChance = ParseFloat(pac.TextVal, u.PolicyAttemptChance, 0f, 1f);
-                if (group.TryGetValue("policy_cooldown_years", out var pcy)) u.PolicyCooldownYears = ParseInt(pcy.TextVal, u.PolicyCooldownYears, 0, 50);
-                if (group.TryGetValue("cycle_enabled", out var cy))      u.CycleEnabled = cy.BoolVal;
-                if (group.TryGetValue("cycle_gini_high", out var gh))    u.CycleGiniHigh = ParseFloat(gh.TextVal, u.CycleGiniHigh, 0.3f, 0.9f);
-                if (group.TryGetValue("cycle_gini_low", out var gl))     u.CycleGiniLow = ParseFloat(gl.TextVal, u.CycleGiniLow, 0.2f, 0.7f);
                 // M6：批量导入同样保持 high > low 不变量（与 OnGiniHigh/LowChanged 单个回调路径一致），
                 // 防止配置异常值（含 NaN/Infinity 被拒绝后走 fallback）破坏周期状态机
                 if (u.CycleGiniHigh <= u.CycleGiniLow)
@@ -251,152 +388,31 @@ namespace EconomyMod.Services
                     u.CycleGiniHigh = UnityEngine.Mathf.Clamp(u.CycleGiniLow + 0.05f, 0.3f, 0.9f);
                     if (u.CycleGiniHigh > 0.9f) u.CycleGiniLow = u.CycleGiniHigh - 0.05f;
                 }
-                if (group.TryGetValue("cycle_gini_periods", out var gp)) u.CycleGiniPeriods = ParseInt(gp.TextVal, u.CycleGiniPeriods, 1, 1000);
-                if (group.TryGetValue("boom_stimulus_ratio", out var bs)) u.BoomStimulusRatio = ParseFloat(bs.TextVal, u.BoomStimulusRatio, 0f, 0.1f);
-                if (group.TryGetValue("boom_bubble_factor", out var bf)) u.BoomBubbleFactor = ParseFloat(bf.TextVal, u.BoomBubbleFactor, 0.05f, 0.5f);
-                if (group.TryGetValue("bubble_threshold", out var bt))   u.BubbleThreshold = ParseFloat(bt.TextVal, u.BubbleThreshold, 1000f, 5000000f);
-                if (group.TryGetValue("boom_max_duration", out var bm))  u.BoomMaxDuration = ParseInt(bm.TextVal, u.BoomMaxDuration, 2, 5000);
-                if (group.TryGetValue("recession_max_duration", out var rem)) u.RecessionMaxDuration = ParseInt(rem.TextVal, u.RecessionMaxDuration, 1, 5000);
-                if (group.TryGetValue("depression_max_duration", out var dem)) u.DepressionMaxDuration = ParseInt(dem.TextVal, u.DepressionMaxDuration, 1, 5000);
-                if (group.TryGetValue("recovery_max_duration", out var rcm)) u.RecoveryMaxDuration = ParseInt(rcm.TextVal, u.RecoveryMaxDuration, 1, 5000);
-                if (group.TryGetValue("survival_line", out var sl))      u.SurvivalLine = ParseFloat(sl.TextVal, u.SurvivalLine, 0.5f, 10f);
-                if (group.TryGetValue("war_plunder_ratio", out var wp))  u.WarPlunderRatio = ParseFloat(wp.TextVal, u.WarPlunderRatio, 0f, 0.5f);
-                if (group.TryGetValue("war_waste_ratio", out var ww))    u.WarWasteRatio = ParseFloat(ww.TextVal, u.WarWasteRatio, 0f, 1f);
                 // 街头起义（政权崩塌）
                 // 年度累进税
-                if (group.TryGetValue("wealth_tax_enabled", out var wt))       u.WealthTaxEnabled = wt.BoolVal;
-                if (group.TryGetValue("wealth_tax_ratio", out var wtr))        u.WealthTaxRatio = ParseFloat(wtr.TextVal, u.WealthTaxRatio, 0f, 0.5f);
-                if (group.TryGetValue("wealth_tax_line", out var wtl))         u.WealthTaxLineMult = ParseFloat(wtl.TextVal, u.WealthTaxLineMult, 1f, 3f);
                 // 地理贸易网络（城市为节点 / 王国为聚合层）
                 // 人口约束（马尔萨斯）
-                if (group.TryGetValue("population_enabled", out var pe))   u.PopulationEnabled = pe.BoolVal;
-                if (group.TryGetValue("population_overcrowd", out var po)) u.OvercrowdRatio = ParseFloat(po.TextVal, u.OvercrowdRatio, 0.5f, 1.0f);
                 // 王国时代事件（盛世/复兴/强盛期/经济崩溃）
-                if (group.TryGetValue("era_enabled", out var ee))              u.EraEnabled = ee.BoolVal;
-                if (group.TryGetValue("era_duration_years", out var ed))       u.EraDurationYears = ParseInt(ed.TextVal, u.EraDurationYears, 1, 5000);
-                if (group.TryGetValue("collapse_drop_ratio", out var cdr))     u.CollapseDropRatio = ParseFloat(cdr.TextVal, u.CollapseDropRatio, 0.05f, 0.8f);
-                if (group.TryGetValue("collapse_duration_years", out var cdy)) u.CollapseDurationYears = ParseInt(cdy.TextVal, u.CollapseDurationYears, 1, 20);
-                if (group.TryGetValue("flourish_military_ratio", out var fmr)) u.FlourishMilitaryRatio = ParseFloat(fmr.TextVal, u.FlourishMilitaryRatio, 0.05f, 0.9f);
-                if (group.TryGetValue("flourish_periods", out var fp))        u.FlourishPeriods = ParseInt(fp.TextVal, u.FlourishPeriods, 1, 10);
                 // 贸易军力（顺差/逆差 → 国民战斗加成）
                 // 劳动分工
-                if (group.TryGetValue("labor_enabled", out var le))       u.LaborEnabled = le.BoolVal;
-                if (group.TryGetValue("labor_wage_base", out var lwb))    u.LaborWageBase = ParseFloat(lwb.TextVal, u.LaborWageBase, 0f, 5f);
                 // 实时数据刷新
-                if (group.TryGetValue("real_time_refresh", out var rtr))    u.RealTimeRefresh = rtr.BoolVal;
-                if (group.TryGetValue("real_time_interval", out var rti))   u.RealTimeInterval = ParseFloat(rti.TextVal, u.RealTimeInterval, 1f, 60f);
-                if (group.TryGetValue("real_time_refresh_threshold", out var rtt)) u.RealTimeRefreshThreshold = ParseInt(rtt.TextVal, u.RealTimeRefreshThreshold, 100, 100000);
-                if (group.TryGetValue("real_time_refresh_budget", out var rtb))    u.RealTimeRefreshBudget = ParseInt(rtb.TextVal, u.RealTimeRefreshBudget, 100, 100000);
                 // 货币供给与价格指数（CPI）
-                if (group.TryGetValue("money_velocity", out var mv))         u.MoneyVelocity = ParseFloat(mv.TextVal, u.MoneyVelocity, 0.1f, 2f);
-                if (group.TryGetValue("inflation_bubble_boost", out var ibb)) u.InflationBubbleBoost = ParseFloat(ibb.TextVal, u.InflationBubbleBoost, 0f, 0.5f);
                 // 灾害经济冲击
-                if (group.TryGetValue("disaster_enabled", out var den))        u.DisasterEnabled = den.BoolVal;
-                if (group.TryGetValue("disaster_wealth_loss", out var dwl))     u.DisasterWealthLoss = ParseFloat(dwl.TextVal, u.DisasterWealthLoss, 0f, 0.8f);
-                if (group.TryGetValue("disaster_mine_bonus", out var dmb))      u.DisasterMineBonus = ParseFloat(dmb.TextVal, u.DisasterMineBonus, 0f, 1f);
                 // 银行信贷与危机传染
-                if (group.TryGetValue("banking_enabled", out var ben))          u.BankingEnabled = ben.BoolVal;
-                if (group.TryGetValue("credit_rate", out var cr))                 u.CreditRate = ParseFloat(cr.TextVal, u.CreditRate, 0.01f, 0.5f);
-                if (group.TryGetValue("default_rate_depression", out var drd)) u.DefaultRateDepression = ParseFloat(drd.TextVal, u.DefaultRateDepression, 0.1f, 0.8f);
-                if (group.TryGetValue("crisis_contagion_threshold", out var cct)) u.CrisisContagionThreshold = ParseFloat(cct.TextVal, u.CrisisContagionThreshold, 0.05f, 0.5f);
                 // 年度操作上限（性能保护）
-                if (group.TryGetValue("spending_cap_per_year", out var scp))          u.SpendingCapPerYear = ParseInt(scp.TextVal, u.SpendingCapPerYear, 1, 100000);
-                if (group.TryGetValue("banking_default_cap_per_year", out var bdc))   u.BankingDefaultCapPerYear = ParseInt(bdc.TextVal, u.BankingDefaultCapPerYear, 1, 100000);
-                if (group.TryGetValue("banking_contagion_cap_per_year", out var bcc)) u.BankingContagionCapPerYear = ParseInt(bcc.TextVal, u.BankingContagionCapPerYear, 1, 100000);
-                if (group.TryGetValue("inheritance_scan_per_frame", out var ispf)) u.InheritanceScanPerFrame = ParseInt(ispf.TextVal, u.InheritanceScanPerFrame, 1, 100000);
                 // 年度收尾分帧（计划任务 7）
-                if (group.TryGetValue("frame_budget_ms", out var fbm)) u.FrameBudgetMs = ParseInt(fbm.TextVal, u.FrameBudgetMs, 1, 100);
-                if (group.TryGetValue("cycle_window_ms", out var cwm)) u.CycleWindowMs = ParseInt(cwm.TextVal, u.CycleWindowMs, 100, 10000);
                 // 年度收尾性能诊断（计划任务 1）
-                if (group.TryGetValue("perf_diagnostics_enabled", out var pde)) u.PerfDiagnosticsEnabled = pde.BoolVal;
-                if (group.TryGetValue("cycle_alloc_budget", out var cab)) u.CycleAllocBudget = ParseInt(cab.TextVal, u.CycleAllocBudget, 1, 1048576);
                 // 自动内存清理（MemoryCleanupEngine）
-                if (group.TryGetValue("memory_cleanup_enabled", out var mce)) u.MemoryCleanupEnabled = mce.BoolVal;
-                if (group.TryGetValue("memory_cleanup_force_gc", out var mcfg)) u.MemoryCleanupForceGc = mcfg.BoolVal;
-                if (group.TryGetValue("memory_cleanup_interval_seconds", out var mci)) u.MemoryCleanupIntervalSeconds = ParseInt(mci.TextVal, u.MemoryCleanupIntervalSeconds, 5, 300);
-                if (group.TryGetValue("memory_cleanup_notify_enabled", out var mcn)) u.MemoryCleanupNotifyEnabled = mcn.BoolVal;
                 // 中央银行家（NationEngine）
-                if (group.TryGetValue("nation_play_enabled", out var npe)) u.NationPlayEnabled = npe.BoolVal;
-                if (group.TryGetValue("treasury_income_ratio", out var tir)) u.TreasuryIncomeRatio = ParseInt(tir.TextVal, u.TreasuryIncomeRatio, 1, 20);
-                if (group.TryGetValue("policy_slots", out var psl)) u.PolicySlots = ParseInt(psl.TextVal, u.PolicySlots, 1, 5);
                 if (group.TryGetValue("nation_claim_hotkey", out var nch) && !string.IsNullOrWhiteSpace(nch.TextVal)) u.NationClaimHotkey = nch.TextVal.Trim().ToUpperInvariant();
                 // UI 缩放（内阁字体/按钮）
-                if (group.TryGetValue("ui_scale", out var us)) u.UiScale = ParseFloat(us.TextVal, u.UiScale, 0.8f, 1.6f);
                 // 【W2.8】打开面板暂停游戏
-                if (group.TryGetValue("pause_on_panel_open", out var ppo)) u.PauseOnPanelOpen = ppo.BoolVal;
                 // 王国抉择事件（频率）
-                if (group.TryGetValue("event_chance_player", out var ecp)) u.EventChancePlayer = ParseFloat(ecp.TextVal, u.EventChancePlayer, 0f, 1f);
-                if (group.TryGetValue("event_chance_ai", out var eca)) u.EventChanceAi = ParseFloat(eca.TextVal, u.EventChanceAi, 0f, 1f);
-                if (group.TryGetValue("event_cooldown_years", out var ecx)) u.EventCooldownYears = ParseInt(ecx.TextVal, u.EventCooldownYears, 1, 10);
                 // 银行与商业
-                if (group.TryGetValue("bank_enabled", out var bn)) u.BankEnabled = bn.BoolVal;
-                if (group.TryGetValue("bank_money_supply_factor", out var bmf)) u.BankMoneySupplyFactor = ParseFloat(bmf.TextVal, u.BankMoneySupplyFactor, 0f, 0.5f);
-                if (group.TryGetValue("bank_max_loans_per_city", out var bml)) u.BankMaxLoansPerCity = ParseInt(bml.TextVal, u.BankMaxLoansPerCity, 1, 100);
-                if (group.TryGetValue("bank_deposit_ratio_default", out var bdr)) u.BankDepositRatioDefault = ParseInt(bdr.TextVal, u.BankDepositRatioDefault, 0, 30);
                 // 统治者性格
-                if (group.TryGetValue("ruler_personality_enabled", out var rpe)) u.RulerPersonalityEnabled = rpe.BoolVal;
                 // 经济重构（R0）：总开关 + 5 个分层开关
-                if (group.TryGetValue("econ_rework_enabled", out var ere)) u.EconReworkEnabled = ere.BoolVal;
-                if (group.TryGetValue("treasury_enabled", out var tse)) u.TreasuryEnabled = tse.BoolVal;
-                if (group.TryGetValue("market_enabled", out var mke)) u.MarketEnabled = mke.BoolVal;
-                if (group.TryGetValue("specialty_enabled", out var spe)) u.SpecialtyEnabled = spe.BoolVal;
-                if (group.TryGetValue("control_enabled", out var cte)) u.ControlEnabled = cte.BoolVal;
-                if (group.TryGetValue("estates_enabled", out var ese)) u.EstatesEnabled = ese.BoolVal;
                 // 经济重构（R1）：金库与流动的数值
-                if (group.TryGetValue("leader_cut", out var lc)) u.LeaderCut = ParseFloat(lc.TextVal, u.LeaderCut, 0f, 1f);
-                if (group.TryGetValue("privy_purse_rate", out var ppr)) u.PrivyPurseRate = ParseFloat(ppr.TextVal, u.PrivyPurseRate, 0f, 1f);
-            if (group.TryGetValue("nation_debt_enabled", out var vR50)) u.NationDebtEnabled = vR50.BoolVal;
-            if (group.TryGetValue("nation_debt_rate", out var vR51)) u.NationDebtRate = ParseFloat(vR51.TextVal, u.NationDebtRate, 0.0f, 0.5f);
-            if (group.TryGetValue("nation_debt_issue_min", out var vR52)) u.NationDebtIssueMin = ParseInt(vR52.TextVal, u.NationDebtIssueMin, 0, 100000);
-            if (group.TryGetValue("nation_debt_city_cap", out var vR53)) u.NationDebtCityCap = ParseFloat(vR53.TextVal, u.NationDebtCityCap, 0.0f, 1.0f);
-            if (group.TryGetValue("nation_debt_default_years", out var vR54)) u.NationDebtDefaultYears = ParseInt(vR54.TextVal, u.NationDebtDefaultYears, 1, 20);
-            if (group.TryGetValue("nation_debt_haircut", out var vR55)) u.NationDebtHaircut = ParseFloat(vR55.TextVal, u.NationDebtHaircut, 0.0f, 1.0f);
-            if (group.TryGetValue("monopoly_enabled", out var vR56)) u.MonopolyEnabled = vR56.BoolVal;
-            if (group.TryGetValue("monopoly_rate", out var vR57)) u.MonopolyRate = ParseFloat(vR57.TextVal, u.MonopolyRate, 0.0f, 0.5f);
-            if (group.TryGetValue("monopoly_pressure", out var vR58)) u.MonopolyPressure = ParseFloat(vR58.TextVal, u.MonopolyPressure, 0.0f, 20.0f);
-            if (group.TryGetValue("policy_enforcement_enabled", out var vR59)) u.PolicyEnforcementEnabled = vR59.BoolVal;
-            if (group.TryGetValue("enforce_min", out var vR510)) u.EnforceMin = ParseFloat(vR510.TextVal, u.EnforceMin, 0.0f, 1.0f);
-            if (group.TryGetValue("enforce_control_w", out var vR511)) u.EnforceControlW = ParseFloat(vR511.TextVal, u.EnforceControlW, 0.0f, 1.0f);
-            if (group.TryGetValue("enforce_stability_w", out var vR512)) u.EnforceStabilityW = ParseFloat(vR512.TextVal, u.EnforceStabilityW, 0.0f, 1.0f);
-            if (group.TryGetValue("royal_venture_enabled", out var vR513)) u.RoyalVentureEnabled = vR513.BoolVal;
-            if (group.TryGetValue("royal_venture_share", out var vR514)) u.RoyalVentureShare = ParseFloat(vR514.TextVal, u.RoyalVentureShare, 0.0f, 0.5f);
-            if (group.TryGetValue("royal_venture_pressure", out var vR515)) u.RoyalVenturePressure = ParseFloat(vR515.TextVal, u.RoyalVenturePressure, 0.0f, 20.0f);
-            if (group.TryGetValue("pressure_decay", out var vR516)) u.PressureDecay = ParseFloat(vR516.TextVal, u.PressureDecay, 0.0f, 50.0f);
-            if (group.TryGetValue("pressure_full", out var vR517)) u.PressureFull = ParseFloat(vR517.TextVal, u.PressureFull, 1.0f, 1000.0f);
-                if (group.TryGetValue("inherit_family_rate", out var ifr)) u.InheritFamilyRate = ParseFloat(ifr.TextVal, u.InheritFamilyRate, 0f, 1f);
-                if (group.TryGetValue("salary_village", out var sv)) u.SalaryVillage = ParseInt(sv.TextVal, u.SalaryVillage, 0, 100000);
-                if (group.TryGetValue("salary_town", out var st)) u.SalaryTown = ParseInt(st.TextVal, u.SalaryTown, 0, 100000);
-                if (group.TryGetValue("salary_city", out var sc)) u.SalaryCity = ParseInt(sc.TextVal, u.SalaryCity, 0, 100000);
-                if (group.TryGetValue("market_leak_rate", out var mlr)) u.MarketLeakRate = ParseFloat(mlr.TextVal, u.MarketLeakRate, 0f, 1f);
                 // 经济重构（R2）：阶层与控制力的数值
-                if (group.TryGetValue("estate_burgher_percentile", out var ebp)) u.EstateBurgherPercentile = ParseFloat(ebp.TextVal, u.EstateBurgherPercentile, 0f, 1f);
-                if (group.TryGetValue("estate_capacity_noble", out var ecn)) u.EstateCapacityNoble = ParseInt(ecn.TextVal, u.EstateCapacityNoble, 0, 100000);
-                if (group.TryGetValue("estate_capacity_soldier", out var ecs)) u.EstateCapacitySoldier = ParseInt(ecs.TextVal, u.EstateCapacitySoldier, 0, 100000);
-                if (group.TryGetValue("estate_capacity_burgher", out var ecb)) u.EstateCapacityBurgher = ParseInt(ecb.TextVal, u.EstateCapacityBurgher, 0, 100000);
-                if (group.TryGetValue("estate_capacity_commoner", out var ecc)) u.EstateCapacityCommoner = ParseInt(ecc.TextVal, u.EstateCapacityCommoner, 0, 100000);
-                if (group.TryGetValue("estate_rate_noble", out var ern)) u.EstateRateNoble = ParseFloat(ern.TextVal, u.EstateRateNoble, 0f, 1f);
-                if (group.TryGetValue("estate_rate_soldier", out var ers)) u.EstateRateSoldier = ParseFloat(ers.TextVal, u.EstateRateSoldier, 0f, 1f);
-                if (group.TryGetValue("estate_rate_burgher", out var erb)) u.EstateRateBurgher = ParseFloat(erb.TextVal, u.EstateRateBurgher, 0f, 1f);
-                if (group.TryGetValue("estate_rate_commoner", out var erc)) u.EstateRateCommoner = ParseFloat(erc.TextVal, u.EstateRateCommoner, 0f, 1f);
-                if (group.TryGetValue("estate_tolerance_noble", out var etn)) u.EstateToleranceNoble = ParseFloat(etn.TextVal, u.EstateToleranceNoble, 0f, 1f);
-                if (group.TryGetValue("estate_tolerance_soldier", out var ets)) u.EstateToleranceSoldier = ParseFloat(ets.TextVal, u.EstateToleranceSoldier, 0f, 1f);
-                if (group.TryGetValue("estate_tolerance_burgher", out var etb)) u.EstateToleranceBurgher = ParseFloat(etb.TextVal, u.EstateToleranceBurgher, 0f, 1f);
-                if (group.TryGetValue("estate_tolerance_commoner", out var etc)) u.EstateToleranceCommoner = ParseFloat(etc.TextVal, u.EstateToleranceCommoner, 0f, 1f);
-                if (group.TryGetValue("control_decay_per_tile", out var cdpt)) u.ControlDecayPerTile = ParseFloat(cdpt.TextVal, u.ControlDecayPerTile, 0f, 10f);
-                if (group.TryGetValue("control_base", out var cb)) u.ControlBase = ParseFloat(cb.TextVal, u.ControlBase, 0f, 1f);
-                if (group.TryGetValue("control_unrest_factor", out var cuf)) u.ControlUnrestFactor = ParseFloat(cuf.TextVal, u.ControlUnrestFactor, 0f, 1f);
-                if (group.TryGetValue("control_unrest_threshold", out var cut)) u.ControlUnrestThreshold = ParseFloat(cut.TextVal, u.ControlUnrestThreshold, 0f, 1f);
-            if (group.TryGetValue("market_elasticity", out var marketElasticity)) u.MarketElasticity = ParseFloat(marketElasticity.TextVal, u.MarketElasticity, 0f, 3f);
-            if (group.TryGetValue("market_price_min", out var marketPriceMin)) u.MarketPriceMin = ParseFloat(marketPriceMin.TextVal, u.MarketPriceMin, 0.05f, 1f);
-            if (group.TryGetValue("market_price_max", out var marketPriceMax)) u.MarketPriceMax = ParseFloat(marketPriceMax.TextVal, u.MarketPriceMax, 1f, 10f);
-            if (group.TryGetValue("market_smooth_old", out var marketSmoothOld)) u.MarketSmoothOld = ParseFloat(marketSmoothOld.TextVal, u.MarketSmoothOld, 0f, 0.95f);
-            if (group.TryGetValue("market_food_base_cost", out var marketFoodBaseCost)) u.MarketFoodBaseCost = ParseFloat(marketFoodBaseCost.TextVal, u.MarketFoodBaseCost, 0.5f, 50f);
-            if (group.TryGetValue("market_demand_food_base", out var marketDemandFoodBase)) u.MarketDemandFoodBase = ParseFloat(marketDemandFoodBase.TextVal, u.MarketDemandFoodBase, 0f, 3f);
-            if (group.TryGetValue("market_demand_noble", out var marketDemandNoble)) u.MarketDemandNoble = ParseFloat(marketDemandNoble.TextVal, u.MarketDemandNoble, 0f, 3f);
-            if (group.TryGetValue("market_demand_burgher", out var marketDemandBurgher)) u.MarketDemandBurgher = ParseFloat(marketDemandBurgher.TextVal, u.MarketDemandBurgher, 0f, 3f);
-            if (group.TryGetValue("market_demand_commoner", out var marketDemandCommoner)) u.MarketDemandCommoner = ParseFloat(marketDemandCommoner.TextVal, u.MarketDemandCommoner, 0f, 3f);
-            if (group.TryGetValue("market_demand_soldier", out var marketDemandSoldier)) u.MarketDemandSoldier = ParseFloat(marketDemandSoldier.TextVal, u.MarketDemandSoldier, 0f, 3f);
-            if (group.TryGetValue("market_takeover", out var marketTakeover)) u.MarketTakeover = marketTakeover.BoolVal;
             }
             catch (System.Exception e)
             {

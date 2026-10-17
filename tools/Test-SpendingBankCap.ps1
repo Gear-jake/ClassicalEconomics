@@ -85,15 +85,15 @@ foreach ($entry in @(
 }
 
 # 6) SyncFromModConfig bounded ParseInt wiring.
-if ($cbText -notmatch 'u\.SpendingCapPerYear = ParseInt\(scp\.TextVal, u\.SpendingCapPerYear, 1, 100000\)') {
+if ($cbText -notmatch 'u\.SpendingCapPerYear = ParseInt\(v\.TextVal, u\.SpendingCapPerYear, 1, 100000\)') {
     Write-Host 'SPENDING_BANK_CAP_RED: SyncFromModConfig must parse spending_cap_per_year via bounded ParseInt'
     exit 1
 }
-if ($cbText -notmatch 'u\.BankingDefaultCapPerYear = ParseInt\(bdc\.TextVal, u\.BankingDefaultCapPerYear, 1, 100000\)') {
+if ($cbText -notmatch 'u\.BankingDefaultCapPerYear = ParseInt\(v\.TextVal, u\.BankingDefaultCapPerYear, 1, 100000\)') {
     Write-Host 'SPENDING_BANK_CAP_RED: SyncFromModConfig must parse banking_default_cap_per_year via bounded ParseInt'
     exit 1
 }
-if ($cbText -notmatch 'u\.BankingContagionCapPerYear = ParseInt\(bcc\.TextVal, u\.BankingContagionCapPerYear, 1, 100000\)') {
+if ($cbText -notmatch 'u\.BankingContagionCapPerYear = ParseInt\(v\.TextVal, u\.BankingContagionCapPerYear, 1, 100000\)') {
     Write-Host 'SPENDING_BANK_CAP_RED: SyncFromModConfig must parse banking_contagion_cap_per_year via bounded ParseInt'
     exit 1
 }

@@ -89,8 +89,8 @@ Test-Anchor $config 'public int FrameBudgetMs = 4;' 'UnrestConfig must default F
 Test-Anchor $config 'public int CycleWindowMs = 2000;' 'UnrestConfig must default CycleWindowMs to 2000'
 Test-Anchor $cb 'public static void OnFrameBudgetChanged\(string pValue\)' 'ConfigCallbacks must expose OnFrameBudgetChanged(string)'
 Test-Anchor $cb 'public static void OnCycleWindowChanged\(string pValue\)' 'ConfigCallbacks must expose OnCycleWindowChanged(string)'
-Test-Anchor $cb 'u\.FrameBudgetMs = ParseInt\(fbm\.TextVal, u\.FrameBudgetMs, 1, 100\)' 'SyncFromModConfig must bound FrameBudgetMs to 1..100'
-Test-Anchor $cb 'u\.CycleWindowMs = ParseInt\(cwm\.TextVal, u\.CycleWindowMs, 100, 10000\)' 'SyncFromModConfig must bound CycleWindowMs to 100..10000'
+Test-Anchor $cb 'u\.FrameBudgetMs = ParseInt\(v\.TextVal, u\.FrameBudgetMs, 1, 100\)' 'SyncFromModConfig must bound FrameBudgetMs to 1..100'
+Test-Anchor $cb 'u\.CycleWindowMs = ParseInt\(v\.TextVal, u\.CycleWindowMs, 100, 10000\)' 'SyncFromModConfig must bound CycleWindowMs to 100..10000'
 # 【2026-10-16 设置精简】frame_budget_ms / cycle_window_ms 已改为内部调参（设置界面不再暴露），
 # 因此不再断言它们在 AllConfigIds / default_config.json 里；上面 4 条（内部默认值 + 解析 + 回调）仍然生效。
 

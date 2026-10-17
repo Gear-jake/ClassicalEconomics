@@ -86,7 +86,7 @@ function Get-Violation {
             return "unrest-field-missing: $($e.Field)"
         }
         if (-not $Cb.Contains($Q + $e.Id + $Q)) { return "allConfigIds-missing: $($e.Id)" }
-        if (-not $Cb.Contains('TryGetValue(' + $Q + $e.Id + $Q)) { return "sync-parse-missing: $($e.Id)" }
+        if (-not ($Cb.Contains('case "' + $e.Id + '"') -or $Cb.Contains('TryGetValue("' + $e.Id + '"'))) { return "sync-parse-missing: $($e.Id)" }
         if (-not [regex]::IsMatch($Cb, 'public\s+static\s+void\s+' + [regex]::Escape($e.Callback) + '\s*\(')) {
             return "callback-method-missing: $($e.Callback)"
         }

@@ -72,9 +72,9 @@ try {
             'Config chain: ConfigCallbacks.cs is missing OnPerfDiagnosticsEnabledChanged(bool pValue).'
         Assert-Match $callbackSource 'public\s+static\s+void\s+OnCycleAllocBudgetChanged\s*\(\s*string\s+pValue\s*\)' `
             'Config chain: ConfigCallbacks.cs is missing OnCycleAllocBudgetChanged(string pValue).'
-        Assert-Match $callbackSource 'u\.PerfDiagnosticsEnabled\s*=\s*pde\.BoolVal' `
+        Assert-Match $callbackSource 'u\.PerfDiagnosticsEnabled\s*=\s*v\.BoolVal' `
             'Config chain: SyncFromModConfig must read perf_diagnostics_enabled into UnrestConfig.PerfDiagnosticsEnabled.'
-        Assert-Match $callbackSource 'u\.CycleAllocBudget\s*=\s*ParseInt\(\s*cab\.TextVal\s*,\s*u\.CycleAllocBudget' `
+        Assert-Match $callbackSource 'u\.CycleAllocBudget\s*=\s*ParseInt\(\s*v\.TextVal\s*,\s*u\.CycleAllocBudget' `
             'Config chain: SyncFromModConfig must parse cycle_alloc_budget via bounded ParseInt.'
         # 【2026-10-16 设置精简】两者不再出现在 AllConfigIds（内部调参）。
         Assert-Match $unrestSource 'public\s+int\s+CycleAllocBudget\s*=\s*4096\s*;' `
