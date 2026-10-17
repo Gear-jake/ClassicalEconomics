@@ -164,7 +164,10 @@ private static PowersTab _tab;
             //   · 权能：镇压（economy_suppress）—— 需要「选中后点地图」，属于地图权能，留在 tab；
             //   · 设置：打开 SettingsWindow（界面缩放 / 侧栏收起 / 动画 / 重置布局 / 性能诊断）。
             // 其余入口全在 SideBar 的条目表里：面板(4) / 国家(3) / 系统(5)。
-            // 【W1.5】权能说明：GodPower 资产在 Core/KingdomPowers.Register() 里注册，这里只创建标签按钮。
+            // 【W1.5】权能资产**必须先注册**再建按钮：Register() 把 GodPower 加进原版权能库，
+            // 缺了它按钮还在、点了却没有任何效果（2026-10-18 实机复现：用户报"镇压没了"）。
+            // 教训：整段替换 tab 代码时漏掉了这一行调用 —— 门禁已补断言（Test-SideBar）。
+            KingdomPowers.Register();
             // 【2026-10-16 用户指令】原「煽动」（economy_incite）已删除 —— 除「基尼过高持续 10 年 → 暴动」外，
             // 模组不再提供任何制造暴动/革命/政权更替的方式。保留「镇压」：它是平息动荡的治理手段。
             var btnSuppress = PowerButtonCreator.CreateGodPowerButton(

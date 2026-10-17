@@ -116,6 +116,12 @@ function Get-Violation {
         if ($Ui -match [regex]::Escape($gone)) { return "tab-must-not-keep-moved-button: $gone" }
     }
     if ($Ui -notmatch 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId') { return 'tab-must-keep-the-suppress-power' }
+    # 【2026-10-18 实机事故】tab 精简时漏掉 `KingdomPowers.Register()`：按钮还在、点了没效果（用户报「镇压没了」）。
+    # 契约：Register() 必须被调用，且**在建按钮之前**（资产没进权能库，按钮就是死的）。
+    $regIdx = $Ui.IndexOf('KingdomPowers.Register();')
+    $btnIdx = $Ui.IndexOf('CreateGodPowerButton(')
+    if ($regIdx -lt 0) { return 'suppress-power-must-be-registered' }
+    if ($btnIdx -lt 0 -or $regIdx -gt $btnIdx) { return 'power-must-be-registered-before-the-button' }
     if ($Ui -notmatch '"economy_settings"') { return 'tab-must-keep-the-settings-button' }
     if ($Ui -notmatch 'SettingsWindow\.Create\(\)') { return 'settings-window-must-be-created' }
 
@@ -160,6 +166,12 @@ function Get-Violation {
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pGroup\.alpha = 0f;\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'fadeout-must-land-instantly-when-disabled' }
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pRect\.anchoredPosition = new Vector2\(pToX, pRect\.anchoredPosition\.y\);\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'slide-must-land-instantly-when-disabled' }
     if ($Fx -notmatch 'Time\.unscaledDeltaTime') { return 'animations-must-use-unscaled-time' }
+    # 【2026-10-18 实机事故】淡入若从"当前 alpha"补间，首次显示时 alpha=1 ⇒ 补间 1→1 = 没有任何动画
+    # （用户报「面板和内阁没有动画」）。契约：起点写死。
+    if ($Fx -notmatch 'internal const float FadeInStartAlpha = 0f;') { return 'fadein-start-alpha-must-be-fixed' }
+    if ($Fx -notmatch 'internal const float FadeInStartScale = 0\.96f;') { return 'fadein-start-scale-must-be-fixed' }
+    if ($Fx -notmatch 'float startAlpha = FadeInStartAlpha;') { return 'fadein-must-not-tween-from-current-alpha' }
+    if ($Fx -notmatch 'pGroup\.alpha = startAlpha;') { return 'fadein-must-apply-the-start-alpha' }
     if ($Fw -notmatch 'UIFx\.FadeIn\(_canvasGroup, _panelRect\);') { return 'window-show-must-fade-in' }
     if ($Fw -notmatch 'FadeOutThenHide\(\);') { return 'window-hide-must-fade-out' }
     if ($Fw -notmatch 'if \(!_visible && root != null\) root\.SetActive\(false\);') { return 'fadeout-callback-must-recheck-visibility' }
@@ -280,6 +292,9 @@ Test-Mutation -Name 'settings-not-mapped' -Side2 ($side -replace 'case SideBarPa
 Test-Mutation -Name 'tab-keeps-moved-button' -Side2 $side -Ui2 ($ui -replace '"economy_settings",', '"economy_settings", "economy_rich",') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId', 'CreateGodPowerButtonRemoved(KingdomPowers.SuppressId') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'power-not-registered' -Side2 $side -Ui2 ($ui -replace 'KingdomPowers\.Register\(\);', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'power-registered-after-button' -Side2 $side -Ui2 (($ui -replace 'KingdomPowers\.Register\(\);', '') + "`n KingdomPowers.Register();") -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'fadein-from-current-alpha' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float startAlpha = FadeInStartAlpha;', 'float startAlpha = pGroup.alpha;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-rows-collapse' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 ($set -replace 'le\.preferredHeight = Fs\(30f\);', '') -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'locale-key-missing' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langsNoKey -IconDir2 $IconDir
 

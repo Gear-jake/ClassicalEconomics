@@ -28,6 +28,8 @@ namespace EconomyMod.UI
         internal static float DurationScale = 1f;
 
         internal const float FadeInDuration = 0.15f;    // 面板打开：淡入 + 缩放 0.96→1.0
+        internal const float FadeInStartAlpha = 0f;     // 淡入**起点**：必须写死，不能取当前值
+        internal const float FadeInStartScale = 0.96f;  // 缩放**起点**：同上
         internal const float FadeOutDuration = 0.08f;   // 面板关闭：淡出
         internal const float SlideDuration = 0.18f;     // 侧栏展开/收起 / 首次滑入
 
@@ -65,8 +67,12 @@ namespace EconomyMod.UI
         private static IEnumerator FadeInCo(CanvasGroup pGroup, RectTransform pRect, float pDur)
         {
             float t = 0f;
-            float startAlpha = pGroup.alpha;
-            float startScale = pRect != null ? pRect.localScale.x : 1f;
+            // 【2026-10-18 修】起点必须**写死**：面板首次显示时 alpha 本来就是 1、scale 本来就是 1，
+            // 若从"当前值"补间，补间 1→1 等于什么都没发生（用户实机反馈"面板和内阁没有动画"）。
+            float startAlpha = FadeInStartAlpha;
+            float startScale = FadeInStartScale;
+            pGroup.alpha = startAlpha;
+            if (pRect != null) pRect.localScale = Vector3.one * startScale;
             while (t < pDur)
             {
                 if (pGroup == null) yield break;
