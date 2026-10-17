@@ -3817,5 +3817,14 @@
     "pressure_decay Description":  "Годовое затухание недовольства",
     "pressure_full":  "Полное недовольство",
     "pressure_full Description":  "Полное недовольство",
-    "toast_nation_debt_default":  "[Кабинет] {0} допустило дефолт по долгу: долг списан, недовольство растёт"
+    "toast_nation_debt_default":  "[Кабинет] {0} допустило дефолт по долгу: долг списан, недовольство растёт",
+    "army_suffix":  " (армия)",
+    "army_unnamed":  "Безымянная армия",
+    "army_label_fmt":  "Армия {0} · {1}",
+    "panel_army_head":  "Гарнизон",
+    "panel_army_none":  "Гарнизона нет",
+    "panel_army_row_fmt":  "{0} · ближний бой {1} · стрелки {2}",
+    "panel_army_captain_fmt":  "Командир {0}",
+    "kingdom_army_fmt":  "Армий {0}: {1}",
+    "kingdom_army_none":  "Армий нет"
 }

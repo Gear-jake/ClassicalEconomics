@@ -227,6 +227,70 @@ namespace EconomyMod.UI
         // ============================================================================
 
         /// <summary>金库 / 本期收支 / 经济总量（人员数据来自年度快照）。</summary>
+        /// <summary>面板用的军队缓冲（本类私有；每次构建重建）。</summary>
+        private static readonly List<Army> _armies = new List<Army>(16);
+
+        /// <summary>
+        /// 【2026-10-18】驻军段落：本城军队的**编号 + 军队名（城市+军）+ 兵力构成 + 队长**。
+        /// 只读：编号来自 <see cref="Core.Military.ArmyRegistry"/>（每年重算），本方法不写任何状态。
+        /// </summary>
+        internal static void BuildArmies(City city, PanelText into)
+        {
+            if (into == null || city == null || city.data == null) return;
+            if (!Core.Military.ArmyRegistry.Enabled()) return;
+            try
+            {
+                into.Divider();
+                into.Head(UIHelpers.L("panel_army_head"));
+                _armies.Clear();
+                Core.Military.ArmyRegistry.CollectCity(city.data.id, _armies);
+                if (_armies.Count == 0)
+                {
+                    into.Row(UIHelpers.L("panel_army_none"), PanelLineTone.Muted);
+                    return;
+                }
+                for (int i = 0; i < _armies.Count; i++)
+                {
+                    var a = _armies[i];
+                    string label = Core.Military.ArmyRegistry.LabelOf(a);
+                    into.Row(UIHelpers.Lf("panel_army_row_fmt", label,
+                        Core.Military.ArmyRegistry.MeleeOf(a),
+                        Core.Military.ArmyRegistry.RangeOf(a)), PanelLineTone.Info);
+                    string cap = Core.Military.ArmyRegistry.CaptainOf(a);
+                    if (!string.IsNullOrEmpty(cap))
+                        into.Row(UIHelpers.Lf("panel_army_captain_fmt", cap), PanelLineTone.Muted);
+                }
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>【2026-10-18】本国军队一行：`军队 N 支：第1军 长安军 · 第2军 洛阳军 …`（只读）。</summary>
+        internal static void BuildKingdomArmies(long kingdomId, PanelText into)
+        {
+            if (into == null) return;
+            if (!Core.Military.ArmyRegistry.Enabled()) return;
+            try
+            {
+                _armies.Clear();
+                Core.Military.ArmyRegistry.CollectKingdom(kingdomId, _armies);
+                if (_armies.Count == 0)
+                {
+                    into.Row(UIHelpers.L("kingdom_army_none"), PanelLineTone.Muted);
+                    return;
+                }
+                var sb = new System.Text.StringBuilder(160);
+                int shown = _armies.Count < 6 ? _armies.Count : 6;
+                for (int i = 0; i < shown; i++)
+                {
+                    if (i > 0) sb.Append(" · ");
+                    sb.Append(Core.Military.ArmyRegistry.LabelOf(_armies[i]));
+                }
+                if (_armies.Count > shown) sb.Append(" …");
+                into.Row(UIHelpers.Lf("kingdom_army_fmt", _armies.Count, sb.ToString()), PanelLineTone.Info);
+            }
+            catch (System.Exception) { }
+        }
+
         internal static void BuildKingdomSummary(long kingdomId, PanelText into)
         {
             if (into == null) return;

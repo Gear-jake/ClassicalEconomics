@@ -208,6 +208,7 @@ namespace EconomyMod.UI
             CityPanelKit.BuildControlWealth(city, _panelText);
             CityPanelKit.BuildEstates(city, _panelText);
             CityPanelKit.BuildUnrest(kid, _panelText);
+            CityPanelKit.BuildArmies(city, _panelText);      // 【2026-10-18】驻军：第 N 军 · 城市军
             EmitPanelText(_panelText, 11f);
         }
 

@@ -198,6 +198,13 @@ namespace EconomyMod.Core.Treasury
                 PerfCounters.AddCount("specialty.trades", Core.Market.NationalMarket.LastYearTrades);
                 PerfCounters.NotePeak("specialty.volume", (int)System.Math.Min(int.MaxValue, Core.Market.NationalMarket.LastYearVolume));
             }
+            // 【2026-10-18】军队编号与命名（"第 N 军 · 长安军"）：每年重算一次编号并幂等改名。
+            // 受 EconReworkEnabled && NationPlayEnabled 门控 ⇒ 关掉国家经营时一个写调用都不做。
+            long subArmy = PerfCounters.BeginSub();
+            try { PerfCounters.AddCount("army.renamed", Core.Military.ArmyRegistry.RunYear()); }
+            catch (System.Exception) { /* 军队命名失败绝不影响年度结算 */ }
+            PerfCounters.EndSub("ArmyNaming", subArmy);
+
                         MoneyFlow.OnYearBoundary();
         }
 
@@ -212,6 +219,8 @@ namespace EconomyMod.Core.Treasury
             Core.Estates.EstateClassifier.Reset();
             // 【R5.1】国债只清诊断计数（债务数据在 kingdom.data 里，随档走，不能在这里清）
             Core.Cabinet.NationDebt.Reset();
+            // 【2026-10-18】军队编号缓存随世界一起清（军队对象本身由原版回收）
+            Core.Military.ArmyRegistry.ClearWorldReferences();
         }
     }
 }

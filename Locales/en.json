@@ -3817,5 +3817,14 @@
     "pressure_decay Description":  "Yearly pressure decay",
     "pressure_full":  "Pressure value that counts as full",
     "pressure_full Description":  "Pressure value that counts as full",
-    "toast_nation_debt_default":  "[Cabinet] {0} defaulted on its national debt: debt written down, unrest up"
+    "toast_nation_debt_default":  "[Cabinet] {0} defaulted on its national debt: debt written down, unrest up",
+    "army_suffix":  " Army",
+    "army_unnamed":  "Unnamed Army",
+    "army_label_fmt":  "Army {0} · {1}",
+    "panel_army_head":  "Garrison",
+    "panel_army_none":  "No garrison",
+    "panel_army_row_fmt":  "{0} · melee {1} · ranged {2}",
+    "panel_army_captain_fmt":  "Captain {0}",
+    "kingdom_army_fmt":  "Armies {0}: {1}",
+    "kingdom_army_none":  "No armies"
 }

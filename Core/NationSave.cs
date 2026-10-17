@@ -226,6 +226,15 @@ namespace EconomyMod.Core
                 if (World.world == null) return;
                 UnityEngine.Debug.Log("[ClassicalEconomics] 世界就绪锚点触发（finishingUpLoading）");
 
+                // 【2026-10-18】军队编号与命名：读档/新世界立刻生效（不必等第一次年度结算）。
+                // 幂等 + 受 EconReworkEnabled && NationPlayEnabled 门控 ⇒ 关掉时一个写调用都不做。
+                try
+                {
+                    int renamed = Core.Military.ArmyRegistry.RunYear();
+                    UnityEngine.Debug.Log("[ClassicalEconomics] 军队编号/命名就绪（改名 " + renamed + " 支）");
+                }
+                catch (System.Exception) { }
+
                 // 世界已切换：强制重建王国快照/索引（缓存判定含 MapStats 对象引用，这里再显式
                 // 失效一道），确保后面的王国 data 键恢复读到的必须是本世界的王国，而不是上一局。
                 GameHelpers.InvalidateKingdomSnapshot();

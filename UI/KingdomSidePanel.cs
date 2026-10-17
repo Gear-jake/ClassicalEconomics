@@ -170,6 +170,7 @@ namespace EconomyMod.UI
             AddLine(UIHelpers.Lf("cabinet_kingdom_hdr", name), UIStyles.Gold, 14f);
             _panelText.Clear();
             CityPanelKit.BuildKingdomSummary(kid, _panelText);
+            CityPanelKit.BuildKingdomArmies(kid, _panelText);   // 【2026-10-18】军队 N 支：编号 + 军名
             EmitPanelText(_panelText, 11f);
             AddLine(UIHelpers.L("kingdom_panel_auto_hint"), UIStyles.TextMuted, 10f);
 

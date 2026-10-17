@@ -3872,5 +3872,14 @@
     "pressure_decay Description":  "Jährlicher Abbau des Unruhedrucks",
     "pressure_full":  "Vollwert des Unruhedrucks",
     "pressure_full Description":  "Vollwert des Unruhedrucks",
-    "toast_nation_debt_default":  "[Kabinett] {0} ist bei den Staatsschulden ausgefallen: Schulden abgeschrieben, Unruhe steigt"
+    "toast_nation_debt_default":  "[Kabinett] {0} ist bei den Staatsschulden ausgefallen: Schulden abgeschrieben, Unruhe steigt",
+    "army_suffix":  "-Armee",
+    "army_unnamed":  "Namenlose Armee",
+    "army_label_fmt":  "Armee {0} · {1}",
+    "panel_army_head":  "Garnison",
+    "panel_army_none":  "Keine Garnison",
+    "panel_army_row_fmt":  "{0} · Nahkampf {1} · Fernkampf {2}",
+    "panel_army_captain_fmt":  "Hauptmann {0}",
+    "kingdom_army_fmt":  "Armeen {0}: {1}",
+    "kingdom_army_none":  "Keine Armeen"
 }
