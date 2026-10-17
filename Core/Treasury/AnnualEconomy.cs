@@ -190,6 +190,9 @@ namespace EconomyMod.Core.Treasury
             if (UnrestConfig.Instance.SpecialtyEnabled)
             {
                 long subTrade = PerfCounters.BeginSub();
+                // 【R5.4】王室专营：先让国库按比例收购首都库存（钱货各走一次），
+                // 再进城际结算 —— 这样皇店当年就能作为**优先卖家**参与流通。
+                try { Core.Cabinet.RoyalVenture.RunYear(year); } catch (System.Exception) { }
                 Core.Market.NationalMarket.RunYear(year);
                 PerfCounters.EndSub("NationalTrade", subTrade);
                 PerfCounters.AddCount("specialty.trades", Core.Market.NationalMarket.LastYearTrades);

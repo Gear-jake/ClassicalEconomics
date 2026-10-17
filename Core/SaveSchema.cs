@@ -58,6 +58,12 @@ namespace EconomyMod.Core
         /// <summary>【R5.2】专营令：该国被专营的特产 id（空/缺省 = 未启用）。</summary>
         public const string NationMonopoly = "rb_nat_monopoly";
 
+        /// <summary>【R5.4】王室专营：皇店库存（单位数，非金币）。</summary>
+        public const string NationRoyalStock = "rb_nat_royal_stock";
+
+        /// <summary>【R5.4】王室专营：皇店经营的货种（特产序号 + 1；0 = 无）。</summary>
+        public const string NationRoyalGood = "rb_nat_royal_good";
+
         // ===== 抉择事件 =====
         public const string EventPending = "rb_ev_pending";
         public const string EventCooldown = "rb_ev_cooldown";

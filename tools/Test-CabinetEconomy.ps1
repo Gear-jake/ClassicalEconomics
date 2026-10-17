@@ -88,7 +88,7 @@ function Get-Violation {
     $idxBoundary = $annualCode.IndexOf('MoneyFlow.OnYearBoundary();')
     if ($idxBoundary -lt 0) { return 'annual-boundary-call-not-found' }
     if ($idxMirror -gt $idxBoundary) { return 'mirror-must-run-before-year-boundary' }
-    if ($annualCode -notmatch 'try\s*\{\s*[\s\S]{0,400}?CabinetEconomy\.MirrorAll\([\s\S]{0,400}?\}\s*catch') {
+    if ($annualCode -notmatch 'try\s*\{[^{}]{0,200}CabinetEconomy\.MirrorAll\([^{}]{0,400}\}\s*catch') {
         return 'mirror-call-must-be-wrapped-in-try-catch'
     }
     if ($annualCode -notmatch 'PerfCounters\.EndSub\("CabinetMirror"') { return 'mirror-must-have-a-perf-stage-name' }

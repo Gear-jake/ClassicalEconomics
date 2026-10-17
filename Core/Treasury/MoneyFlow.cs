@@ -16,6 +16,7 @@ namespace EconomyMod.Core.Treasury
         Specialty,
         Debt,       // 【R5.1】国债：国库 ↔ 本国城市金库（发行/付息，两侧同额对搬）
         Monopoly,   // 【R5.2】专营令：城际成交额中改道国库的那一份（拆同一笔钱，非新造）
+        RoyalVenture, // 【R5.4】王室专营：国库 ↔ 城库的皇庄收购 / 买方城 → 国库的皇店售出
     }
 
     /// <summary>
@@ -42,6 +43,8 @@ namespace EconomyMod.Core.Treasury
         internal long DebtIn;
         /// <summary>【R5.2】本年经专营令改道进国库的成交额（拆账，不是新钱）。</summary>
         internal long MonopolyIn;
+        /// <summary>【R5.4】本年经王室专营（皇庄收购/皇店售出）的金额。</summary>
+        internal long RoyalIn;
         /// <summary>【R5.1】国债类流出（付息支出）。</summary>
         internal long DebtOut;
 
@@ -146,6 +149,7 @@ namespace EconomyMod.Core.Treasury
                         case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
                         case FlowKind.Debt: result.DebtIn += e.Amount; break;
                         case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;
+                        case FlowKind.RoyalVenture: result.RoyalIn += e.Amount; break;
                     }
                 }
                 else
@@ -185,6 +189,7 @@ namespace EconomyMod.Core.Treasury
                     case FlowKind.Specialty: result.SpecialtyIn += e.Amount; break;
                     case FlowKind.Debt: result.DebtIn += e.Amount; break;
                     case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;   // 【R5.2】全世界聚合也要算专营
+                    case FlowKind.RoyalVenture: result.RoyalIn += e.Amount; break;  // 【R5.4】全世界聚合也算皇店
                     case FlowKind.Salary: result.SalaryOut += e.Amount; break;
                     case FlowKind.PrivyPurse: result.PrivyPurseOut += e.Amount; break;
                     case FlowKind.Consumption: result.ConsumptionOut += e.Amount; break;
