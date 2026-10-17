@@ -3892,5 +3892,10 @@
     "cab_econ_armylabel_hint":  "地図上で軍隊の横に「軍隊名 + 兵力」を表示（開発者モードの制限を解除）",
     "cab_econ_on":  "オン",
     "cab_econ_armylabel_line":  "現在：{0}",
-    "cab_econ_armylabel_title":  "地図の軍隊ラベル"
+    "cab_econ_armylabel_title":  "地図の軍隊ラベル",
+    "sidebar_rich":  "富豪",
+    "sidebar_events":  "事件",
+    "sidebar_hud":  "パネル",
+    "sidebar_nation":  "国家",
+    "sidebar_cabinet":  "内閣"
 }

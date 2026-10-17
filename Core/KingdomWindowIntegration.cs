@@ -341,7 +341,7 @@ namespace EconomyMod.Core
                 long kid = kingdom.data.id;
                 if (NationEngine.NationKingdomId != 0 && NationEngine.NationKingdomId == kid)
                 {
-                    if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
+                    UI.SideBar.ShowPanel(UI.SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                     return;
                 }
 
@@ -349,7 +349,7 @@ namespace EconomyMod.Core
                 try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { year = 0; }
                 if (NationEngine.Claim(kingdom, year, out _))
                 {
-                    if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
+                    UI.SideBar.ShowPanel(UI.SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                 }
             }
             catch (System.Exception) { }
@@ -494,7 +494,7 @@ namespace EconomyMod.Core
 
                 if (NationEngine.NationKingdomId != 0 && NationEngine.NationKingdomId == kid)
                 {
-                    if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
+                    UI.SideBar.ShowPanel(UI.SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                     return;
                 }
 
@@ -502,7 +502,7 @@ namespace EconomyMod.Core
                 try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { year = 0; }
                 if (NationEngine.Claim(kingdom, year, out _))
                 {
-                    if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();
+                    UI.SideBar.ShowPanel(UI.SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                 }
                 Debug.Log("[ClassicalEconomics] 国家界面入口被点击");
             }

@@ -118,6 +118,9 @@ namespace EconomyMod.UI
         {
             bool was = _visible;
             _visible = false;
+            // 【W6】面板自己关了（X / Esc / 世界卸载）⇒ 通知侧栏清高亮。
+            // 侧栏切换期间（_switching）本调用不响应，避免"切换 → Hide 回流 → 状态抖动"。
+            UI.SideBar.NotifyClosed(this);
             if (_panelRoot != null) _panelRoot.SetActive(false);
             OnVisibilityChanged(false);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色

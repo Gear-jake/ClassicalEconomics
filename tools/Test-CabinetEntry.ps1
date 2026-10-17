@@ -61,8 +61,10 @@ function Get-Violation {
     if ($Main -notmatch 'KingdomWindowIntegration\.TryHotkeyOpen\(\)') { return 'hotkey-entry-lost' }
     if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)') { return 'TryHotkeyOpen-missing' }
     if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1400}?NationEngine\.Claim\(') { return 'hotkey-must-still-claim-the-hovered-nation' }
-    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?CabinetWindow\.Instance') { return 'hotkey-must-still-open-the-cabinet' }
-    if ($Np -notmatch 'CabinetWindow\.Instance\s*!=\s*null\)\s*CabinetWindow\.Instance\.Show\(\)') { return 'nation-picker-must-still-open-the-cabinet' }
+    # 【W6 · 2026-10-18】内阁入口统一走侧栏（SideBar.ShowPanel）：意图不变（快捷键仍能打开内阁），
+    # 但路径唯一 —— 保证侧栏高亮与「当前面板」状态单一来源。
+    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'hotkey-must-still-open-the-cabinet' }
+    if ($Np -notmatch 'SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'nation-picker-must-still-open-the-cabinet' }
     if ($Ui -notmatch 'CabinetWindow\.Create\(\)') { return 'cabinet-window-must-still-be-created' }
     if ($Ui -notmatch 'RegisterTooltip\(btnPick, "economy_nation_pick"\)') { return 'nation-picker-button-must-stay' }
 
@@ -91,7 +93,7 @@ Test-Mutation 'tooltip-key-came-back'     ($ui -replace 'RegisterTooltip\(btnRic
 Test-Mutation 'entry-point-came-back'     $ui ($kw -replace 'public static void TryHotkeyOpen\(\)', 'public static void TryHotkeyOpen() { } public static void TryToolbarOpen()') $np $main
 Test-Mutation 'hotkey-wiring-removed'     $ui $kw $np ($main -replace 'KingdomWindowIntegration\.TryHotkeyOpen\(\)', '')
 Test-Mutation 'hotkey-stops-claiming'     $ui ($kw -replace 'if \(NationEngine\.Claim\(kingdom, year, out _\)\)', 'if (false)') $np $main
-Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'CabinetWindow\.Instance\.Show\(\)', '') $main
+Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'SideBar\.ShowPanel\(SideBarPanel\.Cabinet\)', '') $main
 Test-Mutation 'cabinet-window-not-created' ($ui -replace 'CabinetWindow\.Create\(\);', '') $kw $np $main
 Test-Mutation 'picker-button-removed'     ($ui -replace 'RegisterTooltip\(btnPick, "economy_nation_pick"\)', '') $kw $np $main
 

@@ -3889,5 +3889,10 @@
     "cab_econ_armylabel_hint":  "Zeigt Armeename und Soldaten neben Armeen auf der Karte (hebt die Entwicklermodus-Sperre auf)",
     "cab_econ_on":  "An",
     "cab_econ_armylabel_line":  "Aktuell: {0}",
-    "cab_econ_armylabel_title":  "Armee-Labels auf der Karte"
+    "cab_econ_armylabel_title":  "Armee-Labels auf der Karte",
+    "sidebar_rich":  "Reiche",
+    "sidebar_events":  "Ereignisse",
+    "sidebar_hud":  "Panel",
+    "sidebar_nation":  "Nation",
+    "sidebar_cabinet":  "Kabinett"
 }

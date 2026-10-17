@@ -3834,5 +3834,10 @@
     "cab_econ_armylabel_hint":  "Shows army name + troops next to armies on the map (removes the vanilla developer-mode gate)",
     "cab_econ_on":  "On",
     "cab_econ_armylabel_line":  "Currently: {0}",
-    "cab_econ_armylabel_title":  "Army labels on map"
+    "cab_econ_armylabel_title":  "Army labels on map",
+    "sidebar_rich":  "Rich",
+    "sidebar_events":  "Events",
+    "sidebar_hud":  "Panel",
+    "sidebar_nation":  "Nation",
+    "sidebar_cabinet":  "Cabinet"
 }

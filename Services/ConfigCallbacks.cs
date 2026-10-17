@@ -1113,6 +1113,8 @@ namespace EconomyMod.Services
         /// <summary>UI 缩放：改后即时重建可见的内阁面板与原版窗口法典摘要卡。</summary>
         public static void OnUiScaleChanged(string pValue)
         {
+            // 【W6】侧栏按新比例重建（EnsureBuilt 内部检测比例变化）
+            try { EconomyMod.UI.SideBar.EnsureBuilt(); } catch (System.Exception) { }
             UnrestConfig.Instance.UiScale = ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 1.6f);
             try
             {

@@ -110,7 +110,7 @@ namespace EconomyMod.UI
                 AddLine(UIHelpers.Lf("nation_pick_current",
                     mine != null ? GameHelpers.SafeKingdomName(mine) : "?"), UIStyles.AccentGold, 12f);
                 AddRowButton(UIHelpers.L("nation_pick_open_cabinet"), RowColor,
-                    () => { if (CabinetWindow.Instance != null) CabinetWindow.Instance.Show(); });
+                    () => SideBar.ShowPanel(SideBarPanel.Cabinet));   // 【W6】内阁入口统一走侧栏（状态单一来源）
             }
             else
             {
@@ -176,7 +176,7 @@ namespace EconomyMod.UI
                 if (kingdom == null || kingdom.data == null) return;
                 if (NationEngine.NationKingdomId == kingdom.data.id)
                 {
-                    if (CabinetWindow.Instance != null) CabinetWindow.Instance.Show();
+                    SideBar.ShowPanel(SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                     return;
                 }
 
@@ -195,7 +195,7 @@ namespace EconomyMod.UI
                 {
                     // 成功提示由 NationEngine.Claim 内部发出（toast_nation_claim），此处不重复
                     RefreshNow();
-                    if (CabinetWindow.Instance != null) CabinetWindow.Instance.Show();
+                    SideBar.ShowPanel(SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                     return;
                 }
 

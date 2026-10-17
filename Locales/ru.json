@@ -3834,5 +3834,10 @@
     "cab_econ_armylabel_hint":  "Показывает название армии и число воинов рядом с армиями на карте (снимает ограничение режима разработчика)",
     "cab_econ_on":  "Вкл",
     "cab_econ_armylabel_line":  "Сейчас: {0}",
-    "cab_econ_armylabel_title":  "Метки армий на карте"
+    "cab_econ_armylabel_title":  "Метки армий на карте",
+    "sidebar_rich":  "Богачи",
+    "sidebar_events":  "События",
+    "sidebar_hud":  "Панель",
+    "sidebar_nation":  "Страна",
+    "sidebar_cabinet":  "Кабинет"
 }

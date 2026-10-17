@@ -3834,5 +3834,10 @@
     "cab_econ_armylabel_hint":  "开启后地图上军队旁显示「军队名 + 兵力」（拆掉原版开发者模式门槛）",
     "cab_econ_on":  "开",
     "cab_econ_armylabel_line":  "当前：{0}",
-    "cab_econ_armylabel_title":  "地图军队名牌"
+    "cab_econ_armylabel_title":  "地图军队名牌",
+    "sidebar_rich":  "富豪榜",
+    "sidebar_events":  "事件流",
+    "sidebar_hud":  "面板",
+    "sidebar_nation":  "选国家",
+    "sidebar_cabinet":  "内阁"
 }

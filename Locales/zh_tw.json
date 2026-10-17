@@ -3834,5 +3834,10 @@
     "cab_econ_armylabel_hint":  "開啟後地圖上軍隊旁顯示「軍隊名 + 兵力」（移除原版開發者模式門檻）",
     "cab_econ_on":  "開",
     "cab_econ_armylabel_line":  "目前：{0}",
-    "cab_econ_armylabel_title":  "地圖軍隊名牌"
+    "cab_econ_armylabel_title":  "地圖軍隊名牌",
+    "sidebar_rich":  "富豪榜",
+    "sidebar_events":  "事件流",
+    "sidebar_hud":  "面板",
+    "sidebar_nation":  "選國家",
+    "sidebar_cabinet":  "內閣"
 }

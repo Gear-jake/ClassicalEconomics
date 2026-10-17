@@ -146,6 +146,10 @@ private static PowersTab _tab;
             // 创建抉择事件小窗（非模态，快照尾按需弹出；S4-1：不在 RefreshOverview 里刷新）
             EventChoiceWindow.Create();
 
+            // 【W6 · 2026-10-18】屏幕右侧竖列按钮条：把 HUD / 内阁 / 富豪榜 / 事件流 / 国家选择器
+            // 收敛成一条互斥的侧栏（点开、再点收回、点别的直接切换；高亮=当前面板）。
+            SideBar.EnsureBuilt();
+
 
             // 创建底部工具栏 Tab（带金币图标）；
             // 先注入 Tab 名称/描述本地化键（vanilla LTM 按 key 查找，缺失会打印 missing text 日志）
@@ -158,14 +162,14 @@ private static PowersTab _tab;
                 "economy_toggle",
                 () =>
                 {
-                    EconomyHUD.Instance?.Toggle();
+                    SideBar.TogglePanel(SideBarPanel.Hud);
                     StateButton.Refresh();
                 },
                 IconLoader.Get("ledger"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btn, "economy_toggle");
             PowerButtonCreator.AddButtonToTab(btn, _tab, null);
-            StateButton.Mark(btn, () => EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible);
+            StateButton.Mark(btn, () => SideBar.IsOpen(SideBarPanel.Hud));
 
             // 【W1.5】原「干预王国」按钮（打开国家选择列表，再点国家内的小按钮）
             // 拆成两个**真正的权能**：选中后直接点击地图上的王国即可生效。
@@ -215,14 +219,14 @@ private static PowersTab _tab;
                 "economy_rich",
                 () =>
                 {
-                    RichListWindow.Instance?.Toggle();
+                    SideBar.TogglePanel(SideBarPanel.RichList);
                     StateButton.Refresh();
                 },
                 IconLoader.Get("crown"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnRich, "economy_rich");
             PowerButtonCreator.AddButtonToTab(btnRich, _tab, null);
-            StateButton.Mark(btnRich, () => RichListWindow.Instance != null && RichListWindow.Instance.IsVisible);
+            StateButton.Mark(btnRich, () => SideBar.IsOpen(SideBarPanel.RichList));
 
             // 创建"选择扮演国家"按钮（带旗帜图标）：打开国家列表选择器，点一行即认领该国。
             // 关掉 nation_play_enabled 时不挂这个按钮（玩法关闭时不留死入口）。
@@ -232,14 +236,14 @@ private static PowersTab _tab;
                     "economy_nation_pick",
                     () =>
                     {
-                        NationPickWindow.Instance?.Toggle();
+                        SideBar.TogglePanel(SideBarPanel.NationPick);
                         StateButton.Refresh();
                     },
                     IconLoader.Get("nation"),
                     _tab.transform, Vector2.zero);
                 RegisterTooltip(btnPick, "economy_nation_pick");
                 PowerButtonCreator.AddButtonToTab(btnPick, _tab, null);
-                StateButton.Mark(btnPick, () => NationPickWindow.Instance != null && NationPickWindow.Instance.IsVisible);
+                StateButton.Mark(btnPick, () => SideBar.IsOpen(SideBarPanel.NationPick));
             }
 
             // 【§6.4 改版·2026-10-16 用户要求】城市面板 = 「打开原版城市窗口就自动出现」的总开关。
@@ -287,14 +291,14 @@ private static PowersTab _tab;
                 "economy_events",
                 () =>
                 {
-                    EventWindow.Instance?.Toggle();
+                    SideBar.TogglePanel(SideBarPanel.Events);
                     StateButton.Refresh();
                 },
                 IconLoader.Get("bell"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnEvents, "economy_events");
             PowerButtonCreator.AddButtonToTab(btnEvents, _tab, null);
-            StateButton.Mark(btnEvents, () => EventWindow.Instance != null && EventWindow.Instance.IsVisible);
+            StateButton.Mark(btnEvents, () => SideBar.IsOpen(SideBarPanel.Events));
 
             // 创建"切换经济阶段"按钮（循环切换：繁荣→衰退→萧条→复苏→繁荣）
             // 合并原4个阶段按钮，降低工具栏认知负荷（11→8按钮）
@@ -355,6 +359,8 @@ private static PowersTab _tab;
         /// </summary>
         public static void RefreshOverview(bool refreshCabinet = false)
         {
+            // 【W6】侧栏自愈：世界重载后 Clear() 会销毁它，这里幂等重建（仅在丢失或 ui_scale 变化时真正重建）。
+            SideBar.EnsureBuilt();
             if (EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible)
             {
                 EconomyHUD.Instance.RefreshCurrentSection();
@@ -382,6 +388,7 @@ private static PowersTab _tab;
             EconomyHUD.Instance?.OnWorldUnavailable();
             RichListWindow.Instance?.OnWorldUnavailable();
             EventWindow.Instance?.OnWorldUnavailable();
+            SideBar.Clear();
             EventChoiceWindow.Instance?.OnWorldUnavailable();
             CabinetWindow.Instance?.OnWorldUnavailable();
             NationPickWindow.Instance?.OnWorldUnavailable();
