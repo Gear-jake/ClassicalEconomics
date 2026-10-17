@@ -96,6 +96,23 @@ namespace EconomyMod.UI
                 RefreshNow();
             }, 220f);
             AddLine(UIHelpers.L("cab_econ_royal_hint"), Muted, 11f);
+            AddDivider(DividerColor);
+
+            // ⑤ 地图军队名牌（2026-10-18，会话开关）
+            //    做法照 0.22 DLC：拆掉开发者模式门槛 + 把原版军队旁数字换成"名称 + 数量"。
+            AddLine(UIHelpers.L("cab_econ_armylabel_title"), UIStyles.Gold, 12f);
+            AddLine(UIHelpers.Lf("cab_econ_armylabel_line",
+                    UIHelpers.L(Core.Military.ArmyRegistry.MapLabelEnabled ? "cab_econ_on" : "cab_econ_off")),
+                Core.Military.ArmyRegistry.MapLabelEnabled ? UIStyles.Positive : Muted, 12f);
+            var rowL = NewRow(1, 28f, fill: true);
+            AddRowButton(rowL, UIHelpers.L("cab_econ_armylabel_btn"), BtnColor, () =>
+            {
+                Core.Military.ArmyRegistry.MapLabelEnabled = !Core.Military.ArmyRegistry.MapLabelEnabled;
+                GameHelpers.NotifyLocalized("cab_econ_armylabel_toast",
+                    UIHelpers.L(Core.Military.ArmyRegistry.MapLabelEnabled ? "cab_econ_on" : "cab_econ_off"));
+                RefreshNow();
+            }, 220f);
+            AddLine(UIHelpers.L("cab_econ_armylabel_hint"), Muted, 11f);
         }
 
         /// <summary>特产显示名（缺本地化时回退 id）。</summary>

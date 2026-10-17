@@ -3827,5 +3827,12 @@
     "panel_army_captain_fmt":  "队长 {0}",
     "kingdom_army_fmt":  "军队 {0} 支 · 共 {1} 人：{2}",
     "kingdom_army_none":  "军队 0 支",
-    "panel_army_detail_fmt":  "近战 {0} · 远程 {1}"
+    "panel_army_detail_fmt":  "近战 {0} · 远程 {1}",
+    "cab_econ_armylabel_toast":  "地图军队名牌：{0}",
+    "cab_econ_armylabel_btn":  "切换显示",
+    "cab_econ_off":  "关",
+    "cab_econ_armylabel_hint":  "开启后地图上军队旁显示「军队名 + 兵力」（拆掉原版开发者模式门槛）",
+    "cab_econ_on":  "开",
+    "cab_econ_armylabel_line":  "当前：{0}",
+    "cab_econ_armylabel_title":  "地图军队名牌"
 }

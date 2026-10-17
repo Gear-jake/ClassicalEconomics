@@ -47,6 +47,15 @@ namespace EconomyMod.Core.Military
             return c != null && c.EconReworkEnabled && c.NationPlayEnabled;
         }
 
+        /// <summary>
+        /// 【2026-10-18】地图军队标签开关（会话级，内阁"经济线"页有按钮）。
+        /// 关掉 ⇒ 地图上的军队标签恢复原版（只显示数字，且仍受开发者模式门槛限制）。
+        /// </summary>
+        internal static bool MapLabelEnabled = true;
+
+        /// <summary>地图标签是否生效：会话开关 + 上述门控。</summary>
+        internal static bool MapLabelActive() => MapLabelEnabled && Enabled();
+
         /// <summary>年度入口：按"城市名 + 军"改名（幂等）。返回本次改名数（诊断用）。</summary>
         internal static int RunYear()
         {

@@ -142,6 +142,21 @@ PatchInstaller.InstallAll();
 
 ---
 
+### 10. PatchArmyLabel
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.armylabel`（门槛）+ `com.classicaleconomics.armylabel.gate` / `.label` 两个子实例 |
+| 目标 | ① `DebugConfig.isOn(DebugOption)`（**Prefix**，仅接管两个枚举）<br>② `QuantumSpriteLibrary.drawArmies`（**Transpiler**） |
+| 用途 | 【军队】地图上军队旁显示 **名称 + 数量**（`长安军`↵`24`），并让国家/城市/军队的兵力数字不再需要开发者模式 |
+| 参考实现 | **0.22 DLC**（用户指定）：`E:\code\new\工程\政治经济文化dlc\Code\更好的显示生物信息\ArmyCountDisplay.cs`<br>· `ArmyNameTranspiler`：把 `unitGroup.countUnits().ToString()` 整段换成 `ArmyLabel(unitGroup)` → `城名 + "军\n" + 数量`<br>· `ForceArmyTextPatch`：Prefix 让 `ShowWarriorsCityText` / `ShowAmountNearArmy` 恒为 true |
+| 719 对应点 | 719 **没有** `MapIconLibrary`（0.22 的类）→ 对应物是 `QuantumSpriteLibrary.drawArmies`（`base/QuantumSpriteLibrary.cs:3296`，同为 `army.countUnits().ToString() ?? ""`、同被 `DebugConfig.isOn(DebugOption.ShowAmountNearArmy)` 挡住）；国家/城市兵力行在 `base/NameplateText.cs:336/445/495` |
+| 安全性 | **匹配不到模式 → 原指令原样返回**（最坏只是不显示名称）；不新增 GameObject、不加每帧逻辑；`ArmyLabel` 全程 try/catch，异常退化纯数字；Transpiler 保留原标签（跳转目标） |
+| 门控 | `ArmyRegistry.MapLabelActive()` = 经济总开关 + 国家经营 + 内阁"地图军队名牌"会话开关；关掉 ⇒ Prefix 放行原逻辑 |
+| 回退 | 内阁「经济线」页有「切换显示」按钮；或关掉国家经营；或删除本补丁的 Registry 行 |
+
+---
+
 ## 红线：原版窗口零接触（2026-10-16 细化 · 城市侧面板与王国面板）
 
 **背景**（2026-10-15 掩码二分实证）：只要给原版窗口的显示/行列表方法打补丁（bit1 `KingdomWindowIntegration`

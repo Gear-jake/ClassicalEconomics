@@ -3882,5 +3882,12 @@
     "panel_army_captain_fmt":  "Hauptmann {0}",
     "kingdom_army_fmt":  "Armeen {0} · {1} Soldaten: {2}",
     "kingdom_army_none":  "Keine Armeen",
-    "panel_army_detail_fmt":  "Nahkampf {0} · Fernkampf {1}"
+    "panel_army_detail_fmt":  "Nahkampf {0} · Fernkampf {1}",
+    "cab_econ_armylabel_toast":  "Armee-Labels: {0}",
+    "cab_econ_armylabel_btn":  "Umschalten",
+    "cab_econ_off":  "Aus",
+    "cab_econ_armylabel_hint":  "Zeigt Armeename und Soldaten neben Armeen auf der Karte (hebt die Entwicklermodus-Sperre auf)",
+    "cab_econ_on":  "An",
+    "cab_econ_armylabel_line":  "Aktuell: {0}",
+    "cab_econ_armylabel_title":  "Armee-Labels auf der Karte"
 }

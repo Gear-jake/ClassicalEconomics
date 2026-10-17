@@ -3827,5 +3827,12 @@
     "panel_army_captain_fmt":  "Командир {0}",
     "kingdom_army_fmt":  "Армий {0} · воинов {1}: {2}",
     "kingdom_army_none":  "Армий нет",
-    "panel_army_detail_fmt":  "ближний бой {0} · стрелки {1}"
+    "panel_army_detail_fmt":  "ближний бой {0} · стрелки {1}",
+    "cab_econ_armylabel_toast":  "Метки армий: {0}",
+    "cab_econ_armylabel_btn":  "Переключить",
+    "cab_econ_off":  "Выкл",
+    "cab_econ_armylabel_hint":  "Показывает название армии и число воинов рядом с армиями на карте (снимает ограничение режима разработчика)",
+    "cab_econ_on":  "Вкл",
+    "cab_econ_armylabel_line":  "Сейчас: {0}",
+    "cab_econ_armylabel_title":  "Метки армий на карте"
 }
