@@ -390,6 +390,9 @@ namespace EconomyMod
 
             /// <summary>【性能】实时刷新间隔的下限（秒）：防止配置过小把主线程打满。</summary>
             private const float MinRealTimeInterval = 1f;
+
+            /// <summary>【性能】每多少单位让实时刷新间隔 +1 秒（全量扫描随规模线性变贵）。</summary>
+            private const float SecondsPerRefreshUnit = 0.0025f;
             private bool _cyclePending;      // 后台统计进行中/待消费（年度周期）
             private bool _rtCyclePending;    // 【W4.4】实时刷新周期在途（与年度解耦，只刷 UI 不跑收尾）
             private int _pendingYear = -1;   // 提交周期对应的游戏年份，避免后台耗时跨年后错标快照
@@ -504,7 +507,16 @@ namespace EconomyMod
                     && World.world != null && !Config.paused)
                 {
                     _realtimeTimer += Time.deltaTime;
+                    // 【性能·自适应】实时采集是**全量 O(N)** 扫描：单位越多单次越贵，而"面板活起来"
+                    // 的收益与规模无关。所以间隔随规模抬升（每 400 单位 +1 秒）：
+                    //   1232 单位 → 3.1 s（≈ 原来的 2 s 的 1.5 倍间隔）
+                    //   4000 单位 → 10 s（比固定 2 s 少 5 倍扫描）
+                    // 只影响**显示刷新节奏**，年度采集/结算完全不受影响。
                     float rtInterval = cfg.RealTimeInterval;
+                    int unitsNow = World.world.units != null && World.world.units.units_only_alive != null
+                        ? World.world.units.units_only_alive.Count : 0;
+                    float scaleFloor = unitsNow * SecondsPerRefreshUnit;
+                    if (rtInterval < scaleFloor) rtInterval = scaleFloor;
                     if (rtInterval < MinRealTimeInterval) rtInterval = MinRealTimeInterval;
                     if (_realtimeTimer >= rtInterval)
                     {

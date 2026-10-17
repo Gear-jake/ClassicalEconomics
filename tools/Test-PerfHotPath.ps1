@@ -130,6 +130,9 @@ function Get-RtViolation([string]$M) {
     if ($c -notmatch 'private const float MinRealTimeInterval = 1f;') { return 'realtime-interval-floor-missing' }
     if ($c -notmatch 'if \(rtInterval < MinRealTimeInterval\) rtInterval = MinRealTimeInterval;') { return 'realtime-interval-floor-not-applied' }
     if ($c -notmatch 'float rtInterval = cfg\.RealTimeInterval;') { return 'realtime-interval-must-be-read-once' }
+    if ($c -notmatch 'private const float SecondsPerRefreshUnit = 0\.0025f;') { return 'realtime-adaptive-interval-constant-missing' }
+    if ($c -notmatch 'float scaleFloor = unitsNow \* SecondsPerRefreshUnit;') { return 'realtime-interval-must-scale-with-units' }
+    if ($c -notmatch 'if \(rtInterval < scaleFloor\) rtInterval = scaleFloor;') { return 'realtime-adaptive-interval-not-applied' }
     return ''
 }
 
@@ -151,6 +154,8 @@ function Test-RtMutation {
 Test-RtMutation 'realtime-runs-while-paused' ($main -replace '&& World\.world != null && !Config\.paused\)', '&& World.world != null)')
 Test-RtMutation 'realtime-floor-removed'     ($main -replace 'private const float MinRealTimeInterval = 1f;', 'private const float MinRealTimeInterval = 0f;')
 Test-RtMutation 'realtime-floor-unused'      ($main -replace 'if \(rtInterval < MinRealTimeInterval\) rtInterval = MinRealTimeInterval;', '')
+Test-RtMutation 'realtime-fixed-interval-back' ($main -replace 'if \(rtInterval < scaleFloor\) rtInterval = scaleFloor;', '')
+Test-RtMutation 'realtime-adaptive-const-zero' ($main -replace 'private const float SecondsPerRefreshUnit = 0\.0025f;', 'private const float SecondsPerRefreshUnit = 0f;')
 
 Write-Host ("PERF_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0
