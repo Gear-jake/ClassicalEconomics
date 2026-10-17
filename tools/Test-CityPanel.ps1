@@ -101,8 +101,8 @@ function Get-Violation {
     if ($Board -notmatch 'LocalMarket\.SupplyOf\(') { return 'board-must-reuse-LocalMarket-supply' }
     if ($Board -notmatch 'LocalMarket\.DemandOf\(') { return 'board-must-reuse-LocalMarket-demand' }
 
-    # ── 3) 内阁回到 6 页：城市/王国不得并入内阁 ──
-    if ($Cabinet -notmatch 'private const int PageCount = 6;') { return 'cabinet-PageCount-must-be-6' }
+    # ── 3) 内阁 7 页（第 7 页是「经济线」= R5 展示页）：**城市/王国仍不得并入内阁** ──
+    if ($Cabinet -notmatch 'private const int PageCount = 7;') { return 'cabinet-PageCount-must-be-7' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bCity\b') { return 'cabinet-enum-must-not-declare-City' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bKingdom\b') { return 'cabinet-enum-must-not-declare-Kingdom' }
     if ($Cabinet -match '"cabinet_tab_city"|"cabinet_tab_kingdom"') { return 'cabinet-PageKeys-must-not-include-city-or-kingdom' }
@@ -256,9 +256,9 @@ Test-Mutation 'sort-by-supply'             (Mut $files 'Board' 'DemandCities\.Co
 Test-Mutation 'board-not-read-only'        (Mut $files 'Board' 'int gold = 0;' 'city.takeResource("gold", 1); int gold = 0;')
 Test-Mutation 'board-resolves-kingdom-from-city' (Mut $files 'Board' 'GameHelpers\.GetKingdomOfCity\(city\)' 'city.kingdom')
 Test-Mutation 'board-reimplements-supply'  (Mut $files 'Board' 'LocalMarket\.SupplyOf\(city\)' 'city.countFoodTotal()')
-Test-Mutation 'cabinet-still-has-8-pages'  (Mut $files 'Cabinet' 'PageCount = 6;' 'PageCount = 8;')
-Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage \{ Finance = 0, Policy, Decree, Diplomacy, Law, Bank \}' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, City, Kingdom }')
-Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_bank" \};' '"cabinet_tab_bank", "cabinet_tab_city" };')
+Test-Mutation 'cabinet-page-count-drifts'  (Mut $files 'Cabinet' 'PageCount = 7;' 'PageCount = 8;')
+Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage \{ Finance = 0, Policy, Decree, Diplomacy, Law, Bank, EconomyLine \}' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, EconomyLine, City, Kingdom }')
+Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_economyline" \};' '"cabinet_tab_economyline", "cabinet_tab_city" };')
 Test-Mutation 'cabinet-routes-city-again'   (Mut $files 'Cabinet' 'case CabinetPage\.Bank: BuildBankPage\(\); break;' 'case CabinetPage.Bank: BuildBankPage(); break; case CabinetPage.City: BuildCityPage(); break;')
 Test-Mutation 'cabinet-pages-reimplement-city' (Mut $files 'Pages' 'private void BuildLawPage' 'private void BuildCityPage() { } private void BuildLawPage')
 Test-Mutation 'probe-loses-city-id'        (Mut $files 'Probe' 'IdCity = "city"' 'IdCity = "town"')
