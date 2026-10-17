@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Models;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Services;
+using EconomyMod.Core.Cabinet;
 
 namespace EconomyMod.Core
 {
@@ -170,6 +173,15 @@ namespace EconomyMod.Core
 
         /// <summary>某王国当前聚合乘数（未登记＝中性）。</summary>
         public static LawMods GetMods(long kingdomId)
+        {
+            NationState st;
+            if (!_states.TryGetValue(kingdomId, out st)) return LawMods.Neutral;
+            // 【R5.3】法典乘数按执行度打折：E=1（开关关闭）⇒ 逐字段等于原值（镜像铁律）
+            return PolicyEnforcement.Discount(st.Mods, PolicyEnforcement.OfId(kingdomId));
+        }
+
+        /// <summary>【R5.3】法典**满值**乘数（未按执行度打折）；UI 展示"满值 vs 生效值"用，引擎不要用。</summary>
+        public static LawMods GetRawMods(long kingdomId)
         {
             NationState st;
             return _states.TryGetValue(kingdomId, out st) ? st.Mods : LawMods.Neutral;
@@ -397,6 +409,7 @@ namespace EconomyMod.Core
 
         public static void RunAnnual(int year)
         {
+            PolicyEnforcement.ClearCache();   // 【R5.3】E 按王国×年缓存：年界先清，年内固定
             try
             {
                 if (World.world == null || World.world.kingdoms == null) return;

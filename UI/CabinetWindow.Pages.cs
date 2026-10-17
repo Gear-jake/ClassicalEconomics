@@ -1,9 +1,15 @@
 using System.Collections.Generic;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Core;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Models;
+using EconomyMod.Core.Cabinet;
 using EconomyMod.Services;
+using EconomyMod.Core.Cabinet;
 using UnityEngine;
+using EconomyMod.Core.Cabinet;
 using UnityEngine.UI;
+using EconomyMod.Core.Cabinet;
 
 namespace EconomyMod.UI
 {
@@ -62,6 +68,11 @@ namespace EconomyMod.UI
         /// 【2026-10-16 表格化】原来把 3 项用「｜」拼一行（比例字体下列对不齐），现在画成「效果 / 幅度」两列表格。</summary>
         private void BuildLawEffectSummary(long kid)
         {
+            // 【R5.3】政策执行度：法典乘数按控制力×稳定度打折，这里显示生效比例（只读一行）
+            int enforcePct = (int)System.Math.Round(PolicyEnforcement.OfId(kid) * 100.0);
+            AddLine(UIHelpers.Lf("cabinet_law_enforcement", enforcePct),
+                enforcePct >= 95 ? UIStyles.Positive : UIStyles.Info, 12f);
+
             _effectRows.Clear();
             if (CityPanelKit.FillLawEffectCells(kid, _effectRows) == 0)
             {

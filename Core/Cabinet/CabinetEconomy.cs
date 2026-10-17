@@ -55,15 +55,8 @@ namespace EconomyMod.Core.Cabinet
         /// <summary>R5.3 执行度：E = clamp(min + w1·control + w2·stability, min, 1)（参数全走配置）。</summary>
         internal static float Enforcement(float control, int pressure)
         {
-            var cfg = UnrestConfig.Instance;
-            float min = cfg != null ? cfg.EnforceMin : FallbackEnforceMin;
-            float wControl = cfg != null ? cfg.EnforceControlW : FallbackEnforceControlW;
-            float wStab = cfg != null ? cfg.EnforceStabilityW : FallbackEnforceStabW;
-            float stability = 1f - Clamp01(pressure / PressureFull());
-            float e = min + wControl * Clamp01(control) + wStab * stability;
-            if (e < min) return min;
-            if (e > 1f) return 1f;
-            return e;
+            // 【R5.3】与引擎**共用同一份公式**（PolicyEnforcement）：镜像预览与真实生效值不许漂移
+            return PolicyEnforcement.Effective(control, pressure);
         }
 
         /// <summary>R5.2 拆账：从成交额 m 里切出归国库的部分（卖方实收 = m - 返回值）。</summary>
@@ -175,30 +168,10 @@ namespace EconomyMod.Core.Cabinet
             return row;
         }
 
-        /// <summary>本国城市控制力均值（纯读；无城市返回 0.05 = 控制力下界）。</summary>
+        /// <summary>本国城市控制力均值（与引擎共用 PolicyEnforcement 的实现，避免两份口径）。</summary>
         private static float AverageControl(Kingdom k)
         {
-            try
-            {
-                var cities = k.cities;
-                if (cities == null || cities.Count == 0) return 0.05f;
-                float sum = 0f;
-                int n = 0;
-                for (int i = 0; i < cities.Count; i++)
-                {
-                    var c = cities[i];
-                    if (c == null || c.data == null) continue;
-                    var d = CityEconomy.Of(c);
-                    if (d == null) continue;
-                    sum += d.Control;
-                    n++;
-                }
-                return n > 0 ? sum / n : 0.05f;
-            }
-            catch (System.Exception)
-            {
-                return 0.05f;
-            }
+            return PolicyEnforcement.AverageControl(k);
         }
 
         /// <summary>特产种类数（R5.2 专营令可选范围；纯读，供 UI 列表用）。</summary>

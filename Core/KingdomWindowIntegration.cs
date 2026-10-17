@@ -1,8 +1,13 @@
 using EconomyMod.Models;
+using EconomyMod.Core.Cabinet;
 using HarmonyLib;
+using EconomyMod.Core.Cabinet;
 using NeoModLoader.General;
+using EconomyMod.Core.Cabinet;
 using UnityEngine;
+using EconomyMod.Core.Cabinet;
 using UnityEngine.UI;
+using EconomyMod.Core.Cabinet;
 
 namespace EconomyMod.Core
 {
@@ -448,6 +453,10 @@ namespace EconomyMod.Core
                     sb.Append('·');
                     sb.Append(Services.LocalizationService.Get("law_lv" + topLv));
                 }
+                // 【R5.3】执行度一行（只读）：法典乘数的生效比例
+                sb.Append('\n');
+                sb.Append(string.Format(Services.LocalizationService.Get("kingdom_law_enforcement"),
+                    (int)System.Math.Round(PolicyEnforcement.OfId(kid) * 100.0)));
                 _summaryText.text = sb.ToString();
                 _summaryText.gameObject.SetActive(true);
             }

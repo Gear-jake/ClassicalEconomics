@@ -11,7 +11,7 @@
 # 保护的行为：
 #   1. `Core\Cabinet\CabinetEconomy.cs` 里**禁止出现任何写游戏状态的调用**
 #      （Deposit / Withdraw / set( / addMoney / takeResource / spendMoney / die / Settle …）；
-#   2. 四个机制的纯函数存在且带钳位：Enforcement（钳 [min,1]）、MonopolyCut（不超成交额）、
+#   2. 四个机制的纯函数存在（Enforcement 委托给唯一的 PolicyEnforcement 公式，钳位断言见 Test-PolicyEnforcement）、MonopolyCut（不超成交额）、
 #      DebtNeed（非负）、InterestDue / RoyalBudget（非负）；
 #   3. 接线正确：AnnualEconomy 的 CabinetMirror 阶段在 `MoneyFlow.OnYearBoundary()` **之前**、
 #      包在 try/catch 里、并有 PerfCounters 阶段名（否则性能面板看不到它）；
@@ -62,16 +62,22 @@ function Get-Violation {
     foreach ($fn in @('Enforcement(', 'MonopolyCut(', 'DebtNeed(', 'InterestDue(', 'RoyalBudget(')) {
         if ($code -notmatch [regex]::Escape($fn)) { return "missing-mirror-function: $fn" }
     }
-    if ($code -notmatch 'if \(e < min\) return min;') { return 'enforcement-must-clamp-low' }
-    if ($code -notmatch 'if \(e > 1f\) return 1f;') { return 'enforcement-must-clamp-high' }
+    if ($code -notmatch 'return PolicyEnforcement\.Effective\(control, pressure\);') { return 'enforcement-must-delegate-to-the-single-formula' }
+    if ($code -match 'wControl \* Clamp01\(control\)') { return 'mirror-must-not-keep-a-second-E-formula' }
+    
     if ($code -notmatch 'if \(cut > tradeAmount\) cut = tradeAmount;') { return 'monopoly-cut-must-not-exceed-amount' }
     if ($code -notmatch 'return need > 0L \? need : 0L;') { return 'debt-need-must-be-non-negative' }
     if ($code -notmatch 'if \(debtStock <= 0L\) return 0L;') { return 'interest-must-be-zero-without-debt' }
     if ($code -notmatch 'if \(treasury <= 0L\) return 0L;') { return 'royal-budget-must-be-zero-without-treasury' }
 
     # ── 2.5) 【R5.0b】参数必须来自配置键（18 键五处同步），不许硬编码 ──
+    # 执行度的三个参数已随公式搬到 Core\Cabinet\PolicyEnforcement.cs（单一实现），这里一并查那个文件
+    $pePath = Join-Path $Root 'Core\Cabinet\PolicyEnforcement.cs'
+    $peCode = if (Test-Path -LiteralPath $pePath) { [System.IO.File]::ReadAllText($pePath, (New-Object System.Text.UTF8Encoding($false))) } else { '' }
+    if ([string]::IsNullOrWhiteSpace($peCode)) { return 'missing-file: Core\Cabinet\PolicyEnforcement.cs' }
     foreach ($need in @('EnforceMin', 'EnforceControlW', 'EnforceStabilityW', 'NationDebtRate', 'MonopolyRate', 'RoyalVentureShare', 'PressureFull')) {
-        if ($code -notmatch [regex]::Escape($need)) { return "mirror-parameter-must-come-from-config: $need" }
+        $hay = if ($need -like 'Enforce*') { $Code + "`n" + $peCode } else { $Code }
+        if ($hay -notmatch [regex]::Escape($need)) { return "mirror-parameter-must-come-from-config: $need" }
     }
     if ($code -match 'MirrorDebtRate|MirrorMonopolyRate|MirrorEnforceMin|MirrorEnforceControlW|MirrorEnforceStabW|MirrorPressureFull|MirrorRoyalShare') {
         return 'mirror-must-not-keep-hardcoded-mirror-constants'
@@ -120,8 +126,8 @@ Test-Mutation 'mirror-transfers-money'      ($cabinet -replace 'row\.RoyalBudget
 Test-Mutation 'mirror-withdraws'            ($cabinet -replace 'internal static long RoyalBudget\(long treasury\)', 'internal static long RoyalBudget(long treasury) { CityTreasury.Withdraw(null, 1, default(FlowKind), "x"); ') $annual
 Test-Mutation 'mirror-sets-custom-data'     ($cabinet -replace 'row\.Pressure = 0;', 'row.Pressure = 0; k.data.custom_data_long["x"] = 1L;') $annual
 Test-Mutation 'mirror-records-flow'         ($cabinet -replace 'row\.Pressure = 0;', 'row.Pressure = 0; MoneyFlow.Record(null, null, 1L, default(FlowKind), "x");') $annual
-Test-Mutation 'enforcement-loses-low-clamp' ($cabinet -replace 'if \(e < min\) return min;', '') $annual
-Test-Mutation 'enforcement-loses-high-clamp' ($cabinet -replace 'if \(e > 1f\) return 1f;', '') $annual
+Test-Mutation 'enforcement-not-delegated'   ($cabinet -replace 'return PolicyEnforcement\.Effective\(control, pressure\);', 'return control;') $annual
+Test-Mutation 'mirror-keeps-second-E-formula' ($cabinet -replace 'return PolicyEnforcement\.Effective\(control, pressure\);', 'float e = min + wControl * Clamp01(control); return e;') $annual
 Test-Mutation 'monopoly-cut-unbounded'      ($cabinet -replace 'if \(cut > tradeAmount\) cut = tradeAmount;', '') $annual
 Test-Mutation 'debt-need-can-go-negative'   ($cabinet -replace 'return need > 0L \? need : 0L;', 'return need;') $annual
 Test-Mutation 'interest-ignores-empty-debt' ($cabinet -replace 'if \(debtStock <= 0L\) return 0L;', '') $annual
