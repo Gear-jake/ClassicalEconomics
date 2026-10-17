@@ -191,6 +191,16 @@ function Get-Violation {
     if ($Set -notmatch 'cfg\.UiScale = Mathf\.Clamp\(cfg\.UiScale \+ pDelta, 0\.8f, 1\.6f\);') { return 'settings-must-adjust-ui-scale' }
     if ($Set -notmatch 'SideBar\.EnsureBuilt\(\);') { return 'settings-must-rebuild-the-sidebar-after-scale-change' }
 
+    # ── ⑪·补 【2026-10-18 用户截图：挤一块了，略微错位】设置窗口必须参与布局 ──
+    # 内容区是 VerticalLayoutGroup 且 childControlHeight=true ⇒ 子物体高度取 preferredHeight；
+    # 裸 RectTransform 的 preferredHeight 为 0 ⇒ 行高塌成 0 ⇒ 文字互压、按钮错位（实机已复现）。
+    if ($Set -notmatch 'new GameObject\("SettingRow", typeof\(RectTransform\),\s*\r?\n?\s*typeof\(HorizontalLayoutGroup\), typeof\(LayoutElement\)\)') { return 'settings-rows-must-participate-in-layout' }
+    if ($Set -notmatch 'le\.preferredHeight = Fs\(30f\);') { return 'settings-rows-must-declare-preferred-height' }
+    if ($Set -notmatch 'le\.preferredWidth = pWidth;') { return 'settings-buttons-must-declare-preferred-width' }
+    if ($Set -match 'rt\.anchoredPosition = new Vector2\(x, 0f\);') { return 'settings-buttons-must-not-hand-place-themselves' }
+    if ($Set -match 'AutoFitHeight => true') { return 'settings-window-must-scroll-instead-of-autofit' }
+    if ($Set -notmatch 'private const float PanelHeight = 470f;') { return 'settings-panel-must-be-tall-enough-or-scroll' }
+
     # ── ⑫ 六语言键齐备（标签 + 长按说明 + 设置窗口 + tab 工具提示）──
     $need = @()
     foreach ($m in [regex]::Matches($Side, 'LabelKey = "([a-z_]+)"')) { $need += $m.Groups[1].Value }
@@ -270,6 +280,7 @@ Test-Mutation -Name 'settings-not-mapped' -Side2 ($side -replace 'case SideBarPa
 Test-Mutation -Name 'tab-keeps-moved-button' -Side2 $side -Ui2 ($ui -replace '"economy_settings",', '"economy_settings", "economy_rich",') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId', 'CreateGodPowerButtonRemoved(KingdomPowers.SuppressId') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'settings-rows-collapse' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 ($set -replace 'le\.preferredHeight = Fs\(30f\);', '') -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'locale-key-missing' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langsNoKey -IconDir2 $IconDir
 
 Write-Host ("SIDEBAR_OK: green anchors + {0} mutations RED" -f $script:MutationCount)

@@ -25,8 +25,8 @@ namespace EconomyMod.UI
     {
         private static SettingsWindow _instance;
 
-        private const float PanelWidth = 460f;
-        private const float PanelHeight = 380f;
+        private const float PanelWidth = 520f;
+        private const float PanelHeight = 470f;
 
         private static readonly Color Bg = UIStyles.PanelBg;
         private static readonly Color SubColor = UIStyles.TextSecondary;
@@ -131,12 +131,30 @@ namespace EconomyMod.UI
 
         // ───────────────────────── 行/按钮小工具（本窗口自足，不改基类） ─────────────────────────
 
+        /// <summary>
+        /// 行容器：**必须**带 LayoutElement（preferredHeight）+ HorizontalLayoutGroup。
+        ///
+        /// 教训（2026-10-18 用户截图「挤一块了，略微错位」）：内容区是 VerticalLayoutGroup 且
+        /// `childControlHeight = true` —— 子物体高度取 **ILayoutElement.preferredHeight**；
+        /// 裸 RectTransform 的 preferredHeight 是 0 ⇒ 行高塌成 0 ⇒ 文字互相压叠、按钮错位。
+        /// 另外按钮的横向位置交给 HorizontalLayoutGroup 算，不再手写累加（手写会因顺序/宽度取值出错）。
+        /// </summary>
         private RectTransform NewRow()
         {
-            var go = new GameObject("SettingRow", typeof(RectTransform));
+            var go = new GameObject("SettingRow", typeof(RectTransform),
+                typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(_content.transform, false);
-            rt.sizeDelta = new Vector2(0f, Fs(30f));
+            var le = go.GetComponent<LayoutElement>();
+            le.minHeight = Fs(30f);
+            le.preferredHeight = Fs(30f);
+            var h = go.GetComponent<HorizontalLayoutGroup>();
+            h.spacing = 6f;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = true;
+            h.childControlHeight = true;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = false;
             _lines.Add(go);
             return rt;
         }
@@ -144,18 +162,13 @@ namespace EconomyMod.UI
         private void AddRowButton(RectTransform pRow, string pLabel, Action pOnClick, float pWidth)
         {
             var btn = UIHelpers.CreateButton(pLabel, pRow, pWidth, Fs(26f), _gameFont, BtnColor, Fs(12f));
-            var rt = btn.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 0.5f);
-            rt.anchorMax = new Vector2(0f, 0.5f);
-            rt.pivot = new Vector2(0f, 0.5f);
-            // 逐个右移，形成一行里的横排按钮
-            float x = 0f;
-            for (int i = 0; i < pRow.childCount - 1; i++)
-            {
-                var c = pRow.GetChild(i) as RectTransform;
-                if (c != null) x += c.sizeDelta.x + 6f;
-            }
-            rt.anchoredPosition = new Vector2(x, 0f);
+            // 尺寸交给 HorizontalLayoutGroup（preferredWidth/Height），不再手写锚点与横坐标
+            var le = btn.gameObject.GetComponent<LayoutElement>();
+            if (le == null) le = btn.gameObject.AddComponent<LayoutElement>();
+            le.minWidth = pWidth;
+            le.preferredWidth = pWidth;
+            le.minHeight = Fs(26f);
+            le.preferredHeight = Fs(26f);
             btn.onClick.AddListener(() =>
             {
                 try { pOnClick(); } catch (System.Exception) { }
