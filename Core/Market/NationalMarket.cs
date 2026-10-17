@@ -45,6 +45,22 @@ namespace EconomyMod.Core.Market
         private static readonly List<City> _cities = new List<City>(256);
         private static readonly Dictionary<string, List<City>> _bySpecialty = new Dictionary<string, List<City>>(16);
 
+        // ── 【2026-10-17 特产分配修复】池化容器（年度调用，零分配） ──
+        /// <summary>当前分配规则版本：旧存档（版本落后）会被重算一次。</summary>
+        internal const int SpecialtyAssignmentVersion = 2;
+
+        /// <summary>采样半径：以城市中心为原点取 (2r+1)² 格做 biome 直方图（5 ⇒ 11×11=121 格）。</summary>
+        internal const int SampleRadius = 5;
+
+        /// <summary>biome id → 采样格数（当前城市）。</summary>
+        private static readonly Dictionary<string, int> _hist = new Dictionary<string, int>(16, StringComparer.Ordinal);
+        /// <summary>特产 id → 本王国已分配城数（多样性上限用）。</summary>
+        private static readonly Dictionary<string, int> _assignedCount = new Dictionary<string, int>(16, StringComparer.Ordinal);
+        /// <summary>因多样性上限被排除的特产下标。</summary>
+        private static readonly HashSet<int> _banned = new HashSet<int>();
+        /// <summary>已经报过"未登记 biome"的 id（每个只报一次）。</summary>
+        private static readonly HashSet<string> _loggedUnknown = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>年度入口：先分配（城市侧）与产出，再结算城际贸易。由 AnnualEconomy 的 NationalTrade 阶段调用。</summary>
         internal static void RunYear(int year)
         {
@@ -72,36 +88,158 @@ namespace EconomyMod.Core.Market
         }
 
         /// <summary>
-        /// 特产分配（计划书 §二）：对还没有特产的城市，按所在 biome **确定性**选定一个并写入存档键。
-        /// 只对未分配的城市做（幂等）；未匹配到任何 biome 关键词的城市保持无特产，并（verbose 时）
-        /// 打一行日志暴露真实 biome id，便于后续收紧关键词表。
+        /// 特产分配（计划书 §二 + 2026-10-17 修复）。
+        ///
+        /// 规则：
+        ///   ① **周边地形直方图**：以城市中心为原点采样 <see cref="SampleRadius"/> 格半径内的 biome，
+        ///      按"该 biome 出现次数"给 8 种特产打分，取分最高者（同分取目录靠前者 ⇒ 确定性）。
+        ///      只看中心那一格是实机 bug 的根源（中心多落在默认地面 ⇒ 全图城市同一种特产）。
+        ///   ② **王国多样性上限**：同一种特产最多分给 <c>max(1, 城数/3)</c> 座城；到上限就退到次优，
+        ///      保证供需两端都有货（否则 10 城全产麦酒 ⇒ 其余 7 种供给 0、一笔贸易都做不成）。
+        ///   ③ **一次性迁移**：旧规则（关键词 + 单格）已经写进存档的分配会按新规则重算一次，
+        ///      版本标记写在 <see cref="SaveSchema.CitySpecialtyVersion"/>；重算时**清掉旧库存**
+        ///      （那是按错误规则攒出来的、且没有买家的死库存）。
+        ///   ④ 未登记 biome（游戏新增 / 事件地形）只在 verbose 下**每个 id 打一次**日志，不再刷屏。
         /// </summary>
         internal static int AssignSpecialties(List<City> cities)
         {
             int assigned = 0;
             bool log = UnrestConfig.Instance.LogToWorldLog;
+            _assignedCount.Clear();
+            _banned.Clear();
+
+            // 先统计"已经确定下来的"分配（待迁移的城市不参与计数，避免自己把自己顶到上限）
+            for (int i = 0; i < cities.Count; i++)
+            {
+                var c = cities[i];
+                if (c == null) continue;
+                if (NeedsAssign(c)) continue;
+                string id = CityEconomy.GetSpecialty(c);
+                if (!string.IsNullOrEmpty(id)) BumpCount(id);
+            }
+
+            int cap = DiversityCap(cities.Count);
             for (int i = 0; i < cities.Count; i++)
             {
                 var city = cities[i];
                 if (city == null) continue;
                 try
                 {
-                    if (!string.IsNullOrEmpty(CityEconomy.GetSpecialty(city))) continue;
-                    var tile = city.getTile();
-                    var biome = tile != null ? tile.getBiome() : null;
-                    string biomeId = biome != null ? biome.id : null;
-                    var def = SpecialtyCatalog.MatchByBiomeId(biomeId);
+                    if (!NeedsAssign(city)) continue;
+
+                    SampleBiomeHistogram(city, SampleRadius);
+                    if (_hist.Count == 0) continue;
+
+                    // 多样性上限：把已达上限的特产排除掉再选
+                    _banned.Clear();
+                    for (int d = 0; d < SpecialtyCatalog.Count; d++)
+                    {
+                        var dd = SpecialtyCatalog.At(d);
+                        if (dd == null) continue;
+                        if (CountOf(dd.Id) >= cap) _banned.Add(d);
+                    }
+
+                    int score;
+                    var def = SpecialtyCatalog.PickByHistogram(_hist, _banned, out score);
                     if (def == null)
                     {
-                        if (log && !string.IsNullOrEmpty(biomeId)) Debug.Log("[经济][R4] 未匹配 biome: " + biomeId);
+                        // 全被上限挡住 ⇒ 放开上限，至少给一个（保证城市有产业）
+                        def = SpecialtyCatalog.PickByHistogram(_hist, null, out score);
+                    }
+                    if (def == null)
+                    {
+                        LogUnknownBiome(city, log);
                         continue;
                     }
-                    CityEconomy.SetSpecialty(city, def.Id);
+
+                    string old = CityEconomy.GetSpecialty(city);
+                    if (!string.Equals(old, def.Id, StringComparison.Ordinal))
+                    {
+                        var data = CityEconomy.Of(city);
+                        if (data != null) data.SpecialtyStock = 0;   // 旧规则攒下的死库存作废
+                        CityEconomy.SetSpecialty(city, def.Id);
+                    }
+                    CityEconomy.SetSpecialtyVersion(city, SpecialtyAssignmentVersion);
+                    BumpCount(def.Id);
                     assigned++;
+
+                    if (log) Debug.Log("[经济][R4] 特产分配: " + GameHelpers.SafeCityName(city)
+                        + " → " + def.Id + "（地形得分 " + score + "，上限 " + cap + "）");
                 }
                 catch (Exception) { }
             }
             return assigned;
+        }
+
+        /// <summary>该城是否需要（重新）分配：没有特产，或特产是旧规则写的（版本号落后）。</summary>
+        private static bool NeedsAssign(City city)
+        {
+            if (city == null) return false;
+            if (string.IsNullOrEmpty(CityEconomy.GetSpecialty(city))) return true;
+            return CityEconomy.GetSpecialtyVersion(city) < SpecialtyAssignmentVersion;
+        }
+
+        /// <summary>多样性上限：每种特产最多分给约 1/3 的城（至少 1 座）。</summary>
+        internal static int DiversityCap(int cityCount)
+        {
+            if (cityCount <= 0) return 1;
+            int cap = (cityCount + 2) / 3;
+            return cap < 1 ? 1 : cap;
+        }
+
+        private static void BumpCount(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            int n;
+            _assignedCount.TryGetValue(id, out n);
+            _assignedCount[id] = n + 1;
+        }
+
+        private static int CountOf(string id)
+        {
+            int n;
+            if (string.IsNullOrEmpty(id) || !_assignedCount.TryGetValue(id, out n)) return 0;
+            return n;
+        }
+
+        /// <summary>采样城市周边 biome 直方图（半径内所有格；池化字典，零分配）。</summary>
+        private static void SampleBiomeHistogram(City city, int radius)
+        {
+            _hist.Clear();
+            var world = World.world;
+            if (world == null) return;
+            var center = city.getTile();
+            if (center == null) return;
+
+            for (int dy = -radius; dy <= radius; dy++)
+            {
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    WorldTile t;
+                    try { t = world.GetTile(center.x + dx, center.y + dy); }
+                    catch (Exception) { continue; }
+                    if (t == null) continue;
+                    BiomeAsset biome;
+                    try { biome = t.getBiome(); }
+                    catch (Exception) { continue; }
+                    if (biome == null || string.IsNullOrEmpty(biome.id)) continue;
+                    int n;
+                    _hist.TryGetValue(biome.id, out n);
+                    _hist[biome.id] = n + 1;
+                }
+            }
+        }
+
+        /// <summary>未登记 biome 只报一次（每个 id），避免每年刷屏。</summary>
+        private static void LogUnknownBiome(City city, bool log)
+        {
+            if (!log) return;
+            var center = city.getTile();
+            var biome = center != null ? center.getBiome() : null;
+            string id = biome != null ? biome.id : null;
+            if (string.IsNullOrEmpty(id)) return;
+            if (!_loggedUnknown.Add(id)) return;
+            Debug.Log("[经济][R4] 未匹配 biome: " + id + "（目录未登记，该城无特产；已登记清单见 SpecialtyCatalog）");
         }
         /// <summary>年度产出（计划书 §二）：产出 = 基数 × (1 + 人口/200) × 控制力；加工类先扣原料，不足按比例减产。</summary>
         private static void Produce(List<City> cities)
@@ -306,6 +444,10 @@ namespace EconomyMod.Core.Market
         /// <summary>世界卸载/重载时清空池化数据（避免跨存档残留）；由世界清理路径调用。</summary>
         internal static void ClearWorldReferences()
         {
+            _hist.Clear();
+            _assignedCount.Clear();
+            _banned.Clear();
+            _loggedUnknown.Clear();
             _supply.Clear();
             _demand.Clear();
             _cities.Clear();

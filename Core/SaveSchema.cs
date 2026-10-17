@@ -88,6 +88,14 @@ namespace EconomyMod.Core
         /// <summary>城市特产 id（`city.data.custom_data_string`，R4 用；R0 仅占位，不写入）。</summary>
         public const string CitySpecialty = "rb_city_specialty";
 
+        /// <summary>
+        /// 【2026-10-17】城市特产**分配规则版本**（`city.data.custom_data_int`）。
+        /// 旧规则（biome 关键词包含匹配 + 只看城市中心一格）在实机上把整张图的城市判成同一种特产，
+        /// 因此新规则（周边直方图 + 王国多样性上限）落地后需要**一次性重算**已有存档：
+        /// 版本号 < 当前值 ⇒ 重算并覆写；这样"规则再改一次"只要把常量 +1 即可。
+        /// </summary>
+        public const string CitySpecialtyVersion = "rb_city_specialty_v";
+
         // ===== 参数化键构造（禁止在调用点自己拼字符串）=====
 
         /// <summary>政策槽键（下标 0..MaxSlotKeys-1；历史格式：满槽位写空串覆盖旧值）。</summary>
@@ -133,6 +141,7 @@ namespace EconomyMod.Core
             LawStyle,
             KingTreasury,
             CitySpecialty,
+            CitySpecialtyVersion,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>

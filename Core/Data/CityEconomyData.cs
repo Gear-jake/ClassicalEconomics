@@ -92,5 +92,23 @@ namespace EconomyMod.Core.Data
             if (!Models.UnrestConfig.Instance.EconReworkEnabled) return;
             c.data.set(SaveSchema.CitySpecialty, id ?? "");
         }
+
+        /// <summary>读该城特产是由哪一版分配规则写的（0 = 旧规则/未记录 ⇒ 需要重算）。</summary>
+        internal static int GetSpecialtyVersion(City c)
+        {
+            if (c == null || c.data == null) return 0;
+            int v;
+            try { c.data.get(SaveSchema.CitySpecialtyVersion, out v); }
+            catch (System.Exception) { return 0; }
+            return v;
+        }
+
+        /// <summary>写分配规则版本（与 <see cref="SetSpecialty"/> 同款门控：总开关关闭时不写）。</summary>
+        internal static void SetSpecialtyVersion(City c, int version)
+        {
+            if (c == null || c.data == null) return;
+            if (!Models.UnrestConfig.Instance.EconReworkEnabled) return;
+            c.data.set(SaveSchema.CitySpecialtyVersion, version);
+        }
     }
 }
