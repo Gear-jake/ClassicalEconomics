@@ -77,7 +77,7 @@ Test-Anchor $pipeline 'public static bool IsSettling' 'AnnualPipeline must expos
 Test-Anchor $main 'if \(AnnualPipeline\.IsSettling\)\s*\{?\s*AnnualPipeline\.Tick\(\)' 'Update must tick the pipeline while IsSettling'
 Test-Anchor $main '!TradeSimulationWorker\.IsBusy\(\) && !AnnualPipeline\.IsSettling' 'ManualCollect must guard against in-flight settlement'
 Test-Anchor $main 'TradeSimulationWorker\.IsBusy\(\) \|\| AnnualPipeline\.IsSettling' 'RealTimeRefresh must guard against in-flight settlement'
-Test-Anchor $main '!AnnualPipeline\.IsSettling && World\.world != null' 'Update realtime path must skip during in-flight settlement'
+Test-Anchor $main '!AnnualPipeline\.IsSettling\s+&& World\.world != null' 'Update realtime path must skip during in-flight settlement'
 Test-Anchor $main 'if \(AnnualPipeline\.IsSettling\) return false;' 'RunOneCycle must reject submissions while settlement is in flight'
 Test-Anchor $main '_pendingYear = -1;\s*AnnualPipeline\.Abort\(\)' 'World-null branch must abort the pipeline'
 # 【W4.4】回退分支现在同时清 _rtCyclePending，故锚点后移到它之后；契约不变：回退必须中止管线。

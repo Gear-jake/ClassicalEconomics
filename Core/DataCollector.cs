@@ -88,6 +88,7 @@ namespace EconomyMod.Core
             AllCivPool.Clear();
 
             TradeSimulationWorker.BeginCycle();
+            LaborEngine.BeginCycle();   // 【性能】每周期清一次"按王国的工资乘数"缓存
             GameHelpers.RefreshKingdomIndex();
 
             var aliveList = World.world != null && World.world.units != null

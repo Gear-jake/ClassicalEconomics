@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EconomyMod.Models;
 using UnityEngine;
 
@@ -21,31 +22,50 @@ namespace EconomyMod.Core
 
         /// <summary>职业代码 → 财富生产率倍率（单一来源：后台线程的纯数据表）。</summary>
         /// <summary>法典工资乘数（义务教育/征兵等聚合）。</summary>
+        /// <summary>【性能】工资乘数按王国缓存：同一年内 LawEngine 乘数不变，原来每角色一次 GetMods。</summary>
+        private static readonly Dictionary<long, float> _wageMultCache = new Dictionary<long, float>(8);
+
+        /// <summary>每个采集周期清一次缓存（由 DataCollector.Collect 调用）。</summary>
+        public static void BeginCycle()
+        {
+            if (_wageMultCache.Count > 0) _wageMultCache.Clear();
+        }
+
         private static float WageMult(Actor actor)
         {
-            if (actor == null || actor.kingdom == null || actor.kingdom.data == null) return 1f;
-            return LawEngine.GetMods(actor.kingdom.data.id).Wage;
+            if (actor == null) return 1f;
+            var k = actor.kingdom;
+            if (k == null || k.data == null) return 1f;
+            long kid = k.data.id;
+            float cached;
+            if (_wageMultCache.TryGetValue(kid, out cached)) return cached;
+            float v = LawEngine.GetMods(kid).Wage;
+            _wageMultCache[kid] = v;
+            return v;
         }
 
         public static float ProductivityOf(byte code) => TradeSimulationWorker.ProductivityOf(code);
 
         /// <summary>读取 Actor 的原生公民职业并映射为职业代码（0=无业）；半销毁对象返回 0。</summary>
+        /// <summary>【性能】职业 id → 代码的**查表**（原来是每角色一次字符串 switch，多次比较）。</summary>
+        private static readonly Dictionary<string, byte> _jobCodes = new Dictionary<string, byte>(8)
+        {
+            { "farmer", CodeFarm },
+            { "hunter", CodeHunt },
+            { "woodcutter", CodeWood },
+            { "miner", CodeMine },
+            { "miner_deposit", CodeMine },
+            { "builder", CodeBuild },
+        };
+
         public static byte JobCodeOf(Actor actor)
         {
             try
             {
                 var job = actor.citizen_job;
                 if (job == null) return CodeNone;
-                switch (job.id)
-                {
-                    case "farmer":            return CodeFarm;
-                    case "hunter":            return CodeHunt;
-                    case "woodcutter":        return CodeWood;
-                    case "miner":
-                    case "miner_deposit":     return CodeMine;
-                    case "builder":           return CodeBuild;
-                    default:                  return CodeOther;
-                }
+                byte code;
+                return _jobCodes.TryGetValue(job.id, out code) ? code : CodeOther;
             }
             catch (System.Exception) { return CodeNone; }
         }

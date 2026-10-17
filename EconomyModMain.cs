@@ -387,6 +387,9 @@ namespace EconomyMod
                 catch (System.Exception) { }
             }
             private float _realtimeTimer;    // 实时刷新节流计时（配置开启时按秒轻量刷新 HUD 数据）
+
+            /// <summary>【性能】实时刷新间隔的下限（秒）：防止配置过小把主线程打满。</summary>
+            private const float MinRealTimeInterval = 1f;
             private bool _cyclePending;      // 后台统计进行中/待消费（年度周期）
             private bool _rtCyclePending;    // 【W4.4】实时刷新周期在途（与年度解耦，只刷 UI 不跑收尾）
             private int _pendingYear = -1;   // 提交周期对应的游戏年份，避免后台耗时跨年后错标快照
@@ -493,10 +496,17 @@ namespace EconomyMod
                 var cfg = UnrestConfig.Instance;
                 // 认领国家后自动实时刷新（中央治国的"时间实时进行"体验），开关仍可强关
                 bool realtime = cfg.RealTimeRefresh || NationEngine.NationKingdomId != 0;
-                if (realtime && !_cyclePending && !_rtCyclePending && !AnnualPipeline.IsSettling && World.world != null)
+                // 【性能·2026-10-17】两条节流：
+                //   ① **暂停时不采集** —— 世界停着数据不会变，实时刷新纯属空转
+                //      （实测：暂停读面板时仍每秒一次 O(N) 全量采集 + 一次后台统计）；
+                //   ② 间隔设**下限 1 秒**，防止配置被写成 0.1 秒把主线程打满。
+                if (realtime && !_cyclePending && !_rtCyclePending && !AnnualPipeline.IsSettling
+                    && World.world != null && !Config.paused)
                 {
                     _realtimeTimer += Time.deltaTime;
-                    if (_realtimeTimer >= cfg.RealTimeInterval)
+                    float rtInterval = cfg.RealTimeInterval;
+                    if (rtInterval < MinRealTimeInterval) rtInterval = MinRealTimeInterval;
+                    if (_realtimeTimer >= rtInterval)
                     {
                         _realtimeTimer = 0f;
                         try { if (RealTimeRefresh()) _rtCyclePending = true; }

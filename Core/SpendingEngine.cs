@@ -65,29 +65,31 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                 _heavySpentThisYear = 0;   // 【性能 P2-3】昂贵类年度预算清零
         int cap = UnrestConfig.Instance.SpendingCapPerYear;
                 int processed = 0;
+                // 【性能·2026-10-17】原来每个富人身上要打 5~6 个 sub-stage（BeginSub/EndSub 各是一次
+                // 秒表读取 + 字符串查表），实测 Spending.Apply 是年度管线最贵的一段，
+                // 其中相当一部分是**打点本身**。现在整段循环只打一个 sub-stage，
+                // 七类消费改用本地计数（循环后一次性结算），信息不丢、开销降到 1/N。
+                long subApply = PerfCounters.BeginSub();
+                int[] kindCounts = new int[8];
+                int fallbackCount = 0;
+                int threshold = SpendingEngine.WealthyThreshold;
                 foreach (var actor in actors)
                 {
                     if (++processed > cap) break;
-                long subDetect = PerfCounters.BeginSub();
                     int money;
                     try { money = Mathf.Max(0, Mathf.RoundToInt(actor.money)); }
                     catch (System.Exception) { continue; } // 半销毁对象可能读取失败
-                    if (money <= WealthyThreshold) continue;
+                    if (money <= threshold) continue;
 
                     // 花掉超出阈值部分的三分之二（扩大个人消费），单次上限提高到 400（支撑大额消费如武器批发）
-                    int spend = Mathf.Clamp((money - WealthyThreshold) * 2 / 3, 10, 400);
-                    // 法典：消费乘数（低税/庆典放大，紧缩/赎金外交收缩）
-                    float consumeMult = actor.kingdom != null && actor.kingdom.data != null
-                        ? LawEngine.GetMods(actor.kingdom.data.id).Consumer : 1f;
+                    int spend = Mathf.Clamp((money - threshold) * 2 / 3, 10, 400);
+                    // 法典：消费乘数（按王国缓存：同一年内不会变，见 ConsumeMult）
+                    float consumeMult = ConsumeMult(actor.kingdom);
                     if (consumeMult != 1f) spend = Mathf.Clamp((int)(spend * consumeMult), 10, 600);
 
                     // 七类消费按情境权重选择（战时多买武器、和平多投资、高基尼多施舍）
-                    long subPick = PerfCounters.BeginSub();
-                SpendKind kind = PickSpendKindByContext(actor);
-                PerfCounters.EndSub("Spending.Pick", subPick);
-                    PerfCounters.EndSub("Spending.Detect", subDetect);
-                long subApply = PerfCounters.BeginSub();
-                bool spent = false;
+                    SpendKind kind = PickSpendKindByContext(actor);
+                    bool spent = false;
                     string note = "";
                     // 【性能 P2-3】昂贵类年度预算：超预算则降级为缴税（避免开战后物品生成拉满）
                 if (kind == SpendKind.BuyWeapon || kind == SpendKind.CraftArsenal || kind == SpendKind.WholesaleWeapons)
@@ -96,7 +98,6 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                     else _heavySpentThisYear++;
                 }
 
-                long subKind = PerfCounters.BeginSub();
                     spent = kind switch
                     {
                         SpendKind.BuyWeapon         => TryBuyWeapon(actor, spend, out note),
@@ -107,20 +108,25 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
                         SpendKind.Charity            => TryCharity(actor, spend, out note),
                         _                           => TryPayTax(actor, spend, out note),
                     };
-                    PerfCounters.EndSub(KindName(kind), subKind);
-                    long subFb = PerfCounters.BeginSub();
+                    kindCounts[(int)kind]++;
                     if (!spent && kind != SpendKind.PayTax)
                     {
                         spent = TryPayTax(actor, spend, out note);
-                        PerfCounters.EndSub("Spend.PayTaxFallback", subFb);
+                        fallbackCount++;
                     }
 
                     if (spent && log)
                     {
                         Debug.Log($"[ClassicalEconomics] 消费 {GameHelpers.SafeName(actor)} 花费={spend} {note}");
                     }
-                PerfCounters.EndSub("Spending.Apply", subApply);
                 }
+                PerfCounters.EndSub("Spending.Apply", subApply);
+                // 每类消费的跳过/执行统计：循环后一次性结算（原来每个富人各打一次）
+                for (int i = 0; i < kindCounts.Length; i++)
+                {
+                    if (kindCounts[i] > 0) PerfCounters.AddCount(KindName((SpendKind)i), kindCounts[i]);
+                }
+                if (fallbackCount > 0) PerfCounters.AddCount("Spend.PayTaxFallback", fallbackCount);
             }
             finally
             {
@@ -128,9 +134,24 @@ bool log = UnrestConfig.Instance.LogToWorldLog;
             }
         }
 
+        /// <summary>【性能】消费乘数按王国缓存（同一年内 LawEngine 乘数不变，避免每角色一次 GetMods）。</summary>
+        private static readonly Dictionary<long, float> _consumeMultCache = new Dictionary<long, float>(8);
+
+        private static float ConsumeMult(Kingdom k)
+        {
+            if (k == null || k.data == null) return 1f;
+            long kid = k.data.id;
+            float cached;
+            if (_consumeMultCache.TryGetValue(kid, out cached)) return cached;
+            float v = LawEngine.GetMods(kid).Consumer;
+            _consumeMultCache[kid] = v;
+            return v;
+        }
+
         /// <summary>清除年度消费过程中持有的世界对象引用和查询结果。</summary>
         public static void ClearWorldReferences()
         {
+            _consumeMultCache.Clear();
             _cityPool.Clear();
             _poorestCityActorCache.Clear();
             _kingdomWarCache.Clear();

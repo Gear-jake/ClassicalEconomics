@@ -286,7 +286,7 @@ namespace EconomyMod.Core
             foreach (var actor in actors)
             {
                 if (actor == null || !actor.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(actor)) continue;
+                // 【性能】AllCivPool 在 DataCollector 里已只收文明单位：这里不再重复判定（isAlive 仍保留）。
                 int coins = Mathf.Max(0, Mathf.RoundToInt(actor.money));
                 if (coins <= 0) continue;
                 int evap = Mathf.RoundToInt(coins * pRatio);
@@ -352,7 +352,7 @@ namespace EconomyMod.Core
                 foreach (var actor in actors)
                 {
                     if (actor == null || !actor.isAlive()) continue;
-                    if (!GameHelpers.IsCivilizedActor(actor)) continue;
+                    // 【性能】AllCivPool 在 DataCollector 里已只收文明单位：这里不再重复判定（isAlive 仍保留）。
                     if (bubbleVictim == null) bubbleVictim = actor;
                     if (crashRatio <= 0.01f) continue;
                     int coins = Mathf.Max(0, Mathf.RoundToInt(actor.money));
@@ -436,7 +436,7 @@ namespace EconomyMod.Core
             foreach (var actor in actors)
             {
                 if (actor == null || !actor.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(actor)) continue;
+                // 【性能】AllCivPool 在 DataCollector 里已只收文明单位：这里不再重复判定（isAlive 仍保留）。
                 try { actor.addMoney(coinsPerActor); count++; }
                 catch (System.Exception) { }
             }
