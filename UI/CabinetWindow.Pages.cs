@@ -74,7 +74,11 @@ namespace EconomyMod.UI
                 AddLine(UIHelpers.L("cabinet_law_effect_none"), Muted, 11f);
                 return;
             }
-            var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+            // 【2026-10-18 实机 bug】表格必须挂**当前页容器** `CurPage.transform`，不能挂共用的
+            // `_content.transform`（滚动根节点）：`DoRefreshNow` 只销毁 `CurPage` 的子物体，
+            // 挂到共用根上的表格既不会被清掉、也不随切页隐藏 ⇒ 每重建一次就多留一份，
+            // 表现就是用户看到的「两份法典效果」。
+            var table = TableKit.Create(CurPage.transform, _gameFont, ContentWidth, Fs(1f),
                 CityPanelKit.EffectColumnsCache, _effectRows, null, null);
             if (table != null) _lines.Add(table);
         }

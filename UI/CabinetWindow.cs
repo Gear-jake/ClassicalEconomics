@@ -167,6 +167,24 @@ namespace EconomyMod.UI
                 Destroy(CurPage.transform.GetChild(i).gameObject);
             CurLines.Clear();
 
+            // 【2026-10-18 实机 bug 的防御清理】共用滚动根 `_content` 下只应存在页容器（`CabinetPage0..N`）。
+            // 历史上表格被误挂到这里（不随页销毁 ⇒ 累积成"两份法典效果"），
+            // 这里顺手清掉任何非页容器的残留，已开着的窗口不必重启也能恢复正常。
+            if (_content != null)
+            {
+                var keep = new System.Collections.Generic.HashSet<string>();
+                for (int i = 0; i < PageCount; i++) keep.Add("CabinetPage" + i);
+                var croot = _content.transform;
+                for (int i = croot.childCount - 1; i >= 0; i--)
+                {
+                    var child = croot.GetChild(i);
+                    if (child == null) continue;
+                    if (keep.Contains(child.name)) continue;
+                    PerfCounters.AddUiDestroyed(1);
+                    Destroy(child.gameObject);
+                }
+            }
+
             var cfg = UnrestConfig.Instance;
             if (cfg == null) return;
 

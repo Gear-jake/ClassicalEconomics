@@ -111,6 +111,12 @@ function Get-Violation {
     if ($Pages -match 'BuildCityPage|BuildKingdomPage|ResolveCityTarget|BuildCitySidePanelEntry|BuildMarketBoardSection') {
         return 'cabinet-pages-must-not-implement-the-city-or-kingdom-page'
     }
+    # 【2026-10-18 实机 bug】内阁每页的内容必须挂**当前页容器** CurPage：挂到共用的滚动根
+    # _content.transform 上的物体既不会被 DoRefreshNow 清掉、也不随切页隐藏 ⇒ 每次重建多留一份
+    # （用户看到的就是「两份法典效果」）。
+    if ($Pages -match 'TableKit\.Create\(_content\.transform') { return 'cabinet-must-not-parent-content-to-the-shared-root' }
+    if ($Pages -notmatch 'TableKit\.Create\(CurPage\.transform') { return 'cabinet-law-table-must-parent-to-the-current-page' }
+    if ($Cabinet -notmatch 'keep\.Contains\(child\.name\)') { return 'cabinet-must-sweep-stray-content-children' }
 
     # ── 4) 触发源：原版自带只读查询口，只查询不驱动 ──
     if ($Probe -notmatch 'internal const string IdCity = "city";') { return 'probe-must-pin-the-vanilla-city-window-id' }
@@ -297,6 +303,8 @@ Test-Mutation 'hud-stays-hidden'           (Mut $files 'Main' 'ShowDefaultExpand
 Test-Mutation 'city-panel-drops-the-table'   (Mut $files 'City' 'TableKit\.Create\(' 'TableKitCreate(')
 Test-Mutation 'kingdom-drops-column-spec'    (Mut $files 'King' 'CityPanelKit\.MarketColumnsCache' 'MarketColumnsCacheX')
 Test-Mutation 'kingdom-drops-effect-table'   (Mut $files 'King' 'CityPanelKit\.EffectColumnsCache' 'EffectColumnsCacheX')
+Test-Mutation 'cabinet-table-on-shared-root' (Mut $files 'Pages' 'TableKit\.Create\(CurPage\.transform' 'TableKit.Create(_content.transform')
+Test-Mutation 'cabinet-no-stray-sweep'        (Mut $files 'Cabinet' 'keep\.Contains\(child\.name\)' 'false')
 Test-Mutation 'table-right-align-dropped'    (Mut $files 'Table' 'TextAnchor\.MiddleRight' 'TextAnchor.MiddleLeft')
 Test-Mutation 'table-zebra-dropped'          (Mut $files 'Table' '\(i % 2\) == 1' 'false')
 Test-Mutation 'table-header-dropped'         (Mut $files 'Table' 'pHeader \? HeaderBg : ' '')
