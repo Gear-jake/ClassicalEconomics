@@ -3873,5 +3873,6 @@
     "sidebar_settings_desc":  "UI scale, sidebar collapse, animations, perf diagnostics",
     "sidebar_collapse":  "Hide",
     "picker_done_incite":  "Agitated %s: the kingdom is now in unrest (rebellion depends on vanilla world laws)",
-    "picker_failed_incite":  "Failed: %s is already in unrest"
+    "picker_failed_incite":  "Failed: %s is already in unrest",
+    "sidebar_controlmap":  "Control Map",     "sidebar_controlmap_desc":  "Colors the map by control: red = weak, green = strong (city tiles only)",     "controlmap_title":  "Control Map",     "controlmap_low":  "Low (far from capital)",     "controlmap_mid":  "Medium",     "controlmap_high":  "High (near capital)",     "controlmap_disabled":  "Control is disabled: enable Econ Rework and Control first"
 }

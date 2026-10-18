@@ -3873,5 +3873,6 @@
     "sidebar_settings_desc":  "Масштаб интерфейса, сворачивание панели, анимации, диагностика",
     "sidebar_collapse":  "Скрыть",
     "picker_done_incite":  "Подстрекнуто: %s охвачено смутой (мятеж — по законам мира)",
-    "picker_failed_incite":  "Неудача: %s уже в смуте"
+    "picker_failed_incite":  "Неудача: %s уже в смуте",
+    "sidebar_controlmap":  "Карта контроля",     "sidebar_controlmap_desc":  "Карта окрашена по контролю: красный = слабо, зелёный = сильно (только клетки городов)",     "controlmap_title":  "Карта контроля",     "controlmap_low":  "Низкий (далеко от столицы)",     "controlmap_mid":  "Средний",     "controlmap_high":  "Высокий (у столицы)",     "controlmap_disabled":  "Контроль отключён: включите «Экономику» и «Контроль»"
 }

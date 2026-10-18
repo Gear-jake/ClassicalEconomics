@@ -152,6 +152,7 @@ private static PowersTab _tab;
             // 【W6 · 2026-10-18】屏幕右侧竖列按钮条：把 HUD / 内阁 / 富豪榜 / 事件流 / 国家选择器
             // 收敛成一条互斥的侧栏（点开、再点收回、点别的直接切换；高亮=当前面板）。
             SideBar.EnsureBuilt();
+            ControlMapOverlay.RefreshIfOn();   // 【控制力地图】开启时随年度刷新（一年最多一次）
 
 
             // 创建底部工具栏 Tab（带金币图标）；
@@ -224,6 +225,7 @@ private static PowersTab _tab;
         {
             // 【W6】侧栏自愈：世界重载后 Clear() 会销毁它，这里幂等重建（仅在丢失或 ui_scale 变化时真正重建）。
             SideBar.EnsureBuilt();
+            ControlMapOverlay.RefreshIfOn();   // 【控制力地图】开启时随年度刷新（一年最多一次）
             if (EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible)
             {
                 EconomyHUD.Instance.RefreshCurrentSection();
@@ -252,6 +254,7 @@ private static PowersTab _tab;
             RichListWindow.Instance?.OnWorldUnavailable();
             EventWindow.Instance?.OnWorldUnavailable();
             SideBar.Clear();
+            ControlMapOverlay.Clear();   // 【控制力地图】世界卸载：整层销毁，不留旧世界引用
             EventChoiceWindow.Instance?.OnWorldUnavailable();
             CabinetWindow.Instance?.OnWorldUnavailable();
             NationPickWindow.Instance?.OnWorldUnavailable();

@@ -128,7 +128,10 @@ function Get-Violation {
 
     # ── ⑤ 图标化（1-C）：每个条目都要有图标，且图标能解析 ──
     $iconMatches = [regex]::Matches($Side, 'Icon = "([^"]+)"')
-    if ($iconMatches.Count -lt 12) { return "every-entry-must-have-an-icon (found $($iconMatches.Count), want >= 12)" }
+    # 【2026-10-18】改为"图标数必须等于条目数"：原先写死 >= 12，条目增到 13 后
+# "删掉某个条目的图标"这类变异就不再敏感（少一个也仍 >= 12）。
+    $entryCount = [regex]::Matches($Side, 'new Entry \{').Count
+    if ($iconMatches.Count -ne $entryCount) { return "every-entry-must-have-an-icon (icons $($iconMatches.Count) / entries $entryCount)" }
     foreach ($m in $iconMatches) {
         $name = $m.Groups[1].Value
         if ($name.StartsWith('vanilla:')) {

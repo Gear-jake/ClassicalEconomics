@@ -103,6 +103,30 @@ def icon_chevron_right(d):
               fill=GOLD, outline=DARK)
 
 
+def icon_controlmap(d):
+    """控制力地图：地图底板 + 三段控制力色带（低红/中黄/高绿）。
+
+    色带用的就是 UI/ControlMapOverlay.ColorFor 的三档色，保证"图标=图例=地图"一致。
+    """
+    # 地图底板（圆角方块 + 描边）
+    d.rounded_rectangle([16 * SS, 20 * SS, 112 * SS, 96 * SS], radius=10 * SS,
+                        fill=(40, 44, 60, 255), outline=DARK, width=OUTLINE)
+    # 地形网格线（示意"地图"）
+    for i in range(1, 3):
+        x = 16 * SS + i * 32 * SS
+        d.line([x, 20 * SS, x, 96 * SS], fill=(90, 96, 118, 255), width=2 * SS)
+    y = 20 * SS + 38 * SS
+    d.line([16 * SS, y, 112 * SS, y], fill=(90, 96, 118, 255), width=2 * SS)
+    # 三段控制力色带
+    bands = [((230, 64, 51, 255), 24 * SS, 50 * SS),
+             ((242, 199, 64, 255), 50 * SS, 76 * SS),
+             ((89, 217, 107, 255), 76 * SS, 108 * SS)]
+    for color, x0, x1 in bands:
+        d.rectangle([x0, 30 * SS, x1, 46 * SS], fill=color, outline=DARK, width=2 * SS)
+    # 金色边框强调（对齐其它图标的主色）
+    d.rounded_rectangle([16 * SS, 20 * SS, 112 * SS, 96 * SS], radius=10 * SS,
+                        outline=GOLD, width=4 * SS)
+
 ICONS = {
     "cabinet": icon_cabinet,
     "city": icon_city,
@@ -111,6 +135,7 @@ ICONS = {
     "settings": icon_settings,
     "chevron": icon_chevron,
     "chevron_right": icon_chevron_right,
+    "controlmap": icon_controlmap,
 }
 
 

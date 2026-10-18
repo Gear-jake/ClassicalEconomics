@@ -3873,5 +3873,6 @@
     "sidebar_settings_desc":  "介面縮放、側欄收起、動畫、效能診斷",
     "sidebar_collapse":  "收回",
     "picker_done_incite":  "已煽動 %s：該王國陷入動盪（是否叛亂由原版世界法則決定）",
-    "picker_failed_incite":  "煽動失敗：%s 已在動盪中"
+    "picker_failed_incite":  "煽動失敗：%s 已在動盪中",
+    "sidebar_controlmap":  "控制力地圖",     "sidebar_controlmap_desc":  "按控制力給地圖著色：紅=控制弱、綠=控制強；只畫有城市的格子",     "controlmap_title":  "控制力地圖",     "controlmap_low":  "低（遠離首都）",     "controlmap_mid":  "中",     "controlmap_high":  "高（首都附近）",     "controlmap_disabled":  "控制力未啟用：請先開啟「經濟重構」與「控制力」"
 }
