@@ -278,7 +278,10 @@ namespace EconomyMod.UI
                     }
                     lastGroup = e.Group;
                 }
-                BuildEntryButton(e, bw, bh, icon, label, pScale, y);
+                // 【2026-10-18 修】y 是这一行的**顶边**：按钮锚点是中心，所以要减半个高度。
+                // 原先直接把 y 当中心用 ⇒ 首行顶边比背景板上沿高出 (bh/2 − padY)（桌面档约 38px），
+                // 实机表现为「按钮戳出侧栏背景板」（用户截图：略微错位）。
+                BuildEntryButton(e, bw, bh, icon, label, pScale, y - bh * 0.5f);
                 y -= bh + gap;
             }
 
@@ -297,10 +300,12 @@ namespace EconomyMod.UI
         {
             var btn = UIHelpers.CreateButton(string.Empty, _bar, bw, bh, _font, UIStyles.CardBg, labelSize);
             var rt = btn.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            // 【2026-10-18】横向不写死尺寸：左右各留 padX 跟随背景板内宽 ⇒ 结构上不可能偏心。
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(1f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, y);
+            rt.offsetMin = new Vector2(PadX * scale, y - bh * 0.5f);
+            rt.offsetMax = new Vector2(-PadX * scale, y + bh * 0.5f);
             _bg[pEntry.Id] = btn.GetComponent<Image>();
             _btn[pEntry.Id] = btn;
 
@@ -353,7 +358,7 @@ namespace EconomyMod.UI
             rt.anchorMax = new Vector2(1f, 0.5f);
             rt.pivot = new Vector2(1f, 0.5f);
             rt.sizeDelta = new Vector2(StripW * scale, bh * 3f);
-            rt.anchoredPosition = new Vector2(-inset, 0f);
+            rt.anchoredPosition = new Vector2(-(6f + inset), 0f);   // 【2026-10-18】与背景板同偏移，收起/展开不跳
             var img = go.GetComponent<Image>();
             img.color = new Color(0.06f, 0.07f, 0.11f, 0.85f);
             var btn = go.GetComponent<Button>();

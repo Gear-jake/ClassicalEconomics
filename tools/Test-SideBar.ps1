@@ -90,7 +90,7 @@ function Get-Violation {
     if ($Side -notmatch 'rt\.anchorMin = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right' }
     if ($Side -notmatch 'rt\.anchorMax = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right-max' }
     if ($Side -notmatch 'rt\.pivot = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-pivot-right' }
-    if ($Side -notmatch 'rt\.anchoredPosition = new Vector2\(-inset, 0f\);') { return 'sidebar-must-offset-inward' }
+    if ($Side -notmatch '_bar\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);') { return 'sidebar-must-offset-inward' }
 
     # ── ③ 高亮同步（含 X / Esc 关掉时）──
     if ($Side -notmatch 'Color c = on \? StateButton\.OnColor : StateButton\.OffColor;') { return 'highlight-must-use-state-colors' }
@@ -208,6 +208,11 @@ function Get-Violation {
     if ($Side -notmatch 'internal static void ShowTip\(string pDescKey, RectTransform pButton\)') { return 'long-press-must-show-a-tip' }
     if ($Side -notmatch 'if \(!SideBar\.IsPhoneTier\(\)\) SideBar\.ShowTip\(_descKey, transform as RectTransform\);') { return 'desktop-hover-must-also-show-the-tip' }
     if ($Side -notmatch 'if \(e\.Group != lastGroup\)') { return 'group-boundary-detection-missing' }
+    # 【2026-10-18 用户截图：略微错位】纵向对齐：y 是"行的顶边"，按钮锚点是中心 ⇒ 必须减半个高度，
+    # 否则首行顶边会高出背景板上沿 (bh/2 − padY)（桌面档约 38px，实机可见"按钮戳出背景板"）。
+    if ($Side -notmatch 'BuildEntryButton\(e, bw, bh, icon, label, pScale, y - bh \* 0\.5f\);') { return 'entry-row-must-convert-top-edge-to-center' }
+    if ($Side -notmatch 'rt\.offsetMin = new Vector2\(PadX \* scale, y - bh \* 0\.5f\);') { return 'entry-button-must-follow-the-bar-inner-width' }
+    if ($Side -notmatch 'rt\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);') { return 'strip-must-share-the-bar-offset' }
 
     # ── ⑪ 设置窗口 ──
     if ($Set -notmatch 'class SettingsWindow : FloatingWindow') { return 'settings-window-must-be-a-floating-window' }
@@ -307,6 +312,8 @@ Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'Cr
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'slide-guesses-current-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float y = pPanel\.anchoredPosition\.y;', 'float y = pPanel.anchoredPosition.y; float restX = pPanel.anchoredPosition.x;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'window-forgets-resting-position' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'protected float _restingX;', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'row-top-edge-ignored' -Side2 ($side -replace 'pScale, y - bh \* 0\.5f\);', 'pScale, y);') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'button-width-hardcoded-again' -Side2 ($side -replace 'rt\.offsetMin = new Vector2\(PadX \* scale, y - bh \* 0\.5f\);', 'rt.offsetMin = new Vector2(0f, y - bh * 0.5f);') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'panel-slide-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.SlideInFromRight\(_panelRect, _restingX\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'panel-slideout-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'SlideOutThenHide\(\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'slide-starts-at-rest-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'Run\(SlideXCo\(pPanel, pRestX \+ dist, pRestX, pOnDone', 'Run(SlideXCo(pPanel, pRestX, pRestX, pOnDone') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
