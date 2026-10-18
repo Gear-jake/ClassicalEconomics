@@ -25,6 +25,9 @@ namespace EconomyMod.Services
         /// <summary>侧栏动画总开关（用户选定 2-B 交叉淡入 + 2-D 滑入）。</summary>
         internal static bool Animations = true;
 
+        /// <summary>【2026-10-18】控制力地图是否开启（用户点一次就长期生效，重启后自动恢复）。</summary>
+        internal static bool ControlMapOn;
+
         private static bool _loaded;
         private static bool _hasStoredCollapsed;
 
@@ -88,6 +91,7 @@ namespace EconomyMod.Services
             public bool CollapsedOnPhone { get; set; }
             public bool Animations { get; set; }
             public bool Collapsed { get; set; }
+            public bool ControlMapOn { get; set; }
         }
     }
 }

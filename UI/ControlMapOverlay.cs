@@ -75,6 +75,8 @@ namespace EconomyMod.UI
                 return;
             }
             _on = pOn;
+            // 持久化：点一次就长期生效（重启/读档后自动恢复）
+            try { EconomyMod.Services.UiPrefs.ControlMapOn = _on; EconomyMod.Services.UiPrefs.Save(); } catch (Exception) { }
             if (_on)
             {
                 Refresh();
@@ -101,6 +103,20 @@ namespace EconomyMod.UI
                 return true;
             }
             catch (Exception) { return true; }
+        }
+
+        /// <summary>
+        /// 世界就绪时按偏好恢复：`ui_prefs.json` 里记着"上次是开着的"就自动打开。
+        /// 这样玩家点一次就够了，不必每局重新点。
+        /// </summary>
+        internal static void RestoreFromPrefs()
+        {
+            try
+            {
+                EconomyMod.Services.UiPrefs.Load();
+                if (EconomyMod.Services.UiPrefs.ControlMapOn) SetOn(true);
+            }
+            catch (Exception) { }
         }
 
         /// <summary>年度刷新钩子：只在开启时刷新，且一年最多一次。</summary>
@@ -158,7 +174,7 @@ namespace EconomyMod.UI
                     }
                 }
                 Apply();
-                try { Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格 / 城市数 " + _drawn.Count); } catch (Exception) { }
+                try { Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格"); } catch (Exception) { }
             }
             catch (Exception e)
             {
@@ -225,8 +241,36 @@ namespace EconomyMod.UI
                 _tex.filterMode = FilterMode.Point;
                 _tex.name = "EconomyControlMapTex";
                 _sr.sprite = Sprite.Create(_tex, new Rect(0f, 0f, MapBox.width, MapBox.height), new Vector2(0f, 0f), 1f);
-                _sr.sortingLayerName = wsr.sortingLayerName;
-                _sr.sortingOrder = wsr.sortingOrder + 1;                                 // 压在地形之上
+                // 【2026-10-18 修·实机"并没有图层"】原版**地形是 Unity Tilemap**（`TilemapExtended`：
+                // `TilemapRenderer.sortingOrder = render_z`），而世界图层只是个背景层 ——
+                // 实测按"世界图层 +1"排出来的层整个在地形**之下**（日志显示像素已画 26944 格，但看不见）。
+                // 改为**按地形瓦片的实际最大排序 +1**（同一 sorting layer），不再猜：
+                //   遍历 MapBox 下所有 TilemapRenderer，取最大 sortingOrder 与它所在 layer。
+                string layerName = null;
+                int order = int.MinValue;
+                try
+                {
+                    // 用基类 Renderer + 类型名字符串过滤：`TilemapRenderer` 在 UnityEngine.TilemapModule
+                    // 程序集里，模组没引用它（引用会报 CS1069）—— 走 Renderer 就不必加编译引用。
+                    var maps = World.world.GetComponentsInChildren<Renderer>(true);
+                    for (int i = 0; i < maps.Length; i++)
+                    {
+                        var m = maps[i];
+                        if (m == null) continue;
+                        if (m.GetType().Name != "TilemapRenderer") continue;   // 只要地形瓦片
+                        if (m.sortingOrder > order) { order = m.sortingOrder; layerName = m.sortingLayerName; }
+                    }
+                }
+                catch (Exception) { }
+                if (layerName == null || order == int.MinValue)
+                {
+                    layerName = wsr.sortingLayerName;      // 兜底：退回到世界图层的排序层
+                    order = wsr.sortingOrder;
+                }
+                _sr.sortingLayerName = layerName;
+                _sr.sortingOrder = order + 1;              // 压在所有地形瓦片之上
+                Debug.Log("[ClassicalEconomics] 控制力地图：排序层=" + layerName + " 顺序=" + (order + 1) +
+                          "（地形最大=" + order + "，世界图层=" + wsr.sortingOrder + "）");
                 go.transform.SetParent(wsr.transform.parent, false);
                 go.transform.position = wsr.transform.position;                          // 不猜摆放：复制原地形图层
                 go.transform.rotation = wsr.transform.rotation;

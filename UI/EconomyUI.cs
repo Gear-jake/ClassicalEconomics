@@ -152,6 +152,7 @@ private static PowersTab _tab;
             // 【W6 · 2026-10-18】屏幕右侧竖列按钮条：把 HUD / 内阁 / 富豪榜 / 事件流 / 国家选择器
             // 收敛成一条互斥的侧栏（点开、再点收回、点别的直接切换；高亮=当前面板）。
             SideBar.EnsureBuilt();
+            ControlMapOverlay.RestoreFromPrefs();   // 【控制力地图】按偏好恢复（点一次就长期生效；只在初始化处做一次）
             ControlMapOverlay.RefreshIfOn();   // 【控制力地图】开启时随年度刷新（一年最多一次）
 
 

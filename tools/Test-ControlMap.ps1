@@ -63,8 +63,12 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
     if ($o -notmatch 'Sprite\.Create\(') { return 'must-create-its-own-sprite' }
 
     # ── 3) 摆放不猜 ──
-    if ($o -notmatch 'sortingLayerName = wsr\.sortingLayerName;') { return 'must-copy-the-sorting-layer' }
-    if ($o -notmatch 'sortingOrder = wsr\.sortingOrder \+ 1;') { return 'must-draw-right-above-the-terrain' }
+    if ($o -notmatch '_sr\.sortingLayerName = layerName;') { return 'must-copy-the-sorting-layer' }
+    # 【2026-10-18 实机"并没有图层"】地形是 Unity Tilemap（sortingOrder = render_z），
+    # 世界图层只是背景层 ⇒ 必须按**地形瓦片的最大排序 +1**，否则整层在地形之下、看不见。
+    if ($o -notmatch 'm\.GetType\(\)\.Name != "TilemapRenderer"') { return 'must-detect-the-terrain-tilemaps' }
+    if ($o -notmatch '_sr\.sortingOrder = order \+ 1;') { return 'must-draw-right-above-the-terrain' }
+    if ($o -notmatch 'layerName = wsr\.sortingLayerName;') { return 'must-fall-back-to-the-world-layer' }
     if ($o -notmatch 'go\.transform\.position = wsr\.transform\.position;') { return 'must-copy-the-transform' }
 
     # ── 4) 门控 ──
@@ -82,6 +86,12 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
     if ($o -notmatch 'UnityEngine\.Object\.Destroy\(_tex\)') { return 'must-destroy-its-own-texture' }
     if ($u -notmatch 'ControlMapOverlay\.Clear\(\);') { return 'world-unload-must-clear-the-overlay' }
     if ($u -notmatch 'ControlMapOverlay\.RefreshIfOn\(\);') { return 'yearly-refresh-must-call-the-overlay' }
+    # 【2026-10-18】开关要持久化（点一次长期生效），且"恢复"只许在初始化处做一次
+    #   （放进每周期刷新会重复写偏好 + 刷日志）
+    if ($o -notmatch 'UiPrefs\.ControlMapOn = _on;') { return 'toggle-must-persist-the-preference' }
+    if ($o -notmatch 'internal static void RestoreFromPrefs\(\)') { return 'must-restore-the-overlay-from-prefs' }
+    if ($u -notmatch 'ControlMapOverlay\.RestoreFromPrefs\(\);') { return 'init-must-restore-the-overlay' }
+    if ([regex]::Matches($u, 'ControlMapOverlay\.RestoreFromPrefs\(\);').Count -ne 1) { return 'restore-must-happen-exactly-once' }
 
     # ── 7) 入口 ──
     if ($s -notmatch 'Id = "controlmap"') { return 'sidebar-must-expose-the-control-map' }
@@ -123,12 +133,17 @@ function Test-Mutation([string]$Name, [string]$O, [string]$S, [string]$U) {
 Test-Mutation 'vanilla-layer-touched'   ($overlay -replace 'private static void Apply\(\)', 'private static void Apply() { World.world.world_layer.pixels[0] = default; } private static void ApplyX()') $side $ui
 Test-Mutation 'internal-tiles-list-used' ($overlay -replace 'World\.world\.GetTile\(x, y\)', 'World.world.tiles_list[y * MapBox.width + x]') $side $ui
 Test-Mutation 'internal-texture-storage' ($overlay -replace 'new Texture2D\(MapBox\.width, MapBox\.height', 'Texture2DStorage.getSprite(MapBox.width, MapBox.height) ?? new Texture2D(MapBox.width, MapBox.height') $side $ui
-Test-Mutation 'sorting-not-copied'      ($overlay -replace '_sr\.sortingLayerName = wsr\.sortingLayerName;', '') $side $ui
+Test-Mutation 'sorting-not-copied'      ($overlay -replace '_sr\.sortingLayerName = layerName;', '') $side $ui
+Test-Mutation 'terrain-order-ignored'     ($overlay -replace '_sr\.sortingOrder = order \+ 1;', '_sr.sortingOrder = wsr.sortingOrder + 1;') $side $ui
+Test-Mutation 'tilemap-filter-removed'    ($overlay -replace 'm\.GetType\(\)\.Name != "TilemapRenderer"', 'false') $side $ui
 Test-Mutation 'transform-guessed'       ($overlay -replace 'go\.transform\.position = wsr\.transform\.position;', 'go.transform.position = Vector3.zero;') $side $ui
 Test-Mutation 'disabled-gate-removed'   ($overlay -replace 'if \(!cfg\.ControlEnabled\) return false;', '') $side $ui
 Test-Mutation 'refresh-always'          ($overlay -replace '(?s)RefreshIfOn\(\)\s*\{\s*if \(!_on\) return;', 'RefreshIfOn() {') $side $ui
 Test-Mutation 'whole-map-clear'         ($overlay -replace 'for \(int i = 0; i < _drawn\.Count; i\+\+\) _pixels\[_drawn\[i\]\] = clear;', 'for (int i = 0; i < _pixels.Length; i++) _pixels[i] = clear;') $side $ui
 Test-Mutation 'texture-not-destroyed'   ($overlay -replace 'UnityEngine\.Object\.Destroy\(_tex\);', '') $side $ui
+Test-Mutation 'pref-not-persisted'        ($overlay -replace 'UiPrefs\.ControlMapOn = _on;', '') $side $ui
+Test-Mutation 'restore-in-every-refresh'   $overlay $side ($ui + '
+            ControlMapOverlay.RestoreFromPrefs();')
 Test-Mutation 'unload-leak'             $overlay $side ($ui -replace 'ControlMapOverlay\.Clear\(\);', '')
 Test-Mutation 'entry-not-a-switch'      $overlay ($side -replace 'Kind = SideBarKind\.Switch,\s*\r?\n?\s*Fire = \(\) => ControlMapOverlay\.Toggle\(\), IsOn = \(\) => ControlMapOverlay\.IsOn', 'Kind = SideBarKind.Action, Fire = () => ControlMapOverlay.Toggle()') $ui
 Test-Mutation 'locale-key-dropped'      $overlay ($side -replace 'DescKey = "sidebar_controlmap_desc"', 'DescKey = "sidebar_controlmap_desc_x"') $ui
