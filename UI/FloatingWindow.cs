@@ -73,7 +73,8 @@ namespace EconomyMod.UI
         protected GameObject _panelRoot;
         protected RectTransform _panelRect;
         protected GameObject _content;
-        protected CanvasGroup _canvasGroup;   // 【W6.2】淡入淡出用
+        protected CanvasGroup _canvasGroup;   // 【W6.2】动画用
+        protected float _restingX;             // 【2026-10-18】面板停靠位置（滑入滑出的终点/起点，与动画状态无关）
         protected readonly List<GameObject> _lines = new List<GameObject>();
         /// <summary>【W4-UI 池化】回收行对象，避免每次刷新销毁重建（原实现每年销毁重建约 250 个 GO）。</summary>
         protected readonly List<GameObject> _linePool = new List<GameObject>();
@@ -100,7 +101,7 @@ namespace EconomyMod.UI
             _visible = !_visible;
             if (_visible) RefreshNow();
             if (_panelRoot != null) _panelRoot.SetActive(_visible);
-            if (_visible) UIFx.FadeIn(_canvasGroup, _panelRect); else FadeOutThenHide();
+            if (_visible) UIFx.SlideInFromRight(_panelRect, _restingX); else SlideOutThenHide();   // 【2026-10-18】一律右侧滑入滑出
             OnVisibilityChanged(_visible);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, _visible);
@@ -111,7 +112,7 @@ namespace EconomyMod.UI
             bool was = _visible;
             _visible = true;
             if (_panelRoot != null) { _panelRoot.SetActive(true); if (UseVanillaSkin) ApplyVanillaSkin(); RefreshNow(); }
-            UIFx.FadeIn(_canvasGroup, _panelRect);      // 【W6.2】打开淡入（切换面板时自然形成交叉淡入）
+            UIFx.SlideInFromRight(_panelRect, _restingX);   // 【2026-10-18 用户要求】面板从右侧滑入（切换 = 旧的滑出、新的滑入）
             OnVisibilityChanged(true);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, true);
@@ -124,7 +125,7 @@ namespace EconomyMod.UI
             // 【W6】面板自己关了（X / Esc / 世界卸载）⇒ 通知侧栏清高亮。
             // 侧栏切换期间（_switching）本调用不响应，避免"切换 → Hide 回流 → 状态抖动"。
             UI.SideBar.NotifyClosed(this);
-            FadeOutThenHide();                          // 【W6.2】先淡出，结束再隐藏（回调复查 _visible，避免快速开关打架）
+            SlideOutThenHide();                         // 【2026-10-18】向右滑出后隐藏（回调复查 _visible，避免快速开关打架）
             OnVisibilityChanged(false);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, false);
@@ -138,14 +139,30 @@ namespace EconomyMod.UI
             UIPauseCoordinator.SetVisible(nowVisible);
         }
 
-        /// <summary>【W6.2】淡出后隐藏：回调里复查 _visible —— 若期间又被 Show()，就不要再关掉。</summary>
-        private void FadeOutThenHide()
+        /// <summary>
+        /// 【2026-10-18】向右滑出后隐藏：回调里复查 _visible —— 若期间又被 Show()，就不要再关掉
+        /// （快速连点同一个按钮时，滑出动画还在跑就又滑入，不能让它把刚打开的面板关掉）。
+        /// </summary>
+        private void SlideOutThenHide()
         {
             var root = _panelRoot;
-            UIFx.FadeOut(_canvasGroup, () =>
+            var rect = _panelRect;
+            UIFx.SlideOutToRight(rect, _restingX, () =>
             {
                 try { if (!_visible && root != null) root.SetActive(false); } catch (System.Exception) { }
             });
+        }
+
+        /// <summary>
+        /// 【2026-10-18】记住面板的**停靠位置**（设计位置）。
+        /// 滑入/滑出都以它为准 —— 不能读"当前位置"：收回动画没跑完时用户又点开，
+        /// 当前位置在半途/屏幕外，拿它当终点会把面板滑到错地方。
+        /// 窗口自己改过位置（如 HUD 复位）后必须重新调用本方法。
+        /// </summary>
+        protected void CaptureRestingX()
+        {
+            try { if (_panelRect != null) _restingX = _panelRect.anchoredPosition.x; }
+            catch (System.Exception) { }
         }
 
         /// <summary>可见性变化钩子：子类在此挂遮罩/随窗资源（关闭按钮走基类 Hide，必须经此钩子）。</summary>
@@ -201,6 +218,7 @@ namespace EconomyMod.UI
             _panelRoot = _panelRect.gameObject;
             _canvasGroup = _panelRoot.GetComponent<CanvasGroup>();
             if (_canvasGroup == null) _canvasGroup = _panelRoot.AddComponent<CanvasGroup>();
+            CaptureRestingX();
             // 优先级：自定义底图（报纸风等） > 本体皮肤 > 自绘圆角
             var customPanel = CustomPanelSprite;
             if (customPanel != null)

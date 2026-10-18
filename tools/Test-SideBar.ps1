@@ -162,7 +162,21 @@ function Get-Violation {
 
     # ── ⑧ 动画：只走 UIFx，且可关（关掉立刻落终态）──
     if ($Fx -notmatch 'internal static bool AnimationsEnabled = true;') { return 'animation-switch-missing' }
-    if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\) \{ ApplyVisible\(pGroup, pRect, 1f, 1f\); return; \}') { return 'fadein-must-land-instantly-when-disabled' }
+    # 【2026-10-18 用户要求】面板一律从右侧滑入滑出：起点必须在屏幕外、终点是它自己的位置、
+    # 位移必须按"画布右边缘 − 面板左边缘"算（各窗口 anchor/pivot 不同，手写加减会算错）。
+    if ($Fx -notmatch '(?s)internal static void SlideInFromRight\(RectTransform pPanel, float pRestX, Action pOnDone = null\)') { return 'slide-in-must-take-the-resting-position' }
+    if ($Fx -notmatch '(?s)internal static void SlideOutToRight\(RectTransform pPanel, float pRestX, Action pOnDone = null\)') { return 'slide-out-must-take-the-resting-position' }
+    if ($Fx -notmatch 'internal static float OffScreenDeltaX\(RectTransform pPanel\)') { return 'slide-must-compute-the-offscreen-distance' }
+    if ($Fx -notmatch 'canvasRt\.rect\.xMax - leftX') { return 'slide-distance-must-use-the-canvas-right-edge' }
+    if ($Fx -notmatch '(?s)Run\(SlideXCo\(pPanel, pRestX \+ dist, pRestX, pOnDone') { return 'slide-in-must-start-offscreen' }
+    if ($Fx -notmatch '(?s)Run\(SlideXCo\(pPanel, pRestX, pRestX \+ dist,') { return 'slide-out-must-end-offscreen' }
+    if ($Fx -notmatch '(?s)SlideInFromRight\(RectTransform pPanel[^{]*\{(?:(?!internal static void).)*?if \(!AnimationsEnabled\)') { return 'slide-in-must-land-instantly-when-disabled' }
+    if ($Fx -notmatch '(?s)SlideOutToRight\(RectTransform pPanel[^{]*\{(?:(?!internal static void).)*?if \(!AnimationsEnabled\)') { return 'slide-out-must-land-instantly-when-disabled' }
+    # 不许拿「当前位置」当终点：收回动画没跑完就又打开时会滑到错位置（停靠位置必须由窗口自己记住）
+    if ($Fx -match 'float restX = pPanel\.anchoredPosition\.x;') { return 'slide-must-not-guess-the-resting-position' }
+    if ($Fw -notmatch 'protected float _restingX;') { return 'window-must-remember-its-resting-position' }
+    if ($Fw -notmatch 'CaptureRestingX\(\);') { return 'window-must-capture-its-resting-position' }
+    if ($Fw -notmatch 'UIFx\.SlideOutToRight\(rect, _restingX,') { return 'window-hide-must-slide-out-to-the-right' }
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pGroup\.alpha = 0f;\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'fadeout-must-land-instantly-when-disabled' }
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pRect\.anchoredPosition = new Vector2\(pToX, pRect\.anchoredPosition\.y\);\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'slide-must-land-instantly-when-disabled' }
     if ($Fx -notmatch 'Time\.unscaledDeltaTime') { return 'animations-must-use-unscaled-time' }
@@ -172,8 +186,8 @@ function Get-Violation {
     if ($Fx -notmatch 'internal const float FadeInStartScale = 0\.96f;') { return 'fadein-start-scale-must-be-fixed' }
     if ($Fx -notmatch 'float startAlpha = FadeInStartAlpha;') { return 'fadein-must-not-tween-from-current-alpha' }
     if ($Fx -notmatch 'pGroup\.alpha = startAlpha;') { return 'fadein-must-apply-the-start-alpha' }
-    if ($Fw -notmatch 'UIFx\.FadeIn\(_canvasGroup, _panelRect\);') { return 'window-show-must-fade-in' }
-    if ($Fw -notmatch 'FadeOutThenHide\(\);') { return 'window-hide-must-fade-out' }
+    if ($Fw -notmatch 'UIFx\.SlideInFromRight\(_panelRect, _restingX\);') { return 'window-show-must-slide-in-from-the-right' }
+    if ($Fw -notmatch 'SlideOutThenHide\(\);') { return 'window-hide-must-slide-out-to-the-right' }
     if ($Fw -notmatch 'if \(!_visible && root != null\) root\.SetActive\(false\);') { return 'fadeout-callback-must-recheck-visibility' }
     if ($Side -notmatch 'UIFx\.SlideX\(_bar, fromX, targetX\);') { return 'sidebar-collapse-must-slide' }
     if ($Set -notmatch 'UIFx\.AnimationsEnabled = UiPrefs\.Animations;') { return 'settings-must-drive-the-animation-switch' }
@@ -276,10 +290,9 @@ Test-Mutation -Name 'collapse-not-default-on-phone' -Side2 $side -Ui2 $ui -Fw2 $
     -Prefs2 ($prefs -replace 'return pIsPhone && SideBarCollapsedOnPhone;', 'return false;') -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'collapse-does-not-slide' -Side2 ($side -replace 'UIFx\.SlideX\(_bar, fromX, targetX\);', '') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
-Test-Mutation -Name 'animation-switch-ignored' -Side2 $side -Ui2 $ui -Fw2 $fw `
-    -Fx2 ($fx -replace '(?s)if \(!AnimationsEnabled\) \{ ApplyVisible\(pGroup, pRect, 1f, 1f\); return; \}', '') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'animation-switch-ignored' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'internal static bool AnimationsEnabled = true;', '') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'animations-use-scaled-time' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'Time\.unscaledDeltaTime', 'Time.deltaTime') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
-Test-Mutation -Name 'window-no-fade' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.FadeIn\(_canvasGroup, _panelRect\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'window-slideout-call-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.SlideOutToRight\(rect, _restingX,', 'SlideOutThenHideNoop(rect,') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'fadeout-does-not-recheck' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'if \(!_visible && root != null\) root\.SetActive\(false\);', 'if (root != null) root.SetActive(false);') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'group-divider-removed' -Side2 ($side -replace 'dimg\.color = UIStyles\.DividerGold;', '') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
@@ -292,6 +305,13 @@ Test-Mutation -Name 'settings-not-mapped' -Side2 ($side -replace 'case SideBarPa
 Test-Mutation -Name 'tab-keeps-moved-button' -Side2 $side -Ui2 ($ui -replace '"economy_settings",', '"economy_settings", "economy_rich",') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId', 'CreateGodPowerButtonRemoved(KingdomPowers.SuppressId') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'slide-guesses-current-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float y = pPanel\.anchoredPosition\.y;', 'float y = pPanel.anchoredPosition.y; float restX = pPanel.anchoredPosition.x;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'window-forgets-resting-position' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'protected float _restingX;', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'panel-slide-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.SlideInFromRight\(_panelRect, _restingX\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'panel-slideout-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'SlideOutThenHide\(\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'slide-starts-at-rest-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'Run\(SlideXCo\(pPanel, pRestX \+ dist, pRestX, pOnDone', 'Run(SlideXCo(pPanel, pRestX, pRestX, pOnDone') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'slide-distance-naive' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'canvasRt\.rect\.xMax - leftX', '0f') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'slide-instant-path-removed' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace '(?s)(internal static void SlideInFromRight\(RectTransform pPanel, float pRestX, Action pOnDone = null\)\s*\{[\s\S]{0,300}?)\s*if \(!AnimationsEnabled\)', '$1') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'power-not-registered' -Side2 $side -Ui2 ($ui -replace 'KingdomPowers\.Register\(\);', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'power-registered-after-button' -Side2 $side -Ui2 (($ui -replace 'KingdomPowers\.Register\(\);', '') + "`n KingdomPowers.Register();") -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'fadein-from-current-alpha' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float startAlpha = FadeInStartAlpha;', 'float startAlpha = pGroup.alpha;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir

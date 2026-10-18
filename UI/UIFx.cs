@@ -32,6 +32,11 @@ namespace EconomyMod.UI
         internal const float FadeInStartScale = 0.96f;  // 缩放**起点**：同上
         internal const float FadeOutDuration = 0.08f;   // 面板关闭：淡出
         internal const float SlideDuration = 0.18f;     // 侧栏展开/收起 / 首次滑入
+        // 【2026-10-18 用户要求】面板一律**从右侧滑入滑出**（用户原话：「我现在想要的动画是所有面板
+        // 从右侧滑入滑出，右侧打开时可以直接收回」）。起点算到"面板完全在屏幕右边缘之外"，
+        // 与各窗口自己的 anchor/pivot 无关（用世界角点换算到画布坐标，见 OffScreenDeltaX）。
+        internal const float PanelSlideInDuration = 0.22f;
+        internal const float PanelSlideOutDuration = 0.16f;
 
         private static UIFx Runner()
         {
@@ -125,6 +130,73 @@ namespace EconomyMod.UI
         }
 
         // ───────────────────────── 滑入 / 滑出 ─────────────────────────
+
+        // ───────────────────────── 面板：从右侧滑入 / 滑出 ─────────────────────────
+
+        /// <summary>
+        /// 把面板**完全推到画布右边缘之外**所需的 x 位移（画布坐标单位）。
+        ///
+        /// 用世界角点换算：各窗口的 anchor/pivot 各不相同（富豪榜锚在右侧、设置窗居中…），
+        /// 直接按 anchoredPosition 加减会算错，所以取"面板左下角在画布里的 x"与"画布右边缘"之差。
+        /// 换算在**画布本地坐标**里做，天然免疫 CanvasScaler 的 scaleFactor。
+        /// </summary>
+        internal static float OffScreenDeltaX(RectTransform pPanel)
+        {
+            try
+            {
+                if (pPanel == null) return 240f;
+                var canvas = pPanel.GetComponentInParent<Canvas>();
+                var canvasRt = canvas != null ? canvas.GetComponent<RectTransform>() : null;
+                if (canvasRt == null) return pPanel.rect.width + 240f;
+                var corners = new Vector3[4];
+                pPanel.GetWorldCorners(corners);                       // 0=左下 1=左上 2=右上 3=右下
+                float leftX = canvasRt.InverseTransformPoint(corners[0]).x;
+                float need = (canvasRt.rect.xMax - leftX) + 32f;       // 再加一点余量，避免边缘露白
+                return Mathf.Max(pPanel.rect.width, need);
+            }
+            catch (System.Exception) { return 240f; }
+        }
+
+        /// <summary>
+        /// 面板从屏幕右侧滑入：起点在屏幕外，终点是**调用方给的停靠位置** <paramref name="pRestX"/>。
+        ///
+        /// 为什么必须显式传停靠位置（而不是读当前 anchoredPosition）：收回动画还没跑完时用户又点开，
+        /// 当前位置在屏幕外/半途 —— 拿它当终点会把面板滑到错位置。停靠位置由窗口自己记住
+        /// （<c>FloatingWindow._restingX</c>），与动画状态无关。
+        /// </summary>
+        internal static void SlideInFromRight(RectTransform pPanel, float pRestX, Action pOnDone = null)
+        {
+            if (pPanel == null) { if (pOnDone != null) pOnDone(); return; }
+            float y = pPanel.anchoredPosition.y;
+            if (!AnimationsEnabled)
+            {
+                pPanel.anchoredPosition = new Vector2(pRestX, y);      // 关动画：直接落位（不留在屏幕外）
+                if (pOnDone != null) pOnDone();
+                return;
+            }
+            float dist = OffScreenDeltaX(pPanel);
+            Run(SlideXCo(pPanel, pRestX + dist, pRestX, pOnDone, Dur(PanelSlideInDuration)));
+        }
+
+        /// <summary>面板向右滑出（收回）：终点在屏幕外，跑完把位置复位到停靠点，再由调用方隐藏。</summary>
+        internal static void SlideOutToRight(RectTransform pPanel, float pRestX, Action pOnDone = null)
+        {
+            if (pPanel == null) { if (pOnDone != null) pOnDone(); return; }
+            float y = pPanel.anchoredPosition.y;
+            if (!AnimationsEnabled)
+            {
+                pPanel.anchoredPosition = new Vector2(pRestX, y);      // 关动画：位置复原，交给调用方隐藏
+                if (pOnDone != null) pOnDone();
+                return;
+            }
+            float dist = OffScreenDeltaX(pPanel);
+            Run(SlideXCo(pPanel, pRestX, pRestX + dist, () =>
+            {
+                // 复位到停靠点：这样下次滑入一定从正确位置出发（即使这次被打断）
+                try { if (pPanel != null) pPanel.anchoredPosition = new Vector2(pRestX, y); } catch (System.Exception) { }
+                if (pOnDone != null) pOnDone();
+            }, Dur(PanelSlideOutDuration)));
+        }
 
         /// <summary>水平滑动（用于侧栏展开/收起、首次从右边缘滑入）。</summary>
         internal static void SlideX(RectTransform pRect, float pFromX, float pToX, Action pOnDone = null, float pDuration = SlideDuration)

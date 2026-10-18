@@ -97,6 +97,7 @@ namespace EconomyMod.UI
                 _panelRect.pivot = Pivot;
                 _panelRect.anchoredPosition = AnchoredPosition;
                 _panelRect.sizeDelta = Size;
+                CaptureRestingX();                     // 【2026-10-18】复位后重新记停靠位置，滑入才有正确终点
                 _visible = false;                      // 让 Show() 走"从隐藏到可见"的完整路径
                 Show();
                 LogLayout("HUD 已复位");
