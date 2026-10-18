@@ -3870,5 +3870,6 @@
     "sidebar_collect":  "立即採集",
     "sidebar_phase_desc":  "手動切換經濟階段：繁榮→衰退→蕭條→復甦",
     "sidebar_city_panel_desc":  "開關：開啟原版城市視窗時自動出現唯讀面板",
-    "sidebar_settings_desc":  "介面縮放、側欄收起、動畫、效能診斷"
+    "sidebar_settings_desc":  "介面縮放、側欄收起、動畫、效能診斷",
+    "sidebar_collapse":  "收回"
 }

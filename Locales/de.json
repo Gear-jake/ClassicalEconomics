@@ -3924,5 +3924,6 @@
     "sidebar_collect":  "Jetzt sammeln",
     "sidebar_phase_desc":  "Wirtschaftsphase manuell wechseln: Boom, Rezession, Depression, Erholung",
     "sidebar_city_panel_desc":  "Umschalten: Nur-Lese-Panel erscheint mit dem Stadtfenster",
-    "sidebar_settings_desc":  "UI-Skalierung, Sidebar einklappen, Animationen, Diagnose"
+    "sidebar_settings_desc":  "UI-Skalierung, Sidebar einklappen, Animationen, Diagnose",
+    "sidebar_collapse":  "Einklappen"
 }

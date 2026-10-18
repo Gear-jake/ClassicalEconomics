@@ -3870,5 +3870,6 @@
     "sidebar_collect":  "立即采集",
     "sidebar_phase_desc":  "手动切换经济阶段：繁荣→衰退→萧条→复苏",
     "sidebar_city_panel_desc":  "开关：打开原版城市窗口时自动出现只读面板",
-    "sidebar_settings_desc":  "界面缩放、侧栏收起、动画、性能诊断"
+    "sidebar_settings_desc":  "界面缩放、侧栏收起、动画、性能诊断",
+    "sidebar_collapse":  "收回"
 }

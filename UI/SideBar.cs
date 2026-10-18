@@ -150,6 +150,7 @@ namespace EconomyMod.UI
         private static bool _settling;
         private static GameObject _strip;        // 收起态：右边缘细条
         private static Image _stripArrow;
+        private static GameObject _collapseBtn;   // 展开态顶部的「收回」箭头（用户 2026-10-18：只有打开箭头、没法回收）
         private static RectTransform _tip;       // 长按说明气泡
         private static Text _tipText;
 
@@ -232,7 +233,8 @@ namespace EconomyMod.UI
                 try { if (e0.Visible != null) vis = e0.Visible(); } catch (System.Exception) { vis = true; }
                 if (vis) entries.Add(e0);
             }
-            float total = padY * 2f;
+            float collapseH = 22f * pScale;   // 顶部「收回」箭头那一行
+            float total = padY * 2f + collapseH + gap;
             int lastGroup = -1;
             for (int i = 0; i < entries.Count; i++)
             {
@@ -285,6 +287,7 @@ namespace EconomyMod.UI
                 y -= bh + gap;
             }
 
+            BuildCollapseButton(bw, collapseH, pScale);
             BuildStrip(bh, pScale, inset);
             BuildTip(pScale);
 
@@ -347,6 +350,56 @@ namespace EconomyMod.UI
             var fx = btn.gameObject.AddComponent<SideBarButtonFx>();
             fx.Bind(pEntry.Id, pEntry.DescKey);
             btn.onClick.AddListener(() => OnEntryClicked(pEntry));
+        }
+
+        /// <summary>
+        /// 展开态顶部的「收回」箭头：点它把侧栏收到右边缘细条。
+        /// 用户 2026-10-18 反馈「无法点击回收箭头，只有打开箭头」—— 收起态有展开箭头，
+        /// 展开态却只能进设置窗口点「立即收起/展开」，这条补上对称的入口。
+        /// </summary>
+        private static void BuildCollapseButton(float bw, float h, float scale)
+        {
+            var go = new GameObject("CollapseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(_bar, false);
+            rt.anchorMin = new Vector2(0f, 1f);        // 贴背景板顶部，横向跟随内宽
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(PadX * scale, -h);
+            rt.offsetMax = new Vector2(-PadX * scale, 0f);
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.08f, 0.09f, 0.14f, 0.9f);
+            var btn = go.GetComponent<Button>();
+            btn.onClick.AddListener(() => SetCollapsed(true));
+            _collapseBtn = go;
+
+            var arrow = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
+            var art = arrow.GetComponent<RectTransform>();
+            art.SetParent(go.transform, false);
+            art.anchorMin = new Vector2(1f, 0.5f);     // 箭头靠右（指向右 = 收回方向）
+            art.anchorMax = new Vector2(1f, 0.5f);
+            art.pivot = new Vector2(1f, 0.5f);
+            art.sizeDelta = new Vector2(10f * scale, 14f * scale);
+            art.anchoredPosition = new Vector2(-4f * scale, 0f);
+            var aimg = arrow.GetComponent<Image>();
+            aimg.sprite = SideBarIcon.Get("chevron_right");
+            aimg.preserveAspect = true;
+            aimg.raycastTarget = false;
+
+            var txt = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            var trt = txt.GetComponent<RectTransform>();
+            trt.SetParent(go.transform, false);
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(6f * scale, 0f);
+            trt.offsetMax = new Vector2(-18f * scale, 0f);
+            var label = txt.GetComponent<Text>();
+            label.text = UIHelpers.L("sidebar_collapse");
+            label.font = _font;
+            label.fontSize = Mathf.RoundToInt(10f * scale);
+            label.color = UIStyles.TextSecondary;
+            label.alignment = TextAnchor.MiddleRight;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.raycastTarget = false;
         }
 
         private static void BuildStrip(float bh, float scale, float inset)
@@ -426,6 +479,7 @@ namespace EconomyMod.UI
         {
             if (_bar == null) return;
             if (_strip != null) _strip.SetActive(_collapsed);
+            if (_collapseBtn != null) _collapseBtn.SetActive(!_collapsed);   // 展开态才需要「收回」箭头
             var entries = Entries();
             for (int i = 0; i < entries.Count; i++)
             {
@@ -620,7 +674,7 @@ namespace EconomyMod.UI
             _collapsed = false;
             _bg.Clear(); _label.Clear(); _btn.Clear();
             if (_root != null) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
-            _bar = null; _strip = null; _tip = null; _tipText = null; _stripArrow = null;
+            _bar = null; _strip = null; _tip = null; _tipText = null; _stripArrow = null; _collapseBtn = null;
             _builtScale = -1f; _builtTier = -1;
         }
     }
