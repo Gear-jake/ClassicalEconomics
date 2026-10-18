@@ -31,6 +31,8 @@ function Read-S([string]$rel) {
 $overlay = Read-S 'UI\ControlMapOverlay.cs'
 $side = Read-S 'UI\SideBar.cs'
 $ui = Read-S 'UI\EconomyUI.cs'
+$save = Read-S 'Core\NationSave.cs'
+$prefs = Read-S 'Services\UiPrefs.cs'
 $iconPath = Join-Path $Root 'Icons\controlmap.png'
 $locDir = Join-Path $Root 'Locales'
 
@@ -41,7 +43,20 @@ function Strip-Comments([string]$s) {
     return $s
 }
 
-function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
+# 【2026-10-18】世界就绪锚点检查单独一条：塞进主函数会和其他断言共用参数链，导致报错原因串线。
+function Get-WorldReadyViolation([string]$pSave) {
+    if ([string]::IsNullOrEmpty($pSave)) { return 'missing-source: Core\NationSave.cs' }
+    if ($pSave -notmatch 'UI\.ControlMapOverlay\.RestoreFromPrefs\(\);') { return 'restore-must-hook-the-world-ready-anchor' }
+    return ''
+}
+
+function Get-InitViolation([string]$pUi) {
+    if ($pUi -match 'ControlMapOverlay\.RestoreFromPrefs\(\);') { return 'restore-must-not-be-only-in-initialize' }
+    return ''
+}
+
+function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi, [string]$pPrefs) {
+    if ([string]::IsNullOrEmpty($pPrefs)) { $pPrefs = $script:prefs }
     if ($pOverlay -eq $null) { return 'missing-source: UI\ControlMapOverlay.cs' }
     $o = Strip-Comments $pOverlay
     $s = Strip-Comments $pSide
@@ -63,13 +78,19 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
     if ($o -notmatch 'Sprite\.Create\(') { return 'must-create-its-own-sprite' }
 
     # ── 3) 摆放不猜 ──
-    if ($o -notmatch '_sr\.sortingLayerName = layerName;') { return 'must-copy-the-sorting-layer' }
-    # 【2026-10-18 实机"并没有图层"】地形是 Unity Tilemap（sortingOrder = render_z），
-    # 世界图层只是背景层 ⇒ 必须按**地形瓦片的最大排序 +1**，否则整层在地形之下、看不见。
+    # 【2026-10-18 两次实机修正】"看不见"的排序契约（最终形态，学习 AW3）：
+    #   · 必须用项目专给地图覆盖的排序层 `MapOverlay`（AW3 的城市标签就在这层，899/900/901）；
+    #   · 必须挂到 `World.world.transform`（AW3 配方），位置走局部坐标；
+    #   · 仍要保留"按地形瓦片最大排序 +1"的兜底（项目里没有 MapOverlay 时用），
+    #     且用基类 Renderer + 类型名字符串过滤（TilemapRenderer 在未引用的程序集里）。
+    if ($o -notmatch 'SortingLayer\.NameToID\(OverlayLayerName\)') { return 'must-use-the-map-overlay-sorting-layer' }
+    if ($o -notmatch '_sr\.sortingLayerID = layerId;') { return 'must-apply-the-resolved-sorting-layer' }
+    if ($o -notmatch '_sr\.sortingOrder = OverlayOrder;') { return 'must-apply-the-overlay-order' }
+    if ($o -notmatch 'private const string OverlayLayerName = "MapOverlay";') { return 'map-overlay-layer-name-must-be-map-overlay' }
+    if ($o -notmatch 'go\.transform\.SetParent\(World\.world\.transform, false\);') { return 'must-parent-to-the-world' }
+    if ($o -notmatch 'go\.transform\.localPosition = wsr\.transform\.localPosition;') { return 'must-copy-the-world-layer-local-position' }
     if ($o -notmatch 'm\.GetType\(\)\.Name != "TilemapRenderer"') { return 'must-detect-the-terrain-tilemaps' }
-    if ($o -notmatch '_sr\.sortingOrder = order \+ 1;') { return 'must-draw-right-above-the-terrain' }
-    if ($o -notmatch 'layerName = wsr\.sortingLayerName;') { return 'must-fall-back-to-the-world-layer' }
-    if ($o -notmatch 'go\.transform\.position = wsr\.transform\.position;') { return 'must-copy-the-transform' }
+    if ($o -notmatch 'OverlayOrder = maxOrder \+ 1;') { return 'must-fall-back-above-the-terrain' }
 
     # ── 4) 门控 ──
     if ($o -notmatch 'if \(!cfg\.EconReworkEnabled\) return false;') { return 'must-respect-the-econ-rework-switch' }
@@ -78,7 +99,12 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
 
     # ── 5) 性能 ──
     if ($o -notmatch '(?s)RefreshIfOn\(\)\s*\{\s*if \(!_on\) return;') { return 'must-refresh-only-while-visible' }
-    if ($o -notmatch 'if \(year == _lastYear\) return;') { return 'must-refresh-at-most-once-per-year' }
+    if ($o -notmatch 'if \(year == _lastYear\)') { return 'must-refresh-at-most-once-per-year' }
+    if ($o -notmatch '_lastPainted > 0\) return;') { return 'must-retry-when-nothing-was-painted' }
+    if ($o -notmatch '_lastAttemptTime < 2f') { return 'retry-must-be-rate-limited' }
+    if ($o -notmatch '_emptyRetries >= MaxEmptyRetries') { return 'empty-retry-must-be-capped' }
+    if ($o -notmatch '_emptyRetries = painted > 0 \? 0 : _emptyRetries \+ 1;') { return 'must-count-empty-retries' }
+    if ($o -notmatch '_lastPainted = painted;') { return 'must-record-how-much-was-painted' }
     if ($o -notmatch 'for \(int i = 0; i < _drawn\.Count; i\+\+\) _pixels\[_drawn\[i\]\] = clear;') { return 'must-clear-only-previously-painted-pixels' }
     if ($o -match 'for \(int i = 0; i < _pixels\.Length; i\+\+\) _pixels\[i\]') { return 'must-not-clear-the-whole-map-every-refresh' }
 
@@ -89,9 +115,15 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
     # 【2026-10-18】开关要持久化（点一次长期生效），且"恢复"只许在初始化处做一次
     #   （放进每周期刷新会重复写偏好 + 刷日志）
     if ($o -notmatch 'UiPrefs\.ControlMapOn = _on;') { return 'toggle-must-persist-the-preference' }
+    # 【2026-10-18 实机】Save 必须先 Load：否则首次加载前的 Save 会用默认值冲掉玩家偏好
+    #   （实测：文件里 ControlMapOn=true，运行时却读到 False）
+    if ($pPrefs -notmatch 'internal static void Save\(\)') { return 'missing-source: Services\UiPrefs.cs Save' }
+    if ($pPrefs -notmatch 'ControlMapOn = dto\.ControlMapOn;') { return 'prefs-must-load-the-control-map-flag' }
+    if ($pPrefs -notmatch 'ControlMapOn = ControlMapOn,') { return 'prefs-must-save-the-control-map-flag' }
+    if ($pPrefs -notmatch '(?s)internal static void Save\(\)[^{]*\{[^}]*?Load\(\);') { return 'save-must-load-before-writing' }
     if ($o -notmatch 'internal static void RestoreFromPrefs\(\)') { return 'must-restore-the-overlay-from-prefs' }
-    if ($u -notmatch 'ControlMapOverlay\.RestoreFromPrefs\(\);') { return 'init-must-restore-the-overlay' }
-    if ([regex]::Matches($u, 'ControlMapOverlay\.RestoreFromPrefs\(\);').Count -ne 1) { return 'restore-must-happen-exactly-once' }
+    # 【2026-10-18 实机】恢复必须挂在**世界就绪锚点**：Initialize 时 World.world 还是 null（层建不出来），
+    # 而 RefreshOverview 要等年度周期结束（默认配置下很久）⇒ 只挂 Initialize 会导致"开关是开的但没图层"。
 
     # ── 7) 入口 ──
     if ($s -notmatch 'Id = "controlmap"') { return 'sidebar-must-expose-the-control-map' }
@@ -111,7 +143,11 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi) {
     return ''
 }
 
-$violation = Get-Violation $overlay $side $ui
+    $violation = Get-Violation $overlay $side $ui
+$wr = Get-WorldReadyViolation $save
+if ($wr -ne '') { Write-Host "CONTROL_MAP_RED: $wr"; exit 1 }
+$iv = Get-InitViolation $ui
+if ($iv -ne '') { Write-Host "CONTROL_MAP_RED: $iv"; exit 1 }
 if ($violation -ne '') {
     Write-Host "CONTROL_MAP_RED: $violation"
     exit 1
@@ -120,8 +156,9 @@ Write-Host 'CONTROL_MAP_GREEN: 不碰原版 + 只用公开 API + 摆放复制原
 
 # ── 变异自证 ──
 $script:MutationCount = 0
-function Test-Mutation([string]$Name, [string]$O, [string]$S, [string]$U) {
-    $v = Get-Violation $O $S $U
+function Test-Mutation([string]$Name, [string]$O, [string]$S, [string]$U, [string]$P) {
+
+    $v = Get-Violation $O $S $U $P
     if ($v -eq '') {
         Write-Host "CONTROL_MAP_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -133,17 +170,35 @@ function Test-Mutation([string]$Name, [string]$O, [string]$S, [string]$U) {
 Test-Mutation 'vanilla-layer-touched'   ($overlay -replace 'private static void Apply\(\)', 'private static void Apply() { World.world.world_layer.pixels[0] = default; } private static void ApplyX()') $side $ui
 Test-Mutation 'internal-tiles-list-used' ($overlay -replace 'World\.world\.GetTile\(x, y\)', 'World.world.tiles_list[y * MapBox.width + x]') $side $ui
 Test-Mutation 'internal-texture-storage' ($overlay -replace 'new Texture2D\(MapBox\.width, MapBox\.height', 'Texture2DStorage.getSprite(MapBox.width, MapBox.height) ?? new Texture2D(MapBox.width, MapBox.height') $side $ui
-Test-Mutation 'sorting-not-copied'      ($overlay -replace '_sr\.sortingLayerName = layerName;', '') $side $ui
-Test-Mutation 'terrain-order-ignored'     ($overlay -replace '_sr\.sortingOrder = order \+ 1;', '_sr.sortingOrder = wsr.sortingOrder + 1;') $side $ui
+Test-Mutation 'sorting-not-copied'      ($overlay -replace '_sr\.sortingLayerID = layerId;', '') $side $ui
+Test-Mutation 'map-overlay-ignored'       ($overlay -replace 'SortingLayer\.NameToID\(OverlayLayerName\)', '0') $side $ui
+Test-Mutation 'parent-not-the-world'      ($overlay -replace 'go\.transform\.SetParent\(World\.world\.transform, false\);', 'go.transform.SetParent(wsr.transform.parent, false);') $side $ui
+Test-Mutation 'terrain-order-ignored'     ($overlay -replace 'OverlayOrder = maxOrder \+ 1;', 'OverlayOrder = 0;') $side $ui
 Test-Mutation 'tilemap-filter-removed'    ($overlay -replace 'm\.GetType\(\)\.Name != "TilemapRenderer"', 'false') $side $ui
-Test-Mutation 'transform-guessed'       ($overlay -replace 'go\.transform\.position = wsr\.transform\.position;', 'go.transform.position = Vector3.zero;') $side $ui
+Test-Mutation 'transform-guessed'       ($overlay -replace 'go\.transform\.localPosition = wsr\.transform\.localPosition;', 'go.transform.localPosition = Vector3.zero;') $side $ui
 Test-Mutation 'disabled-gate-removed'   ($overlay -replace 'if \(!cfg\.ControlEnabled\) return false;', '') $side $ui
 Test-Mutation 'refresh-always'          ($overlay -replace '(?s)RefreshIfOn\(\)\s*\{\s*if \(!_on\) return;', 'RefreshIfOn() {') $side $ui
+Test-Mutation 'no-retry-when-empty'      ($overlay -replace '_lastPainted > 0\) return;', 'true) return;') $side $ui
+Test-Mutation 'retry-not-rate-limited'   ($overlay -replace '_lastAttemptTime < 2f', '_lastAttemptTime < 0f') $side $ui
+Test-Mutation 'empty-retry-uncapped'      ($overlay -replace '_emptyRetries >= MaxEmptyRetries', 'false') $side $ui
+Test-Mutation 'no-retry-when-empty'      ($overlay -replace '_lastPainted > 0\) return;', 'true) return;') $side $ui
+Test-Mutation 'retry-not-rate-limited'   ($overlay -replace '_lastAttemptTime < 2f', '_lastAttemptTime < 0f') $side $ui
+Test-Mutation 'empty-retry-uncapped'      ($overlay -replace '_emptyRetries >= MaxEmptyRetries', 'false') $side $ui
 Test-Mutation 'whole-map-clear'         ($overlay -replace 'for \(int i = 0; i < _drawn\.Count; i\+\+\) _pixels\[_drawn\[i\]\] = clear;', 'for (int i = 0; i < _pixels.Length; i++) _pixels[i] = clear;') $side $ui
 Test-Mutation 'texture-not-destroyed'   ($overlay -replace 'UnityEngine\.Object\.Destroy\(_tex\);', '') $side $ui
 Test-Mutation 'pref-not-persisted'        ($overlay -replace 'UiPrefs\.ControlMapOn = _on;', '') $side $ui
-Test-Mutation 'restore-in-every-refresh'   $overlay $side ($ui + '
-            ControlMapOverlay.RestoreFromPrefs();')
+Test-Mutation 'prefs-load-drops-the-flag'  $overlay $side $ui ($prefs -replace 'ControlMapOn = dto\.ControlMapOn;', '')
+Test-Mutation 'prefs-save-drops-the-flag'  $overlay $side $ui ($prefs -replace 'ControlMapOn = ControlMapOn,', '')
+Test-Mutation 'save-clobbers-prefs'         $overlay $side $ui ($prefs -replace '(?s)(internal static void Save\(\)[^{]*\{[^}]*?)Load\(\);', '$1')
+# 世界就绪那条走独立检查（不共用主函数的参数链）
+$wrMut = Get-WorldReadyViolation ($save -replace 'UI\.ControlMapOverlay\.RestoreFromPrefs\(\);', '')
+if ($wrMut -eq '') { Write-Host "CONTROL_MAP_RED: mutation 'restore-not-at-world-ready' did not turn RED (gate not sensitive)"; exit 1 }
+Write-Host "MUTATION_RED_OK: restore-not-at-world-ready -> $wrMut"
+$script:MutationCount++
+$ivMut = Get-InitViolation ($ui + "`r`n            ControlMapOverlay.RestoreFromPrefs();")
+if ($ivMut -eq '') { Write-Host "CONTROL_MAP_RED: mutation 'restore-in-initialize-again' did not turn RED (gate not sensitive)"; exit 1 }
+Write-Host "MUTATION_RED_OK: restore-in-initialize-again -> $ivMut"
+$script:MutationCount++
 Test-Mutation 'unload-leak'             $overlay $side ($ui -replace 'ControlMapOverlay\.Clear\(\);', '')
 Test-Mutation 'entry-not-a-switch'      $overlay ($side -replace 'Kind = SideBarKind\.Switch,\s*\r?\n?\s*Fire = \(\) => ControlMapOverlay\.Toggle\(\), IsOn = \(\) => ControlMapOverlay\.IsOn', 'Kind = SideBarKind.Action, Fire = () => ControlMapOverlay.Toggle()') $ui
 Test-Mutation 'locale-key-dropped'      $overlay ($side -replace 'DescKey = "sidebar_controlmap_desc"', 'DescKey = "sidebar_controlmap_desc_x"') $ui

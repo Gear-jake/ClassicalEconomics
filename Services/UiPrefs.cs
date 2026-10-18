@@ -63,6 +63,7 @@ namespace EconomyMod.Services
                 SideBarCollapsedOnPhone = dto.CollapsedOnPhone;
                 Animations = dto.Animations;
                 SideBarCollapsed = dto.Collapsed;
+                ControlMapOn = dto.ControlMapOn;   // 【2026-10-18 实机修】这一行原先漏了：文件里是 true、内存里永远 false
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -71,6 +72,11 @@ namespace EconomyMod.Services
 
         internal static void Save()
         {
+            // 【2026-10-18 实机踩坑】保存前**必须先 Load**：否则在首次加载之前发生的任何 Save
+            // （例如侧栏构建时的收起状态写入）会把内存里的**默认值**写回文件，
+            // 把玩家已有的偏好冲掉 —— 实测表现就是"ui_prefs.json 里 ControlMapOn=true，
+            // 但运行时读到 False、控制力地图永远不自动开"。
+            Load();
             try
             {
                 string p = Path();
@@ -80,6 +86,7 @@ namespace EconomyMod.Services
                     CollapsedOnPhone = SideBarCollapsedOnPhone,
                     Animations = Animations,
                     Collapsed = SideBarCollapsed,
+                    ControlMapOn = ControlMapOn,   // 【2026-10-18 实机修】这一行原先也漏了：Save 不写 ⇒ 重启后偏好丢失
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }

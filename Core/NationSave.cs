@@ -235,6 +235,13 @@ namespace EconomyMod.Core
                 }
                 catch (System.Exception) { }
 
+                // 【2026-10-18】控制力地图：**必须挂在这个锚点**（而不是 Initialize）——
+                //   Initialize 跑在模组加载时，那时 World.world 还是 null，覆盖层建不出来；
+                //   而 RefreshOverview 要等年度周期结束才调（默认配置下可能很久）。
+                //   这里世界/城市/地图尺寸都就绪，按 ui_prefs.json 恢复"上次是开着的"状态并立刻着色。
+                try { UI.ControlMapOverlay.RestoreFromPrefs(); }
+                catch (System.Exception e) { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 控制力地图恢复失败: " + e.Message); }
+
                 // 世界已切换：强制重建王国快照/索引（缓存判定含 MapStats 对象引用，这里再显式
                 // 失效一道），确保后面的王国 data 键恢复读到的必须是本世界的王国，而不是上一局。
                 GameHelpers.InvalidateKingdomSnapshot();

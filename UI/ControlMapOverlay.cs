@@ -36,6 +36,12 @@ namespace EconomyMod.UI
         /// <summary>覆盖层 GameObject 名（便于在层级里辨认；也用于自检日志）。</summary>
         private const string LayerName = "EconomyControlMap";
 
+        /// <summary>【AW3 配方】项目里专给地图覆盖用的排序层名。</summary>
+        private const string OverlayLayerName = "MapOverlay";
+
+        /// <summary>覆盖层在 MapOverlay 层内的顺序：远低于 AW3 标签（899+），只求盖住地形。</summary>
+        private static int OverlayOrder = 100;
+
         /// <summary>低 / 中 / 高 三档色（图例与像素都用同一组，避免"图例与地图不一致"）。</summary>
         internal static readonly Color Low = new Color(0.90f, 0.25f, 0.20f);
         internal static readonly Color Mid = new Color(0.95f, 0.78f, 0.25f);
@@ -68,6 +74,7 @@ namespace EconomyMod.UI
 
         internal static void SetOn(bool pOn)
         {
+            try { Debug.Log("[ClassicalEconomics] 控制力地图 SetOn(" + pOn + ")"); } catch (Exception) { }
             if (pOn && !IsAllowed(out string reason))
             {
                 _on = false;
@@ -80,6 +87,7 @@ namespace EconomyMod.UI
             if (_on)
             {
                 Refresh();
+                try { Debug.Log("[ClassicalEconomics] 控制力地图 Refresh 完成，层=" + (_root != null)); } catch (Exception) { }
                 BuildLegend();
             }
             else
@@ -114,21 +122,50 @@ namespace EconomyMod.UI
             try
             {
                 EconomyMod.Services.UiPrefs.Load();
+                Debug.Log("[ClassicalEconomics] 控制力地图恢复：偏好 ControlMapOn=" +
+                          EconomyMod.Services.UiPrefs.ControlMapOn + " World=" + (World.world != null) +
+                          " 尺寸=" + MapBox.width + "x" + MapBox.height);
                 if (EconomyMod.Services.UiPrefs.ControlMapOn) SetOn(true);
             }
-            catch (Exception) { }
+            catch (Exception e)
+            {
+                try { Debug.LogWarning("[ClassicalEconomics] 控制力地图恢复异常: " + e); } catch (Exception) { }
+            }
         }
 
-        /// <summary>年度刷新钩子：只在开启时刷新，且一年最多一次。</summary>
+        /// <summary>
+        /// 年度刷新钩子：只在开启时刷新，且一年最多一次。
+        /// 【2026-10-18 实机】例外：上一次**一格都没画**（世界刚就绪时 zone→city 链接还没建立，
+        /// 或者刚开局还没有城市）⇒ 间隔 ≥2 秒就重试，直到画出东西为止 —— 否则要等到下一年才出图。
+        /// 重试只在"确实什么都没画出来"时发生，且有 2 秒下限，不会变成每帧刷新。
+        /// </summary>
         internal static void RefreshIfOn()
         {
             if (!_on) return;
             int year = 0;
             try { year = EconomyModMain.GetCurrentGameYear(); } catch (Exception) { }
-            if (year == _lastYear) return;
+            if (year == _lastYear)
+            {
+                if (_lastPainted > 0) return;
+                if (_emptyRetries >= MaxEmptyRetries) return;   // 上限：空世界不无限每 2 秒扫全图
+                if (Time.unscaledTime - _lastAttemptTime < 2f) return;
+            }
             _lastYear = year;
+            _lastAttemptTime = Time.unscaledTime;
             Refresh();
         }
+
+        /// <summary>上次刷新实际着色的格数（0 = 世界还没有可画的城市）。</summary>
+        private static int _lastPainted = -1;
+
+        /// <summary>"画不出东西"的重试次数上限（约 2 分钟；之后退回一年一次）。</summary>
+        private const int MaxEmptyRetries = 60;
+
+        /// <summary>连续画不出东西的次数（画出东西即清零）。</summary>
+        private static int _emptyRetries;
+
+        /// <summary>上次尝试刷新的时刻（unscaledTime），用于"画不出来时限速重试"。</summary>
+        private static float _lastAttemptTime;
 
         /// <summary>按当前控制力重画覆盖层像素。</summary>
         internal static void Refresh()
@@ -146,35 +183,58 @@ namespace EconomyMod.UI
                 // 遍历方式：`MapBox.tiles_list` 是 **internal**（模组编译期访问不到，已核实），
                 // 所以走**公开**访问器 `MapBox.GetTile(x, y)` 双层循环 —— 行为等价，且不依赖反射。
                 int painted = 0;
+                int seen = 0, withZone = 0, withCity = 0, badIdx = 0;
+                string firstErr = null;
                 int w = MapBox.width, h = MapBox.height;
                 for (int y = 0; y < h; y++)
                 {
                     for (int x = 0; x < w; x++)
                     {
                     WorldTile tile;
-                    try { tile = World.world.GetTile(x, y); } catch (Exception) { continue; }
+                    try { tile = World.world.GetTile(x, y); }
+                    catch (Exception e) { if (firstErr == null) firstErr = "GetTile:" + e.Message; continue; }
                     if (tile == null) continue;
+                    seen++;
                     TileZone zone;
-                    try { zone = tile.zone; } catch (Exception) { continue; }
+                    try { zone = tile.zone; }
+                    catch (Exception e) { if (firstErr == null) firstErr = "zone:" + e.Message; continue; }
                     if (zone == null) continue;
+                    withZone++;
                     City city;
-                    try { city = zone.city; } catch (Exception) { continue; }
+                    try { city = zone.city; }
+                    catch (Exception e) { if (firstErr == null) firstErr = "city:" + e.Message; continue; }
                     if (city == null) continue;
+                    withCity++;
 
                     float control;
-                    try { control = CityEconomy.Of(city).Control; } catch (Exception) { continue; }
+                    try { control = CityEconomy.Of(city).Control; }
+                    catch (Exception e) { if (firstErr == null) firstErr = "control:" + e.Message; continue; }
 
                     int idx;
-                    try { idx = tile.tile_id; } catch (Exception) { continue; }
-                    if (idx < 0 || idx >= _pixels.Length) continue;
+                    try { idx = tile.tile_id; }
+                    catch (Exception e) { if (firstErr == null) firstErr = "tile_id:" + e.Message; continue; }
+                    if (idx < 0 || idx >= _pixels.Length) { badIdx++; continue; }
 
                     _pixels[idx] = ColorFor(control);
                     _drawn.Add(idx);
                     painted++;
                     }
                 }
+
+                // 【2026-10-18 实机】兜底：新世界"世界就绪"那一刻，`TileZone.city` 链接还没建立
+                // （实测 65536 格全有 zone、有 city 的 0 格）—— 此时改走**城市中心画圆**：
+                // 遍历 `World.world.cities`（公开列表）→ `city.getTile()`（公开）→ 以中心为圆心
+                // 按控制力上色，半径由 `countZones()` 推。完全不依赖 zone 链接，读档/新世界都能出图。
+                int discPainted = 0, discCities = 0;
+                if (withCity == 0)
+                {
+                    discPainted = PaintCityDiscs(out discCities);
+                    painted += discPainted;
+                }
                 Apply();
-                try { Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格"); } catch (Exception) { }
+                _lastPainted = painted;
+                _emptyRetries = painted > 0 ? 0 : _emptyRetries + 1;
+                try { Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格；看到 " + seen + " 格 / 有 zone " + withZone + " / 有 city " + withCity + " / 下标越界 " + badIdx + "；首错=" + (firstErr ?? "无") + "；兜底画圆=" + discPainted + " 格/" + discCities + " 城"); } catch (Exception) { }
             }
             catch (Exception e)
             {
@@ -193,6 +253,63 @@ namespace EconomyMod.UI
             }
             float t2 = Mathf.InverseLerp(LowMidCut, MidHighCut, Mathf.Clamp(c, LowMidCut, MidHighCut));
             return Color.Lerp(Mid, High, t2);
+        }
+
+        /// <summary>
+        /// 【2026-10-18 实机兜底】按**城市中心画圆**上色，完全不依赖 `TileZone.city` 链接。
+        /// 为什么需要：新世界"世界就绪"锚点触发时，zone→city 链接尚未建立（实测有 city 的格 = 0），
+        /// 走 zone 路径会画出 0 格（"开关有反应但地图没变化"）。
+        /// 半径：`countZones()`（公开）开方 × 1.6，钳在 4~40 —— 大城圈大、小城圈小，读图直觉一致。
+        /// 索引：不猜 `WorldTile.x/y`，直接用 `tile_id` 反算（`tiles_list` 就是按 x + y*width 建的）。
+        /// </summary>
+        private static int PaintCityDiscs(out int pCityCount)
+        {
+            int painted = 0;
+            pCityCount = 0;
+            try
+            {
+                var cities = World.world.cities;
+                if (cities == null) return 0;
+                int w = MapBox.width, h = MapBox.height;
+                foreach (City city in cities)
+                {
+                    if (city == null) continue;
+                    WorldTile center = null;
+                    try { center = city.getTile(); } catch (Exception) { }
+                    if (center == null) continue;
+                    pCityCount++;
+                    float control;
+                    try { control = CityEconomy.Of(city).Control; } catch (Exception) { continue; }
+                    Color32 col = ColorFor(control);
+                    int zones = 1;
+                    try { zones = city.countZones(); } catch (Exception) { }
+                    int radius = (int)Mathf.Clamp(Mathf.Sqrt(zones) * 1.6f, 4f, 40f);
+                    int centerIdx;
+                    try { centerIdx = center.tile_id; } catch (Exception) { continue; }
+                    int cx = centerIdx % w, cy = centerIdx / w;
+                    for (int dy = -radius; dy <= radius; dy++)
+                    {
+                        int yy = cy + dy;
+                        if (yy < 0 || yy >= h) continue;
+                        for (int dx = -radius; dx <= radius; dx++)
+                        {
+                            if (dx * dx + dy * dy > radius * radius) continue;
+                            int xx = cx + dx;
+                            if (xx < 0 || xx >= w) continue;
+                            int idx = yy * w + xx;
+                            if (idx < 0 || idx >= _pixels.Length) continue;
+                            if (_pixels[idx].a == 0) _drawn.Add(idx);   // 同一格只记一次，便于精确清除
+                            _pixels[idx] = col;
+                            painted++;
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                try { Debug.LogWarning("[ClassicalEconomics] 控制力地图兜底画圆失败: " + e.Message); } catch (Exception) { }
+            }
+            return painted;
         }
 
         private static Color32 ColorFor(float pControl, bool pOpaque)
@@ -241,39 +358,39 @@ namespace EconomyMod.UI
                 _tex.filterMode = FilterMode.Point;
                 _tex.name = "EconomyControlMapTex";
                 _sr.sprite = Sprite.Create(_tex, new Rect(0f, 0f, MapBox.width, MapBox.height), new Vector2(0f, 0f), 1f);
-                // 【2026-10-18 修·实机"并没有图层"】原版**地形是 Unity Tilemap**（`TilemapExtended`：
-                // `TilemapRenderer.sortingOrder = render_z`），而世界图层只是个背景层 ——
-                // 实测按"世界图层 +1"排出来的层整个在地形**之下**（日志显示像素已画 26944 格，但看不见）。
-                // 改为**按地形瓦片的实际最大排序 +1**（同一 sorting layer），不再猜：
-                //   遍历 MapBox 下所有 TilemapRenderer，取最大 sortingOrder 与它所在 layer。
-                string layerName = null;
-                int order = int.MinValue;
-                try
+                // 【2026-10-18 第二次修·学习 AW3 的做法】AW3（AncientWarfare3.0）的地图模式标签层
+                // （Code/core/policy/HierarchicalVassalMapModeLabelLayer.cs）给出两条关键配方：
+                //   ① 根节点挂到 `World.world.transform`（不是世界图层的父级），位置走世界坐标；
+                //   ② 排序层用项目里**专为地图覆盖**准备的那一层：`SortingLayer.NameToID("MapOverlay")`
+                //      （AW3 的城市标签就在这层，顺序 899/900/901）。
+                // 第一次修（按地形瓦片最大排序 +1）虽然数值上压过了地形，但仍看不到 —— 说明"同一
+                // sorting layer 内比大小"不足以跨层取胜，必须换到 MapOverlay 这一层。
+                int layerId = SortingLayer.NameToID(OverlayLayerName);
+                if (layerId == 0 && wsr != null)
                 {
-                    // 用基类 Renderer + 类型名字符串过滤：`TilemapRenderer` 在 UnityEngine.TilemapModule
-                    // 程序集里，模组没引用它（引用会报 CS1069）—— 走 Renderer 就不必加编译引用。
-                    var maps = World.world.GetComponentsInChildren<Renderer>(true);
-                    for (int i = 0; i < maps.Length; i++)
+                    // 兜底：项目里没有 MapOverlay 时，退回地形瓦片所在层并压到最大之上
+                    int maxOrder = int.MinValue;
+                    try
                     {
-                        var m = maps[i];
-                        if (m == null) continue;
-                        if (m.GetType().Name != "TilemapRenderer") continue;   // 只要地形瓦片
-                        if (m.sortingOrder > order) { order = m.sortingOrder; layerName = m.sortingLayerName; }
+                        var maps = World.world.GetComponentsInChildren<Renderer>(true);
+                        for (int i = 0; i < maps.Length; i++)
+                        {
+                            var m = maps[i];
+                            if (m == null || m.GetType().Name != "TilemapRenderer") continue;
+                            if (m.sortingOrder > maxOrder) { maxOrder = m.sortingOrder; layerId = m.sortingLayerID; }
+                        }
                     }
+                    catch (Exception) { }
+                    if (maxOrder != int.MinValue) OverlayOrder = maxOrder + 1;
                 }
-                catch (Exception) { }
-                if (layerName == null || order == int.MinValue)
-                {
-                    layerName = wsr.sortingLayerName;      // 兜底：退回到世界图层的排序层
-                    order = wsr.sortingOrder;
-                }
-                _sr.sortingLayerName = layerName;
-                _sr.sortingOrder = order + 1;              // 压在所有地形瓦片之上
-                Debug.Log("[ClassicalEconomics] 控制力地图：排序层=" + layerName + " 顺序=" + (order + 1) +
-                          "（地形最大=" + order + "，世界图层=" + wsr.sortingOrder + "）");
-                go.transform.SetParent(wsr.transform.parent, false);
-                go.transform.position = wsr.transform.position;                          // 不猜摆放：复制原地形图层
-                go.transform.rotation = wsr.transform.rotation;
+                _sr.sortingLayerID = layerId;
+                _sr.sortingOrder = OverlayOrder;
+                LogSortingLayers(layerId, wsr);
+                // 【AW3 配方】挂到 World.world（MapBox）下，位置用局部坐标 —— 与"复制世界图层世界坐标"
+                // 等价，但和 AW3 一致，避免父级链上还有缩放/旋转时出偏差。
+                go.transform.SetParent(World.world.transform, false);
+                go.transform.localPosition = wsr.transform.localPosition;
+                go.transform.localRotation = wsr.transform.localRotation;
                 go.transform.localScale = wsr.transform.localScale;
 
                 _texW = MapBox.width;
@@ -288,6 +405,22 @@ namespace EconomyMod.UI
                 try { Debug.LogWarning("[ClassicalEconomics] 控制力地图：覆盖层创建失败 " + e.Message); } catch (Exception) { }
                 return false;
             }
+        }
+
+        /// <summary>把项目里的排序层清单打一次日志（排查"看不见"时最有用的一手信息）。</summary>
+        private static void LogSortingLayers(int pChosenId, SpriteRenderer pWorld)
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                var layers = SortingLayer.layers;
+                for (int i = 0; i < layers.Length; i++)
+                    sb.Append(layers[i].name).Append('=').Append(layers[i].id).Append(' ');
+                Debug.Log("[ClassicalEconomics] 控制力地图：排序层=MapOverlay(" + pChosenId + ") 顺序=" + OverlayOrder +
+                          "；世界图层=" + (pWorld != null ? pWorld.sortingLayerName + "/" + pWorld.sortingOrder : "?") +
+                          "；项目排序层清单: " + sb);
+            }
+            catch (Exception) { }
         }
 
         private static void HideLayer()
