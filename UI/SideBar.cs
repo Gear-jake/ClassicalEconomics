@@ -86,7 +86,7 @@ namespace EconomyMod.UI
                 // 【2026-10-18 用户要求】控制力地图：开关型（开=地图上按控制力着色 + 图例）
                 new Entry { Id = "controlmap", Icon = "controlmap", LabelKey = "sidebar_controlmap",
                     DescKey = "sidebar_controlmap_desc", Group = 0, Kind = SideBarKind.Switch,
-                    Fire = () => ControlMapOverlay.Toggle(), IsOn = () => ControlMapOverlay.IsOn },
+                    Fire = () => ControlMapMode.Toggle(), IsOn = () => ControlMapMode.IsOn },
 
                 // ② 国家类
                 new Entry { Id = "nation", Icon = "vanilla:ui/Icons/iconKingdomList", LabelKey = "sidebar_nation",

@@ -33,6 +33,7 @@ namespace EconomyMod.Core
             ("PatchFoodPayment",          "【R1】消费回补：买食物/修装备/打造/烟花款回流城市金库（4 处）", () => Patches.PatchFoodPayment.TryInstall()),
             ("PatchStatsRows",            "【R4】城市窗口统计行：特产/控制力（纯 Postfix；禁止容器重排与激活切换）", () => Patches.PatchStatsRows.TryInstall()),
             ("PatchInheritance",          "【R1】自然死亡遗产：家人 70% + 金库 30%（Actor.die prefix+postfix）", () => Patches.PatchInheritance.TryInstall()),
+            ("PatchControlMapMode",       "【控制力地图】原版地图模式接管（Zones.getCurrentMapBorderMode / MetaTypeAsset.getZoneOptionState 前缀）", () => Patches.PatchControlMapMode.TryInstall()),
             ("PatchArmyLabel",            "【军队】地图上显示军队名称+数量（DebugConfig.isOn 门槛 + QuantumSpriteLibrary.drawArmies Transpiler）", () => Patches.PatchArmyLabel.TryInstall()),
         };
 

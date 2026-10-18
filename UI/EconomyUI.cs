@@ -154,7 +154,6 @@ private static PowersTab _tab;
             SideBar.EnsureBuilt();
             // 【控制力地图】不在这里恢复：此刻 World.world 还是 null（层建不出来）；
             // 恢复挂在世界就绪锚点（Core/NationSave.LoadWorldReady），那里地图尺寸/城市都就绪。
-            ControlMapOverlay.RefreshIfOn();   // 【控制力地图】开启时随年度刷新（一年最多一次）
 
 
             // 创建底部工具栏 Tab（带金币图标）；
@@ -227,7 +226,6 @@ private static PowersTab _tab;
         {
             // 【W6】侧栏自愈：世界重载后 Clear() 会销毁它，这里幂等重建（仅在丢失或 ui_scale 变化时真正重建）。
             SideBar.EnsureBuilt();
-            ControlMapOverlay.RefreshIfOn();   // 【控制力地图】开启时随年度刷新（一年最多一次）
             if (EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible)
             {
                 EconomyHUD.Instance.RefreshCurrentSection();
@@ -256,7 +254,7 @@ private static PowersTab _tab;
             RichListWindow.Instance?.OnWorldUnavailable();
             EventWindow.Instance?.OnWorldUnavailable();
             SideBar.Clear();
-            ControlMapOverlay.Clear();   // 【控制力地图】世界卸载：整层销毁，不留旧世界引用
+            ControlMapMode.Clear();   // 【控制力地图】世界卸载：整层销毁，不留旧世界引用
             EventChoiceWindow.Instance?.OnWorldUnavailable();
             CabinetWindow.Instance?.OnWorldUnavailable();
             NationPickWindow.Instance?.OnWorldUnavailable();

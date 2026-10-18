@@ -183,3 +183,15 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
   共用文案来源、6 语言键齐全），含 17 条变异测试。
 
 **本功能未新增任何 Harmony 补丁**，故上表补丁条数不变（仍为 9 条）。
+
+### 11. PatchControlMapMode
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchControlMapMode.cs` |
+| HarmonyId | `com.classicaleconomics.controlmapmode` |
+| 目标 | `Zones.getCurrentMapBorderMode(bool)` / `MetaTypeAsset.getZoneOptionState()` |
+| 类型 | Prefix ×2（**提前返回**，不改原版指令） |
+| 用途 | 把"控制力地图"接进原版地图模式机制：前者让我们这一档成为"当前地图模式"，后者让我们的 `MetaTypeAsset`（没有 `option_asset`）档位恒为 0（走 `tile_get_metaobject_0`）。 |
+| 风险 | 关掉开关时两个前缀都 `return true` 完全放行；任何异常也退回原版行为。 |
+| 依据 | 照抄 AW3（AncientWarfare3.0）`Code/patch/AW_MapModeMetaTypePatch.cs` 的同名结构。 |
