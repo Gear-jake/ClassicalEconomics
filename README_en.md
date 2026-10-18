@@ -59,7 +59,7 @@ blocked); and a Gini trend needs 5 consecutive years to count. So every phase la
 - Real per-city ledgers: residents deposit, banks lend by rate/quota to low-income citizens, loans repay with interest, defaults write off — gold conserved end to end
 - **Central-bank panel**: a new "Bank & Trade" cabinet tab with base rate / lending quota / reserve ratio tiers, Stimulus-Neutral-Restrain presets, and a three-light bank-run risk lamp
 - **Real monetary policy**: net loan growth feeds the money supply (tunable factor), driving inflation and bubbles
-- Commerce: markets yield yearly commerce tax; franchise / fair-price mutually exclusive policies; 5 new events incl. caravan ambush and bank run (**78 events** total)
+- Commerce: markets yield yearly commerce tax; franchise / fair-price mutually exclusive policies; 5 new events incl. caravan ambush and bank run (**346 events** total)
 
 **Decision Events**
 - **346 events** across 6 families (finance/disaster/court/military/civil/diplomacy); condition-filtered yearly draw, max one per kingdom per year; **per-run event pool**: ~68% of events activate per world seed (chains / variant groups stay whole), **variant mutex groups** (same storyline, several flavors, only some per run) and **family-bias rotation** (per-run weights 0.65~1.4 — one run is disaster-heavy, another court-heavy); every run tells a different story; **expanded effect library**: declare war / form alliance / move capital / upgrade buildings / citizen rise & ruin / world war (rare, ~1/12 probability)

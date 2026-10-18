@@ -113,9 +113,16 @@ namespace EconomyMod.Core
 
             long frameStart = Stopwatch.GetTimestamp();
             int budgetMs = cfg.FrameBudgetMs > 0 ? cfg.FrameBudgetMs : 1;
+            // 【W4.6 · 2026-10-18】**取消 Snapshot 的帧预算豁免**：所有阶段一律受 budgetMs 约束。
+            //   原先 Snapshot 被豁免（`_cursor != AnnualStage.Snapshot && ...`），导致"收尾帧"可以远超预算
+            //   （实测 Snapshot 单阶段 ~2.9ms，叠在前面阶段之后整帧可能 >4ms）。
+            //   代价是必须补一条**活性保底**：预算在一帧内耗尽时至少推进一个阶段，
+            //   否则光标不动、年度收尾永远完不成（表现为年度卡住 / 快照与 UI 永不刷新）。
+            //   做法：用 ranAny 记录本帧是否已推进过阶段 —— 第一个阶段无条件跑，之后才看预算。
+            bool ranAny = false;
             while (_cursor != AnnualStage.Done)
             {
-                if (_cursor != AnnualStage.Snapshot && ElapsedMs(frameStart) >= budgetMs)
+                if (ranAny && ElapsedMs(frameStart) >= budgetMs)
                     break; // 帧预算耗尽，剩余阶段下一帧继续
                 long stageStart = PerfCounters.IsEnabled ? Stopwatch.GetTimestamp() : 0L;
                 PerfCounters.NoteContext(PerfCounters.IsEnabled ? "stage:" + _cursor : null);
@@ -124,6 +131,7 @@ namespace EconomyMod.Core
                 PerfDiagnostics.EndStage(PerfDiagnostics.IsEnabled ? _cursor.ToString() : null);
                 PerfCounters.EndStage(stageStart, budgetMs);
                 PerfCounters.NoteContext("idle");   // 观测修正：阶段结束后复位，避免慢帧被算到上一阶段头上
+                ranAny = true;   // 【W4.6】本帧已推进过阶段 ⇒ 活性保证
                 _cursor = (AnnualStage)((int)_cursor + 1);
             }
             if (_cursor == AnnualStage.Done)

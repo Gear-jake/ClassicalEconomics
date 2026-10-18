@@ -52,9 +52,12 @@ Test-Anchor $pipeline $stageOrder 'AnnualStage enum must declare the closeout or
 Test-Anchor $pipeline 'case AnnualStage\.EconRework:' 'EconRework must be wired into RunStage (not a dead enum member)'
 Test-Anchor $pipeline 'if \(UnrestConfig\.Instance\.EconReworkEnabled\)\s*\r?\n?\s*Treasury\.AnnualEconomy\.RunYear\(' 'EconRework stage must gate RunYear on the master switch (mirror discipline)'
 
-# 2) frame budget: derived from UnrestConfig.FrameBudgetMs and enforced per frame; Snapshot exempt.
+# 2) frame budget: derived from UnrestConfig.FrameBudgetMs and enforced per frame on **all** stages
+#    【W4.6 · 2026-10-18】原 Snapshot 豁免已取消；改为 ranAny 活性保底（首阶段必跑）。
 Test-Anchor $pipeline 'int budgetMs = cfg\.FrameBudgetMs' 'Tick must derive the frame budget from UnrestConfig.FrameBudgetMs'
-Test-Anchor $pipeline '_cursor != AnnualStage\.Snapshot && ElapsedMs\(frameStart\) >= budgetMs' 'Tick must enforce the frame budget (Snapshot exempt from slicing)'
+Test-Anchor $pipeline 'ranAny && ElapsedMs\(frameStart\) >= budgetMs' 'Tick must enforce the frame budget on **every** stage (no Snapshot exemption)'
+Test-Anchor $pipeline 'bool ranAny = false;' 'Tick must keep a liveness guard (at least one stage per frame)'
+Test-Anchor $pipeline 'ranAny = true;' 'Tick must mark the liveness guard after each stage'
 
 # 3) closeout window: CycleWindowMs gates the window; hard cap 5000ms triggers the reduction fallback.
 Test-Anchor $pipeline 'totalMs > cfg\.CycleWindowMs' 'Tick must enforce the closeout window via CycleWindowMs'
@@ -120,7 +123,9 @@ Write-Host 'STAGED_PIPELINE_GREEN: all anchors match'
 function Test-PipelineContent([string]$content) {
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, $stageOrder, $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'int budgetMs = cfg\.FrameBudgetMs', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, '_cursor != AnnualStage\.Snapshot && ElapsedMs\(frameStart\) >= budgetMs', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'ranAny && ElapsedMs\(frameStart\) >= budgetMs', $singleline)) { return $false }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'bool ranAny = false;', $singleline)) { return $false }   # 【W4.6】活性保底
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'ranAny = true;', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'totalMs > cfg\.CycleWindowMs', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'totalMs > HardWindowMs && !_reduced', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'case AnnualStage\.Spending:.*if \(!_reduced\) SpendingEngine\.RunOncePerYear\(\)', $singleline)) { return $false }
@@ -144,7 +149,9 @@ if (-not (Test-PipelineContent $pipeline)) {
 Test-Mutation 'stage-order' ($pipeline -replace 'Disaster,\s*Banking,', 'Banking, Disaster,')
 
 # M2: frame budget removed (per-frame slice condition dropped)
-Test-Mutation 'frame-budget' ($pipeline -replace '_cursor != AnnualStage\.Snapshot && ElapsedMs\(frameStart\) >= budgetMs', '_cursor != AnnualStage.Snapshot')
+Test-Mutation 'frame-budget' ($pipeline -replace 'ranAny && ElapsedMs\(frameStart\) >= budgetMs', 'ElapsedMs(frameStart) >= budgetMs')
+Test-Mutation 'snapshot-exempt-again' ($pipeline -replace 'if \(ranAny && ElapsedMs\(frameStart\) >= budgetMs\)', 'if (_cursor != AnnualStage.Snapshot && ElapsedMs(frameStart) >= budgetMs)')
+Test-Mutation 'liveness-guard-removed' ($pipeline -replace 'bool ranAny = false;', 'bool ranAny = true;')
 
 # M3: closeout window deadline removed
 Test-Mutation 'window-deadline' ($pipeline -replace 'totalMs > cfg\.CycleWindowMs', 'totalMs > 999999999')
