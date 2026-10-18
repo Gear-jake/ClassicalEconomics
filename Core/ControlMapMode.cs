@@ -156,8 +156,13 @@ namespace EconomyMod.Core
 
                 var asset = new MetaTypeAsset { id = AssetId };
                 asset.map_mode = MetaTypeId;
-                asset.option_id = OptionId;
-                asset.power_option_zone_id = OptionId;
+                // 【2026-10-18 实机 NRE 修复】**不要**设 option_id：原版 Zones.getMapMetaAsset() 会遍历
+                // 所有地图模式资产，对 option_id 非空的执行 AssetManager.options_library.get(option_id).isActive()
+                // —— 我们没注册对应的 option 资产（AW3 配了 RegisterMapModeOption 才敢设），.get() 返回 null
+                // ⇒ 解引用抛 NullReferenceException（栈顶 Zones.cs:56）。不设就走"空则跳过"分支，
+                // 功能不受影响：模式由我们自己的开关 + 前缀决定。
+                asset.option_id = null;
+                asset.power_option_zone_id = null;
                 asset.force_zone_when_selected = true;
                 asset.icon_single_path = "ui/icons/iconMap";
                 asset.icon_list = "iconKingdomList";

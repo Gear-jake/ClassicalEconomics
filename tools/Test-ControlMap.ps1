@@ -81,6 +81,10 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
     # 【2026-10-18 实机崩溃】原版 NameplateManager 每帧按 MetaType **索引**名牌字典，
     # 我们的模式没登记名牌就每帧 KeyNotFoundException（地图什么都画不出来）
     if ($m -notmatch 'RegisterNameplate\(\);') { return 'must-register-a-nameplate-for-the-mode' }
+    # 【2026-10-18 实机 NRE】不许设 option_id：原版 Zones.getMapMetaAsset() 会对 option_id 非空的
+    # 资产做 options_library.get(...).isActive()，没注册 option 资产就 NRE（Zones.cs:56）
+    if ($m -notmatch 'asset\.option_id = null;') { return 'must-not-declare-an-unregistered-option-id' }
+    if ($m -match 'asset\.option_id = OptionId;') { return 'must-not-declare-an-unregistered-option-id' }
     if ($m -notmatch 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;') { return 'nameplate-must-be-indexed-by-our-metatype' }
     if ($m -notmatch 'action_main = NoopNameplate,') { return 'nameplate-action-must-be-a-noop' }
     if ($m -notmatch 'private static void NoopNameplate\(NameplateManager pManager, NameplateAsset pAsset\) \{ \}') {
@@ -108,6 +112,10 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
 
     if ($pt -notmatch 'typeof\(Zones\), "getCurrentMapBorderMode"') { return 'patch-must-hook-the-current-map-mode' }
     if ($pt -notmatch 'typeof\(MetaTypeAsset\), "getZoneOptionState"') { return 'patch-must-neutralize-the-option-state' }
+    # 【2026-10-18 实机】原版 MetaTypeExtensions.AsString 对未知 MetaType 会刷 "missing option for : 221"
+    # （AW3 同样补了这一处）
+    if ($pt -notmatch 'typeof\(MetaTypeExtensions\), "AsString"') { return 'patch-must-name-our-metatype' }
+    if ($pt -notmatch 'if \(\(int\)pType != ControlMapMode\.MetaTypeRaw\) return true;') { return 'asstring-patch-must-only-touch-our-metatype' }
     if ($pt -notmatch 'if \(!ControlMapMode\.IsOn\) return true;') { return 'patch-must-pass-through-when-off' }
     if ($pt -notmatch '__result = ControlMapMode\.MetaTypeId;') { return 'patch-must-return-our-map-mode' }
     if ($pt -notmatch 'if \(__instance\.id != ControlMapMode\.AssetId\) return true;') {
@@ -160,6 +168,7 @@ Test-Mutation 'meta-object-gone'           ($mode -replace 'class ControlMapMeta
 Test-Mutation 'color-not-supplied'         ($mode -replace 'public ColorAsset getColor\(\)', 'public ColorAsset ColorX()') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'meta-object-carries-cities' ($mode -replace 'public bool hasCities\(\) => false;', 'public bool hasCities() => true;') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'meta-object-carries-kingdoms' ($mode -replace 'public bool hasKingdoms\(\) => false;', 'public bool hasKingdoms() => true;') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'unregistered-option-id'     ($mode -replace 'asset\.option_id = null;', 'asset.option_id = OptionId;') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'nameplate-not-registered'   ($mode -replace 'RegisterNameplate\(\);', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'nameplate-not-indexed'      ($mode -replace 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'zone-getter-dropped'        ($mode -replace 'asset\.tile_get_metaobject_0 = GetMetaForZone;', '') $patch $legend $side $ui $save $inst $doc $prefs
@@ -173,6 +182,7 @@ Test-Mutation 'restore-in-initialize'      $mode $patch $legend $side ($ui + "`r
 Test-Mutation 'unload-leak'                $mode $patch $legend $side ($ui -replace 'ControlMapMode\.Clear\(\);', '') $save $inst $doc $prefs
 Test-Mutation 'patch-not-installed'        $mode ($patch -replace 'typeof\(Zones\), "getCurrentMapBorderMode"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-does-not-pass-through' $mode ($patch -replace 'if \(!ControlMapMode\.IsOn\) return true;', 'if (false) return true;') $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'metatype-not-named'          $mode ($patch -replace 'typeof\(MetaTypeExtensions\), "AsString"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-hijacks-other-assets' $mode ($patch -replace 'if \(__instance\.id != ControlMapMode\.AssetId\) return true;', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-not-registered'       $mode $patch $legend $side $ui $save ($inst -replace '\("PatchControlMapMode"', '("PatchControlMapModeX"') $doc $prefs
 Test-Mutation 'patch-not-documented'       $mode $patch $legend $side $ui $save $inst ($doc -replace '### 11\. PatchControlMapMode', '### 11. ControlMapPatch') $prefs

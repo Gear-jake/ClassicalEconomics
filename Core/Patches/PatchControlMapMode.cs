@@ -42,11 +42,20 @@ namespace EconomyMod.Core.Patches
             if (zoneOptionState == null)
                 throw new MissingMethodException("MetaTypeAsset.getZoneOptionState()");
 
+            // 【2026-10-18 实机】第三个前缀：`MetaTypeExtensions.AsString` 对未知 MetaType 会打
+            // "missing option for : 221"（AW3 同样补了这一处）。补上我们的 id 字符串，日志干净。
+            MethodInfo asString = AccessTools.Method(typeof(MetaTypeExtensions), "AsString",
+                new[] { typeof(MetaType) });
+            if (asString == null)
+                throw new MissingMethodException("MetaTypeExtensions.AsString(MetaType)");
+
             var harmony = new Harmony(HarmonyId);
             harmony.Patch(borderMode,
                 prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(BorderModePrefix)));
             harmony.Patch(zoneOptionState,
                 prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(ZoneOptionStatePrefix)));
+            harmony.Patch(asString,
+                prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(AsStringPrefix)));
         }
 
         /// <summary>
@@ -64,6 +73,21 @@ namespace EconomyMod.Core.Patches
             catch (Exception)
             {
                 return true;                                // 任何异常都退回原版行为，绝不影响游戏
+            }
+        }
+
+        /// <summary>照抄 AW3：让原版的 `MetaTypeExtensions.AsString` 认得我们的 MetaType（否则日志刷 missing option）。</summary>
+        private static bool AsStringPrefix(MetaType pType, ref string __result)
+        {
+            try
+            {
+                if ((int)pType != ControlMapMode.MetaTypeRaw) return true;
+                __result = ControlMapMode.AssetId;
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
             }
         }
 
