@@ -84,6 +84,14 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
     # 【2026-10-18 实机 NRE】不许设 option_id：原版 Zones.getMapMetaAsset() 会对 option_id 非空的
     # 资产做 options_library.get(...).isActive()，没注册 option 资产就 NRE（Zones.cs:56）
     if ($m -notmatch 'asset\.option_id = null;') { return 'must-not-declare-an-unregistered-option-id' }
+    # 【2026-10-18 实机 NRE×352 + ×227】原版**直接调用**这些回调（`?.` 只护资产不护委托）：
+    # 空委托 = 每帧 NullReferenceException。AW3 全设了，我们也必须全设。
+    foreach ($cb in @('get_selected = () => null;', 'check_cursor_highlight = (pMetaTypeAsset, pTile, pAsset) => { };',
+                      'check_cursor_tooltip = (pZone, pAssetValue, pOption) => false;',
+                      'cursor_tooltip_action = pType => { };', 'dynamic_zones = () => { };',
+                      'window_action_clear = () => { };', 'click_action_zone = (pTile, pPower) => false;')) {
+        if ($m -notmatch [regex]::Escape($cb)) { return "must-set-asset-callback: $cb" }
+    }
     if ($m -match 'asset\.option_id = OptionId;') { return 'must-not-declare-an-unregistered-option-id' }
     if ($m -notmatch 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;') { return 'nameplate-must-be-indexed-by-our-metatype' }
     if ($m -notmatch 'action_main = NoopNameplate,') { return 'nameplate-action-must-be-a-noop' }
@@ -172,6 +180,8 @@ Test-Mutation 'meta-object-gone'           ($mode -replace 'class ControlMapMeta
 Test-Mutation 'color-not-supplied'         ($mode -replace 'public ColorAsset getColor\(\)', 'public ColorAsset ColorX()') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'meta-object-carries-cities' ($mode -replace 'public bool hasCities\(\) => false;', 'public bool hasCities() => true;') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'meta-object-carries-kingdoms' ($mode -replace 'public bool hasKingdoms\(\) => false;', 'public bool hasKingdoms() => true;') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'cursor-highlight-callback-missing' ($mode -replace 'asset\.check_cursor_highlight = \(pMetaTypeAsset, pTile, pAsset\) => \{ \};', '') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'get-selected-callback-missing'   ($mode -replace 'asset\.get_selected = \(\) => null;', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'unregistered-option-id'     ($mode -replace 'asset\.option_id = null;', 'asset.option_id = OptionId;') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'nameplate-not-registered'   ($mode -replace 'RegisterNameplate\(\);', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'nameplate-not-indexed'      ($mode -replace 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;', '') $patch $legend $side $ui $save $inst $doc $prefs

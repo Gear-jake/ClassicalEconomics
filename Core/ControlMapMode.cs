@@ -193,6 +193,14 @@ namespace EconomyMod.Core
                 asset.click_action_zone = (pTile, pPower) => false; // MetaZoneClickAction
                 asset.check_tile_has_meta = (pZone, pAssetValue, pOption) => false;   // MetaZoneTooltipAction
                 asset.check_cursor_tooltip = (pZone, pAssetValue, pOption) => false;
+                // 【2026-10-18 实机 NRE ×227】`QuantumSpriteLibrary.drawCursorZones` 每帧调
+                // `cachedMapMetaAsset?.check_cursor_highlight(...)` —— `?.` 只护住资产、不护住委托，
+                // 空委托照样炸。连同其余"还没设"的回调一起补成空实现。
+                asset.check_cursor_highlight = (pMetaTypeAsset, pTile, pAsset) => { };   // MetaZoneHighlightAction
+                asset.cursor_tooltip_action = pType => { };                             // MetaTooltipShowAction
+                asset.dynamic_zones = () => { };                                        // MetaZoneDynamicAction
+                asset.stat_hover = (pMetaId, pField) => { };                            // MetaStatAction
+                asset.stat_click = (pMetaId, pField) => { };
                 asset.tile_get_metaobject = (pZone, pOption) => GetMetaForZone(pZone);  // MetaZoneGetMeta
                 asset.tile_get_metaobject_0 = GetMetaForZone;
                 asset.tile_get_metaobject_1 = GetMetaForZone;
