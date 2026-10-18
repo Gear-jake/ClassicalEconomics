@@ -407,6 +407,8 @@ namespace EconomyMod
             private void Update()
             {
                 PerfCounters.SampleFrame(Time.deltaTime);
+            // 【W4.8】把年度消费批次按每帧小预算续做（消掉"单年 Spending.Apply 1005ms"的卡顿）
+            try { Core.SpendingEngine.TickFrame(); } catch (System.Exception) { }
                 // 【性能诊断】测量模组自身一帧的主线程耗时 —— 直接回答"卡顿是不是模组造成的"。
                 // 诊断关闭时只多一次布尔判断；开启时开销仅两次 Stopwatch 读数。
                 if (!PerfCounters.IsEnabled)

@@ -28,8 +28,8 @@ if ($spending -notmatch 'int cap = UnrestConfig\.Instance\.SpendingCapPerYear;')
     Write-Host 'SPENDING_BANK_CAP_RED: SpendingEngine must read the per-year spending cap from config (SpendingCapPerYear)'
     exit 1
 }
-if (-not [Regex]::IsMatch($spending, 'foreach \(var actor in actors\)\s*\{\s*if \(\+\+processed > cap\) break;', [Text.RegularExpressions.RegexOptions]::Singleline)) {
-    Write-Host 'SPENDING_BANK_CAP_RED: SpendingEngine.RunOncePerYear must break out of the actor loop when the annual cap is exceeded'
+if (-not [Regex]::IsMatch($spending, 'while \(_applyIndex < _applyActors\.Count\)\s*\{\s*if \(\+\+processed > cap\) break;', [Text.RegularExpressions.RegexOptions]::Singleline)) {
+    Write-Host 'SPENDING_BANK_CAP_RED: SpendingEngine.ApplySlice must break out of the actor loop when the annual cap is exceeded'
     exit 1
 }
 

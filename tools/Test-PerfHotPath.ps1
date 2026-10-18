@@ -52,14 +52,20 @@ function Get-Violation {
     param([string]$Spend, [string]$Labor, [string]$Cycle, [string]$Worker, [string]$Helpers, [string]$Collect)
 
     # ── 1) 消费循环：整段只打一个 sub-stage，循环内不许再 BeginSub/EndSub ──
-    $iLoop = $Spend.IndexOf('foreach (var actor in actors)')
+    $iLoop = $Spend.IndexOf('while (_applyIndex < _applyActors.Count)')
     if ($iLoop -lt 0) { return 'spending-loop-not-found' }
+    # 【W4.8】跨帧摊派契约：预算常量 + 每帧续做入口 + 每帧被调用
+    if ($Spend -notmatch 'private const int ApplyFrameBudgetMs = 3;') { return 'spending-must-have-a-frame-budget' }
+    if ($Spend -notmatch 'public static void TickFrame\(\)') { return 'spending-must-expose-a-frame-tick' }
+    if ($Spend -notmatch 'watch\.ElapsedMilliseconds >= pBudgetMs') { return 'slice-must-honor-the-budget' }
+    $mainText = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\EconomyModMain.cs'))
+    if ($mainText -notmatch 'SpendingEngine\.TickFrame\(\);') { return 'frame-tick-must-be-hooked-every-frame' }
     $iEnd = $Spend.IndexOf('PerfCounters.EndSub("Spending.Apply", subApply);', $iLoop)
     if ($iEnd -lt 0) { return 'spending-loop-must-be-wrapped-by-one-sub-stage' }
     $loopBody = $Spend.Substring($iLoop, $iEnd - $iLoop)
     if ($loopBody -match 'PerfCounters\.BeginSub\(\)') { return 'no-per-actor-BeginSub-inside-the-spending-loop' }
     if ($loopBody -match 'PerfCounters\.EndSub\(') { return 'no-per-actor-EndSub-inside-the-spending-loop' }
-    if ($Spend -notmatch 'int\[\] kindCounts = new int\[8\];') { return 'kind-counts-must-be-a-local-array' }
+    if ($Spend -notmatch 'int\[\] kindCounts = _applyKindCounts \?\? new int\[8\];') { return 'kind-counts-must-be-a-local-array' }
     if ($Spend -notmatch 'for \(int i = 0; i < kindCounts\.Length; i\+\+\)') { return 'kind-counts-must-be-settled-after-the-loop' }
     if ($Spend -notmatch 'int threshold = SpendingEngine\.WealthyThreshold;') { return 'wealth-threshold-must-be-hoisted' }
 
@@ -109,7 +115,7 @@ function Test-Mutation {
 }
 
 Test-Mutation 'per-actor-stage-mark-back'   ($spend -replace 'SpendKind kind = PickSpendKindByContext\(actor\);', 'long subKind = PerfCounters.BeginSub(); SpendKind kind = PickSpendKindByContext(actor);') $labor $cycle $worker $helpers $collect
-Test-Mutation 'kind-counts-dropped'         ($spend -replace 'int\[\] kindCounts = new int\[8\];', '') $labor $cycle $worker $helpers $collect
+Test-Mutation 'kind-counts-dropped'         ($spend -replace 'int\[\] kindCounts = _applyKindCounts \?\? new int\[8\];', '') $labor $cycle $worker $helpers $collect
 Test-Mutation 'consume-cache-dropped'       ($spend -replace 'float consumeMult = ConsumeMult\(actor\.kingdom\);', 'float consumeMult = actor.kingdom != null ? LawEngine.GetMods(actor.kingdom.data.id).Consumer : 1f;') $labor $cycle $worker $helpers $collect
 Test-Mutation 'consume-cache-not-cleared'   ($spend -replace '_consumeMultCache\.Clear\(\);', '') $labor $cycle $worker $helpers $collect
 Test-Mutation 'wage-cache-dropped'          $spend ($labor -replace 'if \(_wageMultCache\.TryGetValue\(kid, out cached\)\) return cached;', '') $cycle $worker $helpers $collect
