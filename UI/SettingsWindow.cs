@@ -109,7 +109,7 @@ namespace EconomyMod.UI
             {
                 if (cfg == null) return;
                 cfg.PerfDiagnosticsEnabled = !cfg.PerfDiagnosticsEnabled;
-                Services.EconomyConfigCallbacks.MarkSessionOverride("perf_diagnostics_enabled");
+                Services.EconomyConfigCallbacks.SetConfigBool("perf_diagnostics_enabled", cfg.PerfDiagnosticsEnabled);
             }, 190f);
 
             AddDivider(UIStyles.Divider);
@@ -122,7 +122,7 @@ namespace EconomyMod.UI
             var cfg = UnrestConfig.Instance;
             if (cfg == null) return;
             cfg.UiScale = Mathf.Clamp(cfg.UiScale + pDelta, 0.8f, 1.6f);
-            Services.EconomyConfigCallbacks.MarkSessionOverride("ui_scale");
+            Services.EconomyConfigCallbacks.SetConfigFloat("ui_scale", cfg.UiScale);
             try
             {
                 SideBar.EnsureBuilt();                        // 侧栏按新比例重建

@@ -14,10 +14,10 @@ function Get-Violation([string]$Cb, [string]$Sw) {
     if ($Cb -notmatch 'if \(_sessionOverrides\.Contains\(kvp\.Key\)\) continue;') {
         return 'sync-must-skip-session-overridden-keys'
     }
-    if ($Sw -notmatch 'MarkSessionOverride\("perf_diagnostics_enabled"\)') {
+    if ($Sw -notmatch 'SetConfigBool\("perf_diagnostics_enabled"') {
         return 'sidebar-perf-toggle-must-register-an-override'
     }
-    if ($Sw -notmatch 'MarkSessionOverride\("ui_scale"\)') {
+    if ($Sw -notmatch 'SetConfigFloat\("ui_scale"') {
         return 'sidebar-scale-change-must-register-an-override'
     }
     return ''
@@ -35,7 +35,7 @@ function Test-Mutation([string]$Name, [string]$Cb2, [string]$Sw2) {
 Test-Mutation 'override-set-removed'      ($cb -replace 'private static readonly System\.Collections\.Generic\.HashSet<string> _sessionOverrides', 'private static readonly System.Collections.Generic.List<string> _sessionOverrides') $sw
 Test-Mutation 'mark-api-removed'          ($cb -replace 'public static void MarkSessionOverride\(string pKey\)', 'public static void MarkX(string pKey)') $sw
 Test-Mutation 'skip-removed'              ($cb -replace 'if \(_sessionOverrides\.Contains\(kvp\.Key\)\) continue;', '') $sw
-Test-Mutation 'perf-toggle-not-marked'    $cb ($sw -replace 'MarkSessionOverride\("perf_diagnostics_enabled"\)', '')
-Test-Mutation 'scale-not-marked'          $cb ($sw -replace 'MarkSessionOverride\("ui_scale"\)', '')
+Test-Mutation 'perf-toggle-not-written-back' $cb ($sw -replace 'SetConfigBool\("perf_diagnostics_enabled"', 'Noop')
+Test-Mutation 'scale-not-written-back'    $cb ($sw -replace 'SetConfigFloat\("ui_scale"', 'Noop')
 
 Write-Host 'CONFIG_OVERRIDE_OK: green anchors + 5 mutations RED'

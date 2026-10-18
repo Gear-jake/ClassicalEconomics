@@ -209,6 +209,53 @@ namespace EconomyMod.Services
         private static readonly System.Collections.Generic.HashSet<string> _sessionOverrides
             = new System.Collections.Generic.HashSet<string>();
 
+        /// <summary>
+        /// 【双向绑定】把侧栏改的值**写回 NML 的 ModConfig**（`item.SetValue(v, true)` + `config.Save()`），
+        /// 这样"改一边另一边也改"：NML 设置界面重新打开时就是我们写进去的值，重启也不会丢。
+        /// 写法照抄 AW3 的 `SyncConfigSelection()`（见其 HierarchicalVassalMapFontSettings.cs）。
+        /// 写回失败（配置不可用）时不抛异常，仍靠会话覆盖保证本次运行生效。
+        /// </summary>
+        private static bool WriteBack(string pKey, object pValue)
+        {
+            try
+            {
+                var cfg = EconomyModMain.Instance?.GetConfig();
+                if (cfg == null) return false;
+                var group = cfg[GroupId];
+                if (group == null) return false;
+                if (!group.TryGetValue(pKey, out var item) || item == null) return false;
+                item.SetValue(pValue, true);
+                cfg.Save();
+                return true;
+            }
+            catch (System.Exception e)
+            {
+                try { UnityEngine.Debug.LogWarning($"[ClassicalEconomics] 写回 ModConfig 失败({pKey}): {e.Message}"); } catch (System.Exception) { }
+                return false;
+            }
+        }
+
+        /// <summary>侧栏改开关：写回 NML 配置 + 登记会话覆盖（双保险）。</summary>
+        public static void SetConfigBool(string pKey, bool pValue)
+        {
+            MarkSessionOverride(pKey);
+            WriteBack(pKey, pValue);
+        }
+
+        /// <summary>侧栏改数值（整数）：写回 NML 配置 + 登记会话覆盖。</summary>
+        public static void SetConfigInt(string pKey, int pValue)
+        {
+            MarkSessionOverride(pKey);
+            WriteBack(pKey, pValue);
+        }
+
+        /// <summary>侧栏改数值（小数）：写回 NML 配置 + 登记会话覆盖。</summary>
+        public static void SetConfigFloat(string pKey, float pValue)
+        {
+            MarkSessionOverride(pKey);
+            WriteBack(pKey, pValue);
+        }
+
         /// <summary>侧栏改过某个键后调用：本次会话内不再被 ModConfig 覆盖。</summary>
         public static void MarkSessionOverride(string pKey)
         {
