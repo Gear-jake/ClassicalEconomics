@@ -3925,5 +3925,7 @@
     "sidebar_phase_desc":  "Wirtschaftsphase manuell wechseln: Boom, Rezession, Depression, Erholung",
     "sidebar_city_panel_desc":  "Umschalten: Nur-Lese-Panel erscheint mit dem Stadtfenster",
     "sidebar_settings_desc":  "UI-Skalierung, Sidebar einklappen, Animationen, Diagnose",
-    "sidebar_collapse":  "Einklappen"
+    "sidebar_collapse":  "Einklappen",
+    "picker_done_incite":  "%s aufgewiegelt: Das Reich ist in Unruhe (Aufstand hängt von den Weltgesetzen ab)",
+    "picker_failed_incite":  "Fehlgeschlagen: %s ist bereits in Unruhe"
 }

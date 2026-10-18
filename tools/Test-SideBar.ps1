@@ -116,6 +116,7 @@ function Get-Violation {
         if ($Ui -match [regex]::Escape($gone)) { return "tab-must-not-keep-moved-button: $gone" }
     }
     if ($Ui -notmatch 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId') { return 'tab-must-keep-the-suppress-power' }
+    if ($Ui -notmatch 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.AgitateId\b') { return 'tab-must-keep-the-incite-power' }
     # 【2026-10-18 实机事故】tab 精简时漏掉 `KingdomPowers.Register()`：按钮还在、点了没效果（用户报「镇压没了」）。
     # 契约：Register() 必须被调用，且**在建按钮之前**（资产没进权能库，按钮就是死的）。
     $regIdx = $Ui.IndexOf('KingdomPowers.Register();')
@@ -315,6 +316,7 @@ Test-Mutation -Name 'long-press-tip-removed' -Side2 ($side -replace 'internal st
 Test-Mutation -Name 'settings-not-mapped' -Side2 ($side -replace 'case SideBarPanel\.Settings: return SettingsWindow\.Instance;', '') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'tab-keeps-moved-button' -Side2 $side -Ui2 ($ui -replace '"economy_settings",', '"economy_settings", "economy_rich",') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'incite-power-removed' -Side2 $side -Ui2 ($ui -replace 'AgitateId', 'AgitateIdent') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'CreateGodPowerButton\(\s*\r?\n?\s*KingdomPowers\.SuppressId', 'CreateGodPowerButtonRemoved(KingdomPowers.SuppressId') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'slide-guesses-current-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float y = pPanel\.anchoredPosition\.y;', 'float y = pPanel.anchoredPosition.y; float restX = pPanel.anchoredPosition.x;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir

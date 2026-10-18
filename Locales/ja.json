@@ -3928,5 +3928,7 @@
     "sidebar_phase_desc":  "経済段階を手動で切替：好況→後退→不況→回復",
     "sidebar_city_panel_desc":  "切替：原版の都市画面を開くと読み取り専用パネルを表示",
     "sidebar_settings_desc":  "UI 拡大率・サイドバー折りたたみ・アニメ・性能診断",
-    "sidebar_collapse":  "しまう"
+    "sidebar_collapse":  "しまう",
+    "picker_done_incite":  "%s を扇動しました：王国は動乱状態です（反乱は原版の世界法則次第）",
+    "picker_failed_incite":  "失敗：%s はすでに動乱中です"
 }

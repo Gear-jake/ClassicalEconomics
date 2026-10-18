@@ -82,9 +82,21 @@ function Get-Violation {
         }
     }
 
-    # ── 5) 煽动权能残留 ──
-    if ([regex]::IsMatch($Kp, 'InciteId|OnIncite')) { return 'incite-power-must-stay-deleted' }   # 大小写敏感：'iconIncite.png' 不算
-    if ((Strip-Comments $Ui) -match 'economy_incite') { return 'incite-button-must-stay-deleted' }   # 注释里提到键名不算
+    # ── 5) 煽动权能：【2026-10-18 用户新决策】恢复，但只许「加动荡、不直接叛乱」──
+    #   用户原话：「恢复成只加动荡、不直接叛乱」。契约从"不许复活"改为"只许加动荡"：
+    #   · 权能与按钮必须存在；
+    #   · 实现只许 addTrait(UnrestTraitId)（原版 rebellion 特质 = 动荡标记 + 原版叛乱风险），
+    #     **不许**触碰任何叛乱入口（TriggerUnrest / startRebellion / 内战 / 街头起义 / 弑君）。
+    if ($Kp -notmatch 'economy_incite') { return 'incite-power-id-must-be-economy_incite' }
+    if ((Strip-Comments $Ui) -notmatch 'KingdomPowers\.AgitateId') { return 'incite-button-must-use-the-agitate-power' }
+    if ($Kp -notmatch '\bAgitateId\b') { return 'incite-power-must-be-registered' }
+    $ag = [regex]::Match($u, '(?s)public static int AgitateUnrest\(Kingdom kingdom\)\s*\{(.*?)\n        \}')
+    if (-not $ag.Success) { return 'agitate-method-must-exist' }
+    $agBody = $ag.Groups[1].Value
+    if ($agBody -notmatch 'addTrait\(UnrestTraitId') { return 'agitate-must-add-the-unrest-trait' }
+    foreach ($banned in @('TriggerUnrest', 'startRebellion', 'TriggerCivilWar', 'TriggerUprising', 'dieAndDestroy', 'TryRemoveKing')) {
+        if ($agBody -match $banned) { return "agitate-must-not-trigger-rebellion: $banned" }
+    }
 
     # ── 6) 【Phase 2】全库扫描：革命 / 杀富济贫 / 政权更替助手一律不许复活 ──
     $all = ($Core.Values -join "`n") + "`n" + $Ui
@@ -143,8 +155,9 @@ Test-Mutation 'delay-rule-removed'        ($unrest -replace 'elapsed >= UnrestDe
 Test-Mutation 'delay-shortened'           ($unrest -replace 'public const int UnrestDelayYears = 10;', 'public const int UnrestDelayYears = 1;') $uiText $kp $pol
 Test-Mutation 'policy-removes-king-again' ($unrest) $uiText $kp ($pol -replace 'toast_policy_fail_benign', 'GameHelpers.TryRemoveKing(kingdom); GameHelpers.NotifyLocalized("toast_policy_fail_benign"')
 Test-Mutation 'unrest-kills-king-again'   ($unrest -replace 'public static void Reset\(\)', 'public static void ResetX(Kingdom k) { GameHelpers.TryRemoveKing(k); } public static void Reset()') $uiText $kp $pol
-Test-Mutation 'incite-power-came-back'    ($unrest) $uiText ($kp -replace 'public const string SuppressId', 'public const string InciteId = "economy_incite"; public const string SuppressId') $pol
-Test-Mutation 'incite-button-came-back'   ($unrest) ($uiText + ' PowerButtonCreator.CreateGodPowerButton("economy_incite", null);') $kp $pol
+Test-Mutation 'agitate-triggers-rebellion' ($unrest -replace 'kingdom\.addTrait\(UnrestTraitId, true\);', 'kingdom.addTrait(UnrestTraitId, true); TriggerUnrest(kingdom, null);') $uiText $kp $pol
+Test-Mutation 'agitate-only-adds-nothing'  ($unrest -replace 'kingdom\.addTrait\(UnrestTraitId, true\);', 'return 1;') $uiText $kp $pol
+Test-Mutation 'agitate-power-missing'      ($unrest) $uiText ($kp -replace 'AgitateId', 'AgitateIdent') $pol
 Test-Mutation 'purge-helper-came-back'    ($unrest) ($uiText + ' long x = SocialCrisisEngine.RedistributeWealth(k);') $kp $pol
 $coreNoPlunder = @{}
 foreach ($k in $coreFiles.Keys) { $coreNoPlunder[$k] = $coreFiles[$k] }

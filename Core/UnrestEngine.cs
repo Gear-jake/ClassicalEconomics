@@ -421,6 +421,29 @@ namespace EconomyMod.Core
 
 
         /// <summary>
+        /// 【2026-10-18 用户决策】手动煽动：**只加动荡、不直接叛乱**。
+        ///
+        /// 给目标王国加上原版 `rebellion` 特质 —— 地图上出现动荡标记、原版叛乱风险随之上升
+        /// （是否真的叛乱由**原版自己的世界法则**决定），模组**不**调用 TriggerUnrest、
+        /// 不 startRebellion、不设置 10 年基尼计时器。
+        /// 这样既满足「我要煽动按钮」，又保住 2026-10-16 的红线：全项目只有一处能引发叛乱
+        /// （基尼过高满 10 年 → TriggerUnrest）。门禁 Test-SingleRebellionPath 守护这条边界。
+        ///
+        /// 返回 1 = 已煽动；0 = 无效目标或本来就在动荡中（不重复施加）。
+        /// </summary>
+        public static int AgitateUnrest(Kingdom kingdom)
+        {
+            if (kingdom == null || kingdom.data == null) return 0;
+            try
+            {
+                if (kingdom.hasTrait(UnrestTraitId)) return 0;   // 已在动荡：不重复加
+                kingdom.addTrait(UnrestTraitId, true);
+                return 1;
+            }
+            catch (System.Exception) { return 0; }
+        }
+
+        /// <summary>
         /// 手动镇压：移除指定王国的动荡特质，平息社会震荡并清除状态。
         /// 镇压后执行王国内劫富济贫（从富人抽税分给穷人），直接降低该王国基尼系数，
         /// 避免"镇压平息但贫富差距依旧"的悖论。

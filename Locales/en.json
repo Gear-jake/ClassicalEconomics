@@ -3871,5 +3871,7 @@
     "sidebar_phase_desc":  "Manually cycle the economic phase: boom, recession, depression, recovery",
     "sidebar_city_panel_desc":  "Toggle: read-only panel appears with the vanilla city window",
     "sidebar_settings_desc":  "UI scale, sidebar collapse, animations, perf diagnostics",
-    "sidebar_collapse":  "Hide"
+    "sidebar_collapse":  "Hide",
+    "picker_done_incite":  "Agitated %s: the kingdom is now in unrest (rebellion depends on vanilla world laws)",
+    "picker_failed_incite":  "Failed: %s is already in unrest"
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Reflection;
 using UnityEngine;
 
@@ -16,6 +16,12 @@ namespace EconomyMod.Core
     internal static class KingdomPowers
     {
         public const string SuppressId = "economy_suppress";
+        /// <summary>
+        /// 【2026-10-18 用户决策】煽动权能恢复，但语义收窄为「只加动荡、不直接叛乱」：
+        /// 选中后点地图上的王国 -> 给它加原版 rebellion 特质（动荡标记 + 原版叛乱风险），
+        /// 模组不引发叛乱。命名避开被 Test-SingleRebellionPath 禁用的 InciteId/OnIncite 字样。
+        /// </summary>
+        public const string AgitateId = "economy_incite";
 
         // City.kingdom 是 internal 字段（编译期不可见）——与 WorldIdentity 读 MapBox.map_stats 同款做法：
         // 反射一次并缓存 FieldInfo。
@@ -26,6 +32,7 @@ namespace EconomyMod.Core
         public static void Register()
         {
             AddPower(SuppressId, "iconSuppress", OnSuppress);
+            AddPower(AgitateId, "iconIncite", OnAgitate);
         }
 
         private static void AddPower(string id, string iconName, PowerActionWithID action)
@@ -76,6 +83,22 @@ namespace EconomyMod.Core
             catch (Exception) { return null; }
         }
 
+
+        /// <summary>煽动权能：点击地图上的王国 -> **只加动荡**（加原版 rebellion 特质），不直接叛乱。</summary>
+        private static bool OnAgitate(WorldTile pTile, string pPowerID)
+        {
+            var kingdom = KingdomAt(pTile);
+            if (kingdom == null || kingdom.data == null)
+            {
+                GameHelpers.NotifyLocalized("power_nokingdom");
+                return false;
+            }
+            string name = GameHelpers.SafeKingdomName(kingdom);
+            int n = UnrestEngine.AgitateUnrest(kingdom);
+            GameHelpers.NotifyLocalized(n > 0 ? "picker_done_incite" : "picker_failed_incite", name);
+            if (n > 0) RefreshAfterManualAction();
+            return n > 0;
+        }
 
         /// <summary>镇压权能：点击地图上的王国 -> 平息其社会动荡。</summary>
         private static bool OnSuppress(WorldTile pTile, string pPowerID)

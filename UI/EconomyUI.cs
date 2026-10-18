@@ -168,8 +168,15 @@ private static PowersTab _tab;
             // 缺了它按钮还在、点了却没有任何效果（2026-10-18 实机复现：用户报"镇压没了"）。
             // 教训：整段替换 tab 代码时漏掉了这一行调用 —— 门禁已补断言（Test-SideBar）。
             KingdomPowers.Register();
-            // 【2026-10-16 用户指令】原「煽动」（economy_incite）已删除 —— 除「基尼过高持续 10 年 → 暴动」外，
-            // 模组不再提供任何制造暴动/革命/政权更替的方式。保留「镇压」：它是平息动荡的治理手段。
+            // 【2026-10-18 用户决策】煽动回来了，但语义收窄：**只加动荡、不直接叛乱**
+            //   （用户原话「恢复成只加动荡、不直接叛乱」）。2026-10-16 的红线仍然有效：
+            //   全项目只有一处能引发叛乱（基尼过高满 10 年 → UnrestEngine.TriggerUnrest）。
+            var btnAgitate = PowerButtonCreator.CreateGodPowerButton(
+                KingdomPowers.AgitateId, IconLoader.Get("flame"));
+            RegisterTooltip(btnAgitate, KingdomPowers.AgitateId);
+            PowerButtonCreator.AddButtonToTab(btnAgitate, _tab, null);
+
+            // 镇压：平息动荡的治理手段（与煽动成对，一升一降）。
             var btnSuppress = PowerButtonCreator.CreateGodPowerButton(
                 KingdomPowers.SuppressId, IconLoader.Get("shield"));
             RegisterTooltip(btnSuppress, KingdomPowers.SuppressId);
@@ -188,7 +195,7 @@ private static PowersTab _tab;
             PowerButtonCreator.AddButtonToTab(btnSettings, _tab, null);
             StateButton.Mark(btnSettings, () => SideBar.IsOpen(SideBarPanel.Settings));
 
-            Debug.Log("[ClassicalEconomics] EconomyUI 初始化完成（tab 只留 镇压权能 + 模组设置；其余入口收进右侧侧栏 W6.2）");
+            Debug.Log("[ClassicalEconomics] EconomyUI 初始化完成（tab = 煽动 + 镇压 + 模组设置；其余入口收进右侧侧栏 W6）");
         }
 
         /// <summary>

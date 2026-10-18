@@ -3871,5 +3871,7 @@
     "sidebar_phase_desc":  "手動切換經濟階段：繁榮→衰退→蕭條→復甦",
     "sidebar_city_panel_desc":  "開關：開啟原版城市視窗時自動出現唯讀面板",
     "sidebar_settings_desc":  "介面縮放、側欄收起、動畫、效能診斷",
-    "sidebar_collapse":  "收回"
+    "sidebar_collapse":  "收回",
+    "picker_done_incite":  "已煽動 %s：該王國陷入動盪（是否叛亂由原版世界法則決定）",
+    "picker_failed_incite":  "煽動失敗：%s 已在動盪中"
 }
