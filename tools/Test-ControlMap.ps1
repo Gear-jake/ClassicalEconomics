@@ -115,6 +115,10 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
     # 【2026-10-18 实机】原版 MetaTypeExtensions.AsString 对未知 MetaType 会刷 "missing option for : 221"
     # （AW3 同样补了这一处）
     if ($pt -notmatch 'typeof\(MetaTypeExtensions\), "AsString"') { return 'patch-must-name-our-metatype' }
+    # 【2026-10-18 实机·关键】渲染真正读的是 Zones.getForcedMapMode()（ZoneCalculator → getMapMetaAsset），
+    # 不接管它就永远按"玩家选中的地图模式权能"上色（表现为"开了没颜色"）
+    if ($pt -notmatch 'typeof\(Zones\), "getForcedMapMode"') { return 'patch-must-take-over-the-forced-map-mode' }
+    if ($pt -notmatch 'private static bool ForcedModePrefix\(ref MetaType __result\)') { return 'forced-mode-prefix-must-exist' }
     if ($pt -notmatch 'if \(\(int\)pType != ControlMapMode\.MetaTypeRaw\) return true;') { return 'asstring-patch-must-only-touch-our-metatype' }
     if ($pt -notmatch 'if \(!ControlMapMode\.IsOn\) return true;') { return 'patch-must-pass-through-when-off' }
     if ($pt -notmatch '__result = ControlMapMode\.MetaTypeId;') { return 'patch-must-return-our-map-mode' }
@@ -182,6 +186,7 @@ Test-Mutation 'restore-in-initialize'      $mode $patch $legend $side ($ui + "`r
 Test-Mutation 'unload-leak'                $mode $patch $legend $side ($ui -replace 'ControlMapMode\.Clear\(\);', '') $save $inst $doc $prefs
 Test-Mutation 'patch-not-installed'        $mode ($patch -replace 'typeof\(Zones\), "getCurrentMapBorderMode"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-does-not-pass-through' $mode ($patch -replace 'if \(!ControlMapMode\.IsOn\) return true;', 'if (false) return true;') $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'forced-mode-not-taken-over'  $mode ($patch -replace 'typeof\(Zones\), "getForcedMapMode"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'metatype-not-named'          $mode ($patch -replace 'typeof\(MetaTypeExtensions\), "AsString"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-hijacks-other-assets' $mode ($patch -replace 'if \(__instance\.id != ControlMapMode\.AssetId\) return true;', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-not-registered'       $mode $patch $legend $side $ui $save ($inst -replace '\("PatchControlMapMode"', '("PatchControlMapModeX"') $doc $prefs

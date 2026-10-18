@@ -171,6 +171,29 @@ namespace EconomyMod.Core
                 // 绘制循环直接复用原版王国模式那一份（内部：kingdoms → cities → zones → drawZoneMeta）
                 asset.draw_zones = MetaTypeLibrary.kingdom != null ? MetaTypeLibrary.kingdom.draw_zones : null;
                 // 每格的"元对象"：这里返回该格所属城市的控制力色块
+                // 【2026-10-18 实机 NRE 修复】原版对地图模式资产的回调是**直接调用**的
+                // （例如每帧 `checkSelectedNanoObject()` → `cachedMapMetaAsset.get_selected()`），
+                // 没赋值就是空委托 ⇒ 每帧 NullReferenceException（实测 352 次）。
+                // AW3 把这些回调全设了；我们把**所有**会被原版碰到的回调都设成安全空实现，
+                // 只保留真正需要的"每格取元对象"。全部按原版委托签名写（见 MetaTypeAsset 字段类型）。
+                asset.get_list = () => null;                       // MetaTypeListAction
+                asset.get_sorted_list = () => null;
+                asset.custom_sorted_list = () => null;
+                asset.has_any = () => false;                        // MetaTypeListHasAction
+                asset.get_selected = () => null;                    // MetaSelectedGetter（每帧被调）
+                asset.set_selected = pElement => { };               // MetaSelectedSetter
+                asset.get = pIdValue => null;                       // MetaGetter
+                asset.window_action_clear = () => { };              // MetaTypeAction
+                asset.selected_tab_action = () => { };
+                asset.selected_tab_action_meta = pAsset => { };     // MetaTypeActionAsset
+                asset.window_history_action_update = delegate (ref WindowHistoryData pHistoryData) { };
+                asset.window_history_action_restore = delegate (ref WindowHistoryData pHistoryData) { };
+                asset.check_unit_has_meta = pUnit => false;         // MetaCheckUnitWindowAction
+                asset.set_unit_set_meta_for_meta_for_window = pUnit => { };
+                asset.click_action_zone = (pTile, pPower) => false; // MetaZoneClickAction
+                asset.check_tile_has_meta = (pZone, pAssetValue, pOption) => false;   // MetaZoneTooltipAction
+                asset.check_cursor_tooltip = (pZone, pAssetValue, pOption) => false;
+                asset.tile_get_metaobject = (pZone, pOption) => GetMetaForZone(pZone);  // MetaZoneGetMeta
                 asset.tile_get_metaobject_0 = GetMetaForZone;
                 asset.tile_get_metaobject_1 = GetMetaForZone;
                 asset.tile_get_metaobject_2 = GetMetaForZone;

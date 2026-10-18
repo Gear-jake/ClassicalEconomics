@@ -44,6 +44,18 @@ namespace EconomyMod.Core.Patches
 
             // 【2026-10-18 实机】第三个前缀：`MetaTypeExtensions.AsString` 对未知 MetaType 会打
             // "missing option for : 221"（AW3 同样补了这一处）。补上我们的 id 字符串，日志干净。
+            // 【2026-10-18 实机·关键】`Zones.getForcedMapMode()`：**这才是渲染真正读的模式**！
+            //   ZoneCalculator.redrawZones() → `World.world.getCachedMapMetaAsset()`
+            //   → `Zones.getMapMetaAsset()` → 若 `hasPowerForceMapMode()` 就用 `getForcedMapMode().getAsset()`。
+            //   玩家选着"王国地图模式"权能时它返回 Kingdom ⇒ 整张地图一直画王国色（我们改了
+            //   getCurrentMapBorderMode 完全不影响渲染，这就是"开了没颜色"的真因）。
+            //   AW3 用的是"带 map_modes_switch 的权能"来占住这个位置；我们用自己的侧栏开关，
+            //   所以直接在这个方法上做前缀 —— 效果等价。
+            //   注：`getForcedMapMode` 是 internal，但 Harmony 能补丁非公开方法（只需类型与方法名）。
+            MethodInfo forcedMode = AccessTools.Method(typeof(Zones), "getForcedMapMode", Type.EmptyTypes);
+            if (forcedMode == null)
+                throw new MissingMethodException("Zones.getForcedMapMode()");
+
             MethodInfo asString = AccessTools.Method(typeof(MetaTypeExtensions), "AsString",
                 new[] { typeof(MetaType) });
             if (asString == null)
@@ -56,6 +68,8 @@ namespace EconomyMod.Core.Patches
                 prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(ZoneOptionStatePrefix)));
             harmony.Patch(asString,
                 prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(AsStringPrefix)));
+            harmony.Patch(forcedMode,
+                prefix: new HarmonyMethod(typeof(PatchControlMapMode), nameof(ForcedModePrefix)));
         }
 
         /// <summary>
@@ -73,6 +87,25 @@ namespace EconomyMod.Core.Patches
             catch (Exception)
             {
                 return true;                                // 任何异常都退回原版行为，绝不影响游戏
+            }
+        }
+
+        /// <summary>
+        /// 【关键】当前"被强制的"地图模式：我们的模式开启时直接返回控制力模式。
+        /// 原版渲染链（ZoneCalculator → getCachedMapMetaAsset → getMapMetaAsset → getForcedMapMode）
+        /// 读的就是这里；不接管它，地图会一直按"玩家当前选中的地图模式权能"上色。
+        /// </summary>
+        private static bool ForcedModePrefix(ref MetaType __result)
+        {
+            try
+            {
+                if (!ControlMapMode.IsOn) return true;
+                __result = ControlMapMode.MetaTypeId;
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
             }
         }
 
