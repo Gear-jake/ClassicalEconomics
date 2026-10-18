@@ -216,6 +216,8 @@ function Get-Violation {
     if ($Side -notmatch '(?s)private static void BuildCollapseButton[\s\S]{0,1200}?SetCollapsed\(true\)') { return 'collapse-button-must-collapse-the-bar' }
     if ($Side -notmatch '_collapseBtn\.SetActive\(!_collapsed\);') { return 'collapse-button-must-hide-when-collapsed' }
     if ($Side -notmatch 'float collapseH = 22f \* pScale;') { return 'collapse-button-must-be-counted-in-the-height' }
+    # 【2026-10-18 用户截图：有些重合了】条目起点必须让出「收回」按钮那一行，否则两者重叠 (collapseH − padY)
+    if ($Side -notmatch 'float y = total \* 0\.5f - padY - collapseH - gap;') { return 'entries-must-start-below-the-collapse-button' }
     # 【2026-10-18 用户截图：略微错位】纵向对齐：y 是"行的顶边"，按钮锚点是中心 ⇒ 必须减半个高度，
     # 否则首行顶边会高出背景板上沿 (bh/2 − padY)（桌面档约 38px，实机可见"按钮戳出背景板"）。
     if ($Side -notmatch 'BuildEntryButton\(e, bw, bh, icon, label, pScale, y - bh \* 0\.5f\);') { return 'entry-row-must-convert-top-edge-to-center' }
@@ -321,6 +323,7 @@ Test-Mutation -Name 'suppress-power-removed' -Side2 $side -Ui2 ($ui -replace 'Cr
 Test-Mutation -Name 'settings-window-not-created' -Side2 $side -Ui2 ($ui -replace 'SettingsWindow\.Create\(\)', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'slide-guesses-current-position' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float y = pPanel\.anchoredPosition\.y;', 'float y = pPanel.anchoredPosition.y; float restX = pPanel.anchoredPosition.x;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'window-forgets-resting-position' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'protected float _restingX;', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'entries-overlap-collapse-button' -Side2 ($side -replace 'float y = total \* 0\.5f - padY - collapseH - gap;', 'float y = total * 0.5f - padY;') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'collapse-button-missing' -Side2 ($side -replace 'BuildCollapseButton\(bw, collapseH, pScale\);', '') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'collapse-button-visible-when-collapsed' -Side2 ($side -replace '_collapseBtn\.SetActive\(!_collapsed\);', '_collapseBtn.SetActive(true);') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'row-top-edge-ignored' -Side2 ($side -replace 'pScale, y - bh \* 0\.5f\);', 'pScale, y);') -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir

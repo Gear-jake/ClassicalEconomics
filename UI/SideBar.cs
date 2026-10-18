@@ -255,7 +255,9 @@ namespace EconomyMod.UI
             barBg.color = new Color(0.03f, 0.04f, 0.07f, phone ? 0.55f : 0.42f);   // 手机更实一点，保证可读
             barBg.raycastTarget = false;
 
-            float y = total * 0.5f - padY;
+            // 【2026-10-18 修·用户截图"有些重合了"】条目必须从顶部「收回」按钮**下方**开始排：
+            // 背景板顶部先被 collapseH 占掉，再留 padY 边距与一个 gap，否则两者重叠 (collapseH − padY)。
+            float y = total * 0.5f - padY - collapseH - gap;
             lastGroup = -1;
             for (int i = 0; i < entries.Count; i++)
             {
@@ -365,8 +367,9 @@ namespace EconomyMod.UI
             rt.anchorMin = new Vector2(0f, 1f);        // 贴背景板顶部，横向跟随内宽
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(PadX * scale, -h);
-            rt.offsetMax = new Vector2(-PadX * scale, 0f);
+            float top = 8f * scale;                     // 与背景板顶边留出边距
+            rt.offsetMin = new Vector2(PadX * scale, -top - h);
+            rt.offsetMax = new Vector2(-PadX * scale, -top);
             var img = go.GetComponent<Image>();
             img.color = new Color(0.08f, 0.09f, 0.14f, 0.9f);
             var btn = go.GetComponent<Button>();
