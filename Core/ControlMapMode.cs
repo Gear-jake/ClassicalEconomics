@@ -46,6 +46,9 @@ namespace EconomyMod.Core
         /// <summary>选项 id（原版 PlayerConfig 里的键；我们的开关状态也写在这里，便于与权能/配置统一）。</summary>
         internal const string OptionId = "ce_control_map_mode";
 
+        /// <summary>名牌资产 id（原版 NameplateManager 每帧按 MetaType 索引名牌字典，必须登记）。</summary>
+        internal const string NameplateId = "plate_ce_control_map";
+
         // ── 配色（低红 / 中黄 / 高绿；与图例同一函数，不可能不一致）──
         private const float LowMidCut = 0.45f;
         private const float MidHighCut = 0.75f;
@@ -174,12 +177,60 @@ namespace EconomyMod.Core
                               " 复用原版绘制=" + (asset.draw_zones != null));
                 }
                 catch (Exception) { }
+                // 【2026-10-18 实机崩溃修复】名牌：原版 `NameplateManager.update()` 每帧做
+                // `AssetManager.nameplates_library.map_modes_nameplates[当前地图模式]`（**字典索引**，
+                // 不是 TryGetValue）⇒ 我们的 221 没登记就每帧抛 KeyNotFoundException，
+                // 日志里出现 "Uploading Crash Report"，地图什么都画不出来。
+                // 照抄 AW3 的 `RegisterMapModeNameplates()`：给我们的模式登记一个名牌资产。
+                RegisterNameplate();
             }
             catch (Exception e)
             {
                 try { Debug.LogWarning("[ClassicalEconomics] 控制力地图模式注册失败: " + e.Message); } catch (Exception) { }
             }
         }
+
+        /// <summary>
+        /// 给我们的地图模式登记名牌（照抄 AW3 `RegisterMapModeNameplates`）。
+        /// 控制力地图**不需要**名牌，所以 `action_main` 是空实现；
+        /// 精灵路径从原版王国名牌读取（不猜资源路径，避免资源加载报错）。
+        /// </summary>
+        private static void RegisterNameplate()
+        {
+            try
+            {
+                var lib = AssetManager.nameplates_library;
+                if (lib == null) return;
+                if (lib.map_modes_nameplates.ContainsKey(MetaTypeId)) return;
+
+                var template = lib.get("plate_kingdom");
+                string sprite = template != null ? template.path_sprite : null;
+
+                var plate = lib.get(NameplateId);
+                if (plate == null)
+                {
+                    plate = lib.add(new NameplateAsset
+                    {
+                        id = NameplateId,
+                        path_sprite = sprite,
+                        padding_left = 11,
+                        padding_right = 13,
+                        map_mode = MetaTypeId,
+                        action_main = NoopNameplate,
+                    });
+                }
+                if (plate != null) lib.map_modes_nameplates[MetaTypeId] = plate;
+                try { Debug.Log("[ClassicalEconomics] 控制力地图名牌已登记: " + NameplateId + " -> " + MetaTypeRaw); }
+                catch (Exception) { }
+            }
+            catch (Exception e)
+            {
+                try { Debug.LogWarning("[ClassicalEconomics] 控制力地图名牌登记失败: " + e.Message); } catch (Exception) { }
+            }
+        }
+
+        /// <summary>控制力地图不画名牌（空实现，只为让原版的字典索引不抛异常）。</summary>
+        private static void NoopNameplate(NameplateManager pManager, NameplateAsset pAsset) { }
 
         /// <summary>控制力 → 颜色（低红 / 中黄 / 高绿；图例与地图共用）。</summary>
         internal static Color ColorFor(float pControl)
@@ -254,42 +305,79 @@ namespace EconomyMod.Core
         }
 
         /// <summary>
-        /// 【照抄 AW3 的 `AWMapModeMetaObject`】地图模式的"元对象"：只提供颜色与元数据，
+        /// 【AW3 做法的等价实现】地图模式的"元对象"：只提供颜色与元数据，
         /// 不承载任何城市/王国（`hasCities/hasKingdoms` 恒 false），
         /// 所以不会影响原版的任何选择/统计逻辑。
+        ///
+        /// 为什么**直接实现 `IMetaObject`** 而不是像 AW3 那样继承 `MetaObject&lt;MetaObjectData&gt;`：
+        /// 游戏内编译器（NML 用的 mcs）与本地 Roslyn 对 `MetaObject&lt;T&gt;` 的 `meta_type` /
+        /// `getColorLibrary` 可见性判断**正好相反**（一个要求 `public override`、另一个要求
+        /// `protected override`），继承写法不可能同时满足两边；而接口实现全部是 public，
+        /// 两边都能编过 —— 这样"游戏内能跑"和"本地可验证"就不再冲突。
+        /// 行为与 AW3 那份 74 行的 `AWMapModeMetaObject` 等价：颜色来自 `getColor()`，
+        /// 城市/王国/单位一律为空。
         /// </summary>
-        private sealed class ControlMapMetaObject : MetaObject<MetaObjectData>
+        private sealed class ControlMapMetaObject : IMetaObject
         {
-            private readonly MetaType _metaType;
+            private readonly long _id;
+            private readonly string _name;
             private readonly ColorAsset _color;
             private readonly ActorAsset _actorAsset;
+            private bool _cursorOver;
 
             internal ControlMapMetaObject(long pId, string pName, MetaType pMetaType, ColorAsset pColor)
             {
-                _metaType = pMetaType;
+                _id = pId;
+                _name = pName ?? "";
                 _color = pColor;
                 try { _actorAsset = AssetManager.actor_library.get("human"); } catch (Exception) { _actorAsset = null; }
-                data = new MetaObjectData
-                {
-                    id = pId,
-                    name = pName ?? "",
-                    created_time = 0
-                };
-                setHash((pMetaType.GetHashCode() * 397) ^ pId.GetHashCode());
                 _color?.initColor();
             }
 
-            public override MetaType meta_type => _metaType;
-            public override BaseSystemManager manager => null;
-            public override ColorLibrary getColorLibrary() => AssetManager.kingdom_colors_library;
-            public override ColorAsset getColor() => _color ?? ColorAsset.tryMakeNewColorAsset("#777777");
-            public override ActorAsset getActorAsset() => _actorAsset;
-            public override bool hasCities() => false;
-            public override IEnumerable<City> getCities() => new City[0];
-            public override bool hasKingdoms() => false;
-            public override IEnumerable<Kingdom> getKingdoms() => new Kingdom[0];
-            public override Sprite getTopicSprite() => getSpriteIcon();
-            public override void Dispose() { }
+            // ── ICoreObject ──
+            public string name => _name;
+            public long getID() => _id;
+            public int getAge() => 0;
+            public bool isAlive() => true;
+            public bool isFavorite() => false;
+            public void switchFavorite() { }
+
+            // ── 颜色 / 图标 / 元数据 ──
+            public ColorAsset getColor() => _color ?? ColorAsset.tryMakeNewColorAsset("#777777");
+            public MetaTypeAsset getMetaTypeAsset() => _asset;
+            public MetaObjectData getMetaData() => new MetaObjectData { id = _id, name = _name, created_time = 0 };
+            public ActorAsset getActorAsset() => _actorAsset;
+            public Sprite getSpriteIcon() => null;
+
+            // ── 选中 / 光标 ──
+            public bool isCursorOver() => _cursorOver;
+            public void setCursorOver() => _cursorOver = true;
+            public bool isSelected() => false;
+            public Actor getOldestVisibleUnit() => null;
+            public Actor getOldestVisibleUnitForNameplatesCached() => null;
+
+            // ── 单位 / 家族：控制力地图不承载任何单位（与 AW3 一致）──
+            public bool hasUnits() => false;
+            public int countUnits() => 0;
+            public IEnumerable<Actor> getUnits() => new Actor[0];
+            public Actor getRandomUnit() => null;
+            public Actor getRandomActorForReaper() => null;
+            public int countFamilies() => 0;
+            public IEnumerable<Family> getFamilies() => new Family[0];
+            public bool hasFamilies() => false;
+
+            // ── 城市 / 王国：同样为空（绝不影响原版选择与统计）──
+            public bool hasCities() => false;
+            public IEnumerable<City> getCities() => new City[0];
+            public bool hasKingdoms() => false;
+            public IEnumerable<Kingdom> getKingdoms() => new Kingdom[0];
+
+            // ── 统计 ──
+            public int getRenown() => 0;
+            public int getPopulationPeople() => 0;
+            public long getTotalKills() => 0;
+            public long getTotalDeaths() => 0;
+            public bool hasDied() => false;
         }
     }
 }

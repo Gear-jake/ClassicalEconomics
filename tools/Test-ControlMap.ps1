@@ -72,12 +72,20 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
     if ($m -notmatch 'AssetManager\.meta_type_library\.get\(AssetId\)') { return 'asset-registration-must-be-idempotent' }
     if ($m -notmatch 'asset\.map_mode = MetaTypeId;') { return 'asset-must-declare-its-map-mode' }
     if ($m -notmatch 'internal const int MetaTypeRaw = 221;') { return 'map-mode-id-must-be-free-and-documented' }
-    if ($m -notmatch 'class ControlMapMetaObject : MetaObject<MetaObjectData>') { return 'must-provide-a-meta-object' }
-    if ($m -notmatch 'public override ColorAsset getColor\(\)') { return 'meta-object-must-supply-the-color' }
+    if ($m -notmatch 'class ControlMapMetaObject : IMetaObject') { return 'must-provide-a-meta-object' }
+    if ($m -notmatch 'public ColorAsset getColor\(\)') { return 'meta-object-must-supply-the-color' }
     if ($m -notmatch 'ColorAsset\.tryMakeNewColorAsset\(pHex\)') { return 'must-make-colors-through-ColorAsset' }
-    if ($m -notmatch 'public override bool hasCities\(\) => false;') { return 'meta-object-must-carry-no-cities' }
-    if ($m -notmatch 'public override bool hasKingdoms\(\) => false;') { return 'meta-object-must-carry-no-kingdoms' }
+    if ($m -notmatch 'public bool hasCities\(\) => false;') { return 'meta-object-must-carry-no-cities' }
+    if ($m -notmatch 'public bool hasKingdoms\(\) => false;') { return 'meta-object-must-carry-no-kingdoms' }
     if ($m -notmatch 'asset\.tile_get_metaobject_0 = GetMetaForZone;') { return 'must-supply-the-per-zone-getter' }
+    # 【2026-10-18 实机崩溃】原版 NameplateManager 每帧按 MetaType **索引**名牌字典，
+    # 我们的模式没登记名牌就每帧 KeyNotFoundException（地图什么都画不出来）
+    if ($m -notmatch 'RegisterNameplate\(\);') { return 'must-register-a-nameplate-for-the-mode' }
+    if ($m -notmatch 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;') { return 'nameplate-must-be-indexed-by-our-metatype' }
+    if ($m -notmatch 'action_main = NoopNameplate,') { return 'nameplate-action-must-be-a-noop' }
+    if ($m -notmatch 'private static void NoopNameplate\(NameplateManager pManager, NameplateAsset pAsset\) \{ \}') {
+        return 'noop-nameplate-must-match-the-delegate-signature'
+    }
     if ($m -notmatch 'asset\.draw_zones = MetaTypeLibrary\.kingdom != null \? MetaTypeLibrary\.kingdom\.draw_zones : null;') {
         return 'must-reuse-the-vanilla-zone-draw-loop'
     }
@@ -148,10 +156,12 @@ Test-Mutation 'internal-tiles-list-used'   ($mode -replace 'internal static bool
 Test-Mutation 'asset-not-registered'       ($mode -replace 'AssetManager\.meta_type_library\.add\(asset\)', 'asset') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'registration-not-idempotent' ($mode -replace 'AssetManager\.meta_type_library\.get\(AssetId\)', 'null') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'map-mode-id-collides'       ($mode -replace 'internal const int MetaTypeRaw = 221;', 'internal const int MetaTypeRaw = 210;') $patch $legend $side $ui $save $inst $doc $prefs
-Test-Mutation 'meta-object-gone'           ($mode -replace 'class ControlMapMetaObject : MetaObject<MetaObjectData>', 'class ControlMapMetaObject') $patch $legend $side $ui $save $inst $doc $prefs
-Test-Mutation 'color-not-supplied'         ($mode -replace 'public override ColorAsset getColor\(\)', 'public ColorAsset ColorX()') $patch $legend $side $ui $save $inst $doc $prefs
-Test-Mutation 'meta-object-carries-cities' ($mode -replace 'public override bool hasCities\(\) => false;', 'public override bool hasCities() => true;') $patch $legend $side $ui $save $inst $doc $prefs
-Test-Mutation 'meta-object-carries-kingdoms' ($mode -replace 'public override bool hasKingdoms\(\) => false;', 'public override bool hasKingdoms() => true;') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'meta-object-gone'           ($mode -replace 'class ControlMapMetaObject : IMetaObject', 'class ControlMapMetaObject') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'color-not-supplied'         ($mode -replace 'public ColorAsset getColor\(\)', 'public ColorAsset ColorX()') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'meta-object-carries-cities' ($mode -replace 'public bool hasCities\(\) => false;', 'public bool hasCities() => true;') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'meta-object-carries-kingdoms' ($mode -replace 'public bool hasKingdoms\(\) => false;', 'public bool hasKingdoms() => true;') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'nameplate-not-registered'   ($mode -replace 'RegisterNameplate\(\);', '') $patch $legend $side $ui $save $inst $doc $prefs
+Test-Mutation 'nameplate-not-indexed'      ($mode -replace 'lib\.map_modes_nameplates\[MetaTypeId\] = plate;', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'zone-getter-dropped'        ($mode -replace 'asset\.tile_get_metaobject_0 = GetMetaForZone;', '') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'own-draw-loop-invented'     ($mode -replace 'asset\.draw_zones = MetaTypeLibrary\.kingdom != null \? MetaTypeLibrary\.kingdom\.draw_zones : null;', 'asset.draw_zones = MyOwnDraw;') $patch $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'internal-calculator-field'  ($mode -replace 'var calc = World\.world\.GetComponentInChildren<ZoneCalculator>\(\);', 'var calc = World.world.zone_calculator;') $patch $legend $side $ui $save $inst $doc $prefs
