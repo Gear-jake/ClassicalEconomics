@@ -35,6 +35,7 @@ namespace EconomyMod.Core
             ("PatchInheritance",          "【R1】自然死亡遗产：家人 70% + 金库 30%（Actor.die prefix+postfix）", () => Patches.PatchInheritance.TryInstall()),
             ("PatchControlMapMode",       "【控制力地图】原版地图模式接管（Zones.getCurrentMapBorderMode / MetaTypeAsset.getZoneOptionState 前缀）", () => Patches.PatchControlMapMode.TryInstall()),
             ("PatchArmyLabel",            "【军队】地图上显示军队名称+数量（DebugConfig.isOn 门槛 + QuantumSpriteLibrary.drawArmies Transpiler）", () => Patches.PatchArmyLabel.TryInstall()),
+            ("PatchNameplateGdp",         "【名牌 GDP】国家/城市铭牌追加 GDP（NameplateText.showTextKingdom/showTextCity Postfix，随原版显示条件）", () => Patches.PatchNameplateGdp.TryInstall()),
         };
 
         /// <summary>已尝试安装（幂等标志）。</summary>

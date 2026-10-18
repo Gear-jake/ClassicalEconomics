@@ -40,6 +40,19 @@ namespace EconomyMod.Core.Data
 
         /// <summary>【R0 镜像】本年金库税收流入（MoneyFlow 聚合的只读镜像）。</summary>
         internal long AnnualTaxInflow;
+
+        /// <summary>
+        /// 【名牌 GDP】本城市民财富和 = Σ(存活文明单位 money + loot)，**与王国 GDP 同一口径**
+        /// （<see cref="EconomyMod.Core.TradeSimulationWorker"/> 里 `r.Wealth` 就是这个和式，
+        ///  只是那里按 KingdomId 聚合，这里按 CityId 聚合）—— 不新造口径。
+        ///
+        /// 写侧：只有 <see cref="EconomyMod.Core.DataCollector"/> 采集完当周期纯数据后，
+        /// 在**主线程**一次性写入（见 CityGdpLedger.Publish），且要求本周期记录数 == 世界城市数，
+        /// 否则宁可不写（避免部分采集/实时刷新留下半截数字）。
+        /// 读侧：名牌每帧读（<see cref="EconomyMod.Core.NameplateGdp"/>），零计算零分配。
+        /// 跨局残留由 <see cref="CityEconomy.Clear"/> / 年度 Reset 负责（ConditionalWeakTable 换表）。
+        /// </summary>
+        internal long CityGdp;
     }
 
     /// <summary>

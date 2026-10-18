@@ -214,6 +214,9 @@ namespace EconomyMod.Core.Treasury
             LastYear = 0;
             MoneyFlow.Clear();
             Data.CityEconomy.Clear();
+            // 【名牌 GDP】城市 GDP 登记表随世界一起清（城市扩展表已被上一行整体换掉，
+            // 若不清登记表，下一局同 id 的新城会被误当成"已写过"而漏清旧数字）
+            NameplateGdp.CityGdpLedgerCleared();
             // 【R2】两个引擎的年度缓存也要清（否则新世界沿用旧世界的年号缓存会跳过首年计算）
             Core.Control.ControlEngine.Reset();
             Core.Estates.EstateClassifier.Reset();

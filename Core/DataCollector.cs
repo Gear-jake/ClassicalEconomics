@@ -76,6 +76,7 @@ namespace EconomyMod.Core
         /// </summary>
         public static bool Collect(bool applySideEffects = true, bool postCycle = true, int maxUnits = int.MaxValue)
         {
+            _lastCollectComplete = true;   // 【名牌 GDP】默认视为完整；被 maxUnits 截断时置 false
             // 在途周期存在时拒绝本次采集：PostCycle 会被拒（数据滞留缓冲被下轮 BeginCycle 清空），
             // 且调用方随后的同步计算会以 _generation++ 作废在途任务，破坏年度周期（S2 根因防护）。
             if (postCycle && TradeSimulationWorker.IsBusy()) return false;
@@ -118,9 +119,18 @@ namespace EconomyMod.Core
                     }
                     catch (System.Exception) { }
 
+                    // 【名牌 GDP】所属城市 id（与 kid 同一次读取；Actor.city 是 public 字段）
+                    long cid = 0L;
+                    try
+                    {
+                        var acity = actor.city;
+                        if (acity != null && acity.data != null) cid = acity.data.id;
+                    }
+                    catch (System.Exception) { }
+
                     byte jobCode = LaborEngine.JobCodeOf(actor);
                     // 纯数据记录 → 后台统计
-                    TradeSimulationWorker.AddActor(wealth, kid, jobCode);
+                    TradeSimulationWorker.AddActor(wealth, kid, cid, jobCode);
 
                     // 富豪榜 Top10（仅上榜竞争时插入，成本 O(1)~O(10)）
                     UpdateTopRich(actor, wealth);
@@ -132,7 +142,13 @@ namespace EconomyMod.Core
                     if (applySideEffects) LaborEngine.PayWage(actor, jobCode);
 
                     // 实时刷新预算：单次最多记录 maxUnits 个已采集单位（默认 int.MaxValue，不截断）
-                    if (++processed >= maxUnits) break;
+                    if (++processed >= maxUnits)
+                    {
+                        // 【名牌 GDP】预算截断 ⇒ 本周期数据**不完整**（只可能出现在实时刷新路径）。
+                        // 残缺的城市 GDP 会被整批拒绝发布（见 CityGdpLedger），避免名牌显示假数字。
+                        _lastCollectComplete = false;
+                        break;
+                    }
                 }
             }
 
@@ -157,8 +173,14 @@ namespace EconomyMod.Core
             // 提交后台计算（主线程零计算；结果由 EconomyTickRunner 轮询消费）。
             // postCycle=false（按钮同步路径）时不投递后台任务，交由调用方同步计算。
             if (!postCycle) return true;
-            return TradeSimulationWorker.PostCycle();
+            return TradeSimulationWorker.PostCycle(true, _lastCollectComplete);
         }
+
+        /// <summary>【名牌 GDP】最近一次采集是否**完整**遍历了世界单位列表
+        /// （false = 被 maxUnits 预算截断，只可能出现在实时刷新路径）。</summary>
+        internal static bool LastCollectComplete { get { return _lastCollectComplete; } }
+
+        private static bool _lastCollectComplete = true;
 
         /// <summary>
         /// 年度累进税（全员再分配）：对全球所有"财富 &gt; 人均×税线"的公民按

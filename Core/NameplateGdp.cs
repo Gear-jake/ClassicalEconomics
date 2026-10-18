@@ -1,0 +1,325 @@
+using System;
+using System.Collections.Generic;
+using EconomyMod.Models;
+using UnityEngine;
+
+namespace EconomyMod.Core
+{
+    /// <summary>
+    /// 【名牌 GDP】国家 / 城市铭牌上追加 GDP 的**唯一判定与取值口**。
+    ///
+    /// ## 用户要求（原话）
+    /// 「学经济新生在国家和城市铭牌上加上 gdp，注意所有显示条件，当不显示名牌的时候不显示 gdp，
+    ///   显示国家的时候显示国家 gdp，显示城市的时候显示城市 gdp」
+    ///
+    /// ## 学的是哪一处（0.22 DLC，build 558，逐行核对过）
+    /// `政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch`：
+    ///   · **Postfix 挂在原版写文本那一步**（0.22 的 `MapText.showTextKingdom` / `showTextCity`），
+    ///     而不是自建名牌、自建画布 —— 于是"名牌显不显示"完全由原版决定，我们只负责往里加字；
+    ///   · 用**稳定标记**分隔 `"  |  "`：找到标记就截断再重建 ⇒ **幂等**（原版每帧都会进这两个方法）；
+    ///   · 读的是它自己的经济数据（`CurrencyEngine.GetBalance`），并守卫"尚未装载完成"时不显示；
+    ///   · `MapText` 是**池化复用**的，所以要防串台（它另外给氏族/文化/联盟挂了 HideGoldIcon）。
+    /// 该 DLC 的 `EconomyRebirthMain.ConfigItemTexts` 里那两个 `国家铭牌金钱 / 城市铭牌金钱`
+    /// 只是**设置页登记名**（没有对应的 Patch 类），真正的实现就在上面这个文件里。
+    ///
+    /// ## build 719 的对应点（已逐行核对 `ilspy\decomp\base`）
+    ///   · `MapText` 已改名为 **`NameplateText`**；`showTextKingdom` / `showTextCity` 仍在（internal）；
+    ///   · 「名牌显不显示」由 **`Zones.showMapNames()`** 决定：`map_names` 选项 + 神力强制地图模式，
+    ///     关了且无强制模式 ⇒ `NameplateManager.getCurrentMode()` 返回 `MetaType.None`；
+    ///   · 当前地图模式 = `Zones.getForcedMapMode()` 优先，否则 `Zones.getCurrentMapBorderMode()`
+    ///     （None 时原版当作 `MetaType.City` —— `NameplateManager.getCurrentMode()` 里那三行）。
+    ///
+    /// ## 显示条件（四条，缺一不可）
+    ///   1. `NamesVisible()` —— 名牌正在显示（`Zones.showMapNames()`）。**不显示名牌 ⇒ 不显示 GDP**；
+    ///   2. `CurrentMode()` == Kingdom ⇒ 显示**国家 GDP**；== City ⇒ 显示**城市 GDP**；
+    ///   3. 其它模式（文化/宗教/物种/家族/军队/氏族/联盟/语言/控制力）⇒ 不显示；
+    ///   4. 数据缺失（本周期没采到 / 尚未装载完成）或 GDP ≤ 0 ⇒ 不显示（**绝不显示误导性的 0**，
+    ///      这条照抄参考实现的"读档后金0"修复）。
+    ///
+    /// ## 取值口径（**不新造**）
+    ///   · 国家 GDP = `EconomyEngine.KingdomStats[kingdom.data.id].GDP`
+    ///     （与内阁/外交/排行/GDP 折线图完全同一份数据，`TradeSimulationWorker.Compute` 的王国聚合）；
+    ///   · 城市 GDP = `CityEconomy.Of(city).CityGdp`，由**同一次遍历的同一个 `Wealth = money + loot` 和式**
+    ///     按 CityId 聚合而来（`TradeSimulationWorker.Compute`）⇒ 城市与王国口径一致。
+    ///
+    /// ## 每帧性能
+    /// 名牌是每帧路径（`NameplateManager.update()` 每帧把相机内每个对象重新写一次文本）。
+    /// 本文件**每帧零分配、零全量扫描**：
+    ///   · 国家 GDP 是一次字典查表；城市 GDP 是 `ConditionalWeakTable` 查表 + 一个 long 字段；
+    ///   · 拼接只在"该名牌文本确实要变"时发生（见 PatchNameplateGdp）；
+    ///   · 城市 GDP 每个采集周期（年界）才算一次，不在每帧算。
+    /// </summary>
+    public static class NameplateGdp
+    {
+        /// <summary>名牌 GDP 的会话开关（默认开）。关闭 ⇒ Postfix 立刻返回，原版文本一字不改。
+        /// 独立于经济总开关：它只是"看不看得到"这个数字，关掉不影响任何经济行为。</summary>
+        public static bool Enabled = true;
+
+        /// <summary>GDP 后缀的**稳定标记**：`" | GDP 1,234"`。幂等重建靠它定位（照抄参考实现的 `"  |  "`）。</summary>
+        internal const string Marker = " | GDP ";
+
+        /// <summary>数字分组分隔符（与 `UIHelpers.FormatCompact`/内阁一致的呈现口径：每三位一个逗号）。</summary>
+        private const char GroupSeparator = ',';
+
+        // ===== 名牌是否正在显示（条件①）=====
+
+        /// <summary>
+        /// 名牌是否正在显示。**这是"不显示名牌就不显示 GDP"的唯一判据**，直接问原版
+        /// （`Zones.showMapNames()` = `map_names` 选项 || 神力强制地图模式）——
+        /// 不自建一份平行状态，避免与原版判定漂移。
+        /// 异常时返回 **false**（fail-closed：拿不准就不显示，绝不在名牌关闭时漏出 GDP）。
+        /// </summary>
+        internal static bool NamesVisible()
+        {
+            try { return Zones.showMapNames(); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 原版**真正在渲染**的地图模式，逐字复刻 `NameplateManager.getCurrentMode()`（已核对 decomp L267-286）：
+        /// 名牌不显示 ⇒ `MetaType.None`；有强制模式（神力 / 选中对象自带 force_zone_when_selected）
+        /// ⇒ 用 `getForcedMapMode()`；否则用 `getCurrentMapBorderMode()`，**None 时原版当 City**。
+        /// 异常 ⇒ `None`（fail-closed，宁可不显示）。
+        /// </summary>
+        internal static MetaType CurrentMode()
+        {
+            try
+            {
+                if (!NamesVisible()) return MetaType.None;
+                if (Zones.hasPowerForceMapMode()) return Zones.getForcedMapMode();
+                MetaType mode = Zones.getCurrentMapBorderMode();
+                if (mode.isNone()) mode = MetaType.City;   // 原版同款：None ⇒ City
+                return mode;
+            }
+            catch (Exception) { return MetaType.None; }
+        }
+
+        /// <summary>当前是否"国家地图模式"（条件②）。</summary>
+        internal static bool IsKingdomMode()
+        {
+            try { return CurrentMode() == MetaType.Kingdom; } catch (Exception) { return false; }
+        }
+
+        /// <summary>当前是否"城市地图模式"（条件②）。</summary>
+        internal static bool IsCityMode()
+        {
+            try { return CurrentMode() == MetaType.City; } catch (Exception) { return false; }
+        }
+
+        // ===== 取值（条件④：数据缺失/非正 ⇒ 0，调用方据此不显示）=====
+
+        /// <summary>国家 GDP（读既有口径，零计算）。取不到 = 0。</summary>
+        internal static long KingdomGdp(Kingdom pKingdom)        {
+            try
+            {
+                if (pKingdom == null || pKingdom.data == null) return 0L;
+                KingdomStats st;
+                if (!EconomyEngine.KingdomStats.TryGetValue(pKingdom.data.id, out st) || st == null) return 0L;
+                double gdp = st.GDP;
+                if (double.IsNaN(gdp) || double.IsInfinity(gdp) || gdp <= 0d) return 0L;
+                return gdp >= long.MaxValue ? long.MaxValue : (long)gdp;
+            }
+            catch (Exception) { return 0L; }
+        }
+
+        /// <summary>城市 GDP（读既有口径：本城市民财富和，与王国 GDP 同一和式）。取不到 = 0。</summary>
+        internal static long CityGdp(City pCity)
+        {
+            try
+            {
+                if (pCity == null) return 0L;
+                long gdp = Data.CityEconomy.Of(pCity).CityGdp;
+                return gdp > 0L ? gdp : 0L;
+            }
+            catch (Exception) { return 0L; }
+        }
+
+        // ===== 文本（条件②③④的落点）=====
+
+        /// <summary>
+        /// 该对象在**当前地图模式下**应显示的 GDP 后缀；返回 null = 不该显示（调用方不得改文本）。
+        ///
+        /// `pIsKingdom` 由**补丁挂的具体方法**给出（`showTextKingdom` / `showTextCity`），
+        /// 再与当前模式**双重确认**：
+        ///   · 国家模式 == Kingdom 且挂的是 showTextKingdom ⇒ 显示国家 GDP；
+        ///   · 城市模式 == City 且挂的是 showTextCity ⇒ 显示城市 GDP；
+        ///   · 交叉/其它模式 ⇒ null。
+        /// 这样"显示国家的时候显示国家 gdp、显示城市的时候显示城市 gdp"是**两处独立成立**的，
+        /// 任何一处被改坏都会被门禁抓到（见 tools/Test-NameplateGdp.ps1 的变异）。
+        /// </summary>
+        internal static string SuffixFor(Kingdom pKingdom, City pCity, bool pIsKingdom)
+        {
+            try
+            {
+                if (!Enabled) return null;                       // 会话开关
+                if (!NamesVisible()) return null;                // 条件①：名牌不显示 ⇒ 不显示 GDP
+                if (pIsKingdom)
+                {
+                    if (pKingdom == null) return null;
+                    if (!IsKingdomMode()) return null;           // 条件②③：只有国家模式
+                    long gdpK = KingdomGdp(pKingdom);
+                    if (gdpK <= 0L) return null;                 // 条件④
+                    return Marker + Format(gdpK);
+                }
+                if (pCity == null) return null;
+                if (!IsCityMode()) return null;                  // 条件②③：只有城市模式
+                long gdpC = CityGdp(pCity);
+                if (gdpC <= 0L) return null;                     // 条件④
+                return Marker + Format(gdpC);
+            }
+            // 异常 ⇒ 不显示，绝不炸渲染（这一行必须独占：门禁用它做"绝不抛出"的锚点）
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>
+        /// GDP 文本里"哪一段是我们加的"：返回标记起点（找不到 = -1）。
+        /// 补丁据此**截断后重建**（幂等），而不是无脑追加（原版每帧都会进写入方法）。
+        /// </summary>
+        internal static int MarkerIndex(string pText)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pText)) return -1;
+                return pText.IndexOf(Marker, StringComparison.Ordinal);
+            }
+            catch (Exception) { return -1; }
+        }
+
+        /// <summary>把 GDP 数字格式化成**无分配**的千分位文本（例：1234567 ⇒ `1,234,567`）。
+        /// 不走 `ToString("N0")`：那个每次都分配中间字符串，而且受文化区影响（参考实现也手工插 comma）。</summary>
+        internal static string Format(long pValue)
+        {
+            if (pValue <= 0L) return "0";
+            int digits = 1;
+            long m = pValue;
+            while (m >= 10L) { m /= 10L; digits++; }
+            int commas = (digits - 1) / 3;
+            if (commas == 0) return pValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var buf = new char[digits + commas];
+            int wi = buf.Length - 1;
+            long v = pValue;
+            int n = 0;
+            while (v > 0L)
+            {
+                if (n == 3) { buf[wi--] = GroupSeparator; n = 0; }
+                buf[wi--] = (char)('0' + (int)(v % 10L));
+                v /= 10L;
+                n++;
+            }
+            return new string(buf);
+        }
+
+        /// <summary>
+        /// 【数据面入口】把本周期按城市聚合的财富和落到每城缓存。
+        /// 参数 <paramref name="pComplete"/> 由采集方给出（本周期是否**完整**遍历了世界单位列表）；
+        /// 不完整（实时刷新的 maxUnits 预算截断）⇒ 整批跳过，宁可不显示也不显示残缺数字。
+        /// </summary>
+        internal static void PublishCityGdp(Dictionary<long, long> pCities, bool pComplete, int pCycleIndex)
+        {
+            CityGdpLedger.Publish(pCities, pComplete, pCycleIndex);
+        }
+
+        /// <summary>换局 / 新地图 / 热重载：清城市 GDP 登记表（由 AnnualEconomy.Reset 调用，
+        /// 与 CityEconomy.Clear 同一处，保证"城市扩展表"与"登记表"同生同灭）。</summary>
+        public static void CityGdpLedgerCleared()
+        {
+            try { CityGdpLedger.Clear(); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// 【名牌 GDP · 数据面】把后台算好的"按城市聚合的财富和"落到每城的
+    /// <see cref="Data.CityEconomyData.CityGdp"/> 上（读侧就是一次字段读，零分配）。
+    ///
+    /// 为什么要在主线程"按 id 找城市"再写：`CycleResult.Cities` 是**纯数据**（后台线程产物），
+    /// 后台线程禁止触碰 Unity 对象（City 是 UnityEngine.Object 派生），所以映射必须回到主线程做。
+    ///
+    /// ## 装不上就宁可不算（关键取舍）
+    /// 城市 id → City 需要遍历 `World.world.cities`（每周期一次，不是每帧）。
+    /// 但**实时刷新**（HUD 的"立即刷新"）用的是 `maxUnits` 预算、只采部分单位 ⇒
+    /// 那时算出来的"城市 GDP"是残缺的。残缺数字比不显示更糟，所以只接受
+    /// <paramref name="pComplete"/>=true（采集方确认本周期**完整遍历**了世界单位列表）的周期；
+    /// 不完整 ⇒ 整批跳过，名牌退回不显示 —— fail-closed，宁可没有数字，也不要假数字。
+    /// </summary>
+    internal static class CityGdpLedger
+    {
+        /// <summary>上一周期已写入 CityGdp 的城市 id（换局/新地图时清空，避免把旧世界的数字落到同 id 新城上）。
+        /// 纯 long 键 ⇒ 无装箱；只在每个采集周期动一次。</summary>
+        private static readonly HashSet<long> _written = new HashSet<long>();
+
+        /// <summary>发布本周期城市 GDP。见类注释的完整判据。</summary>
+        internal static void Publish(Dictionary<long, long> pCities, bool pComplete, int pCycleIndex)
+        {
+            if (!pComplete) return;                        // 部分采集 ⇒ 不写（保留上一周期数字更好？不：残缺过就整批跳过）
+            if (pCities == null || pCities.Count == 0) { Clear(); return; }
+
+            // id → City 映射（每周期一次遍历，非每帧）
+            var byId = _byId;
+            byId.Clear();
+            try
+            {
+                foreach (City c in World.world.cities)
+                {
+                    if (c == null || c.data == null) continue;
+                    byId[c.data.id] = c;
+                }
+            }
+            catch (Exception) { return; }
+
+            if (byId.Count == 0) return;
+
+            int applied = 0;
+            foreach (var kv in pCities)
+            {
+                if (kv.Key == 0L) continue;
+                City city;
+                if (!byId.TryGetValue(kv.Key, out city) || city == null) continue;
+                try
+                {
+                    var d = Data.CityEconomy.Of(city);
+                    if (d == null) continue;
+                    d.CityGdp = kv.Value > 0L ? kv.Value : 0L;
+                    _written.Add(kv.Key);
+                    applied++;
+                }
+                catch (Exception) { }
+            }
+
+            // 本周期没再出现的城市（被摧毁/合并）清零：否则名牌会一直挂着旧数字。
+            if (_written.Count > 0)
+            {
+                _stale.Clear();
+                foreach (long id in _written) if (!pCities.ContainsKey(id)) _stale.Add(id);
+                if (_stale.Count > 0)
+                {
+                    foreach (long id in _stale)
+                    {
+                        City city;
+                        if (byId.TryGetValue(id, out city) && city != null)
+                        {
+                            try { Data.CityEconomy.Of(city).CityGdp = 0L; } catch (Exception) { }
+                        }
+                        _written.Remove(id);
+                    }
+                }
+            }
+
+            // 诊断（不刷屏：只在首个周期记一次）
+            if (pCycleIndex <= 1)
+            {
+                try { Debug.Log("[ClassicalEconomics] 城市 GDP 已发布: 城市 " + applied + " 座 / 周期 #" + pCycleIndex); }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>换局 / 新地图 / 热重载：清登记表（城市扩展表本身由 CityEconomy.Clear 换掉）。</summary>
+        internal static void Clear()
+        {
+            _written.Clear();
+            _byId.Clear();
+        }
+
+        private static readonly Dictionary<long, City> _byId = new Dictionary<long, City>(64);
+        private static readonly List<long> _stale = new List<long>(16);
+    }
+}

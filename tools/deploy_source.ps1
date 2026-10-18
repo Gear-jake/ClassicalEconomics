@@ -64,6 +64,23 @@ foreach ($f in @('mod.json', 'default_config.json', 'events.json', 'icon.png')) 
 }
 Get-ChildItem -LiteralPath $target -File -Filter 'STEAM_WORKSHOP_DESC_*.txt' -ErrorAction SilentlyContinue | Remove-Item -Force
 
+# ── 3b) 【2026-10-18 实机踩坑】必须清掉残留的 EconomyMod.dll ──
+#   现象：Mods\古典经济学\ 下若同时存在 Source\ 和 EconomyMod.dll（历史 deploy_local.ps1 留下的
+#   预编译产物），NML 启动时判定 "detected as precompiled, compilation phase will be skipped"
+#   —— **Source\ 根本不编译**，游戏跑的是那个旧 DLL。
+#   后果：源码改动在本机"看不见效果"（且有 _BUILD.txt 的时间戳让人误以为已生效）。
+#   故源码式部署必须保证"只有 Source\、没有 DLL"。
+$removedDll = @()
+foreach ($pattern in @('EconomyMod.dll', 'EconomyMod.dll.bak-*', '*.dll.bak-*')) {
+    Get-ChildItem -LiteralPath $target -File -Filter $pattern -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { $removedDll += $_.Name; Remove-Item -LiteralPath $_.FullName -Force }
+}
+foreach ($stale in @('_BUILD.txt')) {
+    $p = Join-Path $target $stale
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force; $removedDll += $stale }
+}
+if ($removedDll.Count -gt 0) { Write-Host ("DEPLOY_PRUNE: 已移除预编译残留（否则 NML 会跳过 Source 编译）: " + ($removedDll -join ", ")) }
+
 # ── 4) 投放 ──
 foreach ($f in @('mod.json', 'default_config.json', 'events.json', 'icon.png')) {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination $target -Force

@@ -25,6 +25,10 @@ namespace EconomyMod.Core
         {
             public float Wealth;
             public long KingdomId;
+            /// <summary>【名牌 GDP】所属城市 id（0 = 无城市：野兽 / 无城散人）。
+            /// 与 <see cref="KingdomId"/> 同一条采集路径、同一个 `Wealth` 和式 —— 只多一个分组维度，
+            /// 因此城市 GDP 与王国 GDP **口径完全一致**（王国 GDP = 该国各城 GDP + 无城散人）。</summary>
+            public long CityId;
             public byte JobCode; // 0=无业 1=farm 2=hunt 3=wood 4=miner 5=builder 6=其他
         }
 
@@ -67,6 +71,14 @@ namespace EconomyMod.Core
             public float TotalProduction; // 全球年总产出（生产函数供给侧）
 
             public readonly List<KingdomSim> Kingdoms = new List<KingdomSim>(16);
+
+            /// <summary>【名牌 GDP】按城市 id 聚合的财富和（0 桶不含在内）。
+            /// 与王国的 <c>KingdomSim.GDP</c> 来自同一次遍历、同一个 Wealth 和式 ⇒ 同一口径。</summary>
+            public readonly Dictionary<long, long> Cities = new Dictionary<long, long>(64);
+
+            /// <summary>【名牌 GDP】本周期采集是否**完整**（false = 被实时刷新的 maxUnits 预算截断）。
+            /// 不完整 ⇒ 城市 GDP 整批拒绝发布（残缺数字比不显示更糟）。</summary>
+            public bool CollectionComplete = true;
         }
 
         // ===== 职业代码 → 生产率倍率（纯数据，后台线程安全；与 LaborEngine.JobCodeOf 对应）=====
@@ -119,6 +131,13 @@ namespace EconomyMod.Core
             _collectActors.Add(new ActorRecord { Wealth = wealth, KingdomId = kingdomId, JobCode = jobCode });
         }
 
+        /// <summary>【名牌 GDP】带城市 id 的采集重载（DataCollector 走这条；旧重载保留给其它调用方）。
+        /// CityId = 0 表示无城市，后台按 0 跳过（名牌只给真实城市看 GDP）。</summary>
+        public static void AddActor(float wealth, long kingdomId, long cityId, byte jobCode)
+        {
+            _collectActors.Add(new ActorRecord { Wealth = wealth, KingdomId = kingdomId, CityId = cityId, JobCode = jobCode });
+        }
+
         public static void AddKingdom(long id, string name, int population, int capacity,
             int cities, int boats, LawMods mods = default(LawMods))
         {
@@ -135,13 +154,15 @@ namespace EconomyMod.Core
         /// </summary>
         /// <param name="advanceCycle">是否推进周期号。【W4.4】实时刷新传 false，
         /// 避免每秒实时刷新把 HUD 的「周期 #N」推爆。</param>
-        public static bool PostCycle(bool advanceCycle = true)
+        /// <param name="complete">【名牌 GDP】本周期采集是否完整（见 <see cref="CycleResult.CollectionComplete"/>）。</param>
+        public static bool PostCycle(bool advanceCycle = true, bool complete = true)
         {
             if (_posting || _computing || System.Threading.Volatile.Read(ref _activeWorkers) > 0) return false; // 防御：仅允许一轮在途
             SwapBuffers();
             _generation++;
             int idx = advanceCycle ? _cycleIndex + 1 : _cycleIndex;
             int gen = _generation;
+            bool completeSnapshot = complete;
             var actors = _computeActors;
             var kingdoms = _computeKingdoms;
             _computing = true;
@@ -154,6 +175,7 @@ namespace EconomyMod.Core
                     try
                     {
                         var r = Compute(actors, kingdoms, idx);
+                        r.CollectionComplete = completeSnapshot;
                         lock (_lifecycleLock)
                         {
                             if (gen == _generation) _readyResult = r;
@@ -259,8 +281,9 @@ namespace EconomyMod.Core
         /// 手动采集/实时刷新：同步计算并立即发布（按钮触发，不等后台线程）。
         /// advanceCycle=false 用于实时刷新（不推进周期号，避免 HUD"周期 #N"暴涨）。
         /// 调用前须先完成采集（DataCollector.Collect 已完成缓冲交换）。
+        /// complete=【名牌 GDP】本周期采集是否完整（false = 实时刷新预算截断 ⇒ 城市 GDP 整批不发布）。
         /// </summary>
-        public static void ComputeAndConsumeSync(bool advanceCycle = true)
+        public static void ComputeAndConsumeSync(bool advanceCycle = true, bool complete = true)
         {
             if (System.Threading.Volatile.Read(ref _activeWorkers) > 0)
                 throw new InvalidOperationException("Cannot run synchronous computation while a worker is active.");
@@ -278,7 +301,9 @@ namespace EconomyMod.Core
                 _readyResult = null;
                 _workerError = null;
             }
-            Publish(Compute(_computeActors, _computeKingdoms, _cycleIndex));
+            var res = Compute(_computeActors, _computeKingdoms, _cycleIndex);
+            res.CollectionComplete = complete;
+            Publish(res);
         }
 
         /// <summary>世界重置（新地图/新游戏）时清空在途周期与结果。</summary>
@@ -347,12 +372,21 @@ namespace EconomyMod.Core
             var globalWealths = _globalWealthScratch;
             globalWealths.Clear();
             if (globalWealths.Capacity < actors.Count) globalWealths.Capacity = actors.Count;
+            // 【名牌 GDP】城市聚合容器：本周期局部对象，随 CycleResult 一起发布 ⇒
+            // 后台线程只写、发布后主线程只读，无共享可变状态（不引入跨线程可见性问题）。
+            var cityAcc = res.Cities;
             foreach (var r in actors)
             {
                 double w = r.Wealth;
                 gdp += w;
                 count++;
                 globalWealths.Add(r.Wealth);
+                if (r.CityId != 0L)
+                {
+                    long prevCity;
+                    cityAcc.TryGetValue(r.CityId, out prevCity);
+                    cityAcc[r.CityId] = prevCity + (long)w;
+                }
                 if (!acc.TryGetValue(r.KingdomId, out var a))
                 {
                     if (_accPool.Count > 0)

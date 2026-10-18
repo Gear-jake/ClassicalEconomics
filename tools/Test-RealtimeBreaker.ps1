@@ -47,7 +47,9 @@ if ($main -notmatch 'DataCollector\.Collect\(applySideEffects: false, postCycle:
 }
 # 【W4.4 契约换实现】实时路径从「主线程同步计算」改为「异步提交 + 后续帧消费」：
 # 契约不变：阈值下必须真的重算（用配置预算），且**不得推进周期号**。
-if ($main -notmatch 'TradeSimulationWorker\.PostCycle\(advanceCycle: false\)') {
+# 【2026-10-18 名牌 GDP】调用点追加了一个可选实参 complete:（把"本周期采集是否完整"带过去，
+# 供城市 GDP 发布侧拒绝残缺数据）——**只换锚点，断言不删**：仍然要求 advanceCycle: false。
+if ($main -notmatch 'TradeSimulationWorker\.PostCycle\(advanceCycle: false[,)]') {
     Write-Host 'REALTIME_BREAKER_RED: below-threshold path must submit an async cycle without advancing the cycle index'
     exit 1
 }

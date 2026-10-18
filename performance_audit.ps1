@@ -326,6 +326,32 @@ if ($mainSource.Length -gt 0 -and -not [Regex]::IsMatch($mainSource, $taxExclusi
     $failures.Add('Fallback reduction gate: no tax-conservation exclusion guard; the wealth-tax/redistribution path must never be reduced by the fallback.')
 }
 
+# 11. Nameplate hot-path contract (2026-10-18, 名牌 GDP).
+# 名牌是**每帧**路径（NameplateManager.update 每帧把相机内每个对象重新写一次文本）。
+# 本补丁只许：读一次缓存好的 Text 字段引用、比较文本是否已等于目标、必要时拼一次字符串。
+# 禁止：每帧反射取字段/方法（FieldInfo 必须缓存）、每帧分配格式化、每帧全量扫描。
+$nameplatePatch = Join-Path $root 'Core\Patches\PatchNameplateGdp.cs'
+if (-not (Test-Path -LiteralPath $nameplatePatch -PathType Leaf)) {
+    $failures.Add('Nameplate GDP gate: Core\Patches\PatchNameplateGdp.cs is missing (invariant unverifiable).')
+} else {
+    $np = [System.IO.File]::ReadAllText($nameplatePatch)
+    if (-not [Regex]::IsMatch($np, 'private static FieldInfo _textField')) {
+        $failures.Add('Nameplate GDP gate: NameplateText text field must be resolved once and cached in a static FieldInfo; per-frame reflection is forbidden on the nameplate hot path.')
+    }
+    if (-not [Regex]::IsMatch($np, '_textField\.GetValue\(pInstance\)')) {
+        $failures.Add('Nameplate GDP gate: the cached FieldInfo must be what the per-frame postfix actually uses.')
+    }
+    if (-not [Regex]::IsMatch($np, 'AccessTools\.Field\(typeof\(NameplateText\),\s*"_text_name"\)')) {
+        $failures.Add('Nameplate GDP gate: the text field must be resolved via AccessTools.Field on NameplateText.')
+    }
+    if (-not [Regex]::IsMatch($np, 'current\.EndsWith\(suffix,\s*StringComparison\.Ordinal\)')) {
+        $failures.Add('Nameplate GDP gate: unchanged text must be detected (no rewrite when the value is already correct), otherwise the nameplate relayouts every frame.')
+    }
+    if ([Regex]::IsMatch($np, 'ToString\("N0"')) {
+        $failures.Add('Nameplate GDP gate: per-frame number formatting must not allocate via ToString("N0").')
+    }
+}
+
 if ($failures.Count -gt 0) {
     Write-Host "PERFORMANCE_AUDIT_FAILED: $($failures.Count) issue(s)"
     foreach ($failure in $failures) { Write-Host " - $failure" }

@@ -94,6 +94,34 @@ $referenceNames = @(
     '0Harmony.dll'
 )
 $refs = $referenceNames | ForEach-Object { Join-Path $LibsDir $_ }
+
+# ── 【名牌 GDP 起】原版 internal 成员的可见性：游戏内 NML 用 **Publicized** 程序集编译本模组
+#    （mod.json 的 UsePublicizedAssembly=true），所以源码里可以写 NameplateText.showTextKingdom
+#    这类 internal 成员；而 libs 里的 Assembly-CSharp.dll 是**原版未 publicize 的**，
+#    拿它编译会 CS0122。为让本地编译与游戏内编译**同一套可见性**（同源同版本），
+#    这里优先改用游戏目录里 NML 自己的 Assembly-CSharp-Publicized.dll。
+#    · 只在**本仓库对应的构建 719** 上生效（路径写死的是本机 Steam 安装位置）；
+#    · 找不到就退回 libs 原件并在 build_diag.txt 记一行 PUBLICIZED_FALLBACK —— 此时
+#      internal 相关源码会编译失败，属于**环境缺件**，不是代码问题（不静默假绿）。
+$publicizedCandidates = @()
+if (-not [string]::IsNullOrEmpty($env:CLASSICALECONOMICS_PUBLICIZED)) {
+    $publicizedCandidates += $env:CLASSICALECONOMICS_PUBLICIZED
+}
+$publicizedCandidates += @(
+    'D:\Program Files (x86)\Steam\steamapps\common\worldbox\worldbox_Data\StreamingAssets\mods\NML\Assembly-CSharp-Publicized.dll',
+    (Join-Path $root '..\共用游戏源码\libs\Assembly-CSharp-Publicized.dll')
+)
+$publicized = $null
+foreach ($candidate in $publicizedCandidates) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $publicized = $candidate; break }
+}
+if ($publicized) {
+    $refs = $refs | ForEach-Object { if ([System.IO.Path]::GetFileName($_) -eq 'Assembly-CSharp.dll') { $publicized } else { $_ } }
+    "PUBLICIZED_OK: $publicized" | Out-File -Encoding utf8 -Append $diag
+} else {
+    'PUBLICIZED_FALLBACK: 未找到 Assembly-CSharp-Publicized.dll（internal 成员相关源码会 CS0122）' | Out-File -Encoding utf8 -Append $diag
+}
+
 $missingRefs = @($refs | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
 if ($missingRefs.Count -gt 0) {
     $message = "Missing dependencies:`r`n$($missingRefs -join "`r`n")"

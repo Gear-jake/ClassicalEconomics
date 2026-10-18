@@ -195,3 +195,22 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 用途 | 把"控制力地图"接进原版地图模式机制：前者让我们这一档成为"当前地图模式"，后者让我们的 `MetaTypeAsset`（没有 `option_asset`）档位恒为 0（走 `tile_get_metaobject_0`）。 |
 | 风险 | 关掉开关时两个前缀都 `return true` 完全放行；任何异常也退回原版行为。 |
 | 依据 | 照抄 AW3（AncientWarfare3.0）`Code/patch/AW_MapModeMetaTypePatch.cs` 的同名结构。 |
+
+---
+
+### 12. PatchNameplateGdp
+
+| 项 | 说明 |
+|---|---|
+| 文件 | `Core/Patches/PatchNameplateGdp.cs`（判定与取值在 `Core/NameplateGdp.cs`） |
+| HarmonyId | `com.classicaleconomics.nameplategdp` |
+| 目标 | ① `NameplateText.showTextKingdom(Kingdom, Vector2)`（**Postfix**，decomp L329）<br>② `NameplateText.showTextCity(City, Vector2)`（**Postfix**，decomp L480） |
+| 用途 | 国家铭牌追加**国家 GDP**、城市铭牌追加**城市 GDP**（`城名 人口 \| GDP 1,234`）；两处都随原版显示条件，其它地图模式（文化/宗教/物种/家族/军队/氏族/联盟/语言/控制力）**一律不显示** |
+| 参考实现 | **0.22 DLC**（用户指定）：`E:\code\new\工程\政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch` —— 同为"Postfix 挂在原版写文本那一步 + 稳定标记幂等重建 + 未装载完不显示"。该 DLC 的 `国家铭牌金钱 / 城市铭牌金钱` 只是设置页登记名 |
+| 719 对应点 | `MapText` → `NameplateText`；文本字段 `_text_name`（私有 `UnityEngine.UI.Text`，反射取一次并缓存）。internal 方法能被本工程编译到，是因为 build 引用 `Assembly-CSharp-Publicized.dll`（与 NML 游戏内编译同源） |
+| 显示条件 | ① `Zones.showMapNames()` 为假 ⇒ **不显示**（名牌本身不画）；② 模式 = Kingdom 才显国家 GDP；③ 模式 = City 才显城市 GDP（None 时原版当 City）；④ 数据缺失或 GDP ≤ 0 ⇒ 不显示（**不显示误导性的 0**）；⑤ 原版"只显示旗帜"模式（`is_mini`，文本本来就是空的）跳过 |
+| 取值口径 | 国家 GDP = `EconomyEngine.KingdomStats[kid].GDP`（与内阁/外交/排行/GDP 图同一份）；城市 GDP = `CityEconomy.Of(city).CityGdp`，由**同一次遍历的同一个 `money + loot` 和式**按 CityId 聚合（`TradeSimulationWorker.Compute`）⇒ **不新造口径** |
+| 每帧开销 | 文本已经等于目标 ⇒ **一个字符都不写**（不触发 `preferredWidth`/布局重建）；取值是字典查表 + 字段读，零全量扫描；拼接只在数字真的变化时发生 |
+| 安全性 | 只改 `Text.text` 一个字段；不新建 GameObject、不动画布/布局容器；全程 try/catch，失败只记**一次**日志并退回原版文本；`_text_name` 取不到 ⇒ 补丁自废（仅安装时一条警告） |
+| 门控 | `NameplateGdp.Enabled`（会话开关，默认开）；`SuffixFor` 每帧复核全部显示条件 |
+| 门禁 | `tools/Test-NameplateGdp.ps1`（正断言 + 变异自证） |

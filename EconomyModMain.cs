@@ -351,8 +351,10 @@ namespace EconomyMod
             if (TradeSimulationWorker.IsBusy() || AnnualPipeline.IsSettling) return false;
             // 主线程只采集；单次处理上限由 real_time_refresh_budget 预算约束
             DataCollector.Collect(applySideEffects: false, postCycle: false, maxUnits: cfg.RealTimeRefreshBudget);
-            // 异步提交且**不推进周期号**：计算在后台线程完成，主线程不再阻塞
-            return TradeSimulationWorker.PostCycle(advanceCycle: false);
+            // 异步提交且**不推进周期号**：计算在后台线程完成，主线程不再阻塞。
+            // 【名牌 GDP】实时刷新可能是**预算截断的部分采集**，把"完整性"随周期带过去 ——
+            // 截断周期算出的城市 GDP 是残缺的，发布侧会整批拒绝（见 NameplateGdp.CityGdpLedger）。
+            return TradeSimulationWorker.PostCycle(advanceCycle: false, complete: DataCollector.LastCollectComplete);
         }
 
         /// <summary>

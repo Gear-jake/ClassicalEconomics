@@ -79,6 +79,10 @@ namespace EconomyMod.Core
                         KingdomStats[ks.KingdomId].GiniCoefficient + gshift, 0f, 1f);
             }
 
+            // 【名牌 GDP】把本周期按城市聚合的财富和落到每城缓存（同一份 CycleResult，同一 Wealth 口径）。
+            // 只在此处（主线程、纯数据已就绪、世界未在卸载）写入；失败只记日志，不影响统计发布。
+            try { NameplateGdp.PublishCityGdp(res.Cities, res.CollectionComplete, res.CycleIndex); }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 城市 GDP 发布失败（名牌回退为不显示）: " + e.Message); }
         }
         // 复用 TopKingdoms 的排序缓冲（调用方均为立即遍历消费，不跨周期持有）
         private static readonly List<KingdomStats> _topKingdomPool = new List<KingdomStats>();
