@@ -91,11 +91,14 @@ function Get-Violation {
 
     # ═══ 0) 出处：必须写明参考实现与 719 对应点（防"以后有人不知道为什么要这么写"）═══
     #     这几条查**原文**（含注释）：出处就写在注释里，去注释后再查等于没查。
+    #     【2026-10-19】补丁改为挂在 setText（国家/城市两条链的公共收口），
+    #     所以"覆盖国家/城市"这条断言改查原文里对两条链的记载（语义不变：
+    #     补丁必须明确覆盖 showTextKingdom 与 showTextCity 这**两条**链）。
     if ($PatchRaw -notmatch 'BetterCreatureInfo') { return 'patch-must-cite-the-0.22-DLC-reference' }
     if ($PatchRaw -notmatch 'MapTextMoneyPatch') { return 'patch-must-name-the-DLC-class-imitated' }
     if ($PatchRaw -notmatch 'NameplateText') { return 'patch-must-name-the-719-target-type' }
-    if ($Patch -notmatch 'showTextKingdom') { return 'patch-must-target-showTextKingdom' }
-    if ($Patch -notmatch 'showTextCity') { return 'patch-must-target-showTextCity' }
+    if ($PatchRaw -notmatch 'showTextKingdom') { return 'patch-must-target-showTextKingdom' }
+    if ($PatchRaw -notmatch 'showTextCity') { return 'patch-must-target-showTextCity' }
     if ($Engine -notmatch 'Zones\.showMapNames\(\)') { return 'engine-must-ask-vanilla-whether-nameplates-show' }
 
     # ═══ 1) 条件① 名牌不显示 ⇒ 不显示 GDP ═══
@@ -126,8 +129,12 @@ function Get-Violation {
     if ($sf -notmatch '(?s)if \(gdpC <= 0L\) return null;') { return 'city-branch-must-hide-non-positive' }
 
     # ═══ 4) 条件④ 模式判定必须是 719 原版那一套（None ⇒ City），且 fail-closed ═══
-    $cm = Get-Body $Engine 'internal static MetaType CurrentMode()' "`n        }"
-    if ($cm -eq $null) { return 'current-mode-must-exist' }
+    # 【2026-10-19】CurrentMode 拆成"按帧缓存的壳 + ComputeCurrentMode 实体"，
+    # 判据全在实体里 ⇒ 断言锚点跟着换到实体（语义不变：问原版、None 当 City、异常 fail-closed）。
+    if ($Engine -notmatch 'internal static MetaType CurrentMode\(\)') { return 'current-mode-must-exist' }
+    if ($Engine -notmatch '(?s)if \(frame == _modeFrame\) return _modeCache;') { return 'current-mode-must-be-frame-cached' }
+    $cm = Get-Body $Engine 'private static MetaType ComputeCurrentMode()' "`n        }"
+    if ($cm -eq $null) { return 'compute-current-mode-must-exist' }
     if ($cm -notmatch 'if \(!NamesVisible\(\)\) return MetaType\.None;') { return 'current-mode-must-return-none-when-hidden' }
     if ($cm -notmatch 'Zones\.hasPowerForceMapMode\(\)') { return 'current-mode-must-honor-forced-mode' }
     if ($cm -notmatch 'Zones\.getForcedMapMode\(\)') { return 'current-mode-must-use-forced-mode' }
@@ -136,6 +143,16 @@ function Get-Violation {
     if ($cm -notmatch '(?s)catch \(Exception\) \{ return MetaType\.None; \}') { return 'current-mode-must-fail-closed' }
     if ($Engine -notmatch '(?s)return CurrentMode\(\) == MetaType\.Kingdom;') { return 'kingdom-mode-check-missing' }
     if ($Engine -notmatch '(?s)return CurrentMode\(\) == MetaType\.City;') { return 'city-mode-check-missing' }
+
+    # ═══ 4b) 分支选择按"铭牌承载的对象类型"（联盟模式复用王国底板时不会误加）═══
+    $sfs = Get-Body $Engine 'internal static string SuffixForSubject(' "`n        }"
+    if ($sfs -eq $null) { return 'suffix-for-subject-must-exist' }
+    if ($sfs -notmatch '(?s)var k = pSubject as Kingdom;') { return 'subject-branch-must-detect-kingdom' }
+    if ($sfs -notmatch '(?s)var c = pSubject as City;') { return 'subject-branch-must-detect-city' }
+    if ($sfs -notmatch '(?s)return SuffixFor\(k, null, true\);') { return 'subject-branch-must-route-kingdom-into-suffix-for' }
+    if ($sfs -notmatch '(?s)return SuffixFor\(null, c, false\);') { return 'subject-branch-must-route-city-into-suffix-for' }
+    # 非国家/非城市 ⇒ 必须原样返回 null（锚在**代码**上：判据拿到的是去注释文本）
+    if ($sfs -notmatch '(?s)return SuffixFor\(null, c, false\);\s*return null;') { return 'subject-branch-must-reject-other-meta-types' }
 
     # ═══ 5) 取值口径：复用既有数据，不新造 ═══
     if ($Engine -notmatch '(?s)EconomyEngine\.KingdomStats\.TryGetValue\(pKingdom\.data\.id') { return 'kingdom-gdp-must-reuse-KingdomStats' }
@@ -153,23 +170,40 @@ function Get-Violation {
     if ($Engine -notmatch '(?s)internal static void Publish\(Dictionary<long, long> pCities, bool pComplete') { return 'ledger-publish-must-take-completeness' }
     if ($Engine -notmatch '(?s)if \(!pComplete\) return;') { return 'ledger-must-refuse-incomplete-collections' }
 
-    # ═══ 6) 补丁：Postfix ×2 + 幂等重建 + 每帧不白写 + 异常不炸 + 已登记 ═══
-    if ($Patch -notmatch 'AccessTools\.Field\(typeof\(NameplateText\), "_text_name"\)') { return 'must-resolve-the-text-field' }
-    if ($Patch -notmatch 'AccessTools\.Method\(typeof\(NameplateText\), "showTextKingdom"\)') { return 'must-resolve-showTextKingdom' }
-    if ($Patch -notmatch 'AccessTools\.Method\(typeof\(NameplateText\), "showTextCity"\)') { return 'must-resolve-showTextCity' }
-    if ($Patch -notmatch '(?s)h\.Patch\(kingdom, postfix:') { return 'must-postfix-showTextKingdom' }
-    if ($Patch -notmatch '(?s)h\.Patch\(city, postfix:') { return 'must-postfix-showTextCity' }
-    if ($Patch -notmatch '(?s)private static void KingdomPostfix\(NameplateText __instance, Kingdom pMetaObject\)') { return 'kingdom-postfix-signature-must-be-native' }
-    if ($Patch -notmatch '(?s)private static void CityPostfix\(NameplateText __instance, City pMetaObject\)') { return 'city-postfix-signature-must-be-native' }
-    if ($Patch -notmatch '(?s)if \(pInstance\.is_mini\) return;') { return 'patch-must-skip-banner-only-mode' }
-    if ($Patch -notmatch '(?s)if \(suffix != null && current\.EndsWith\(suffix, StringComparison\.Ordinal\)\) return;') { return 'patch-must-not-rewrite-unchanged-text' }
-    if ($Patch -notmatch '(?s)int idx = NameplateGdp\.MarkerIndex\(current\);') { return 'patch-must-strip-our-marker-before-appending' }
-    if ($Patch -notmatch '(?s)text\.text = current \+ suffix;') { return 'patch-must-append-the-suffix' }
-    if ($Patch -notmatch '(?s)if \(idx >= 0\) text\.text = current;') { return 'patch-must-remove-stale-suffix' }
+    # ═══ 6) 补丁：**setText 前缀**（在原版算宽度之前拼接）+ 只改入参 + 异常不炸 + 已登记 ═══
+    # 【2026-10-19 宽度修复】原实现是 showTextKingdom/showTextCity 的 Postfix（追加到最终 Text.text），
+    # 实机证明底板不会跟着变宽（ContentSizeFitter 在追加之前就算好了宽度）。
+    # 现在改为 setName 的 Prefix —— 断言随之换锚点，**但契约不变**：
+    #   "文本/宽度必须在同一次原版写文本里一起成立，不许事后补写渲染字段"。
+    if ($Patch -notmatch 'AccessTools\.Method\(typeof\(NameplateText\), "setText"\)') { return 'must-resolve-setText' }
+    if ($Patch -notmatch '(?s)h\.Patch\(setText, prefix:') { return 'must-prefix-setText-not-postfix-the-writers' }
+    if ($Patch -notmatch '(?s)private static void SetTextPrefix\(NameplateText __instance, ref string pNewText\)') { return 'prefix-signature-must-be-native-and-ref-string' }
+    if ($Patch -notmatch '(?s)if \(__instance\.is_mini\) return;') { return 'patch-must-skip-banner-only-mode' }
+    if ($Patch -notmatch '(?s)if \(string\.IsNullOrEmpty\(pNewText\)\) return;') { return 'patch-must-skip-empty-text' }
+    if ($Patch -notmatch '(?s)string suffix = NameplateGdp\.SuffixForSubject\(__instance\.nano_object\);') { return 'prefix-must-ask-the-engine-for-the-suffix' }
+    if ($Patch -notmatch '(?s)if \(suffix == null\) return;') { return 'null-suffix-must-leave-the-text-untouched' }
+    if ($Patch -notmatch '(?s)pNewText = pNewText \+ suffix;') { return 'patch-must-append-the-suffix-to-vanillas-input' }
     if ($Engine -notmatch $script:NeverThrowPattern) { return 'suffix-for-must-never-throw' }
     if ($Patch -notmatch '(?s)private static void WarnOnce\(Exception e\)') { return 'patch-must-warn-once-not-per-frame' }
     if ($Patch -notmatch '(?s)if \(_installed\) return;') { return 'install-must-be-idempotent' }
     if ($Installer -notmatch 'Patches\.PatchNameplateGdp\.TryInstall\(\)') { return 'patch-not-registered-in-installer' }
+
+    # ═══ 6b) 【任务2 核心契约】底板宽度必须跟着 GDP 一起成立 ═══
+    # 判据（二选一，本实现走第一条）：
+    #   ① 追加发生在**原版算宽度之前**（即前缀改 setText 的入参）—— 原版随后
+    #      `_text_width = preferredWidth + pAdditionalWidth` / `_text_rect.sizeDelta` 全按完整文本算，
+    #      `.text` 真的变了 ⇒ Unity `SetLayoutDirty()` ⇒ `ContentSizeFitter` 用含 GDP 的首选宽重算底板；
+    #   ② 或追加后**显式**触发布局重算（MarkLayoutForRebuild / ForceRebuildLayoutImmediate）。
+    # 本实现不允许任何"直接写渲染字段"的路径 —— 那正是宽度漏算的根源。
+    if ($Patch -match '\.text\s*=') { return 'patch-must-not-write-the-rendered-text-field' }
+    if ($Patch -match 'LayoutRebuilder|ForceRebuildLayoutImmediate|MarkLayoutForRebuild') { return 'patch-must-not-need-a-manual-layout-rebuild' }
+    if ($Patch -match 'sizeDelta|preferredWidth|RectTransform') { return 'patch-must-not-touch-rect-sizes' }
+    if ($Engine -match 'MarkerIndex') { return 'no-marker-surgery-must-remain' }
+    # 出处与实测根因必须在补丁里写清楚（防"以后有人把它改回 Postfix"）
+    if ($PatchRaw -notmatch 'ContentSizeFitter') { return 'patch-must-record-the-measured-root-cause' }
+    if ($PatchRaw -notmatch 'bgDelta') { return 'patch-must-record-the-measured-evidence' }
+    if ($PatchRaw -notmatch 'prefText') { return 'patch-must-record-the-measured-preference-width' }
+    if ($PatchRaw -notmatch '_old_text') { return 'patch-must-explain-why-idempotency-is-free' }
 
     # ═══ 7) 会话开关 + 规则文档在册 ═══
     if ($Engine -notmatch 'public static bool Enabled = true;') { return 'kill-switch-missing' }
@@ -271,7 +305,11 @@ Test-Mutation 'city-mode-gate-dropped' (New-Sources -E ($engine -replace 'if \(!
 # ④ 模式判定漂移：None 不再当 City（原版名牌会出现而 GDP 不出现，行为与原版不一致）
 Test-Mutation 'none-not-treated-as-city' (New-Sources -E ($engine -replace 'if \(mode\.isNone\(\)\) mode = MetaType\.City;', ''))
 Test-Mutation 'current-mode-fails-open' (New-Sources -E ($engine -replace '(?m)^(\s*)catch \(Exception\) \{ return MetaType\.None; \}', '$1catch (Exception) { return MetaType.Kingdom; }'))
-# ⑤ 显示 0（误导性数字回来了）
+# 模式缓存被拆掉（每帧路径上几百块名牌各查一遍 → 性能契约）
+Test-Mutation 'mode-cache-removed' (New-Sources -E ($engine -replace 'if \(frame == _modeFrame\) return _modeCache;', ''))
+# 分支选择退化：城市不再被识别 / 其它元类型被当成国家
+Test-Mutation 'subject-branch-drops-city' (New-Sources -E ($engine -replace 'var c = pSubject as City;', 'City c = null;'))
+Test-Mutation 'subject-branch-treats-others-as-kingdom' (New-Sources -E ($engine -replace 'return null;    // 文化/宗教', 'return SuffixFor(pSubject as Kingdom, null, true); // 文化/宗教'))# ⑤ 显示 0（误导性数字回来了）
 Test-Mutation 'kingdom-shows-zero' (New-Sources -E ($engine -replace 'if \(gdpK <= 0L\) return null;', ''))
 Test-Mutation 'city-shows-zero' (New-Sources -E ($engine -replace 'if \(gdpC <= 0L\) return null;', ''))
 # ⑥ 取值口径被换掉（新造口径 / 取错数据源）
@@ -282,15 +320,25 @@ Test-Mutation 'collector-drops-city-id' (New-Sources -C ($collect -replace 'AddA
 # ⑦ 残缺采集也发布（实时刷新时显示假数字）
 Test-Mutation 'incomplete-collection-published' (New-Sources -E ($engine -replace 'if \(!pComplete\) return;', ''))
 Test-Mutation 'collector-never-marks-truncation' (New-Sources -C ($collect -replace '_lastCollectComplete = false;', ''))
-# ⑧ 补丁侧：每帧白写 / 不幂等 / 不摘旧标记 / 不追加 / 只挂国家 / 未登记 / 异常外泄 / 开关失效
-Test-Mutation 'patch-rewrites-every-frame' (New-Sources -P ($patch -replace 'if \(suffix != null && current\.EndsWith\(suffix, StringComparison\.Ordinal\)\) return;', ''))
-Test-Mutation 'patch-appends-without-stripping' (New-Sources -P ($patch -replace 'int idx = NameplateGdp\.MarkerIndex\(current\);', 'int idx = -1;'))
-Test-Mutation 'patch-leaves-stale-suffix' (New-Sources -P ($patch -replace 'if \(idx >= 0\) text\.text = current;', ''))
-Test-Mutation 'patch-does-not-append' (New-Sources -P ($patch -replace 'text\.text = current \+ suffix;', ''))
-Test-Mutation 'patch-targets-only-kingdom' (New-Sources -P ($patch -replace 'h\.Patch\(city, postfix:', 'h.Patch(kingdom, postfix:'))
+# ⑧ 补丁侧（setText 前缀）：不追加 / 不放过 null / 写成 Postfix / 丢 ref / 未登记 / 异常外泄 / 开关失效
+Test-Mutation 'setText-postfix-instead-of-prefix' (New-Sources -P ($patch -replace 'h\.Patch\(setText, prefix:', 'h.Patch(setText, postfix:'))
+Test-Mutation 'prefix-loses-ref-string' (New-Sources -P ($patch -replace 'private static void SetTextPrefix\(NameplateText __instance, ref string pNewText\)', 'private static void SetTextPrefix(NameplateText __instance, string pNewText)'))
+Test-Mutation 'prefix-does-not-append' (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', ''))
+Test-Mutation 'prefix-appends-even-when-null' (New-Sources -P ($patch -replace 'if \(suffix == null\) return;', ''))
+Test-Mutation 'prefix-ignores-empty-text' (New-Sources -P ($patch -replace 'if \(string\.IsNullOrEmpty\(pNewText\)\) return;', ''))
+Test-Mutation 'patch-ignores-banner-only-mode' (New-Sources -P ($patch -replace 'if \(__instance\.is_mini\) return;', ''))
+Test-Mutation 'prefix-asks-wrong-source' (New-Sources -P ($patch -replace 'NameplateGdp\.SuffixForSubject\(__instance\.nano_object\)', '""'))
 Test-Mutation 'patch-not-registered' (New-Sources -I ($installer -replace 'Patches\.PatchNameplateGdp\.TryInstall\(\)', ''))
 Test-Mutation 'patch-suffix-throws' (New-Sources -E ($engine -replace $script:NeverThrowPattern, '${1}catch (Exception) { throw; }'))
 Test-Mutation 'kill-switch-ignored' (New-Sources -E ($engine -replace 'if \(!Enabled\) return null;', ''))
+
+# ⑧b 【任务2 宽度契约】变异：任何"回去写渲染字段 / 手工重排 / 手改尺寸"的做法都必须变红
+Test-Mutation 'patch-writes-rendered-text'      (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', 'pNewText = pNewText + suffix; var t = __instance.GetComponentInChildren<UnityEngine.UI.Text>(); t.text = pNewText;'))
+Test-Mutation 'patch-force-rebuilds-layout'     (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', 'pNewText = pNewText + suffix; UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(__instance.transform as RectTransform);'))
+Test-Mutation 'patch-touches-rect-size'         (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', 'pNewText = pNewText + suffix; var r = __instance.transform as RectTransform; r.sizeDelta = new UnityEngine.Vector2(r.sizeDelta.x + 50f, r.sizeDelta.y);'))
+Test-Mutation 'marker-surgery-comes-back'       (New-Sources -E ($engine + "`n        internal static int MarkerIndex(string p) { return -1; }"))
+Test-Mutation 'root-cause-undocumented'         (New-Sources -P ($patch -replace 'ContentSizeFitter', 'CSF'))
+
 # ⑨ 每帧分配回归（N0 格式化）
 Test-Mutation 'formatter-allocates' (New-Sources -E ($engine -replace 'return pValue\.ToString\(System\.Globalization\.CultureInfo\.InvariantCulture\);', 'return pValue.ToString("N0");'))
 # ⑩ 文档 / 环境

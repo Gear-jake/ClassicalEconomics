@@ -204,13 +204,14 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 |---|---|
 | 文件 | `Core/Patches/PatchNameplateGdp.cs`（判定与取值在 `Core/NameplateGdp.cs`） |
 | HarmonyId | `com.classicaleconomics.nameplategdp` |
-| 目标 | ① `NameplateText.showTextKingdom(Kingdom, Vector2)`（**Postfix**，decomp L329）<br>② `NameplateText.showTextCity(City, Vector2)`（**Postfix**，decomp L480） |
-| 用途 | 国家铭牌追加**国家 GDP**、城市铭牌追加**城市 GDP**（`城名 人口 \| GDP 1,234`）；两处都随原版显示条件，其它地图模式（文化/宗教/物种/家族/军队/氏族/联盟/语言/控制力）**一律不显示** |
-| 参考实现 | **0.22 DLC**（用户指定）：`E:\code\new\工程\政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch` —— 同为"Postfix 挂在原版写文本那一步 + 稳定标记幂等重建 + 未装载完不显示"。该 DLC 的 `国家铭牌金钱 / 城市铭牌金钱` 只是设置页登记名 |
-| 719 对应点 | `MapText` → `NameplateText`；文本字段 `_text_name`（私有 `UnityEngine.UI.Text`，反射取一次并缓存）。internal 方法能被本工程编译到，是因为 build 引用 `Assembly-CSharp-Publicized.dll`（与 NML 游戏内编译同源） |
-| 显示条件 | ① `Zones.showMapNames()` 为假 ⇒ **不显示**（名牌本身不画）；② 模式 = Kingdom 才显国家 GDP；③ 模式 = City 才显城市 GDP（None 时原版当 City）；④ 数据缺失或 GDP ≤ 0 ⇒ 不显示（**不显示误导性的 0**）；⑤ 原版"只显示旗帜"模式（`is_mini`，文本本来就是空的）跳过 |
+| 目标 | `NameplateText.setText(string, Vector3, int)`（**私有**方法的 **Prefix**）—— 国家链 `showTextKingdom`（decomp L329）与城市链 `showTextCity`（decomp L480）最后都汇到这里 |
+| 用途 | 国家铭牌追加**国家 GDP**、城市铭牌追加**城市 GDP**（`城名 人口 \| GDP 1,234`）；随原版显示条件，其它地图模式（文化/宗教/物种/家族/军队/氏族/联盟/语言/控制力）**一律不显示** |
+| 参考实现 | **0.22 DLC**（用户指定）：`E:\code\new\工程\政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch` —— "挂在原版写文本那一步 + 稳定标记幂等重建 + 未装载完不显示"。该 DLC 的 `国家铭牌金钱 / 城市铭牌金钱` 只是设置页登记名 |
+| 719 对应点 | `MapText` → `NameplateText`。宽度与文本**都在 `setText` 里落地**：`_old_text = pNewText; _text_name.text = pNewText; _text_width = _text_name.preferredWidth + pAdditionalWidth; _text_rect.sizeDelta = (_text_width, y)`（decomp L569-585）。internal/private 方法能被本工程编译到，是因为 build 引用 `Assembly-CSharp-Publicized.dll`（与 NML 游戏内编译同源） |
+| 显示条件 | ① `Zones.showMapNames()` 为假 ⇒ **不显示**（名牌本身不画 ⇒ 原版根本不调 `setText`）；② 模式 = Kingdom 才显国家 GDP；③ 模式 = City 才显城市 GDP（None 时原版当 City）；④ 数据缺失或 GDP ≤ 0 ⇒ 不显示（**不显示误导性的 0**）；⑤ 原版"只显示旗帜"模式（`is_mini`，文本本来就是空串）跳过 |
 | 取值口径 | 国家 GDP = `EconomyEngine.KingdomStats[kid].GDP`（与内阁/外交/排行/GDP 图同一份）；城市 GDP = `CityEconomy.Of(city).CityGdp`，由**同一次遍历的同一个 `money + loot` 和式**按 CityId 聚合（`TradeSimulationWorker.Compute`）⇒ **不新造口径** |
-| 每帧开销 | 文本已经等于目标 ⇒ **一个字符都不写**（不触发 `preferredWidth`/布局重建）；取值是字典查表 + 字段读，零全量扫描；拼接只在数字真的变化时发生 |
-| 安全性 | 只改 `Text.text` 一个字段；不新建 GameObject、不动画布/布局容器；全程 try/catch，失败只记**一次**日志并退回原版文本；`_text_name` 取不到 ⇒ 补丁自废（仅安装时一条警告） |
-| 门控 | `NameplateGdp.Enabled`（会话开关，默认开）；`SuffixFor` 每帧复核全部显示条件 |
-| 门禁 | `tools/Test-NameplateGdp.ps1`（正断言 + 变异自证） |
+| **底板宽度（2026-10-19 修复）** | 用户反馈"铭牌不够长"（GDP 溢出底板）。**实测根因**：底板 `MainBackground` 是 `Image(Tiled) + HorizontalLayoutGroup + ContentSizeFitter`，宽度完全由 fitter 按布局首选宽算出；而原版 `setText` 在**我们追加之前**就已算完 `_text_width`/`_text_rect.sizeDelta`，Postfix 只改最终 `Text.text`、`_old_text` 里仍是短串 ⇒ 之后每帧 `_old_text == pNewText` 成立、那段宽度重算**再也不会执行** ⇒ 底板停在旧宽度。<br>**修法**：改为 `setText` 的 **Prefix**，把后缀拼进它的**入参字符串**（`ref string pNewText`）⇒ `_old_text`/`text`/`_text_width`/`_text_rect` 全按**完整文本**算，`.text` 真的变化 ⇒ Unity 自己 `SetLayoutDirty()` ⇒ ContentSizeFitter 用含 GDP 的首选宽重算底板。**不需要任何"追加后补尺寸/补布局"的代码** |
+| 每帧开销 | 只读 `is_mini` + 判 `nano_object` 类型 +（国家/城市才）算后缀；**当前地图模式按帧缓存**（一帧几百块名牌只算一次）；文本没变时原版 `_old_text` 相等 ⇒ 连 `.text` 都不写、不重排；GDP 取值是字典查表 / 字段读，零全量扫描 |
+| 安全性 | **只改原版自己传进来的字符串**，不碰 `Text.text` / RectTransform / 布局组件 / GameObject（门禁与性能审计都断言这一点）；名牌关掉时原版不进这条链 ⇒ 结构上不可能漏出 GDP，也不会留下空底板；全程 try/catch，失败只记**一次**日志并退回原版文本；`setText` 找不到 ⇒ 补丁自废（仅安装时一条警告） |
+| 门控 | `NameplateGdp.Enabled`（会话开关，默认开）；`SuffixFor` 每次复核全部显示条件 |
+| 门禁 | `tools/Test-NameplateGdp.ps1`（正断言 + **37 条变异**自证，含"回去写渲染字段/手工重排/手改尺寸"三条宽度契约变异）；`performance_audit.ps1` 第 11 节（名牌热路径契约） |

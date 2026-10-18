@@ -3,12 +3,11 @@ using System.Reflection;
 using EconomyMod.Core;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace EconomyMod.Core.Patches
 {
     /// <summary>
-    /// 【名牌 GDP】在原版**国家 / 城市铭牌**上追加 GDP（2026-10-18）。
+    /// 【名牌 GDP】在原版**国家 / 城市铭牌**上追加 GDP。
     ///
     /// ## 用户要求（原话）
     /// 「学经济新生在国家和城市铭牌上加上 gdp，注意所有显示条件，当不显示名牌的时候不显示 gdp，
@@ -16,44 +15,80 @@ namespace EconomyMod.Core.Patches
     ///
     /// ## 参考实现（0.22 DLC / build 558，逐行核对过）
     /// `政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch`：
-    /// **Postfix 挂在原版写文本那一步**（0.22 的 `MapText.showTextKingdom` / `showTextCity`），
-    /// 用稳定标记 `"  |  "` 截断重建（幂等），并守卫"还没装载完 ⇒ 不显示"（防读档后显示 0）。
-    /// 学员说明：DLC 的 `国家铭牌金钱 / 城市铭牌金钱` 只是设置页登记名，实现就在那个文件里。
+    /// 挂在原版写文本那一步、用稳定标记截断重建（幂等）、守卫"还没装载完 ⇒ 不显示"。
     ///
     /// ## build 719 的对应点（已逐行核对 `ilspy\decomp\base`）
-    ///   · `MapText` → **`NameplateText`**；`showTextKingdom(Kingdom, Vector2)` 在 decomp L329、
-    ///     `showTextCity(City, Vector2)` 在 L480 —— 两者都是 internal（本工程
-    ///     build 走 `Assembly-CSharp-Publicized.dll` 引用，与 NML 游戏内编译同源，见 build_local.ps1）。
-    ///   · 文本落在**私有** `_text_name`（`UnityEngine.UI.Text`，decomp L91）—— 用反射取一次并缓存。
+    ///   · `MapText` → **`NameplateText`**；`showTextKingdom(Kingdom, Vector2)` decomp L329、
+    ///     `showTextCity(City, Vector2)` decomp L480（都是 internal —— 本工程 build 走
+    ///     `Assembly-CSharp-Publicized.dll` 引用，与 NML 游戏内编译同源，见 build_local.ps1）；
+    ///   · 两个方法最后都调到**私有** `setText(string pNewText, Vector3 pPos, int pAdditionalWidth = 10)`
+    ///     （decomp L569）——**文本与底板宽度都在这里落地**；
     ///   · 「名牌显不显示」= `Zones.showMapNames()`；当前模式 = `Zones.getForcedMapMode()` 优先，
     ///     否则 `getCurrentMapBorderMode()`（None ⇒ 原版当 City）。
     ///
-    /// ## 为什么用 Postfix（而不是 Transpiler / 自建名牌）
-    ///   · Transpiler 要改的是一行 `setText(text, pPosition)` 之前的**字符串拼接**，命中面窄且脆；
-    ///   · 自建名牌要自己管画布/池化/重叠剔除，等于复制原版，且**任何**显示条件都可能与原版漂移 ——
-    ///     而用户的核心要求恰恰是"所有显示条件跟着名牌走"；
-    ///   · Postfix 只在原版"写完文本"之后改文本 ⇒ 名牌关掉时原版根本不进这两个方法，
-    ///     我们的代码自然也不会跑（**结构上**保证"不显示名牌就不显示 GDP"）。
+    /// ## 【2026-10-19 宽度修复】为什么从 Postfix 改成 setText 的 **Prefix**
+    /// 用户实机反馈："铭牌不够长"（GDP 文本溢出底板）。
+    ///
+    /// **实机测量到的根因**（临时诊断记录每一帧的 `Text.preferredWidth` 与底板块宽）：
+    /// <code>
+    /// #1 kindText=[莒国 1100 | 0/375]            suffix=[ | GDP 19]  prefText=95.4   bgDelta=216.4
+    /// #2 kindText=[莒国 1100 | 0/375 | GDP 19]   suffix=[ | GDP 19]  prefText=144.6  bgDelta=216.4
+    /// （此后 20 帧 bgDelta 恒为 216.4）
+    /// </code>
+    /// 底板 `MainBackground` 的组件实测为
+    /// `Image(Tiled) + HorizontalLayoutGroup + ContentSizeFitter`（`anchorMin=anchorMax=(0.5,0.5)`，
+    /// 自身宽度**完全由 ContentSizeFitter 按布局首选宽算出来**）。原版 `setText` 里那段
+    /// <code>
+    /// _old_text = pNewText;
+    /// _text_name.text = pNewText;
+    /// _text_width = _text_name.preferredWidth + pAdditionalWidth;   // ← 底板宽度就靠这一行算
+    /// _text_rect.sizeDelta = new Vector2(_text_width, y);
+    /// </code>
+    /// 是在**我们追加之前**跑的：Postfix 只把最终 `Text.text` 改长，`_old_text` 里仍是短串
+    /// ⇒ 之后每帧 `_old_text == pNewText` 成立 ⇒ **这段宽度重算再也不会执行**，
+    /// ContentSizeFitter 也就永远拿不到新的首选宽 ⇒ 底板停在旧宽度。
+    ///
+    /// **修法（本文件现在的做法）**：前缀挂在 `setText` 上，把后缀拼进它的**入参字符串**
+    /// （`ref string pNewText`）——即"在原版算宽度**之前**一并拼接"。于是：
+    ///   · `_old_text` 存的就是含 GDP 的完整串 ⇒ 缓存比较依旧正确、幂等；
+    ///   · `_text_name.text` 与 `_text_width` 都由原版按**完整文本**算出；
+    ///   · `_text_rect.sizeDelta` 自然包含 GDP；
+    ///   · `.text` 真的发生变化 ⇒ Unity 自己 `SetLayoutDirty()` ⇒ `ContentSizeFitter`
+    ///     用**含 GDP 的首选宽**重算底板 ⇒ **底板宽度自动包住 GDP**。
+    /// 也就是说：**我们不再需要任何"追加后再补一次尺寸/布局"的代码**（那种做法要么每帧
+    /// `LayoutRebuilder` 产生抖动，要么手算宽度增量，都比这个脆）。
+    ///
+    /// 顺带修掉了 Postfix 版本的两个隐患：
+    ///   1. 不用再反射 `_text_name`（少依赖一个私有字段名）；
+    ///   2. 不用再自建"稳定标记 + 截断重建"的幂等逻辑（原版 `_old_text` 缓存天然幂等，
+    ///      而且我们改的是入参、从不改渲染字段 ⇒ **结构上不可能把后缀串到别的名牌或残留**）。
+    ///
+    /// ## 为什么挂在 `setText` 而不是 `showTextKingdom/showTextCity`
+    ///   · 一处前缀同时覆盖国家/城市（以及未来任何走进 `setText` 的铭牌类型）；
+    ///   · 分支由**铭牌当前承载的对象类型**决定（`nano_object as Kingdom / as City`），
+    ///     比"哪个方法调的"更贴近语义：联盟模式里 `actionAlliance` 会复用王国底板调
+    ///     `showTextKingdom`，那时 `nano_object` 是 Alliance ⇒ 自然不加 GDP（符合"其它模式不显示"）。
+    ///   · 模式闸门仍在 <see cref="NameplateGdp.SuffixFor"/> 里按"当前地图模式"逐帧复核。
     ///
     /// ## 每帧性能（名牌是每帧路径）
-    ///   · 每帧只做：一次 `is_mini` 读 + 一次标记 `IndexOf`（短串、无分配）+ 需要变时一次拼接；
-    ///   · **文本没变就一个字符都不写**（`_old_text` 缓存 ⇒ 不写就不会触发 `preferredWidth`
-    ///     重算与 `LayoutRebuilder`，也就不会每帧产生垃圾）；
-    ///   · GDP 取值零计算（字典查表 / 字段读，见 NameplateGdp），没有全量扫描。
+    ///   · 只做：`is_mini` 读 + `nano_object` 类型判断 +（国家/城市才）`SuffixFor`；
+    ///   · `SuffixFor` 内部"当前模式"按**帧**缓存（见 `NameplateGdp.CurrentMode`），
+    ///     所以一帧内几百块名牌只算一次模式；
+    ///   · GDP 取值是字典查表 / 字段读，零计算、零全量扫描；
+    ///   · 文本没变（GDP 与人口都没变）⇒ 原版 `_old_text` 相等 ⇒ 不写 `.text`、不触发重排。
     ///
-    /// ## 安全承诺（与参考实现同款）
-    ///   · 只改 `Text.text` 一个字段，不新建 GameObject、不动画布、不动布局容器；
-    ///   · 全程 try/catch，**失败只记一次日志**（不刷屏）并退回原版文本，绝不炸渲染；
-    ///   · `_text_name` 反射取不到 ⇒ 补丁自废（只在安装时记一条警告），原版显示不受影响。
+    /// ## 安全承诺
+    ///   · 只改**原版自己传进来的字符串**，不碰 `Text.text` / RectTransform / 布局组件 / GameObject；
+    ///   · 名牌关掉时原版根本不进这条链（`Zones.showMapNames()` 为假 ⇒ `NameplateManager` 不派发）
+    ///     ⇒ 结构上不可能漏出 GDP，也不会留下空底板；
+    ///   · 全程 try/catch，失败只记**一次**日志并退回原版文本（等于没装），绝不炸渲染；
+    ///   · `setText` 找不到 ⇒ 补丁自废（只在安装时记一条警告），原版显示完全不受影响。
     /// </summary>
     internal static class PatchNameplateGdp
     {
         private const string HarmonyId = "com.classicaleconomics.nameplategdp";
 
         private static bool _installed;
-
-        /// <summary>`NameplateText._text_name`（私有字段）缓存；null = 取不到（补丁自废）。</summary>
-        private static FieldInfo _textField;
 
         /// <summary>失败日志只打一次（名牌每帧都会进，不节流会刷屏）。</summary>
         private static bool _warned;
@@ -65,25 +100,16 @@ namespace EconomyMod.Core.Patches
             _installed = true;
             try
             {
-                _textField = AccessTools.Field(typeof(NameplateText), "_text_name");
-                if (_textField == null)
+                MethodInfo setText = AccessTools.Method(typeof(NameplateText), "setText");
+                if (setText == null)
                 {
-                    Debug.LogWarning("[ClassicalEconomics] 名牌 GDP：NameplateText._text_name 未找到，GDP 后缀停用（原版名牌不受影响）");
-                    return;
-                }
-
-                MethodInfo kingdom = AccessTools.Method(typeof(NameplateText), "showTextKingdom");
-                MethodInfo city = AccessTools.Method(typeof(NameplateText), "showTextCity");
-                if (kingdom == null || city == null)
-                {
-                    Debug.LogWarning("[ClassicalEconomics] 名牌 GDP：showTextKingdom/showTextCity 未找到，GDP 后缀停用（原版名牌不受影响）");
+                    Debug.LogWarning("[ClassicalEconomics] 名牌 GDP：NameplateText.setText 未找到，GDP 后缀停用（原版名牌不受影响）");
                     return;
                 }
 
                 var h = new Harmony(HarmonyId);
-                h.Patch(kingdom, postfix: new HarmonyMethod(typeof(PatchNameplateGdp), nameof(KingdomPostfix)));
-                h.Patch(city, postfix: new HarmonyMethod(typeof(PatchNameplateGdp), nameof(CityPostfix)));
-                Debug.Log("[ClassicalEconomics] 名牌 GDP：已接管 NameplateText.showTextKingdom / showTextCity（国家模式显国家 GDP，城市模式显城市 GDP，名牌关闭时不显示）");
+                h.Patch(setText, prefix: new HarmonyMethod(typeof(PatchNameplateGdp), nameof(SetTextPrefix)));
+                Debug.Log("[ClassicalEconomics] 名牌 GDP：已接管 NameplateText.setText 前缀（在原版算底板宽度之前拼接 ⇒ 底板自适应；国家模式显国家 GDP，城市模式显城市 GDP，名牌关闭时不显示）");
             }
             catch (Exception e)
             {
@@ -91,63 +117,37 @@ namespace EconomyMod.Core.Patches
             }
         }
 
-        /// <summary>国家铭牌：当前地图模式 = Kingdom 时追加**国家 GDP**。</summary>
-        private static void KingdomPostfix(NameplateText __instance, Kingdom pMetaObject)
-        {
-            try { Apply(__instance, pMetaObject, null, true); }
-            catch (Exception e) { WarnOnce(e); }
-        }
-
-        /// <summary>城市铭牌：当前地图模式 = City 时追加**城市 GDP**。</summary>
-        private static void CityPostfix(NameplateText __instance, City pMetaObject)
-        {
-            try { Apply(__instance, null, pMetaObject, false); }
-            catch (Exception e) { WarnOnce(e); }
-        }
-
         /// <summary>
-        /// 追加/修正 GDP 后缀（幂等）。判据全部收口在 <see cref="NameplateGdp.SuffixFor"/>：
-        /// 名牌未显示 ⇒ null（不改文本）；模式不是本国/本城 ⇒ null；数据缺失 ⇒ null。
+        /// 【关键】在原版 `setText` 计算 `preferredWidth` / `_text_rect.sizeDelta` **之前**，
+        /// 把 GDP 后缀拼进它将要写入的文本。
+        ///
+        /// 判据全部收口在 <see cref="NameplateGdp.SuffixForSubject"/>（内部再走
+        /// <see cref="NameplateGdp.SuffixFor"/> 的四条显示条件）：返回 null ⇒ **一个字符都不动**。
         /// </summary>
-        private static void Apply(NameplateText pInstance, Kingdom pKingdom, City pCity, bool pIsKingdom)
+        private static void SetTextPrefix(NameplateText __instance, ref string pNewText)
         {
-            if (pInstance == null) return;
-
-            // 【条件⓪】原版"只显示旗帜"模式（map_names 选项 = 1）：文本本来就是空的，
-            // 往里塞 GDP 会变成"光秃秃一个数字"。参考实现同样只管完整名牌 —— 这里显式跳过。
-            if (pInstance.is_mini) return;
-
-            var text = _textField != null ? _textField.GetValue(pInstance) as Text : null;
-            if (text == null) return;
-
-            string current = text.text;
-            if (string.IsNullOrEmpty(current)) return;
-
-            string suffix = NameplateGdp.SuffixFor(pKingdom, pCity, pIsKingdom);
-
-            // 已经是目标状态 ⇒ 一个字符都不写（避免每帧触发 preferredWidth 重算 / 布局重建）
-            if (suffix != null && current.EndsWith(suffix, StringComparison.Ordinal)) return;
-
-            // 幂等重建：先摘掉上一次加的 GDP 段（数字变了要替换，模式切走要清掉）
-            int idx = NameplateGdp.MarkerIndex(current);
-            if (idx >= 0) current = current.Substring(0, idx);
-
-            // 该对象此刻不该显示 GDP（名牌关掉 / 模式不符 / 无数据）：
-            // 只有当文本里确实残留了我们的标记才写回（否则不写，保持零分配、零布局抖动）
-            if (suffix == null)
+            try
             {
-                if (idx >= 0) text.text = current;
-                return;
-            }
+                if (__instance == null) return;
 
-            text.text = current + suffix;
+                // 原版"只显示旗帜"模式（map_names = 1）：文本本来就是空串，塞 GDP 会变成
+                // 光秃秃一个数字；空串也说明这块牌子不该有文字。
+                if (__instance.is_mini) return;
+                if (string.IsNullOrEmpty(pNewText)) return;
+
+                string suffix = NameplateGdp.SuffixForSubject(__instance.nano_object);
+                if (suffix == null) return;
+
+                pNewText = pNewText + suffix;
+            }
+            catch (Exception e) { WarnOnce(e); }
         }
 
         private static void WarnOnce(Exception e)
         {
             if (_warned) return;
             _warned = true;
-            try { Debug.LogWarning("[ClassicalEconomics] 名牌 GDP 渲染异常（已忽略，原版文本不受影响）: " + e.Message); }
+            try { Debug.LogWarning("[ClassicalEconomics] 名牌 GDP 拼接异常（已忽略，原版文本不受影响）: " + e.Message); }
             catch (Exception) { }
         }
     }

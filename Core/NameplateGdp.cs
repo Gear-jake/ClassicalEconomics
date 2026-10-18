@@ -14,16 +14,18 @@ namespace EconomyMod.Core
     ///
     /// ## 学的是哪一处（0.22 DLC，build 558，逐行核对过）
     /// `政治经济文化dlc\Code\更好的显示生物信息\BetterCreatureInfo.cs` 的 `MapTextMoneyPatch`：
-    ///   · **Postfix 挂在原版写文本那一步**（0.22 的 `MapText.showTextKingdom` / `showTextCity`），
+    ///   · 挂在**原版写文本那一步**（0.22 的 `MapText.showTextKingdom` / `showTextCity`），
     ///     而不是自建名牌、自建画布 —— 于是"名牌显不显示"完全由原版决定，我们只负责往里加字；
-    ///   · 用**稳定标记**分隔 `"  |  "`：找到标记就截断再重建 ⇒ **幂等**（原版每帧都会进这两个方法）；
     ///   · 读的是它自己的经济数据（`CurrencyEngine.GetBalance`），并守卫"尚未装载完成"时不显示；
-    ///   · `MapText` 是**池化复用**的，所以要防串台（它另外给氏族/文化/联盟挂了 HideGoldIcon）。
+    ///   · 该 DLC 用"稳定标记 + 截断重建"处理幂等 —— 那是因为它挂在 **Postfix**、写的是最终文本；
+    ///     719 这边改成挂在 `setText` 的 **Prefix** 上拼入参（见 PatchNameplateGdp 的宽度修复说明），
+    ///     幂等由原版 `_old_text` 缓存天然提供，**不再需要标记截断**。
     /// 该 DLC 的 `EconomyRebirthMain.ConfigItemTexts` 里那两个 `国家铭牌金钱 / 城市铭牌金钱`
     /// 只是**设置页登记名**（没有对应的 Patch 类），真正的实现就在上面这个文件里。
     ///
     /// ## build 719 的对应点（已逐行核对 `ilspy\decomp\base`）
-    ///   · `MapText` 已改名为 **`NameplateText`**；`showTextKingdom` / `showTextCity` 仍在（internal）；
+    ///   · `MapText` 已改名为 **`NameplateText`**；`showTextKingdom` / `showTextCity` 仍在（internal），
+    ///     两者最后都调**私有** `setText(string pNewText, Vector3 pPos, int pAdditionalWidth = 10)`；
     ///   · 「名牌显不显示」由 **`Zones.showMapNames()`** 决定：`map_names` 选项 + 神力强制地图模式，
     ///     关了且无强制模式 ⇒ `NameplateManager.getCurrentMode()` 返回 `MetaType.None`；
     ///   · 当前地图模式 = `Zones.getForcedMapMode()` 优先，否则 `Zones.getCurrentMapBorderMode()`
@@ -46,16 +48,21 @@ namespace EconomyMod.Core
     /// 名牌是每帧路径（`NameplateManager.update()` 每帧把相机内每个对象重新写一次文本）。
     /// 本文件**每帧零分配、零全量扫描**：
     ///   · 国家 GDP 是一次字典查表；城市 GDP 是 `ConditionalWeakTable` 查表 + 一个 long 字段；
-    ///   · 拼接只在"该名牌文本确实要变"时发生（见 PatchNameplateGdp）；
+    ///   · **当前地图模式按帧缓存**（`CurrentMode`），一帧内几百块名牌只算一次；
+    ///   · 拼接只在"原版这次真的要重写文本"时才有意义：文本没变时原版 `_old_text` 相等，
+    ///     连 `.text` 都不会写，更不会重排（我们改的只是它传进来的那个字符串）；
     ///   · 城市 GDP 每个采集周期（年界）才算一次，不在每帧算。
     /// </summary>
     public static class NameplateGdp
     {
-        /// <summary>名牌 GDP 的会话开关（默认开）。关闭 ⇒ Postfix 立刻返回，原版文本一字不改。
+        /// <summary>名牌 GDP 的会话开关（默认开）。关闭 ⇒ `SuffixFor` 立刻返回 null，原版文本一字不改。
         /// 独立于经济总开关：它只是"看不看得到"这个数字，关掉不影响任何经济行为。</summary>
         public static bool Enabled = true;
 
-        /// <summary>GDP 后缀的**稳定标记**：`" | GDP 1,234"`。幂等重建靠它定位（照抄参考实现的 `"  |  "`）。</summary>
+        /// <summary>GDP 后缀的**稳定标记**：`" | GDP 1,234"`。
+        /// 【2026-10-19 宽度修复后】它只用来**拼出**后缀，不再有"按标记截断重建"的幂等逻辑 ——
+        /// 因为拼接发生在原版每次新建的入参字符串上（原版 `_old_text` 缓存天然幂等），
+        /// 不存在残留/累积，也就没有需要截断的东西。</summary>
         internal const string Marker = " | GDP ";
 
         /// <summary>数字分组分隔符（与 `UIHelpers.FormatCompact`/内阁一致的呈现口径：每三位一个逗号）。</summary>
@@ -85,6 +92,20 @@ namespace EconomyMod.Core
         {
             try
             {
+                int frame = Time.frameCount;
+                if (frame == _modeFrame) return _modeCache;
+                MetaType mode = ComputeCurrentMode();
+                _modeFrame = frame;
+                _modeCache = mode;
+                return mode;
+            }
+            catch (Exception) { return MetaType.None; }
+        }
+
+        private static MetaType ComputeCurrentMode()
+        {
+            try
+            {
                 if (!NamesVisible()) return MetaType.None;
                 if (Zones.hasPowerForceMapMode()) return Zones.getForcedMapMode();
                 MetaType mode = Zones.getCurrentMapBorderMode();
@@ -93,6 +114,9 @@ namespace EconomyMod.Core
             }
             catch (Exception) { return MetaType.None; }
         }
+
+        private static int _modeFrame = -1;
+        private static MetaType _modeCache = MetaType.None;
 
         /// <summary>当前是否"国家地图模式"（条件②）。</summary>
         internal static bool IsKingdomMode()
@@ -137,6 +161,26 @@ namespace EconomyMod.Core
         // ===== 文本（条件②③④的落点）=====
 
         /// <summary>
+        /// 【补丁入口】按**铭牌当前承载的对象类型**选分支，再交给 <see cref="SuffixFor"/>。
+        ///
+        /// 为什么按对象类型而不是"哪个方法调的"：原版 `actionAlliance` 在联盟模式下会**复用王国底板**
+        /// 去调 `showTextKingdom`，那时铭牌承载的是 Alliance —— 按类型判 ⇒ 自然不加 GDP
+        /// （符合"其它模式不显示"），也不会因为调用点变化而漏判。
+        /// </summary>
+        internal static string SuffixForSubject(NanoObject pSubject)
+        {
+            try
+            {
+                var k = pSubject as Kingdom;
+                if (k != null) return SuffixFor(k, null, true);
+                var c = pSubject as City;
+                if (c != null) return SuffixFor(null, c, false);
+                return null;    // 文化/宗教/物种/家族/军队/氏族/联盟等：一律不加
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>
         /// 该对象在**当前地图模式下**应显示的 GDP 后缀；返回 null = 不该显示（调用方不得改文本）。
         ///
         /// `pIsKingdom` 由**补丁挂的具体方法**给出（`showTextKingdom` / `showTextCity`），
@@ -169,20 +213,6 @@ namespace EconomyMod.Core
             }
             // 异常 ⇒ 不显示，绝不炸渲染（这一行必须独占：门禁用它做"绝不抛出"的锚点）
             catch (Exception) { return null; }
-        }
-
-        /// <summary>
-        /// GDP 文本里"哪一段是我们加的"：返回标记起点（找不到 = -1）。
-        /// 补丁据此**截断后重建**（幂等），而不是无脑追加（原版每帧都会进写入方法）。
-        /// </summary>
-        internal static int MarkerIndex(string pText)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(pText)) return -1;
-                return pText.IndexOf(Marker, StringComparison.Ordinal);
-            }
-            catch (Exception) { return -1; }
         }
 
         /// <summary>把 GDP 数字格式化成**无分配**的千分位文本（例：1234567 ⇒ `1,234,567`）。

@@ -326,26 +326,39 @@ if ($mainSource.Length -gt 0 -and -not [Regex]::IsMatch($mainSource, $taxExclusi
     $failures.Add('Fallback reduction gate: no tax-conservation exclusion guard; the wealth-tax/redistribution path must never be reduced by the fallback.')
 }
 
-# 11. Nameplate hot-path contract (2026-10-18, 名牌 GDP).
+# 11. Nameplate hot-path contract (2026-10-18, 名牌 GDP; 2026-10-19 宽度修复后重锚).
 # 名牌是**每帧**路径（NameplateManager.update 每帧把相机内每个对象重新写一次文本）。
-# 本补丁只许：读一次缓存好的 Text 字段引用、比较文本是否已等于目标、必要时拼一次字符串。
-# 禁止：每帧反射取字段/方法（FieldInfo 必须缓存）、每帧分配格式化、每帧全量扫描。
+# 现行形态（宽度修复后）：前缀挂在 NameplateText.setText 上，**只改它传进来的字符串**，
+# 宽度交给原版自己的 `_text_width = preferredWidth + pAdditionalWidth` 与 ContentSizeFitter。
+# 因此本补丁不许出现任何"直接写渲染字段 / 手改尺寸 / 手工重排"的代码 —— 那既是上一版
+# 宽度失效的产物，也是每帧布局抖动的来源。
+# 另外：每帧反射取字段/方法必须缓存（现在不反射任何字段）、每帧分配格式化必须为零。
 $nameplatePatch = Join-Path $root 'Core\Patches\PatchNameplateGdp.cs'
 if (-not (Test-Path -LiteralPath $nameplatePatch -PathType Leaf)) {
     $failures.Add('Nameplate GDP gate: Core\Patches\PatchNameplateGdp.cs is missing (invariant unverifiable).')
 } else {
-    $np = [System.IO.File]::ReadAllText($nameplatePatch)
-    if (-not [Regex]::IsMatch($np, 'private static FieldInfo _textField')) {
-        $failures.Add('Nameplate GDP gate: NameplateText text field must be resolved once and cached in a static FieldInfo; per-frame reflection is forbidden on the nameplate hot path.')
+    # 先去注释再判：补丁的**文档注释**里必须能讨论 LayoutRebuilder / sizeDelta / Text.text
+    # （说明"为什么不用它们"），否则等于禁止解释根因。判据只看真代码。
+    $npRaw = [System.IO.File]::ReadAllText($nameplatePatch)
+    $np = [Regex]::Replace($npRaw, '(?s)/\*.*?\*/', '')
+    $np = [Regex]::Replace($np, '(?m)//.*$', '')
+    if (-not [Regex]::IsMatch($np, 'AccessTools\.Method\(typeof\(NameplateText\),\s*"setText"\)')) {
+        $failures.Add('Nameplate GDP gate: the patch must resolve NameplateText.setText (the single place where the vanilla computes the plate width).')
     }
-    if (-not [Regex]::IsMatch($np, '_textField\.GetValue\(pInstance\)')) {
-        $failures.Add('Nameplate GDP gate: the cached FieldInfo must be what the per-frame postfix actually uses.')
+    if (-not [Regex]::IsMatch($np, 'h\.Patch\(setText,\s*prefix:')) {
+        $failures.Add('Nameplate GDP gate: setText must be patched with a PREFIX so the suffix is part of the text the vanilla measures (a postfix leaves the plate at its pre-GDP width).')
     }
-    if (-not [Regex]::IsMatch($np, 'AccessTools\.Field\(typeof\(NameplateText\),\s*"_text_name"\)')) {
-        $failures.Add('Nameplate GDP gate: the text field must be resolved via AccessTools.Field on NameplateText.')
+    if (-not [Regex]::IsMatch($np, 'ref string pNewText')) {
+        $failures.Add('Nameplate GDP gate: the prefix must rewrite the string argument (ref string pNewText), not the rendered Text component.')
     }
-    if (-not [Regex]::IsMatch($np, 'current\.EndsWith\(suffix,\s*StringComparison\.Ordinal\)')) {
-        $failures.Add('Nameplate GDP gate: unchanged text must be detected (no rewrite when the value is already correct), otherwise the nameplate relayouts every frame.')
+    if ([Regex]::IsMatch($np, '\.text\s*=')) {
+        $failures.Add('Nameplate GDP gate: the patch must not write any rendered Text field; changing Text.text directly is what the ContentSizeFitter failed to follow.')
+    }
+    if ([Regex]::IsMatch($np, 'LayoutRebuilder|ForceRebuildLayoutImmediate|MarkLayoutForRebuild')) {
+        $failures.Add('Nameplate GDP gate: no manual layout rebuild may be needed on the per-frame nameplate path.')
+    }
+    if ([Regex]::IsMatch($np, 'sizeDelta|preferredWidth|RectTransform')) {
+        $failures.Add('Nameplate GDP gate: the patch must not touch rect sizes or measured text widths.')
     }
     if ([Regex]::IsMatch($np, 'ToString\("N0"')) {
         $failures.Add('Nameplate GDP gate: per-frame number formatting must not allocate via ToString("N0").')
