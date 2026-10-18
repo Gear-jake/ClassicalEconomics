@@ -203,13 +203,13 @@ namespace EconomyMod.UI
         // ===== 行/按钮小构件（挂当前页） =====
 
         /// <summary>向当前页添加一行文本。</summary>
-        private void AddLine(string text, Color color, float size)
+        private new void AddLine(string text, Color color, float size)
         {
             var go = UIHelpers.CreateText(text, CurPage.transform, Fs(size), color, _gameFont, Fs(22f));
             CurLines.Add(go);
         }
 
-        private void AddDivider(Color color)
+        private new void AddDivider(Color color)
         {
             CurLines.Add(UIHelpers.CreateDivider(CurPage.transform, color));
         }

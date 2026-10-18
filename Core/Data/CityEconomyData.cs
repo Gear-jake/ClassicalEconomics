@@ -20,7 +20,7 @@ namespace EconomyMod.Core.Data
         internal float LocalPriceFood;
 
         /// <summary>【R4 用】特产 id（持久化到 city.data.custom_data_string）。R0 恒 null。</summary>
-        internal string SpecialtyId;
+        internal string SpecialtyId = null;   // 【2026-10-18】R4 预留字段：显式初始化消除 CS0649（当前恒 null，语义不变）
 
         /// <summary>【R4】特产库存计数（计划书 §三 备选路线：特产不进原版资源系统，只做城市侧计数）。
         /// 目前**不随档保存**（持久化需新增 SaveSchema 键并同步 Test-SaveSchema 契约，留待扩展层）。</summary>

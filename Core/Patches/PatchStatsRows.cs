@@ -15,21 +15,10 @@ namespace EconomyMod.Core.Patches
         {
             // 【2026-10-15 重写期停用】不再往原版城市窗口追加行（会波及原版射线/滚动结构）。
             // 城市信息改由我们自己的「城市详情」窗口呈现。
+            //
+            // 【2026-10-18 清告警】原先 return; 之后的补丁实现是不可达代码（CS0162），已删除；
+            // 历史实现见 git 记录（含"必须用 DeclaredMethod 取 CityWindow 自己声明的那个"的关键修正）。
             return;
-            try
-            {
-                // 【2026-10-14 关键修正】必须用 DeclaredMethod 取 CityWindow **自己声明/override** 的那个：
-                // AccessTools.Method 会解析到基类 StatsWindow.showStatsRows ⇒ 补丁挂错方法、
-                // 城市窗口的 override 永远不触发我们的代码（日志里"既没有已加行也没有失败"就是这个症状）。
-                var target = AccessTools.DeclaredMethod(typeof(CityWindow), "showStatsRows")
-                             ?? AccessTools.Method(typeof(CityWindow), "showStatsRows");
-                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 目标方法 = " + (target != null ? target.DeclaringType.Name + "." + target.Name : "null"));
-                if (target == null) return;
-                new Harmony("ClassicalEconomics.PatchStatsRows").Patch(target,
-                    postfix: new HarmonyMethod(typeof(PatchStatsRows), nameof(Postfix)));
-                UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 补丁已挂（纯 Postfix）");
-            }
-            catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] StatsRows: 安装失败 " + e.Message); }
         }
 
         [HarmonyPriority(Priority.Last)]

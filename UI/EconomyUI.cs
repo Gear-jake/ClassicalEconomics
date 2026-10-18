@@ -115,8 +115,8 @@ private static PowersTab _tab;
         {
             // 【2026-10-15 UI_OFF_DIAG】第1刀诊断：整套自建 UI 不创建（HUD/内阁/图表/事件窗）。
             // 目的：判定「国家面板城市列表点不动」是否由我们的界面层造成（用户要求先修复）。
-            const bool UiEnabled = true;    // 【2026-10-15】恢复我们的 HUD 与 tab 按钮；原版窗口仍完全不碰   // 【2026-10-15 重写期】按用户要求：相关界面全部停用，先确认原版列表可点   // 【2026-10-15】诊断结束：界面层已排除（UI 全关时仍点不动），恢复自建 UI
-            if (!UiEnabled) { UnityEngine.Debug.Log("[ClassicalEconomics] UI_OFF_DIAG: 已按诊断关闭整套自建 UI"); return; }
+            // 【2026-10-18 清告警】原 UI_OFF_DIAG 诊断常量已删（UiEnabled 恒为 true ⇒ 那个 if 是死代码）；
+            // 诊断结论：整套自建 UI 与"国家面板城市列表点不动"无关，问题出在给原版窗口打补丁本身。
             if (_initialized) return;
             _initialized = true;
             // 【W6.2】界面偏好（侧栏收起/动画）从 ui_prefs.json 载入；动画总开关同步到 UIFx

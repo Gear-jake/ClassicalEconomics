@@ -381,9 +381,9 @@ namespace EconomyMod.Core
             elapsedYears = 0;
             if (_states.TryGetValue(kingdomId, out var st))
             {
-                {
-                    return 3;
-                }
+                // 【2026-10-18 清告警时发现真 bug】此处原有一段无条件 `{ return 3; }`
+                // （已删除的"街头起义"状态 3 的残留）—— 它把下面「已叛乱 / 累积中」两个判断全变成
+                // 不可达代码（CS0162 提示），实机后果是 HUD 的「震荡状态」栏**永远空白**（只认 1/2）。
                 if (st.HasRebelled)
                 {
                     // elapsedYears = 叛乱持续年数（自 RebelYear 起算，供革命时序门与 UI 展示）

@@ -11,13 +11,16 @@ $pf   = Join-Path $root 'Core\Patches\PatchStatsRows.cs'
 $reg  = Join-Path $root 'Core\PatchInstaller.cs'
 if (-not (Test-Path $pf)) { $bad.Add('补丁文件缺失') } else {
     $src = [System.IO.File]::ReadAllText($pf, $enc)
-    if ($src -notmatch 'AccessTools\.DeclaredMethod\(typeof\(CityWindow\), "showStatsRows"\)') { $bad.Add('必须用 DeclaredMethod 取 CityWindow.showStatsRows（否则挂到基类、代码永不执行）') }
-    if ($src -notmatch 'postfix: new HarmonyMethod') { $bad.Add('未使用 Postfix') }
+    # 【2026-10-18 清告警】原先"往原版城市窗口追加行"的整段实现是不可达代码（TryInstall 里 return; 之后），
+    # 已按"重写期停用"的既定方向删除。契约随之改写 —— 从"必须正确打补丁"改为：
+    #   **不许再给原版城市窗口打任何补丁**（城市信息由我们自己的「城市详情」窗口呈现）。
+    # 上面 1)~4) 那四条血泪教训保留为历史记录（它们解释了为什么"不碰原版窗口"是正确选择）。
+    if ($src -notmatch 'internal static void TryInstall\(\)') { $bad.Add('缺 TryInstall 入口') }
+    if ($src -notmatch '重写期停用') { $bad.Add('必须保留停用原因说明（否则后人会以为是漏写）') }
+    if ($src -notmatch 'return;') { $bad.Add('TryInstall 必须早退：不再给原版城市窗口打补丁') }
+    if ($src -match 'AccessTools\.(Method|DeclaredMethod)\(typeof\(CityWindow\)') { $bad.Add('红线：不许再给原版城市窗口打补丁') }
+    if ($src -match 'Harmony\.Patch') { $bad.Add('红线：不许再 Harmony 补丁原版窗口') }
     if ($src -match 'SetActive\(false\)') { $bad.Add('红线：出现 SetActive(false) 切换激活（会重入 showStatsRows ⇒ 栈溢出闪退）') }
-    if ($src -notmatch 'rowC\.gameObject\.SetActive\(true\)') { $bad.Add('缺本行激活：追加的行默认未激活，不激活则永不渲染') }
-    if ($src -notmatch 'ForceRebuildLayoutImmediate') { $bad.Add('缺容器重排：追加的行不参与已完成的布局') }
-    if ($src -notmatch 'pLocalize') { $bad.Add('缺 pLocalize 显式填参') }
-    if ($src -notmatch 'LM\.Get\(') { $bad.Add('缺 LM.Get 本地化兜底') }
     if ($src -notmatch 'UnrestConfig\.Instance\.SpecialtyEnabled') { $bad.Add('缺开关门控 specialty_enabled') }
     if ($src -notmatch 'SpecialtyCatalog\.Lookup' -or $src -notmatch 'CityEconomy\.Of') { $bad.Add('缺真实数据源') }
 }
@@ -25,4 +28,12 @@ if (-not (Test-Path $reg)) { $bad.Add('PatchInstaller 缺失') } else {
     if ([System.IO.File]::ReadAllText($reg, $enc) -notmatch 'Patches\.PatchStatsRows\.TryInstall\(\)') { $bad.Add('未登记进 Registry ⇒ 从不安装') }
 }
 if ($bad.Count -gt 0) { foreach ($b in $bad) { Write-Host ("STATS_ROWS_FAIL: " + $b) }; Write-Host ("STATS_ROWS_RED: " + $bad.Count); exit 1 }
-Write-Host 'STATS_ROWS_GREEN: DeclaredMethod + Postfix + 仅激活本行(禁 SetActive(false)) + 容器重排 + 开关门控 + 本地化兜底 + 真实数据源 + 已登记'
+Write-Host 'STATS_ROWS_GREEN: 不再给原版城市窗口打补丁（早退 + 保留停用说明 + 无 AccessTools/Harmony 补丁 + 无 SetActive 重入红线）'
+
+# ── 变异自证：把补丁加回去必须 RED ──
+$mut = $src + "`n        var m = AccessTools.DeclaredMethod(typeof(CityWindow), ""showStatsRows""); Harmony.Patch(m, postfix: new HarmonyMethod(null));"
+$mutBad = New-Object System.Collections.Generic.List[string]
+if ($mut -notmatch 'internal static void TryInstall\(\)') { $mutBad.Add('缺 TryInstall 入口') }
+if ($mut -match 'AccessTools\.(Method|DeclaredMethod)\(typeof\(CityWindow\)') { $mutBad.Add('红线：不许再给原版城市窗口打补丁') }
+if ($mutBad.Count -eq 0) { Write-Host 'STATS_ROWS_RED: mutation patch-came-back did not turn RED (gate not sensitive)'; exit 1 }
+Write-Host "MUTATION_RED_OK: patch-came-back -> $($mutBad[0])"

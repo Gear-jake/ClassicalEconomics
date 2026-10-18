@@ -215,10 +215,11 @@ namespace EconomyMod.UI
                 into.Row(UIHelpers.L("cabinet_city_unrest_none"), PanelLineTone.Positive);
                 return;
             }
-            string key = state == 3 ? "cabinet_city_unrest_uprising"
-                : state == 2 ? "cabinet_city_unrest_active"
+            // 【2026-10-18】去掉 state == 3（街头起义）分支：该路径 2026-10-16 已按用户指令删除，
+            // GetState 不会再返回 3。现在只有 2=已叛乱 / 1=累积中。
+            string key = state == 2 ? "cabinet_city_unrest_active"
                 : "cabinet_city_unrest_accum";
-            PanelLineTone tone = state == 3 ? PanelLineTone.Danger : state == 2 ? PanelLineTone.Danger : PanelLineTone.Warn;
+            PanelLineTone tone = state == 2 ? PanelLineTone.Danger : PanelLineTone.Warn;
             into.Row(UIHelpers.Lf("cabinet_city_unrest", UIHelpers.L(key), years), tone);
         }
 

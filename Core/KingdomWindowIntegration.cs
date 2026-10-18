@@ -1,13 +1,9 @@
 using EconomyMod.Models;
 using EconomyMod.Core.Cabinet;
 using HarmonyLib;
-using EconomyMod.Core.Cabinet;
 using NeoModLoader.General;
-using EconomyMod.Core.Cabinet;
 using UnityEngine;
-using EconomyMod.Core.Cabinet;
 using UnityEngine.UI;
-using EconomyMod.Core.Cabinet;
 
 namespace EconomyMod.Core
 {
@@ -22,7 +18,6 @@ namespace EconomyMod.Core
     {
         private const string HarmonyId = "com.classicaleconomics.kingdomui";
         private const string ButtonName = "ClassicalEconomicsCabinetEntry";
-        private static bool _installAttempted;
 
         /// <summary>玩家拖拽后保存的按钮偏移（相对窗口右上角；NaN=未拖过，用参照按钮换算）。会话内记忆。</summary>
         private static Vector2 _savedButtonOffset = new Vector2(float.NaN, float.NaN);
@@ -34,65 +29,20 @@ namespace EconomyMod.Core
             // 【2026-10-15 TOTAL_OFF】连"打补丁"这件事都不做：此前 return 只插在 Postfix 里，
             // 只挡住了行为，挡不住给原版窗口方法（showTopPartInformation）打 Harmony 补丁本身 ——
             // 掩码实证：装 bit1 或 bit8 时原版国家面板城市列表点不动；两者都跳过时可点。
+            //
+            // 【2026-10-18 清告警】原先 return; 之后还留着整段"如果启用则如何打补丁"的代码 ——
+            // 那是不可达代码（CS0162）。已删除，历史实现见 git 记录；契约与登记表条目保持不变。
             return;
-            if (_installAttempted) return;
-            _installAttempted = true;
-            try
-            {
-                // 【2026-10-14 第三次换钩点】KingdomWindow 自己**没有 override** showStatsRows（只有基类有）
-                // ⇒ 挂它会解析到基类、我们的 Postfix 永不触发（实机日志里连"国家界面入口"行都没有 ✓ 证实）。
-                // 改用 KingdomWindow 确实 override 的 showTopPartInformation（AW3 用的就是这个钩点），
-                // 并逐级兜底，同时把实际命中的方法名打进日志。
-                var create = AccessTools.DeclaredMethod(typeof(KingdomWindow), "showTopPartInformation")
-                             ?? AccessTools.DeclaredMethod(typeof(KingdomWindow), "startShowingWindow")
-                             ?? AccessTools.DeclaredMethod(typeof(KingdomWindow), "showStatsRows")
-                             ?? AccessTools.Method(typeof(KingdomWindow), "showStatsRows");
-                UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 钩点 = " + (create != null ? create.DeclaringType.Name + "." + create.Name : "null"));
-                if (create == null)
-                {
-                    Debug.LogWarning("[ClassicalEconomics] 国家界面入口：StatsWindow.create 未找到，入口禁用");
-                    return;
-                }
-                new Harmony(HarmonyId).Patch(create,
-                    postfix: new HarmonyMethod(typeof(KingdomWindowIntegration), nameof(Postfix)));
-
-                // 已存在的窗口实例（可能在模组首帧之前就已创建）补注入
-                int existing = 0;
-                foreach (var w in Resources.FindObjectsOfTypeAll<StatsWindow>())
-                {
-                    try { if (InjectEntry(w)) existing++; } catch (System.Exception) { }
-                }
-                Debug.Log("[ClassicalEconomics] 国家界面入口补丁已安装（StatsWindow.create, static=" + create.IsStatic
-                    + "，存量窗口补注入 " + existing + " 个）");
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning("[ClassicalEconomics] 国家界面入口补丁安装失败: " + e.Message);
-            }
         }
         private static void Postfix(StatsWindow __instance)
         {
             // 【2026-10-15 依据实机反馈】用户实测：入口按钮/其所在层会挡住国家面板城市列表的点击，
             // 且把按钮拖走仍会挡（说明是整层遮罩，不只是按钮）⇒ 按用户建议把入口移出原版窗口，
             // 改由我们自己的 HUD 提供（见 UI/EconomyUI.cs 的 HUD 入口按钮）。此处彻底不再注入任何东西。
+            //
+            // 【2026-10-18 清告警】原先 return; 之后的注入实现是不可达代码（CS0162），已删除；
+            // 历史实现见 git 记录。登记表条目保留（Test-NationPlay 契约不变）。
             return;
-            // 【2026-10-14】确保在窗口显示时注入入口（此前疑似只由已删除的启动扫描调用 ⇒ 按钮不出现）。
-            try { bool injected = InjectEntry(__instance); UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入尝试 = " + injected + "（窗口=" + __instance.GetType().Name + "）"); } catch (System.Exception e) { UnityEngine.Debug.Log("[ClassicalEconomics] 国家界面入口: 注入异常 " + e.Message); }
-            // 【诊断·2026-10-14】临时停用注入，用于判定「国家面板城市列表点不动」是否由本补丁造成。
-            // 登记表条目保留（Test-NationPlay 契约不变）；确认结果后按结论改成开关或换形态。
-            // 【收窄注入】StatsWindow 是 CityWindow 的基类 ⇒ 只对国家界面注入，绝不动城市界面等其它窗口。
-            if (!(__instance is KingdomWindow)) return;
-            var window = __instance;
-            if (window == null) return;
-            try
-            {
-                InjectEntry(window);
-                UpdateLawSummary(window, GetShownKingdom(window));
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning("[ClassicalEconomics] 国家界面入口注入失败: " + e.Message);
-            }
         }
 
         /// <summary>向窗口注入入口按钮（幂等）；返回是否执行了注入。</summary>

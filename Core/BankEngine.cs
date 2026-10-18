@@ -251,6 +251,10 @@ namespace EconomyMod.Core
                 try { cid = city.id; } catch (System.Exception) { continue; }
                 if (!seen.Add(cid)) continue;
                 var ledger = GetOrCreateLedger(cid);
+                // 【2026-10-18 清告警时发现真 bug】玩家城只把存款加进 Reserves、**没记本年 intake**
+                // （DepositsThisYear 永远是 0）⇒ 下面「超额回流」把**全部储备**当成超额发掉，
+                // 银行永远攒不下钱、贷款额度（按 Reserves 比例算）形同虚设。现在每年重新计数。
+                ledger.DepositsThisYear = 0;
 
                 // 存款：市民财富按比例转入储备（真实转移）
                 if (city.units != null && depositRatio > 0f)
@@ -264,6 +268,7 @@ namespace EconomyMod.Core
                         if (dep <= 0) continue;
                         if (!AddMoneySafe(a, -dep)) continue;
                         ledger.Reserves += dep;
+                        ledger.DepositsThisYear += dep;   // 【2026-10-18 修】与 Reserves 同步记 intake
                     }
                 }
             }

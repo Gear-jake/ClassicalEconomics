@@ -108,7 +108,7 @@ namespace EconomyMod.UI
                 bgRt.offsetMin = Vector2.zero; bgRt.offsetMax = Vector2.zero;
                 var bgImg = bgGo.GetComponent<Image>();
                 try { bgImg.sprite = target.getElementBackground(); } catch (System.Exception) { }
-                try { bgImg.color = target.kingdomColor.getColorMain32(); } catch (System.Exception) { }
+                try { bgImg.color = target.getColor().getColorMain32(); } catch (System.Exception) { }
 
                 var icGo = new GameObject("FlagIcon", typeof(RectTransform), typeof(Image));
                 icGo.transform.SetParent(flagWrap.transform, false);
@@ -120,7 +120,7 @@ namespace EconomyMod.UI
                 Sprite totem = GetBannerIcon(target);
                 if (totem == null) { try { totem = target.getElementIcon(); } catch (System.Exception) { } }
                 icImg.sprite = totem;
-                try { icImg.color = target.kingdomColor.getColorBanner(); } catch (System.Exception) { }
+                try { icImg.color = target.getColor().getColorBanner(); } catch (System.Exception) { }
             }
             catch (System.Exception) { }
 

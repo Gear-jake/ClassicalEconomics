@@ -103,9 +103,12 @@ if (-not (Test-Path -LiteralPath $integrationPath -PathType Leaf)) {
     $failures.Add('missing file: Core\KingdomWindowIntegration.cs')
 } else {
     $integration = Read-Source $integrationPath
-    Assert ($integration -match 'AccessTools\.Method\(typeof\(KingdomWindow\), "showStatsRows"\)') 'integration must manually patch StatsWindow.create (attribute patching is unreliable for precompiled DLL mods)'
+    # 【2026-10-18 清告警】原先注入原版窗口的整段实现是不可达代码，已删除；契约随之改写为：
+    #   **不得再给原版国家窗口打任何补丁**（入口改由我们自己的 HUD / 侧栏提供）。
+    Assert ($integration -notmatch 'AccessTools\.(Method|DeclaredMethod)\(typeof\(KingdomWindow\)') 'integration must not patch the vanilla kingdom window any more'
     Assert ($integration -match 'HarmonyId') 'integration must patch via a named Harmony id'
-    Assert ($integration -match '国家界面入口补丁已安装') 'integration must log patch installation for diagnosis'
+    Assert ($integration -match 'TOTAL_OFF') 'integration must keep the documented reason for not patching'
+    Assert ($integration -match 'return;') 'integration must bail out before any patch work'
     Assert ($integration -match 'PowerButtonCreator\.CreateSimpleButton') 'integration must create the entry via NML PowerButtonCreator (PowerBox pattern)'
     Assert ($integration -match 'NationEngine\.Claim') 'integration entry must claim the shown kingdom'
     Assert ($integration -match 'SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') 'integration entry must open the cabinet (via W6 sidebar single path)'

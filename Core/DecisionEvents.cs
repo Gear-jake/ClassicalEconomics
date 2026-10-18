@@ -26,7 +26,7 @@ namespace EconomyMod.Core
 
         private class EventsFile
         {
-            public List<EventDef> events;
+            public List<EventDef> events = null;   // 【2026-10-18】JSON 反序列化目标：显式初始化消除 CS0649（语义不变）
         }
 
         public class EventDef

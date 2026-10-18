@@ -447,7 +447,6 @@ namespace EconomyMod.Core
 
         // ===== 国王退位（PolicyEngine 国家政策失败后果）=====
 
-        private static System.Reflection.MethodInfo _removeKingMethod;
 
 
         // ===== 集合洗牌（EraEngine / UnrestEngine 原 Fisher-Yates 重复实现合并）=====
