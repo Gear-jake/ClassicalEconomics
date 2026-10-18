@@ -198,6 +198,30 @@ namespace EconomyMod.Services
             if (u == null) return;
             ApplyDifficultyPreset(u, ParseInt(pValue, u.DifficultyPreset, 0, 2));
         }
+        /// <summary>
+        /// 【2026-10-18 真 bug 修复】侧栏设置窗口改过的配置键：本次会话内 `SyncFromModConfig()`
+        /// **不再覆盖**它们。
+        /// 原因：侧栏只改内存（`cfg.PerfDiagnosticsEnabled = !...`），而每次进世界都会
+        /// `SyncFromModConfig()` 从 NML 的 ModConfig 重新拉一遍 ⇒ 侧栏所有开关都是"假开关"
+        /// （看起来开了、运行时仍是旧值）。用户实测反馈即此。
+        /// 彻底修法是写回 NML ModConfig（需要 NML 的写入 API），本集合先保证"会话内真的生效"。
+        /// </summary>
+        private static readonly System.Collections.Generic.HashSet<string> _sessionOverrides
+            = new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>侧栏改过某个键后调用：本次会话内不再被 ModConfig 覆盖。</summary>
+        public static void MarkSessionOverride(string pKey)
+        {
+            if (string.IsNullOrEmpty(pKey)) return;
+            _sessionOverrides.Add(pKey);
+        }
+
+        /// <summary>该键本次会话是否被侧栏改过（供门禁/自检读取）。</summary>
+        public static bool IsSessionOverridden(string pKey)
+        {
+            return !string.IsNullOrEmpty(pKey) && _sessionOverrides.Contains(pKey);
+        }
+
         public static void SyncFromModConfig()
         {
             try
@@ -224,6 +248,8 @@ namespace EconomyMod.Services
                 foreach (var kvp in group)
                 {
                     var v = kvp.Value;
+                    // 侧栏改过的键：本次会话内以侧栏为准（否则又被 ModConfig 覆盖回旧值）
+                    if (_sessionOverrides.Contains(kvp.Key)) continue;
                     switch (kvp.Key)
                     {
                     case "unrest_enabled": u.Enabled = v.BoolVal; break;
