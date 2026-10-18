@@ -103,9 +103,17 @@ function Get-Violation([string]$pOverlay, [string]$pSide, [string]$pUi, [string]
     if ($o -notmatch '_lastPainted > 0\) return;') { return 'must-retry-when-nothing-was-painted' }
     if ($o -notmatch '_lastAttemptTime < 2f') { return 'retry-must-be-rate-limited' }
     if ($o -notmatch '_emptyRetries >= MaxEmptyRetries') { return 'empty-retry-must-be-capped' }
-    if ($o -notmatch '_emptyRetries = painted > 0 \? 0 : _emptyRetries \+ 1;') { return 'must-count-empty-retries' }
+    if ($o -notmatch '_emptyRetries\+\+;') { return 'must-count-empty-retries' }
+    if ($o -notmatch '_emptyRetries = 0;') { return 'must-reset-empty-retries-on-success' }
     if ($o -notmatch '_lastPainted = painted;') { return 'must-record-how-much-was-painted' }
-    if ($o -notmatch 'for \(int i = 0; i < _drawn\.Count; i\+\+\) _pixels\[_drawn\[i\]\] = clear;') { return 'must-clear-only-previously-painted-pixels' }
+    # 【2026-10-18 重做·闪烁修复】刷新必须是"双缓冲 + 成功才提交"：
+    # 旧实现先清屏再重画，遇到画不出东西的帧就是"清完没画" ⇒ 地图一闪一闪。
+    if ($o -notmatch 'System\.Array\.Clear\(_scratch, 0, _scratch\.Length\);') { return 'must-paint-into-a-scratch-buffer' }
+    if ($o -match '_pixels\[[^\]]*\] = clear;') { return 'must-not-clear-the-visible-buffer-before-painting' }
+    if ($o -notmatch '_scratchDrawn\.Clear\(\);') { return 'must-reset-the-scratch-draw-list' }
+    if ($o -notmatch 'if \(painted <= 0\)') { return 'must-keep-the-previous-frame-when-nothing-was-painted' }
+    if ($o -notmatch '_pixels = _scratch; _scratch = old;') { return 'must-swap-buffers-on-success' }
+    if ($o -notmatch '_tex\.SetPixels32\(_pixels\);') { return 'must-upload-the-committed-buffer' }
     if ($o -match 'for \(int i = 0; i < _pixels\.Length; i\+\+\) _pixels\[i\]') { return 'must-not-clear-the-whole-map-every-refresh' }
 
     # ── 6) 不留引用 ──
@@ -167,7 +175,7 @@ function Test-Mutation([string]$Name, [string]$O, [string]$S, [string]$U, [strin
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-Test-Mutation 'vanilla-layer-touched'   ($overlay -replace 'private static void Apply\(\)', 'private static void Apply() { World.world.world_layer.pixels[0] = default; } private static void ApplyX()') $side $ui
+Test-Mutation 'vanilla-layer-touched'   ($overlay -replace 'private static int PaintTerritory\(', 'private static int PaintTerritoryX(id Apply() { World.world.world_layer.pixels[0] = default; } private static void ApplyX()') $side $ui
 Test-Mutation 'internal-tiles-list-used' ($overlay -replace 'World\.world\.GetTile\(x, y\)', 'World.world.tiles_list[y * MapBox.width + x]') $side $ui
 Test-Mutation 'internal-texture-storage' ($overlay -replace 'new Texture2D\(MapBox\.width, MapBox\.height', 'Texture2DStorage.getSprite(MapBox.width, MapBox.height) ?? new Texture2D(MapBox.width, MapBox.height') $side $ui
 Test-Mutation 'sorting-not-copied'      ($overlay -replace '_sr\.sortingLayerID = layerId;', '') $side $ui
@@ -184,7 +192,10 @@ Test-Mutation 'empty-retry-uncapped'      ($overlay -replace '_emptyRetries >= M
 Test-Mutation 'no-retry-when-empty'      ($overlay -replace '_lastPainted > 0\) return;', 'true) return;') $side $ui
 Test-Mutation 'retry-not-rate-limited'   ($overlay -replace '_lastAttemptTime < 2f', '_lastAttemptTime < 0f') $side $ui
 Test-Mutation 'empty-retry-uncapped'      ($overlay -replace '_emptyRetries >= MaxEmptyRetries', 'false') $side $ui
-Test-Mutation 'whole-map-clear'         ($overlay -replace 'for \(int i = 0; i < _drawn\.Count; i\+\+\) _pixels\[_drawn\[i\]\] = clear;', 'for (int i = 0; i < _pixels.Length; i++) _pixels[i] = clear;') $side $ui
+Test-Mutation 'no-scratch-buffer'          ($overlay -replace 'System\.Array\.Clear\(_scratch, 0, _scratch\.Length\);', '') $side $ui
+Test-Mutation 'clears-screen-before-paint' ($overlay -replace '(?s)if \(World\.world == null\) return;   // 【关键】保持上一帧，不清屏', 'for (int i = 0; i < _pixels.Length; i++) _pixels[i] = new Color32(0,0,0,0);') $side $ui
+Test-Mutation 'uploads-an-empty-frame'     ($overlay -replace 'if \(painted <= 0\)', 'if (false)') $side $ui
+Test-Mutation 'no-buffer-swap'             ($overlay -replace '_pixels = _scratch; _scratch = old;', '') $side $ui
 Test-Mutation 'texture-not-destroyed'   ($overlay -replace 'UnityEngine\.Object\.Destroy\(_tex\);', '') $side $ui
 Test-Mutation 'pref-not-persisted'        ($overlay -replace 'UiPrefs\.ControlMapOn = _on;', '') $side $ui
 Test-Mutation 'prefs-load-drops-the-flag'  $overlay $side $ui ($prefs -replace 'ControlMapOn = dto\.ControlMapOn;', '')

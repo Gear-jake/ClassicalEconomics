@@ -58,9 +58,12 @@ namespace EconomyMod.UI
         private static SpriteRenderer _sr;
         private static Texture2D _tex;
         private static Color32[] _pixels;
+        /// <summary>【2026-10-18 重做】暂存缓冲：每帧先画在这里，只有画出东西才与 `_pixels` 交换并上传。</summary>
+        private static Color32[] _scratch;
         private static int _texW;
         private static int _texH;
         private static readonly List<int> _drawn = new List<int>(4096);
+        private static readonly List<int> _scratchDrawn = new List<int>(4096);
         private static bool _on;
         private static int _lastYear = int.MinValue;
 
@@ -167,79 +170,132 @@ namespace EconomyMod.UI
         /// <summary>上次尝试刷新的时刻（unscaledTime），用于"画不出来时限速重试"。</summary>
         private static float _lastAttemptTime;
 
-        /// <summary>按当前控制力重画覆盖层像素。</summary>
+        /// <summary>
+        /// 【2026-10-18 重做】按当前控制力重画覆盖层像素 —— **双缓冲 + 成功才提交**。
+        ///
+        /// 为什么重做：上一版是"先清掉上次画过的像素、再重新画"，而某些帧**画不出任何东西**
+        /// （年度结算中 / 新世界还没有城市 / 读档过渡 / zone→city 链接尚未建立），
+        /// 于是"清完没画" ⇒ 地图一闪一闪（用户反馈"一会有地图一会没有"）。
+        ///
+        /// 现在的纪律：
+        ///   1. 在**暂存缓冲**上完整画一帧（屏幕上的纹理全程不动）；
+        ///   2. 只有 `painted > 0` 才**交换缓冲并整体上传**（原子提交，不会出现半张图）；
+        ///   3. `painted == 0` ⇒ **保持上一帧**，绝不清屏（宁可显示旧数据，也不闪）。
+        /// </summary>
         internal static void Refresh()
         {
             if (!EnsureLayer()) return;
             try
             {
-                // 只清上次画过的像素（不做整图清空：512×512 是 26 万次赋值，没必要）
-                var clear = new Color32(0, 0, 0, 0);
-                for (int i = 0; i < _drawn.Count; i++) _pixels[_drawn[i]] = clear;
-                _drawn.Clear();
-
-                if (World.world == null) { Apply(); return; }
-
-                // 遍历方式：`MapBox.tiles_list` 是 **internal**（模组编译期访问不到，已核实），
-                // 所以走**公开**访问器 `MapBox.GetTile(x, y)` 双层循环 —— 行为等价，且不依赖反射。
-                int painted = 0;
-                int seen = 0, withZone = 0, withCity = 0, badIdx = 0;
-                string firstErr = null;
                 int w = MapBox.width, h = MapBox.height;
-                for (int y = 0; y < h; y++)
+                if (_pixels == null || _pixels.Length != w * h ||
+                    _scratch == null || _scratch.Length != _pixels.Length)
                 {
-                    for (int x = 0; x < w; x++)
-                    {
-                    WorldTile tile;
-                    try { tile = World.world.GetTile(x, y); }
-                    catch (Exception e) { if (firstErr == null) firstErr = "GetTile:" + e.Message; continue; }
-                    if (tile == null) continue;
-                    seen++;
-                    TileZone zone;
-                    try { zone = tile.zone; }
-                    catch (Exception e) { if (firstErr == null) firstErr = "zone:" + e.Message; continue; }
-                    if (zone == null) continue;
-                    withZone++;
-                    City city;
-                    try { city = zone.city; }
-                    catch (Exception e) { if (firstErr == null) firstErr = "city:" + e.Message; continue; }
-                    if (city == null) continue;
-                    withCity++;
-
-                    float control;
-                    try { control = CityEconomy.Of(city).Control; }
-                    catch (Exception e) { if (firstErr == null) firstErr = "control:" + e.Message; continue; }
-
-                    int idx;
-                    try { idx = tile.tile_id; }
-                    catch (Exception e) { if (firstErr == null) firstErr = "tile_id:" + e.Message; continue; }
-                    if (idx < 0 || idx >= _pixels.Length) { badIdx++; continue; }
-
-                    _pixels[idx] = ColorFor(control);
-                    _drawn.Add(idx);
-                    painted++;
-                    }
+                    // 换地图/尺寸变化：重建缓冲与纹理（旧缓冲作废）
+                    RebuildBuffers(w, h);
+                    if (!EnsureLayer()) return;
                 }
+                if (World.world == null) return;   // 【关键】保持上一帧，不清屏
 
-                // 【2026-10-18 实机】兜底：新世界"世界就绪"那一刻，`TileZone.city` 链接还没建立
-                // （实测 65536 格全有 zone、有 city 的 0 格）—— 此时改走**城市中心画圆**：
-                // 遍历 `World.world.cities`（公开列表）→ `city.getTile()`（公开）→ 以中心为圆心
-                // 按控制力上色，半径由 `countZones()` 推。完全不依赖 zone 链接，读档/新世界都能出图。
+                System.Array.Clear(_scratch, 0, _scratch.Length);
+                _scratchDrawn.Clear();
+
+                int seen, withZone, withCity, badIdx;
+                string firstErr;
+                int painted = PaintTerritory(_scratch, _scratchDrawn,
+                    out seen, out withZone, out withCity, out badIdx, out firstErr);
+
+                // 兜底：新世界"世界就绪"那一刻 `TileZone.city` 链接还没建立（实测有 city 的格 = 0）
+                // ⇒ 改走**城市中心画圆**（遍历 World.world.cities，完全不依赖 zone 链接）。
                 int discPainted = 0, discCities = 0;
                 if (withCity == 0)
                 {
-                    discPainted = PaintCityDiscs(out discCities);
+                    discPainted = PaintCityDiscs(_scratch, _scratchDrawn, out discCities);
                     painted += discPainted;
                 }
-                Apply();
+
+                if (painted <= 0)
+                {
+                    // 本帧没有可画的数据 ⇒ 保留上一帧画面（这就是"不闪"的关键）
+                    _lastPainted = 0;
+                    _emptyRetries++;
+                    try
+                    {
+                        Debug.Log("[ClassicalEconomics] 控制力地图：本帧无可画数据（看到 " + seen +
+                                  " 格 / 有 zone " + withZone + " / 有 city " + withCity +
+                                  " / 城 " + discCities + "），保持上一帧画面");
+                    }
+                    catch (Exception) { }
+                    return;
+                }
+
+                // ── 原子提交 ──
+                var old = _pixels; _pixels = _scratch; _scratch = old;
+                _drawn.Clear();
+                _drawn.AddRange(_scratchDrawn);
+                _tex.SetPixels32(_pixels);
+                _tex.Apply(false);
                 _lastPainted = painted;
-                _emptyRetries = painted > 0 ? 0 : _emptyRetries + 1;
-                try { Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格；看到 " + seen + " 格 / 有 zone " + withZone + " / 有 city " + withCity + " / 下标越界 " + badIdx + "；首错=" + (firstErr ?? "无") + "；兜底画圆=" + discPainted + " 格/" + discCities + " 城"); } catch (Exception) { }
+                _emptyRetries = 0;
+                try
+                {
+                    Debug.Log("[ClassicalEconomics] 控制力地图已刷新：着色 " + painted + " 格；看到 " + seen +
+                              " 格 / 有 zone " + withZone + " / 有 city " + withCity + " / 下标越界 " + badIdx +
+                              "；首错=" + (firstErr ?? "无") + "；兜底画圆=" + discPainted + " 格/" + discCities + " 城");
+                }
+                catch (Exception) { }
             }
             catch (Exception e)
             {
                 try { Debug.LogWarning("[ClassicalEconomics] 控制力地图刷新失败: " + e.Message); } catch (Exception) { }
             }
+        }
+
+        /// <summary>把一帧画进给定缓冲（不动屏幕纹理）。返回着色格数。</summary>
+        private static int PaintTerritory(Color32[] pBuf, List<int> pDrawn,
+            out int pSeen, out int pWithZone, out int pWithCity, out int pBadIdx, out string pFirstErr)
+        {
+            int painted = 0;
+            pSeen = 0; pWithZone = 0; pWithCity = 0; pBadIdx = 0;
+            pFirstErr = null;
+            // 遍历方式：`MapBox.tiles_list` 是 **internal**（模组编译期访问不到，已核实），
+            // 所以走**公开**访问器 `MapBox.GetTile(x, y)` 双层循环 —— 行为等价，且不依赖反射。
+            int w = MapBox.width, h = MapBox.height;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    WorldTile tile;
+                    try { tile = World.world.GetTile(x, y); }
+                    catch (Exception e) { if (pFirstErr == null) pFirstErr = "GetTile:" + e.Message; continue; }
+                    if (tile == null) continue;
+                    pSeen++;
+                    TileZone zone;
+                    try { zone = tile.zone; }
+                    catch (Exception e) { if (pFirstErr == null) pFirstErr = "zone:" + e.Message; continue; }
+                    if (zone == null) continue;
+                    pWithZone++;
+                    City city;
+                    try { city = zone.city; }
+                    catch (Exception e) { if (pFirstErr == null) pFirstErr = "city:" + e.Message; continue; }
+                    if (city == null) continue;
+                    pWithCity++;
+
+                    float control;
+                    try { control = CityEconomy.Of(city).Control; }
+                    catch (Exception e) { if (pFirstErr == null) pFirstErr = "control:" + e.Message; continue; }
+
+                    int idx;
+                    try { idx = tile.tile_id; }
+                    catch (Exception e) { if (pFirstErr == null) pFirstErr = "tile_id:" + e.Message; continue; }
+                    if (idx < 0 || idx >= pBuf.Length) { pBadIdx++; continue; }
+
+                    pBuf[idx] = ColorFor(control);
+                    pDrawn.Add(idx);
+                    painted++;
+                }
+            }
+            return painted;
         }
 
         /// <summary>控制力 → 颜色（低红 / 中黄 / 高绿；与图例同一函数）。</summary>
@@ -256,13 +312,13 @@ namespace EconomyMod.UI
         }
 
         /// <summary>
-        /// 【2026-10-18 实机兜底】按**城市中心画圆**上色，完全不依赖 `TileZone.city` 链接。
+        /// 【2026-10-18 兜底】按**城市中心画圆**上色，完全不依赖 `TileZone.city` 链接。
         /// 为什么需要：新世界"世界就绪"锚点触发时，zone→city 链接尚未建立（实测有 city 的格 = 0），
         /// 走 zone 路径会画出 0 格（"开关有反应但地图没变化"）。
         /// 半径：`countZones()`（公开）开方 × 1.6，钳在 4~40 —— 大城圈大、小城圈小，读图直觉一致。
         /// 索引：不猜 `WorldTile.x/y`，直接用 `tile_id` 反算（`tiles_list` 就是按 x + y*width 建的）。
         /// </summary>
-        private static int PaintCityDiscs(out int pCityCount)
+        private static int PaintCityDiscs(Color32[] pBuf, List<int> pDrawn, out int pCityCount)
         {
             int painted = 0;
             pCityCount = 0;
@@ -297,9 +353,9 @@ namespace EconomyMod.UI
                             int xx = cx + dx;
                             if (xx < 0 || xx >= w) continue;
                             int idx = yy * w + xx;
-                            if (idx < 0 || idx >= _pixels.Length) continue;
-                            if (_pixels[idx].a == 0) _drawn.Add(idx);   // 同一格只记一次，便于精确清除
-                            _pixels[idx] = col;
+                            if (idx < 0 || idx >= pBuf.Length) continue;
+                            if (pBuf[idx].a == 0) pDrawn.Add(idx);   // 同一格只记一次
+                            pBuf[idx] = col;
                             painted++;
                         }
                     }
@@ -319,18 +375,23 @@ namespace EconomyMod.UI
             return new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), a);
         }
 
-        private static void Apply()
+        /// <summary>建（或在地图尺寸变化后重建）覆盖层。返回是否可用。</summary>
+        /// <summary>
+        /// 【2026-10-18 重做】重建像素缓冲（换地图/尺寸变化时调用）。
+        /// 两个缓冲同尺寸：`_pixels` 是当前显示内容，`_scratch` 是下一帧的暂存区。
+        /// </summary>
+        private static void RebuildBuffers(int pW, int pH)
         {
-            if (_tex == null || _pixels == null) return;
-            try
-            {
-                _tex.SetPixels32(_pixels);
-                _tex.Apply(false);
-            }
-            catch (Exception) { }
+            _texW = pW;
+            _texH = pH;
+            _pixels = new Color32[pW * pH];
+            _scratch = new Color32[pW * pH];
+            _drawn.Clear();
+            _scratchDrawn.Clear();
+            _lastPainted = -1;
+            _emptyRetries = 0;
         }
 
-        /// <summary>建（或在地图尺寸变化后重建）覆盖层。返回是否可用。</summary>
         private static bool EnsureLayer()
         {
             try
@@ -393,9 +454,9 @@ namespace EconomyMod.UI
                 go.transform.localRotation = wsr.transform.localRotation;
                 go.transform.localScale = wsr.transform.localScale;
 
-                _texW = MapBox.width;
-                _texH = MapBox.height;
-                _pixels = new Color32[_texW * _texH];
+                RebuildBuffers(MapBox.width, MapBox.height);
+
+
                 _drawn.Clear();
                 _root = go;
                 return true;
@@ -437,7 +498,7 @@ namespace EconomyMod.UI
             }
             catch (Exception) { }
             try { if (_root != null) UnityEngine.Object.Destroy(_root); } catch (Exception) { }
-            _root = null; _sr = null; _tex = null; _pixels = null; _texW = 0; _texH = 0;
+            _root = null; _sr = null; _tex = null; _pixels = null; _scratch = null; _texW = 0; _texH = 0;
             _drawn.Clear();
         }
 
