@@ -67,3 +67,38 @@ git -C "E:\code\new\工程\_verify-head\ce" status --porcelain
 3. **回退后立刻跑相关门禁**（例如动过 `Services/ConfigCallbacks.cs` 就跑 `-Layer Consistency`）——
    这次若跑了 `-Layer Consistency`，当场就会发现那个 RED。
 4. 这与"把共享文件整体提交"是**同一类错误**（都是把别人的改动一起卷进来），提交与回退**两个方向**都要防。
+
+---
+
+## ⚠️ 通道缺陷（2026-10-19 实测）：副本里跑门禁会出 **2 个假 RED**
+
+**任何人用这条通道跑全量门禁都会踩** ✗ —— 首次使用只做"部署取证"（不跑门禁）⇒ 没暴露；
+跑"发布凭证（96 门禁分批）"时才暴露。
+
+| 门禁 | 副本里的假 RED | 真因 |
+|---|---|---|
+| `Test-AbandonedBuildMutex` | `ABANDONED_BUILD_MUTEX_RED: build exit 2` | 副本的 `..\共用游戏源码\libs` **不存在** ⇒ `build_local.ps1` 找不到依赖（`DEPENDENCY_CHECK_FAILED`）|
+| `Test-NameplateGdp` | `NAMEPLATE_GDP_RED: suffix-for-must-never-throw` | 副本文件是 **CRLF**，而该断言是 `(?m)^[ \t]*catch \(Exception\) \{ return null; \}[ \t]*$` ⇒ `\r` 让**行尾锚点失配** |
+
+**根因是结构性的**：`git worktree` 默认继承 `core.autocrlf=true` ⇒ **检出即 CRLF**。
+
+### 修复（在副本上执行一次，之后可复用）
+```powershell
+$copy = "E:\code\new\工程\_verify-head\ce"
+git -C $copy config core.autocrlf false
+git -C $copy rm --cached -r . -q
+git -C $copy reset --hard -q          # ⇒ 例：NameplateGdp.cs 变 bareLF=456 / CRLF=0
+
+# 会真的调 build_local.ps1 的门禁（Test-AbandonedBuildMutex / Test-ConcurrentBuild 等）还需：
+$env:CLASSICALECONOMICS_LIBS = 'E:\code\new\工程\共用游戏源码\libs'
+```
+（`build_local.ps1` 的依赖库自动定位按"脚本上级目录"找；副本在 `_verify-head\ce` 下 ⇒ 找不到 ⇒ 用环境变量指到真库。）
+
+## 副本 RED 的判定纪律（防两种错）
+
+> **副本里的 RED 必须先在【主仓库干净工作树】复现一次**：
+> · 主仓库 **GREEN** ⇒ 是**通道问题**，不是代码回归 ✗；
+> · 主仓库也 **RED** ⇒ 才是真回归 ✓。
+> **不要为消噪音去改别人的门禁断言** ✗。
+
+同时防了两种错：① 把**环境噪音**当**代码回归** ⇒ 白改代码 / 白报阻塞；② 为消噪音去**改别人的断言** ⇒ 门禁被削弱（本项目已发生过"整文件回退吞掉他人改动"的同类事故）。
