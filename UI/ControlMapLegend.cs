@@ -84,5 +84,24 @@ namespace EconomyMod.UI
             try { if (_root != null) UnityEngine.Object.Destroy(_root); } catch (Exception) { }
             _root = null;
         }
+
+        /// <summary>
+        /// 【2026-10-19】切语言后用新语言重建图例（标题 + 三档标签都是 `L(key)` 取词，
+        /// 但只在 <see cref="Show"/> 里写过一次；`Show` 有 `_root != null` 早退，语言变化不会重跑）。
+        /// 只在图例**正显示**时重建：先 Hide 再 Show，不动画布本体，也不影响控制力地图本身。
+        /// </summary>
+        internal static void Relocalize()
+        {
+            try
+            {
+                if (_root == null) return;      // 未显示 ⇒ 下次 Show 自然是新语言
+                Hide();
+                Show();
+            }
+            catch (Exception e)
+            {
+                try { Debug.LogWarning("[ClassicalEconomics] 控制力地图图例本地化刷新失败（不影响功能）: " + e.Message); } catch (Exception) { }
+            }
+        }
     }
 }

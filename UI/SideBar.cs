@@ -205,6 +205,39 @@ namespace EconomyMod.UI
             }
         }
 
+        /// <summary>
+        /// 【2026-10-19 修·切语言后侧栏还是旧语言】侧栏按钮的文案只在 <see cref="Build"/> 里写过一次
+        /// （`txt.text = UIHelpers.L(pEntry.LabelKey)`），而 `Build` 只在"缩放/档位变化"或首次构建时跑 ——
+        /// 于是游戏语言一变，HUD/内阁/事件窗都换成新语言了，**侧栏还留着旧语言**（实机复现：俄语会话下侧栏仍是中文）。
+        ///
+        /// 这里按入口表把已有 Text 逐个重写：不重建 GameObject、不动布局/图标/回调，
+        /// 因此不会闪、不会丢状态，成本也只是 N 次字典查表（N = 侧栏条目数，≈13）。
+        /// 长按说明气泡不用管：<see cref="ShowTip"/> 每次显示时才取词，本来就是新语言。
+        /// </summary>
+        internal static void Relocalize()
+        {
+            try
+            {
+                if (_root == null) return;                 // 没构建过就无需刷新（下次构建自然是新语言）
+                var entries = Entries();
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    Text t;
+                    if (_label.TryGetValue(entries[i].Id, out t) && t != null)
+                        t.text = UIHelpers.L(entries[i].LabelKey);
+                }
+                if (_collapseBtn != null)
+                {
+                    var ct = _collapseBtn.GetComponentInChildren<Text>();
+                    if (ct != null) ct.text = UIHelpers.L("sidebar_collapse");
+                }
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 侧栏本地化刷新失败（不影响功能）: " + e.Message);
+            }
+        }
+
         private static void Build(float pScale, int pTier)
         {
             _font = LocalizedTextManager.current_font;

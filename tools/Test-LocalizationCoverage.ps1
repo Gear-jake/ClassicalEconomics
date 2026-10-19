@@ -79,29 +79,58 @@ foreach ($f in $sources) {
     }
 }
 
-# ===== 2b) 四语言键集合完全一致（全面本地化硬约束）=====
-$chSet = $langKeys['ch.json']; $enSet = $langKeys['en.json']
-$zhTwSet = $langKeys['zh_tw.json']; $ruSet = $langKeys['ru.json']
-foreach ($pair in @(
-    @($chSet, $enSet, 'en.json'),
-    @($chSet, $zhTwSet, 'zh_tw.json'),
-    @($chSet, $ruSet, 'ru.json')
-)) {
-    foreach ($k in $pair[0]) {
-        if (-not $pair[1].Contains($k)) { $failures.Add("$($pair[2]) missing key '$k' (key-set divergence)") }
+# ===== 2b) 【六语】键集合必须**完全一致**（集合相等，不只是数量）=====
+# 2026-10-19 收紧：原来只比 ch↔en / ch↔zh_tw / ch↔ru 三对 —— **ja 与 de 完全没被比**，
+# 于是 ja/de 各自残留了 57 / 54 个已删功能的旧键而门禁照样 GREEN。
+# 现在统一以 ch.json 为基准，六语逐个双向比对（既查 extra 也查 missing）。
+$chSet = $langKeys['ch.json']
+function Get-KeySetDivergences($keys) {
+    $bad = New-Object System.Collections.Generic.List[string]
+    $base = $keys['ch.json']
+    foreach ($loc in ($keys.Keys | Sort-Object)) {
+        if ($loc -eq 'ch.json') { continue }
+        $other = $keys[$loc]
+        foreach ($k in $base) {
+            if (-not $other.Contains($k)) { [void]$bad.Add("$loc missing key '$k' (key-set divergence)") }
+        }
+        foreach ($k in $other) {
+            if (-not $base.Contains($k)) { [void]$bad.Add("$loc has extra key '$k' not in ch.json (key-set divergence)") }
+        }
     }
-    foreach ($k in $pair[1]) {
-        if (-not $pair[0].Contains($k)) { $failures.Add("ch.json missing key '$k' (key-set divergence)") }
+    return $bad
+}
+foreach ($d in (Get-KeySetDivergences $langKeys)) { $failures.Add($d) }
+
+# ===== 3) 语言切换必须刷新**全部长期存在的自建 UI** =====
+# 【2026-10-19 收紧】原来只查 EconomyHUD / EventWindow / RichListWindow 三个窗口 ——
+# 于是"侧栏 / 设置窗 / 控制力地图图例 / 内阁 / 城市面板 / 王国面板"全都漏检，
+# 实机就出现过「俄语会话下名牌标签已是 ВВП、侧栏却还是中文」。
+# 口径：**建好之后长期存在**的自建 UI 必须在这里被逐个点到名（不许只写一个笼统的"侧栏"）；
+# 每次 Show 都整块重建的（事件抉择窗 / 选国家列表）天然是新语言，不进这份名单。
+function Get-RefreshFailures([string]$cb, [hashtable]$expect) {
+    $bad = New-Object System.Collections.Generic.List[string]
+    foreach ($name in ($expect.Keys | Sort-Object)) {
+        if ($cb -notmatch [regex]::Escape($expect[$name])) {
+            $bad.Add("OnGameLanguageChanged does not refresh $name (expected call: $($expect[$name]))")
+        }
     }
+    return $bad
 }
 
-# ===== 3) 语言切换必须刷新全部四个窗口标题 =====
 $cbText = [System.IO.File]::ReadAllText((Join-Path $Root 'Services\ConfigCallbacks.cs'), $utf8)
-foreach ($w in @('EconomyHUD', 'EventWindow', 'RichListWindow')) {
-    if ($cbText -notmatch ([regex]::Escape("$w.Instance?.RefreshAllTexts()"))) {
-        $failures.Add("OnLanguageChanged does not refresh $w title/content")
-    }
+$refreshExpect = @{
+    'EconomyHUD'       = 'EconomyHUD.Instance?.RefreshAllTexts()'
+    'EventWindow'      = 'EventWindow.Instance?.RefreshAllTexts()'
+    'RichListWindow'   = 'RichListWindow.Instance?.RefreshAllTexts()'
+    'CabinetWindow'    = 'CabinetWindow.Instance?.RefreshAllTexts()'
+    'CitySidePanel'    = 'CitySidePanel.Instance?.RefreshAllTexts()'
+    'KingdomSidePanel' = 'KingdomSidePanel.Instance?.RefreshAllTexts()'
+    'SettingsWindow'   = 'EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts()'
+    'SideBar'          = 'SideBar.Relocalize()'
+    'ControlMapLegend' = 'ControlMapLegend.Relocalize()'
+    'toolbar-tooltips' = 'EconomyUI.ReapplyTooltips()'
 }
+foreach ($f4 in (Get-RefreshFailures $cbText $refreshExpect)) { $failures.Add($f4) }
 
 # ===== 4) 组合键：工具栏按钮 tooltip（id 与 id_description）必须四语言齐全 =====
 # 【W1.5】economy_intervene（干预王国选择列表）已拆成 economy_incite / economy_suppress 两个权能
@@ -203,6 +232,59 @@ if ((Get-TooltipFailures $langKeys $fakeIds).Count -eq 0) {
 $mutations++
 Write-Host 'MUTATION_RED_OK: new-button-without-locale -> 新按钮没进语言包即 RED'
 
-Write-Host "LOCALIZATION_COVERAGE_GREEN: $($referencedKeys.Count) referenced keys present in $($langKeys.Count) locales; $($buttonIds.Count) tooltip ids covered; no hardcoded-CJK Notify; all window titles wired"
+# 【2026-10-19 六语集合相等】变异：某个语言多一个残留键 / 少一个键，都必须 RED
+$mutJaExtra = @{}
+foreach ($k in $langKeys.Keys) { $mutJaExtra[$k] = $langKeys[$k] }
+$jaCopy = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($x in $mutJaExtra['ja.json']) { [void]$jaCopy.Add($x) }
+[void]$jaCopy.Add('law_cat_welfare')     # 就是本轮清掉的那种"已删功能残留键"
+$mutJaExtra['ja.json'] = $jaCopy
+if ((Get-KeySetDivergences $mutJaExtra).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation ja-residual-extra-key did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: ja-residual-extra-key -> ja 多一个残留键即 RED'
+
+$mutDeMissing = @{}
+foreach ($k in $langKeys.Keys) { $mutDeMissing[$k] = $langKeys[$k] }
+$deCopy = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($x in $mutDeMissing['de.json']) { [void]$deCopy.Add($x) }
+[void]$deCopy.Remove('nation_commerce_tax')   # 本轮补上的"记录键"，de 少一个即 RED
+$mutDeMissing['de.json'] = $deCopy
+if ((Get-KeySetDivergences $mutDeMissing).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation de-missing-key did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: de-missing-key -> de 少一个键即 RED'
+
+# 【2026-10-19 切语言刷新覆盖面】变异：任一自建 UI 漏刷都必须 RED
+#   （正是本轮真实修的那个 bug：侧栏没被刷新 ⇒ 俄语会话下侧栏仍是中文）
+$cbNoSideBar = $cbText -replace [regex]::Escape('SideBar.Relocalize();'), ''
+if ((Get-RefreshFailures $cbNoSideBar $refreshExpect).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation side-bar-not-refreshed did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: side-bar-not-refreshed -> 切语言不刷侧栏即 RED'
+
+$cbNoLegend = $cbText -replace [regex]::Escape('ControlMapLegend.Relocalize();'), ''
+if ((Get-RefreshFailures $cbNoLegend $refreshExpect).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation control-map-legend-not-refreshed did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: control-map-legend-not-refreshed -> 切语言不刷图例即 RED'
+
+$cbNoSettings = $cbText -replace [regex]::Escape('EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts();'), ''
+if ((Get-RefreshFailures $cbNoSettings $refreshExpect).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation settings-window-not-refreshed did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: settings-window-not-refreshed -> 切语言不刷设置窗即 RED'
+
+Write-Host "LOCALIZATION_COVERAGE_GREEN: $($referencedKeys.Count) referenced keys present in $($langKeys.Count) locales; six key sets identical ($($chSet.Count) keys); $($buttonIds.Count) tooltip ids covered; $($refreshExpect.Count) self-built UI surfaces refreshed on language change; no hardcoded-CJK Notify"
 Write-Host "LOCALIZATION_COVERAGE_OK: green anchors + $mutations mutations RED"
 exit 0

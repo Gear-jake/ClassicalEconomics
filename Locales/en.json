@@ -336,6 +336,7 @@
     "nation_policy_tradepact":  "Coinage",
     "nation_policy_tariff":  "State Monopoly",
     "nation_decree_relief":  "Emergency Relief",
+    "nation_commerce_tax":  "Commerce Tax",
     "nation_decree_festival":  "National Festival",
     "nation_build_market":  "Market",
     "nation_build_granary":  "Granary",

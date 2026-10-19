@@ -518,7 +518,13 @@ namespace EconomyMod.Services
         // ===== NML 设置回调（TEXT 输入框的回调参数为 string，需解析后写入）=====
 
         /// <summary>游戏本体语言变化后（模组界面永远跟随游戏语言）：刷新设置窗口标签 +
-        /// 悬浮窗/内阁标题与静态文本 + 重新注入按钮 tooltip（4 语言）。</summary>
+        /// 悬浮窗/内阁标题与静态文本 + 侧栏 + 控制力地图图例 + 重新注入按钮 tooltip（六语言）。
+        ///
+        /// 【2026-10-19 修】原来只刷 6 个窗口，**侧栏 / 设置窗 / 控制力地图图例**都漏了 ——
+        /// 它们的文案只在"创建时"写过一次，语言一变就留在旧语言（实机复现：俄语会话下侧栏仍是中文，
+        /// 而名牌 GDP 标签已经是 ВВП）。判定口径：凡**建好之后长期存在**的自建 UI 都必须在这里被点到名；
+        /// 每次 Show 都整块重建的（事件抉择窗、选国家列表、图例本体）天然是新语言，无需点名。
+        /// 门禁 `tools/Test-LocalizationCoverage.ps1` 逐个断言下面这些调用存在，少一个即 RED。</summary>
         public static void OnGameLanguageChanged()
         {
             try { RegisterConfigLocale(); } catch (System.Exception) { }
@@ -528,6 +534,10 @@ namespace EconomyMod.Services
             try { CabinetWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { CitySidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { KingdomSidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
+            // 显式限定命名空间：NeoModLoader.General 里也有一个 SettingsWindow，简写会绑到 NML 那个（CS0117）
+            try { EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
+            try { SideBar.Relocalize(); } catch (System.Exception) { }
+            try { ControlMapLegend.Relocalize(); } catch (System.Exception) { }
             try { EconomyUI.ReapplyTooltips(); } catch (System.Exception) { }
         }
 
