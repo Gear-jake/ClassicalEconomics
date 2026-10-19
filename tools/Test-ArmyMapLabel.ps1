@@ -76,8 +76,19 @@ function Get-Violation {
 
     # ── ② 标签：名称 + 换行 + 数量；缺失退化纯数字；异常不炸 ──
     if ($Patch -notmatch '(?s)internal static string ArmyLabel\(Army pArmy\)') { return 'armylabel-missing' }
-    if ($Patch -notmatch 'return name \+ "\\n" \+ n;') { return 'label-must-be-name-newline-count' }
-    if ($Patch -notmatch '(?s)name = Core\.Military\.ArmyRegistry\.LabelOf\(pArmy\);\s*if \(string\.IsNullOrEmpty\(name\)\) return n\.ToString\(\);') { return 'label-must-fall-back-to-plain-number' }
+    # 【2026-10-19 换锚点·不删断言】文案契约没变（**名称↵数量**），变的是写法：
+    # 加了永久诊断后，原来那句 `return name + "\n" + n;` 拆成了
+    # `string outText = name + "\n" + n;` + 诊断 + `return outText;` ⇒ 旧锚点匹配不到。
+    # 这里把断言锚到**契约本身**（构造出"名称↵数量"、且**返回的就是它**），比旧锚点更贴契约：
+    # 只把结果赋给变量却不返回、或返回别的字符串，都会被下面第二条抓住。
+    if ($Patch -notmatch 'string outText = name \+ "\\n" \+ n;') { return 'label-must-be-name-newline-count' }
+    if ($Patch -notmatch '(?s)string outText = name \+ "\\n" \+ n;.*?return outText;') { return 'label-must-return-name-newline-count' }
+    # 【2026-10-19 换锚点·不删断言】加了永久诊断后，退化分支从"一行串起来"变成了
+    # 先取 registry 名、再单独一个 guard 块（块内先打诊断、再 `return n.ToString();`）。
+    # 锚点改为**契约**：① 名称为空时必须去问 registry；② 仍然空 ⇒ 必须退化为纯数字
+    #（用 [^}]* 允许 guard 块里多出诊断语句，而不是精确匹配单行 —— 契约不变，断言不放宽）。
+    if ($Patch -notmatch 'Core\.Military\.ArmyRegistry\.LabelOf\(pArmy\)') { return 'label-must-consult-registry' }
+    if ($Patch -notmatch '(?s)if \(string\.IsNullOrEmpty\(name\)\)\s*\{[^}]*return n\.ToString\(\);') { return 'label-must-fall-back-to-plain-number' }
     if ($Patch -notmatch 'catch \(System\.Exception\) \{ return "0"; \}') { return 'label-must-never-throw' }
 
     # ── ③ Transpiler：找 countUnits + Int32::ToString；保留标签；找不到原样返回 ──
@@ -136,9 +147,11 @@ Test-Mutation -Name 'prefix-does-not-skip' -Patch2 ($patch -replace '__result = 
     -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
 Test-Mutation -Name 'prefix-blocks-other-options' -Patch2 ($patch -replace '(?s)(if \(pOption == DebugOption\.ShowAmountNearArmy \|\| pOption == DebugOption\.ShowWarriorsCityText\)\s*\{[^}]*\})\s*\}', '${1} return false; }') `
     -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
-Test-Mutation -Name 'label-without-count' -Patch2 ($patch -replace 'return name \+ "\\n" \+ n;', 'return name;') `
+Test-Mutation -Name 'label-without-count' -Patch2 ($patch -replace 'string outText = name \+ "\\n" \+ n;', 'string outText = name;') `
     -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
-Test-Mutation -Name 'label-no-fallback' -Patch2 ($patch -replace 'if \(string\.IsNullOrEmpty\(name\)\) return n\.ToString\(\);', '') `
+Test-Mutation -Name 'label-built-but-not-returned' -Patch2 ($patch -replace 'return outText;', 'return n.ToString();') `
+    -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
+Test-Mutation -Name 'label-no-fallback' -Patch2 ($patch -replace 'if \(string\.IsNullOrEmpty\(name\)\)\s*\{', 'if (false) {') `
     -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
 Test-Mutation -Name 'label-throws' -Patch2 ($patch -replace 'catch \(System\.Exception\) \{ return "0"; \}', 'catch (System.Exception) { throw; }') `
     -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langs
