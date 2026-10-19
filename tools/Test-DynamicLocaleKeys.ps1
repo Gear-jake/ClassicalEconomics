@@ -132,6 +132,20 @@ function Get-DerivedKeys {
         }
     }
 
+    # ⑤ 时代/法典/富国强兵特质的名称与描述：键就是**特质 id** 与 **id + "_info"**
+    #    RegisterTrait 把它们写进游戏本地化表（special_locale_id / special_locale_description），
+    #    切语言由 EconomyModMain.RefreshTraitLocale 按 id 重灌 ⇒ 语言包必须有这两个键。
+    #    从各引擎的 id 常量推导（`public const string ActorTraitGolden = "trait_golden_age";` 等）。
+    foreach ($src in $AllSources) {
+        if ([string]::IsNullOrWhiteSpace($src)) { continue }
+        foreach ($cm in [regex]::Matches($src, 'const string (ActorTrait|LawTrait|TraitTier)[A-Za-z0-9_]*\s*=\s*"([^"]+)"')) {
+            $tid = $cm.Groups[2].Value
+            $derived[$tid] = "特质 id=$tid（游戏本地化表的特质名键）"
+            $derived[$tid + '_info'] = "特质 id=$tid 的描述键（id + _info）"
+        }
+    }
+    $derived['era_name'] = 'EconomyModMain 特质分组/时代显示名'
+
     return $derived
 }
 
@@ -223,6 +237,21 @@ if ((Get-CoverageFailures $mut2 $derived3).Count -eq 0) {
 $mutations++
 Write-Host 'MUTATION_RED_OK: renamed-type-tag -> 事件流 type 常量改名后语言包没跟即 RED'
 
-Write-Host "DYNAMIC_LOCALE_GREEN: $($derived.Count) derived locale keys (events.json 事件族 + 法律分类/档位/风格 + 事件流 type 常量 + 记录键 + 事件窗筛选键) all present in 6 locales"
+# ④ 特质名/描述：删掉一个 id_info 键（切语言重灌会取不到 ⇒ 提示框显示裸键名）
+$mut4 = @{}
+foreach ($k in $langKeys.Keys) {
+    $s = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($x in $langKeys[$k]) { [void]$s.Add($x) }
+    $mut4[$k] = $s
+}
+[void]$mut4['ja.json'].Remove('trait_golden_age_info')
+if ((Get-CoverageFailures $mut4 $derived).Count -eq 0) {
+    Write-Host 'DYNAMIC_LOCALE_RED: mutation trait-info-key-missing did not turn RED'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: trait-info-key-missing -> 特质描述键在 ja 缺失即 RED'
+
+Write-Host "DYNAMIC_LOCALE_GREEN: $($derived.Count) derived locale keys (events.json 事件族 + 法律分类/档位/风格 + 事件流 type 常量 + 记录键 + 事件窗筛选键 + 特质名/描述) all present in 6 locales"
 Write-Host "DYNAMIC_LOCALE_OK: green anchors + $mutations mutations RED"
 exit 0

@@ -148,42 +148,74 @@ namespace EconomyMod
                 if (LocalizedTextManager.instance != null)
                 {
                     LocalizedTextManager.add("trait_group_classical_era",
-                        IsChinese ? "古典时代" : "Classical Era", true, "ClassicalEconomics", false);
+                        Services.LocalizationService.Get("era_name"), true, "ClassicalEconomics", false);
                 }
 
-                if (IsChinese)
-                {
-                    RegisterTrait(Core.EraEngine.ActorTraitGolden,   "ui/Icons/iconEraGolden",    30f, 0f, 0f, 10, "盛世", "进入盛世：国民幸福 +30、生育 +10");
-                    RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconEraRevival",   35f, 10f, 0f, 10, "复兴", "迎来复兴：国民幸福 +35、伤害 +10、生育 +10");
-                    RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconEraFlourish",  20f, 5f, 5f, 0, "强盛期", "强盛期：国民幸福 +20、伤害 +5、护甲 +5");
-                    RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconEraCollapse",  -15f, 30f, 20f, 0, "经济崩溃", "经济崩溃：国民幸福 -15、伤害 +30、护甲 +20");
-                    RegisterTrait(Core.LawEngine.LawTraitEdu,      "ui/Icons/iconEraGolden",   8f, 0f, 0f, 2, "教育之国", "教育之国：国民幸福 +8、生育 +2");
-                    RegisterTrait(Core.LawEngine.LawTraitWelfare,  "ui/Icons/iconEraRevival",  10f, 0f, 0f, 0, "民生之国", "民生之国：国民幸福 +10");
-                    RegisterTrait(Core.LawEngine.LawTraitMil,      "ui/Icons/iconEraFlourish", -4f, 10f, 4f, 0, "武备之国", "武备之国：国民伤害 +10、护甲 +4、幸福 -4");
-                    RegisterTrait(Core.LawEngine.LawTraitAusterity,"ui/Icons/iconEraCollapse", -4f, 0f, 0f, 0, "紧缩之国", "紧缩之国：国民幸福 -4");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconEraFlourish", 0f, 25f, 15f, 0, "富国强兵·壹", "富国强兵（一档）：国民伤害 +25、护甲 +15。经济强则兵甲利。");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconEraFlourish", 0f, 50f, 30f, 0, "富国强兵·贰", "富国强兵（二档）：国民伤害 +50、护甲 +30。以一当十。");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconEraGolden",   0f, 90f, 55f, 0, "富国强兵·叁", "富国强兵（三档）：国民伤害 +90、护甲 +55。小国亦可吞大国。");
-                }
-                else
-                {
-                    RegisterTrait(Core.EraEngine.ActorTraitGolden,   "ui/Icons/iconEraGolden",    30f, 0f, 0f, 10, "Golden Age", "Golden Age: happiness +30, birth rate +10");
-                    RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconEraRevival",   35f, 10f, 0f, 10, "Revival", "Revival: happiness +35, damage +10, birth rate +10");
-                    RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconEraFlourish",  20f, 5f, 5f, 0, "Flourishing", "Flourishing: happiness +20, damage +5, armor +5");
-                    RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconEraCollapse",  -15f, 30f, 20f, 0, "Economic Collapse", "Economic Collapse: happiness -15, damage +30, armor +20");
-                    RegisterTrait(Core.LawEngine.LawTraitEdu,      "ui/Icons/iconEraGolden",   8f, 0f, 0f, 2, "Scholar State", "Scholar state: happiness +8, birth +2");
-                    RegisterTrait(Core.LawEngine.LawTraitWelfare,  "ui/Icons/iconEraRevival",  10f, 0f, 0f, 0, "Welfare State", "Welfare state: happiness +10");
-                    RegisterTrait(Core.LawEngine.LawTraitMil,      "ui/Icons/iconEraFlourish", -4f, 10f, 4f, 0, "Militarized", "Militarized: damage +10, armor +4, happiness -4");
-                    RegisterTrait(Core.LawEngine.LawTraitAusterity,"ui/Icons/iconEraCollapse", -4f, 0f, 0f, 0, "Austerity", "Austerity: happiness -4");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconEraFlourish", 0f, 25f, 15f, 0, "Economic Might I", "Economic Might (tier 1): damage +25, armor +15. A rich state fields sharp steel.");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconEraFlourish", 0f, 50f, 30f, 0, "Economic Might II", "Economic Might (tier 2): damage +50, armor +30. One against ten.");
-                    RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconEraGolden",   0f, 90f, 55f, 0, "Economic Might III", "Economic Might (tier 3): damage +90, armor +55. The small may swallow the great.");
-                }
+                // 【2026-10-19 六语本地化】原来这里是 `if (IsChinese) {…中文…} else {…英文…}`
+                // 两条硬编码分支 —— 于是繁中/日/俄/德四种语言的玩家看到的都是**英文**特质名
+                // （而 mod 的 locale 里其实都有对应翻译）。现在改成**传 locale 键**，
+                // 由 RegisterTrait 按当前语言取词，六语统一走语言包。
+                // 键名 = 特质 id / id + "_info"，与下面写进游戏本地化表的键**同键**，
+                // 便于切语言时按 id 直接重灌（见 RefreshTraitLocale）。
+                RegisterTrait(Core.EraEngine.ActorTraitGolden,   "ui/Icons/iconEraGolden",    30f, 0f, 0f, 10, "trait_golden_age", "trait_golden_age_info");
+                RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconEraRevival",   35f, 10f, 0f, 10, "trait_revival", "trait_revival_info");
+                RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconEraFlourish",  20f, 5f, 5f, 0, "trait_flourishing", "trait_flourishing_info");
+                RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconEraCollapse",  -15f, 30f, 20f, 0, "trait_collapse", "trait_collapse_info");
+                RegisterTrait(Core.LawEngine.LawTraitEdu,      "ui/Icons/iconEraGolden",   8f, 0f, 0f, 2, "law_trait_edu", "law_trait_edu_info");
+                RegisterTrait(Core.LawEngine.LawTraitWelfare,  "ui/Icons/iconEraRevival",  10f, 0f, 0f, 0, "law_trait_welfare", "law_trait_welfare_info");
+                RegisterTrait(Core.LawEngine.LawTraitMil,      "ui/Icons/iconEraFlourish", -4f, 10f, 4f, 0, "law_trait_mil", "law_trait_mil_info");
+                RegisterTrait(Core.LawEngine.LawTraitAusterity,"ui/Icons/iconEraCollapse", -4f, 0f, 0f, 0, "law_trait_austerity", "law_trait_austerity_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconEraFlourish", 0f, 25f, 15f, 0, "nat_power_1", "nat_power_1_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconEraFlourish", 0f, 50f, 30f, 0, "nat_power_2", "nat_power_2_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconEraGolden",   0f, 90f, 55f, 0, "nat_power_3", "nat_power_3_info");
             }
             catch (System.Exception e)
             {
                 // 注册失败仅记录日志，绝不让模组加载崩溃
                 Debug.LogWarning("[ClassicalEconomics] 时代特质注册异常: " + e);
+            }
+        }
+
+        /// <summary>
+        /// 【2026-10-19】切语言后按**当前语言**重灌"时代 / 法典 / 富国强兵"特质的名称与描述。
+        /// 特质名/描述是写进**游戏本地化表**（`LocalizedTextManager.add`）的，而游戏切语言时
+        /// 只会重读它自己那份表 ⇒ 不重灌的话玩家换了语言、特质提示框还是旧语言。
+        /// 按 `group_id == "ClassicalEra"` 遍历（不重复维护一张表），键就是 `special_locale_id`
+        /// 与 `special_locale_description`，与语言包同键。
+        /// </summary>
+        internal static void RefreshTraitLocale()
+        {
+            try
+            {
+                var list = AssetManager.traits != null ? AssetManager.traits.list : null;
+                if (list == null || LocalizedTextManager.instance == null) return;
+                int n = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var t = list[i];
+                    if (t == null || t.group_id != "ClassicalEra") continue;
+                    if (!string.IsNullOrEmpty(t.special_locale_id))
+                    {
+                        LocalizedTextManager.add(t.special_locale_id,
+                            Services.LocalizationService.Get(t.special_locale_id), true, "ClassicalEconomics", false);
+                        n++;
+                    }
+                    if (!string.IsNullOrEmpty(t.special_locale_description))
+                    {
+                        LocalizedTextManager.add(t.special_locale_description,
+                            Services.LocalizationService.Get(t.special_locale_description), true, "ClassicalEconomics", false);
+                    }
+                }
+                if (n > 0)
+                {
+                    LocalizedTextManager.add("trait_group_classical_era",
+                        Services.LocalizationService.Get("era_name"), true, "ClassicalEconomics", false);
+                    try { NeoModLoader.General.LM.ApplyLocale(false); } catch (System.Exception) { }
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] 特质本地化重灌失败（不影响功能）: " + e.Message);
             }
         }
 
@@ -238,8 +270,9 @@ namespace EconomyMod
                 if (damage != 0f) t.base_stats["damage"] = damage;
                 if (armor != 0f) t.base_stats["armor"] = armor;
                 // 注册名称与描述文本（replace=true 覆盖旧值；key 无空格，Underscore 不影响）
-                LocalizedTextManager.add(id, displayName, true, "ClassicalEconomics", false);
-                LocalizedTextManager.add(id + "_info", description, true, "ClassicalEconomics", false);
+                // 【2026-10-19】两个入参现在是**locale 键**（见调用点），按当前语言取词 —— 六语统一。
+                LocalizedTextManager.add(id, Services.LocalizationService.Get(displayName), true, "ClassicalEconomics", false);
+                LocalizedTextManager.add(id + "_info", Services.LocalizationService.Get(description), true, "ClassicalEconomics", false);
                 AssetManager.traits.add(t);
                 Debug.Log("[ClassicalEconomics] 时代特质已注册: " + id);
             }

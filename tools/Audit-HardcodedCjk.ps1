@@ -43,40 +43,71 @@ $counts = @{ LOG = 0; ID = 0; PLAYER = 0; COMMENT = 0 }
 foreach ($f in $files) {
     $rel = $f.FullName.Substring($Root.Length + 1)
     $lines = [System.IO.File]::ReadAllLines($f.FullName, $utf8)
+
+    # 【2026-10-19 修·分类口径】必须按**整条语句**判定，不能逐行判：
+    # 本工程大量日志是跨行拼接的（`Debug.Log("…" +` / 下一行 `+ " 国库=" + row.Treasury`），
+    # 逐行判会让续行看不到 `Log(` 而被误判成"面向玩家" —— 实测把 CabinetEconomy/NationDebt/
+    # EstateClassifier/TreasuryEngine/SpendingEngine 的诊断串全部误算进 PLAYER（虚高 ~130 行）。
+    # 现在先把语句拼起来（直到出现 `;` 或 `{`/`}` 收尾），按整句分类，再把该分类摊回句内每一行。
+    $stmtKind = 'NONE'; $stmtWhy = ''; $stmtLines = New-Object System.Collections.Generic.List[int]
+    $stmtBuf = New-Object System.Text.StringBuilder
+
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
-        if (-not $rxCjk.IsMatch($line)) { continue }
         $trim = $line.TrimStart()
 
-        # ④ 注释行
-        if ($trim.StartsWith('//') -or $trim.StartsWith('*') -or $trim.StartsWith('/*')) {
-            $counts['COMMENT']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = '注释/文档行'; Text = $trim })
+        if (-not $rxCjk.IsMatch($line)) {
+            # 无中文的行也要参与"语句边界"判定（否则跨行语句会被截断）
+            $stmtBuf.Append(' ').Append($line) | Out-Null
+            if ($stmtBuf.ToString().Contains(';') -or $trim.EndsWith('{') -or $trim.EndsWith('}')) {
+                $stmtKind = 'NONE'; [void]$stmtBuf.Clear(); $stmtLines.Clear()
+            }
             continue
         }
 
-        # 行尾注释也要剥掉再判（否则"代码 + // 中文注释"会被误判成代码里的中文）
+        # 注释行
+        if ($trim.StartsWith('//') -or $trim.StartsWith('*') -or $trim.StartsWith('/*')) {
+            if ($stmtLines.Count -eq 0) {
+                $counts['COMMENT']++
+                $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = '注释/文档行'; Text = $trim })
+                continue
+            }
+        }
+
         $code = [regex]::Replace($line, '(?m)//.*$', '')
         $code = [regex]::Replace($code, '(?s)/\*.*?\*/', '')
-        if (-not $rxCjk.IsMatch($code)) {
-            $counts['COMMENT']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = '行尾注释里的中文'; Text = $trim })
-            continue
+        if (-not $rxCjk.IsMatch($code) -and -not $code.Contains('"')) {
+            # 行尾注释里的中文：整句已定性时随句归属，否则算注释
+            if ($stmtLines.Count -eq 0) {
+                $counts['COMMENT']++
+                $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = '行尾注释里的中文'; Text = $trim })
+                continue
+            }
         }
 
-        if ($rxLog.IsMatch($code) -and -not $rxPlayer.IsMatch($code)) {
-            $counts['LOG']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'LOG'; Why = '日志/诊断调用'; Text = $trim })
-        } elseif ($rxPlayer.IsMatch($code)) {
-            $counts['PLAYER']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'PLAYER'; Why = '进入 UI/气泡/世界日志的字符串'; Text = $trim })
-        } elseif ($rxId.IsMatch($code)) {
-            $counts['ID']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'ID'; Why = '内部标识（键/id/存档/反射）'; Text = $trim })
-        } else {
-            # 兜底：既不像日志也不像 UI/标识 —— 归入待人工复核，宁可信其"面向玩家"
-            $counts['PLAYER']++
-            $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'PLAYER'; Why = '兜底归入面向玩家（需人工复核）'; Text = $trim })
+        [void]$stmtLines.Add($i)
+        $stmtBuf.Append(' ').Append($code) | Out-Null
+        $stmtText = $stmtBuf.ToString()
+
+        # 语句是否结束（够判定了）：出现分号，或本行以 { / } 收尾且已积累内容
+        $hasSemi = $stmtText.Contains(';')
+        $endsBlock = ($trim.EndsWith('{') -or $trim.EndsWith('}'))
+        if ($hasSemi -or $endsBlock) {
+            if ($rxLog.IsMatch($stmtText) -and -not $rxPlayer.IsMatch($stmtText)) {
+                $stmtKind = 'LOG'; $stmtWhy = '日志/诊断语句（整句判定，含跨行拼接）'
+            } elseif ($rxPlayer.IsMatch($stmtText)) {
+                $stmtKind = 'PLAYER'; $stmtWhy = '进入 UI/气泡/世界日志的字符串（整句判定）'
+            } elseif ($rxId.IsMatch($stmtText)) {
+                $stmtKind = 'ID'; $stmtWhy = '内部标识（键/id/存档/反射，整句判定）'
+            } else {
+                $stmtKind = 'PLAYER'; $stmtWhy = '兜底归入面向玩家（需人工复核）'
+            }
+            foreach ($li in $stmtLines) {
+                if (-not $rxCjk.IsMatch($lines[$li])) { continue }
+                $counts[$stmtKind]++
+                $rows.Add([pscustomobject]@{ File = $rel; Line = $li + 1; Kind = $stmtKind; Why = $stmtWhy; Text = $lines[$li].Trim() })
+            }
+            [void]$stmtBuf.Clear(); $stmtLines.Clear(); $stmtKind = 'NONE'; $stmtWhy = ''
         }
     }
 }

@@ -538,6 +538,9 @@ namespace EconomyMod.Services
             try { EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { SideBar.Relocalize(); } catch (System.Exception) { }
             try { ControlMapLegend.Relocalize(); } catch (System.Exception) { }
+            // 时代/法典/富国强兵特质的名称与描述是写进**游戏本地化表**的，必须按新语言重灌，
+            // 否则切语言后特质提示框仍是旧语言（见 EconomyModMain.RefreshTraitLocale）。
+            try { EconomyModMain.RefreshTraitLocale(); } catch (System.Exception) { }
             try { EconomyUI.ReapplyTooltips(); } catch (System.Exception) { }
         }
 
