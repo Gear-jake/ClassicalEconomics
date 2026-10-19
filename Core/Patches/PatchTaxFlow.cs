@@ -109,6 +109,20 @@ namespace EconomyMod.Core.Patches
                 {
                     float rate = kingdom.getTaxRateLocal();
                     int tax = (int)(loot * rate);
+                    // 【2026-10-19 忠诚度 → 城市】只缩放**这一次征收的应收额**（征收前），位置必须在
+                    // "拆分 80/20 之前"：
+                    //   · 金币仍从纳税人 loot 里出 ⇒ keep = loot - tax ⇒ keep + tax == loot ✓ 不造不漏；
+                    //   · leaderCut / toTreasury 都在**缩放后的** tax 上用补数形式算
+                    //     ⇒ toTreasury + leaderCut == tax **结构上恒成立** ✓（守恒由构造保证，不是巧合）；
+                    //   · 不改 getTaxRateLocal() 语义、不改 80/20 分成口径 ✓。
+                    // 信息不足（样本不够）/中立国/取不到值 ⇒ 乘子 1.0 ⇒ 与原版行为完全一致 ✓。
+                    float loyaltyMul = Core.CityLoyalty.TaxMultiplier(city);
+                    if (loyaltyMul != 1f)
+                    {
+                        tax = (int)(tax * loyaltyMul);
+                        if (tax < 0) tax = 0;
+                        if (tax > loot) tax = loot;      // 兜底：永不超过实际 loot
+                    }
                     int keep = loot - tax;
                     int leaderCut = (int)(tax * LeaderCut());
                     if (leaderCut < 0) leaderCut = 0;
