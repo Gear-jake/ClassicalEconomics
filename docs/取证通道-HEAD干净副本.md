@@ -1,0 +1,39 @@
+# 取证通道：从 HEAD 干净副本部署（不被他人 in-flight 挡住）
+
+## 为什么需要它
+`tools/deploy_source.ps1` 部署的是**脚本所在仓库的工作树**（`$root = Split-Path -Parent $PSScriptRoot`），
+而游戏 Mods 目录是**共享的**。所以在多人并行开发时：
+* 别人有未提交改动 ⇒ 部署会**混入他的半成品** ⇒ 你截的图**无法归因到自己的提交**；
+* 这个死结在本项目已出现两次（一次被 `sidebar-scroll`、一次被 task-7 挡住）⇒ 属**结构性问题**，
+  不是偶发。
+
+## 通道做法（一次性建好，之后每轮都能用）
+```powershell
+# 1) 在仓库外建一个 HEAD 的干净副本（分离 HEAD，不影响主工作树）
+cd "E:\code\new\工程\ClassicalEconomics"
+git worktree add "E:\code\new\工程\_verify-head\ce" HEAD
+
+# 2) 确认副本是干净的（脏文件数应为 0）
+git -C "E:\code\new\工程\_verify-head\ce" status --porcelain
+
+# 3) 从**副本**跑部署脚本 ⇒ 源=HEAD，目标仍是共享的 Mods\古典经济学\
+& powershell -NoProfile -ExecutionPolicy Bypass -File "E:\code\new\工程\_verify-head\ce\tools\deploy_source.ps1"
+
+# 4) 整局重启 + 三信号 + 截图取证（照常）
+```
+* **解耦的是"源"**：部署内容 = `git worktree` 那个提交的**已提交**文件，与任何人的工作树无关 ✓
+* **目标仍是 `D:\...\worldbox\Mods\古典经济学\`** ⇒ **"一次只部署一件事"这条纪律仍然成立** ✓
+  （部署目标目录共享，同时部署会互相覆盖 ⇒ 部署前与 Lead/队友错开）
+* 验完想换版本：`git -C <副本> checkout <其它提交>` 即可（副本是分离 HEAD，随便切）
+* 用完删掉：`git worktree remove "E:\code\new\工程\_verify-head\ce" --force`
+
+## 用这条通道取到的第一份证据（本通道的首次使用）
+* 场景：`f4e7994`（回退了"窗口标题走 LocalizedText 组件"那个实机回归）
+* 结果：整局重启后 `Compile Mod 古典经济学 = 2.6715`（未被 precompiled 跳过）· `error CS` **0** ·
+  `Crash!!!` **0** · `补丁安装完成: 成功 13 / 失败 0 / 共 13`
+* 切到**俄语**：HUD 窗口标题 = **`Классическая экономика`** ✓（正文 `Обзор / График / Цикл #1 / Бум /
+  Фаза 0 · Рост +0.0% · Пузырь 0` ✓）⇒ **回退后标题恢复正常** ✓
+  （对照回归时的 `E1-half.png`：切德语后标题卡在中文 `古典经济学`）
+* 日志一致性：`setLanguage Postfix 命中 lang=ru 已登记键=14` —— 键数从组件化时的 **21** 回到 **14**
+  ⇒ 与"标题/图例两处已回退"完全吻合 ✓（这条数字本身就是一个回归/回退的旁证）
+* 证据文件：`evidence/gdp-nameplate/F0-ru.png`、`F0-hud.png`
