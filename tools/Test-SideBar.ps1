@@ -252,6 +252,14 @@ function Get-Violation {
     if ($Side -notmatch 'float viewH = Mathf\.Min\(total, available\);') { return 'viewport-height-must-be-clamped-to-the-screen' }
     if ($Side -notmatch '_bar\.sizeDelta = new Vector2\(0f, total\);') { return 'content-height-must-be-the-same-total' }
     if ($Side -notmatch 'private static float CanvasHeight\(\)') { return 'canvas-height-probe-missing' }
+    # 【2026-10-19 修·ui_scale=3.0 侧栏比屏幕还高】画布高**不能**读 canvas.scaleFactor / 画布 rect：
+    # Build() 每次都新建画布，而 CanvasScaler 下一帧才落值 —— 构建那一帧读到的永远是未缩放状态
+    # （实机 [UnitDiag] `sf=1 rect=2560x1459`，而真实因子 1.342）⇒ available 高估 1.34 倍 ⇒
+    # 夹过之后面板仍超屏：钉顶的「收回」行落到屏幕上方(y=-0.086)、最底部条目落到屏幕下方(y=1.014)。
+    # 契约：必须**按 CanvasScaler 自己的配置复算**缩放因子（ScaleWithScreenSize + match/Expand/Shrink）。
+    if ($Side -notmatch 'sc\.uiScaleMode == CanvasScaler\.ScaleMode\.ScaleWithScreenSize') { return 'canvas-height-must-recompute-the-scaler-factor' }
+    if ($Side -notmatch 'float units = Screen\.height / \(sf > 0\.01f \? sf : 1f\);') { return 'canvas-height-must-divide-the-screen-by-that-factor' }
+    if ($Side -match 'if \(_root != null && _root\.rect\.height > 1f\) return _root\.rect\.height;') { return 'canvas-height-must-not-trust-the-fresh-canvas-rect' }
     # 可视高度进构建键：窗口缩放/手机转屏后必须按新高度重算（否则滚动条按旧高度算 ⇒ 条目又跑出框）
     if ($Side -notmatch 'float canvasH = CanvasHeight\(\);') { return 'build-key-must-read-the-canvas-height' }
     if ($Side -notmatch 'Mathf\.Abs\(_builtCanvasH - canvasH\) < 1f') { return 'canvas-height-must-trigger-a-rebuild' }
@@ -447,6 +455,9 @@ Test-Mutation -Name 'sidebar-scale-cap-reverted-to-1.6' -Side2 ($side -replace '
 Test-Mutation -Name 'floating-window-scale-cap-reverted-to-1.6' -Side2 $side -Ui2 $ui `
     -Fw2 ($fw -replace 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);', 'return size * Mathf.Clamp(scale, 0.8f, 1.6f);') `
     -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+# 【2026-10-19】画布高回退成"只信刚建好的画布 rect" ⇒ 大缩放下面板重新超屏（3.0 实机复现过）
+Test-Mutation -Name 'canvas-height-trusts-the-fresh-canvas-rect' -Side2 ($side -replace 'float units = Screen\.height / \(sf > 0\.01f \? sf : 1f\);', 'float units = _root != null ? _root.rect.height : Screen.height;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 
 Write-Host ("SIDEBAR_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

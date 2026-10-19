@@ -227,23 +227,46 @@ namespace EconomyMod.UI
         }
 
         /// <summary>
-        /// 画布高度（画布单位）：滚动视口的高度上限由它决定。
-        /// 画布 rect 还没量出来时（构建发生在建 Canvas 的同一帧）回退到 `Screen.height / canvas.scaleFactor`；
-        /// 两者都不可用时给参考分辨率高度 1080。**只在构建一个批次里调用**，不进帧循环。
+        /// 画布高度（**布局单位**，即屏幕上真正放得下的高度）：滚动视口的高度上限由它决定。
+        ///
+        /// 【2026-10-19 修·ui_scale=3.0 下侧栏比屏幕还高】不能读 `canvas.scaleFactor` / 画布 rect：
+        /// `Build()` **每次重建都会新建画布**，而 CanvasScaler 是在它自己的 Update（下一帧）才落值的 ——
+        /// 构建那一帧读到的永远是"未缩放"状态。实机 [UnitDiag]：
+        ///   `Screen=2560x1459 dpi=192 canvasScaleFactor=1 rect=2560x1459 localScale=1`
+        /// 而真实缩放因子是 **1.342**（同一份实测两处独立印证：布局单位 135 的行距在屏幕上占 181 px、
+        /// 钉顶的「收回」行算 93 单位却落在屏幕上方 125 px；1.342 也正是本分辨率下 CanvasScaler 公式的值）。
+        /// 只信 rect ⇒ `available` 高估 1.34 倍 ⇒ 夹过之后面板仍超屏：实机「收回」行 y=-0.086（屏幕上方外）、
+        /// 最底部条目 y=1.014（下方外），滚到底也点不到。
+        ///
+        /// 所以这里**按 CanvasScaler 自己的配置复算**（ScaleWithScreenSize + match / Expand / Shrink +
+        /// 手工 scaleFactor，与 CanvasScaler.Handle 同一套公式，参考分辨率直接从组件上读、不写死）。
+        /// 只在构建一个批次里调用，不进帧循环。
         /// </summary>
         private static float CanvasHeight()
         {
             try
             {
-                if (_root != null && _root.rect.height > 1f) return _root.rect.height;
                 float sf = 1f;
-                if (_root != null)
+                var sc = _root != null ? _root.GetComponent<CanvasScaler>() : null;
+                if (sc != null && sc.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize
+                    && Screen.width > 0 && Screen.height > 0)
                 {
-                    var cv = _root.GetComponent<Canvas>();
-                    if (cv != null && cv.scaleFactor > 0.01f) sf = cv.scaleFactor;
+                    float refW = Mathf.Max(1f, sc.referenceResolution.x);
+                    float refH = Mathf.Max(1f, sc.referenceResolution.y);
+                    float logW = Mathf.Log((float)Screen.width / refW, 2f);
+                    float logH = Mathf.Log((float)Screen.height / refH, 2f);
+                    float k;
+                    if (sc.screenMatchMode == CanvasScaler.ScreenMatchMode.Expand) k = Mathf.Min(logW, logH);
+                    else if (sc.screenMatchMode == CanvasScaler.ScreenMatchMode.Shrink) k = Mathf.Max(logW, logH);
+                    else k = Mathf.Lerp(logW, logH, sc.matchWidthOrHeight);
+                    sf = Mathf.Pow(2f, k) * (sc.scaleFactor > 0.01f ? sc.scaleFactor : 1f);
                 }
-                float h = Screen.height / sf;
-                return h > 1f ? h : 1080f;
+                else if (sc != null && sc.scaleFactor > 0.01f)
+                {
+                    sf = sc.scaleFactor;                      // ConstantPixelSize 等模式：用组件上的值
+                }
+                float units = Screen.height / (sf > 0.01f ? sf : 1f);
+                return units > 1f ? units : 1080f;
             }
             catch (System.Exception) { return 1080f; }
         }
@@ -269,6 +292,21 @@ namespace EconomyMod.UI
             UIHelpers.SetupCanvas(go.GetComponent<Canvas>(), 32500f);
             _root = go.GetComponent<RectTransform>();
             _root.SetParent(null, false);
+            // 【单位诊断·2026-10-19】ui_scale=3.0 实机看到"布局单位 135 的行距在屏幕上占 181 px"
+            // （≈1.342 倍 = 本分辨率下 CanvasScaler 公式值），但**同一帧**读 `canvas.scaleFactor` 却是 1、
+            // rect 却是屏幕像素 —— 因为 Build() 每次新建画布、CanvasScaler 下一帧才落值。
+            // 夹取公式因此改为"按 scaler 配置复算"（见 CanvasHeight）；这行日志留作实机核对。
+            try
+            {
+                var cv0 = go.GetComponent<Canvas>();
+                UnityEngine.Debug.Log("[ClassicalEconomics][UnitDiag] Screen=" + Screen.width + "x" + Screen.height
+                    + " dpi=" + Screen.dpi.ToString("0.#")
+                    + " canvasScaleFactor=" + (cv0 != null ? cv0.scaleFactor.ToString("0.####") : "?")
+                    + " rect=" + _root.rect.width.ToString("0.#") + "x" + _root.rect.height.ToString("0.#")
+                    + " localScale=" + _root.localScale.y.ToString("0.####")
+                    + " ⇒ 复算布局高=" + CanvasHeight().ToString("0.#"));
+            }
+            catch (System.Exception) { }
 
             bool phone = pTier == 1;
             float bw = (phone ? PhoneButtonW : DeskButtonW) * pScale;
