@@ -50,3 +50,20 @@ git -C "E:\code\new\工程\_verify-head\ce" status --porcelain
 
 **用法**：任何人改动本地化架构后跑一次切语言，`N` 若与预期不符 ⇒ 立即察觉组件化范围被改动
 （多挂/漏挂/回退遗留）。改动这个数时请同步更新本表。
+## 纪律：回退**只回退自己的 hunk**（2026-10-19 的实测教训）
+
+**事故**：回退"窗口标题走 LocalizedText 组件"这次改动时，用了
+`git checkout <旧提交> -- Services/ConfigCallbacks.cs`（**整文件**恢复）⇒
+把**同文件里别人（滚动线 task-6）的两处 `ui_scale` 钳制 `0.8f..3.0f` 一起吞掉**，
+回退成了 `0.8f..1.6f`。症状很隐蔽：**UI 能滑到 3.0，但存回配置时被钳回 1.6**。
+最后是对方的门禁断言 `Test-ConfigDocs.ps1 → CONFIG_DOCS_RED: ui-scale-sync-cap-must-be-3.0`
+抓到的（对方已在 `c023658` 复原）。
+
+**此后一律照此**：
+1. **回退只回退自己的 hunk** —— 用 `git checkout -p <file>` 交互式挑 hunk，或手工把动过的那几行改回去。
+   **禁止** `git checkout -- <file>` / `git checkout <commit> -- <file>` 这种**整文件覆盖**，
+   **除非**已确认该文件当前只有你一个人在改。
+2. **回退前先 `git diff <file>`**，看清这个文件里还有没有别人的改动（已提交的 + 工作树里未提交的都算）。
+3. **回退后立刻跑相关门禁**（例如动过 `Services/ConfigCallbacks.cs` 就跑 `-Layer Consistency`）——
+   这次若跑了 `-Layer Consistency`，当场就会发现那个 RED。
+4. 这与"把共享文件整体提交"是**同一类错误**（都是把别人的改动一起卷进来），提交与回退**两个方向**都要防。
