@@ -30,9 +30,12 @@ $rxCjk = [regex]'[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\uf
 
 # 分类依据正则
 $rxLog     = [regex]'(Debug\.(Log|LogWarning|LogError|LogFormat)\s*\(|GameHelpers\.Log\s*\(|PerfCounters\.|LogWarning\s*\(|LogError\s*\(|throw new [A-Za-z]*Exception\s*\(|catch \([^)]*\)\s*\{[^}]*Log)'
-$rxPlayer  = [regex]'(UIHelpers\.Lf?\s*\(|LocalizationService\.Get\s*\(|NotifyLocalized\s*\(|Notify\s*\(|AddLine\s*\(|AddRowButton\s*\(|CreateText\s*\(|CreateWindowTitle\s*\(|CreateButton\s*\(|\.text\s*=|SetText\s*\(|tooltip|Tooltip|LogToWorldLog|WorldLog\.|Record\s*\(|LM\.Add|LocalizedTextManager)'
+$rxPlayer  = [regex]'(UIHelpers\.Lf?\s*\(|LocalizationService\.Get\s*\(|NotifyLocalized\s*\(|Notify\s*\(|AddLine\s*\(|AddRowButton\s*\(|CreateText\s*\(|CreateWindowTitle\s*\(|CreateButton\s*\(|\.text\s*=|SetText\s*\(|tooltip|Tooltip|LogToWorldLog|WorldLog\.|Record\s*\(|LM\.Add)'
 # 【2026-10-19】只写不读的诊断串：MoneyFlow 流水备注（赋值给 note 变量，或 Record(kind, 中文) 的备注参数）
 # 证据：全仓库无 .Note 读取点；消费者只用 Aggregate()/AggregateWorld()，返回的 KingdomFlowYear 只有数值和。
+# 【2026-10-19】"只喂日志"的辅助串：变量名 logName / SetPhase 的 logName 参数 / ApplyDeflationDrag 的
+# 阶段名参数 —— 它们唯一去向是 GameHelpers.Log（Debug.Log），而 HUD 阶段栏另有 cycle_phase_* locale 键。
+$rxLogAux = [regex]'\blogName\s*=|SetPhase\(EconomyPhase\.|ApplyDeflationDrag\('
 $rxDiagNote = [regex]'\bnote\s*=\s*"|FlowKind\.[A-Za-z]+\s*,\s*"'
 $rxId      = [regex]'(custom_data|SaveSchema\.|\.set\s*\(|\.get\s*\(|data\.id\s*==|AssetId|asset\.id|id\s*=\s*"|PowerId|TabId|GUID|LayerName|GameObject\s*\(|\.name\s*==|GetMethod\s*\(|GetField\s*\(|Dictionary<[^>]*>\s*\(|new Dictionary)'
 
@@ -108,7 +111,9 @@ foreach ($f in $files) {
         $hasSemi = $stmtText.Contains(';')
         $endsBlock = ($trim.EndsWith('{') -or $trim.EndsWith('}'))
         if ($hasSemi -or $endsBlock) {
-            if ($rxDiagNote.IsMatch($stmtText)) {
+            if ($rxLogAux.IsMatch($stmtText)) {
+                $stmtKind = 'LOG'; $stmtWhy = '只喂 GameHelpers.Log 的辅助串（HUD 阶段栏另有 cycle_phase_* locale 键）'
+            } elseif ($rxDiagNote.IsMatch($stmtText)) {
                 # 【2026-10-19】MoneyFlow 的 note 参数是**只写不读**的诊断串：全仓库无 Note 读取点，
                 # 消费者只用 Aggregate()/AggregateWorld()，而 KingdomFlowYear 只有数值和 ⇒ 不进 UI。
                 $stmtKind = 'LOG'; $stmtWhy = 'MoneyFlow/流水 note（只写不读的诊断串，已实测无读取点）'

@@ -61,9 +61,21 @@ namespace EconomyMod.Core.Patches
         }
 
         /// <summary>游戏重建完自己的表并跑完 updateTexts 之后：重注入我们的键 + 让所有组件重读。</summary>
-        private static void SetLanguagePostfix()
+        private static void SetLanguagePostfix(string pLanguage)
         {
-            try { LocalizedTextBridge.RefreshAll(); }
+            try
+            {
+                LocalizedTextBridge.RefreshAll();
+                // 【永久诊断】只在"真的切了语言"时打一条（本方法只在 setLanguage 里跑，天然不刷屏）：
+                // 以后玩家报"切语言没刷新"时，看这行在不在就能分辨是 **Postfix 没命中**、还是
+                // **0.5s 轮询兜底**救的场；同时把"同帧、无窗口期"从"结构保证"变成"实机可见"。
+                try
+                {
+                    Debug.Log("[ClassicalEconomics] 本地化刷新：setLanguage Postfix 命中 lang=" + pLanguage
+                        + " 已登记键=" + LocalizedTextBridge.KeyCount);
+                }
+                catch (Exception) { }
+            }
             catch (Exception e) { WarnOnce(e); }
         }
 
