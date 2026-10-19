@@ -29,22 +29,44 @@ if ([string]::IsNullOrEmpty($OutFile)) { $OutFile = Join-Path $Root 'docs\本地
 $rxCjk = [regex]'[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]'
 
 # 分类依据正则
-$rxLog     = [regex]'(Debug\.(Log|LogWarning|LogError|LogFormat)\s*\(|GameHelpers\.Log\s*\(|PerfCounters\.|LogWarning\s*\(|LogError\s*\(|throw new [A-Za-z]*Exception\s*\(|catch \([^)]*\)\s*\{[^}]*Log)'
+$rxLog     = [regex]'(Debug\.(Log|LogWarning|LogError|LogFormat)\s*\(|GameHelpers\.Log\s*\(|PerfCounters\.|WarnOnce\s*\(|LogLayout\s*\(|\[NewsDiag\]|\[SkinDiag|throw new [A-Za-z]*Exception\s*\()'
 $rxPlayer  = [regex]'(UIHelpers\.Lf?\s*\(|LocalizationService\.Get\s*\(|NotifyLocalized\s*\(|Notify\s*\(|AddLine\s*\(|AddRowButton\s*\(|CreateText\s*\(|CreateWindowTitle\s*\(|CreateButton\s*\(|\.text\s*=|SetText\s*\(|tooltip|Tooltip|LogToWorldLog|WorldLog\.|Record\s*\(|LM\.Add)'
 # 【2026-10-19】只写不读的诊断串：MoneyFlow 流水备注（赋值给 note 变量，或 Record(kind, 中文) 的备注参数）
 # 证据：全仓库无 .Note 读取点；消费者只用 Aggregate()/AggregateWorld()，返回的 KingdomFlowYear 只有数值和。
 # 【2026-10-19】"只喂日志"的辅助串：变量名 logName / SetPhase 的 logName 参数 / ApplyDeflationDrag 的
 # 阶段名参数 —— 它们唯一去向是 GameHelpers.Log（Debug.Log），而 HUD 阶段栏另有 cycle_phase_* locale 键。
-$rxLogAux = [regex]'\blogName\s*=|SetPhase\(EconomyPhase\.|ApplyDeflationDrag\('
-$rxDiagNote = [regex]'\bnote\s*=\s*"|FlowKind\.[A-Za-z]+\s*,\s*"'
-$rxId      = [regex]'(custom_data|SaveSchema\.|\.set\s*\(|\.get\s*\(|data\.id\s*==|AssetId|asset\.id|id\s*=\s*"|PowerId|TabId|GUID|LayerName|GameObject\s*\(|\.name\s*==|GetMethod\s*\(|GetField\s*\(|Dictionary<[^>]*>\s*\(|new Dictionary)'
+$rxLogAux = [regex]'\blogName\s*=|SetPhase\(EconomyPhase\.|ApplyDeflationDrag\(|WinnerAttackers\s*\?|RunYear\("|isDepression\s*\? "'
+$rxDiagNote = [regex]'\bnote\s*=|FlowKind\.[A-Za-z]+\s*,\s*"|DepositCity\s*\('
+$rxId      = [regex]'(custom_data|SaveSchema\.|\.set\s*\(|data\.id\s*==|AssetId|asset\.id|id\s*=\s*"|PowerId|TabId|GUID|LayerName|GameObject\s*\(|\.name\s*==|GetMethod\s*\(|GetField\s*\(|new Dictionary|case [A-Z][A-Za-z]*:\s*return "|== "army_suffix"|Localized\(""|string\.Join\("")'
 
+# 【2026-10-19 人工裁定表】逐条查证后确认**不需要本地化**的行（避免门禁/清单永远挂着"待复核"）。
+# 每条都写了依据；匹配方式：文件名（子串）+ 该行的特征正则。
+$adjudicated = @(
+    @{ File = 'Core\Patches\PatchStatsRows.cs'; Rx = 'Localized\(';
+       Verdict = 'DEAD'; Why = '死代码：TryInstall 首行 return，整个 Postfix 不可达（已停用），且是"键+兜底"包装' },
+    @{ File = 'UI\EconomyHUD.cs'; Rx = 'string state = ';
+       Verdict = 'LOG'; Why = '只进 Debug.Log（HUD 位置/可见性诊断），不进界面' },
+    @{ File = 'Core\PatchInstaller.cs'; Rx = 'sb\.Append\(';
+       Verdict = 'LOG'; Why = '诊断掩码日志（ce_diag_mask 打点），不进界面' },
+    @{ File = 'UI\CityPanelKit.cs'; Rx = 'string\.Join\("';
+       Verdict = 'FMT'; Why = '排版分隔符（全角加号），不是文案；如需按语言换分隔符再抽键（当前无必要）' },
+    @{ File = 'Core\Estates\EstateProfile.cs'; Rx = 'case [A-Z][A-Za-z]*:\s*return "';
+       Verdict = 'ID'; Why = '枚举→名称映射，实测**无任何调用方**（界面另有 estate 相关 locale 键）' },
+    @{ File = 'Core\RulerEngine.cs'; Rx = '\+ "（"';
+       Verdict = 'FMT'; Why = '全角括号排版；被包住的 traitStr 本身已走 ruler_trait_* locale 键' }
+)
+function Get-Adjudication([string]$rel, [string]$text) {
+    foreach ($a in $adjudicated) {
+        if ($rel.Contains($a.File) -and $text -match $a.Rx) { return $a }
+    }
+    return $null
+}
 $files = @(Get-ChildItem -LiteralPath $Root -Filter '*.cs' -File -Recurse | Where-Object {
     $_.FullName -notmatch '[\\/](bin|obj|evidence|tools|release)[\\/]'
 })
 
 $rows = New-Object System.Collections.Generic.List[object]
-$counts = @{ LOG = 0; ID = 0; PLAYER = 0; COMMENT = 0 }
+$counts = @{ LOG = 0; ID = 0; PLAYER = 0; COMMENT = 0; DEAD = 0; FMT = 0 }
 
 foreach ($f in $files) {
     $rel = $f.FullName.Substring($Root.Length + 1)
@@ -117,7 +139,7 @@ foreach ($f in $files) {
                 # 【2026-10-19】MoneyFlow 的 note 参数是**只写不读**的诊断串：全仓库无 Note 读取点，
                 # 消费者只用 Aggregate()/AggregateWorld()，而 KingdomFlowYear 只有数值和 ⇒ 不进 UI。
                 $stmtKind = 'LOG'; $stmtWhy = 'MoneyFlow/流水 note（只写不读的诊断串，已实测无读取点）'
-            } elseif ($rxLog.IsMatch($stmtText) -and -not $rxPlayer.IsMatch($stmtText)) {
+            } elseif ($rxLog.IsMatch($stmtText)) {
                 $stmtKind = 'LOG'; $stmtWhy = '日志/诊断语句（整句判定，含跨行拼接）'
             } elseif ($rxPlayer.IsMatch($stmtText)) {
                 $stmtKind = 'PLAYER'; $stmtWhy = '进入 UI/气泡/世界日志的字符串（整句判定）'
