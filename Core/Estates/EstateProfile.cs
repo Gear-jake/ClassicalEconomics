@@ -1,4 +1,4 @@
-using EconomyMod.Models;
+﻿using EconomyMod.Models;
 
 namespace EconomyMod.Core.Estates
 {
@@ -56,16 +56,6 @@ namespace EconomyMod.Core.Estates
             }
         }
 
-        /// <summary>中文名（仅日志用；不做本地化 —— verbose 才打，且不是玩家界面文案）。</summary>
-        internal static string NameOf(int estate)
-        {
-            switch (estate)
-            {
-                case Noble: return "贵族";
-                case Soldier: return "士兵";
-                case Burgher: return "市民";
-                default: return "平民";
-            }
-        }
+
     }
 }

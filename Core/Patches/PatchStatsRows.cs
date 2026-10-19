@@ -1,3 +1,8 @@
+﻿// 【发布后 TODO·2026-10-20】本文件补丁实现已停用（`TryInstall` 首行 `return;`），但**不要当垃圾删** ✗：
+//   `tools/Test-NoVanillaWindowTouch.ps1` 把「本文件存在 + `TryInstall` 首行 `return`」当作
+//   **安全不变量「不许给原版城市窗口打补丁」的锚点** ✓；`tools/Test-StatsRows.ps1` 也断言它必须登记进 Registry。
+//   正确清理路径（发布后独立一笔）：先把不变量换成通用断言「任何类型都不得对 `CityWindow.showStatRow` 下补丁」，
+//   换完锚点、跑绿门禁，**再**删本文件与 Registry 条目。
 using HarmonyLib;
 using NeoModLoader.General;
 using System;
