@@ -364,7 +364,9 @@ namespace EconomyMod.Services
                     case "nation_play_enabled": u.NationPlayEnabled = v.BoolVal; break;
                     case "treasury_income_ratio": u.TreasuryIncomeRatio = ParseInt(v.TextVal, u.TreasuryIncomeRatio, 1, 20); break;
                     case "policy_slots": u.PolicySlots = ParseInt(v.TextVal, u.PolicySlots, 1, 5); break;
-                    case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 1.6f); break;
+                    // 【2026-10-19 用户要求】上限 1.6 → 3.0（下限仍 0.8）：侧栏已是可滚动容器，
+                    // 放大后条目超出视口也能滚到，不再"被放到框外点不到"。
+                    case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 3.0f); break;
                     case "pause_on_panel_open": u.PauseOnPanelOpen = v.BoolVal; break;
                     case "event_chance_player": u.EventChancePlayer = ParseFloat(v.TextVal, u.EventChancePlayer, 0f, 1f); break;
                     case "event_chance_ai": u.EventChanceAi = ParseFloat(v.TextVal, u.EventChanceAi, 0f, 1f); break;
@@ -541,8 +543,9 @@ namespace EconomyMod.Services
             // 正常路径是 `LocalizedTextManager.setLanguage` 的 Postfix（同帧、无窗口期）；
             // 本函数是 0.5s 轮询兜底（Postfix 安装失败时仍能跟随，只是有短暂窗口期）。
             try { LocalizedTextBridge.RefreshAll(); } catch (System.Exception) { }
-            // 控制力地图图例：文本在 Show() 里整块建，走"重建"路径而非组件（见 ControlMapLegend 注释）
-            try { ControlMapLegend.Relocalize(); } catch (System.Exception) { }
+            // 【2026-10-19 架构改造·第 2 件】控制力地图图例的标题/三档标签也改成组件驱动了
+            // （见 ControlMapLegend.Show 的 AttachLocalized）⇒ 原来那行 `ControlMapLegend.Relocalize()`
+            // 已删除，图例的切语言刷新由上面的通用口一并覆盖。
             // 时代/法典/富国强兵特质的名称与描述是写进**游戏本地化表**的，必须按新语言重灌，
             // 否则切语言后特质提示框仍是旧语言（见 EconomyModMain.RefreshTraitLocale）。
             try { EconomyModMain.RefreshTraitLocale(); } catch (System.Exception) { }
@@ -1206,7 +1209,7 @@ namespace EconomyMod.Services
         {
             // 【W6】侧栏按新比例重建（EnsureBuilt 内部检测比例变化）
             try { EconomyMod.UI.SideBar.EnsureBuilt(); } catch (System.Exception) { }
-            UnrestConfig.Instance.UiScale = ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 1.6f);
+            UnrestConfig.Instance.UiScale = ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 3.0f);
             try
             {
                 var cab = CabinetWindow.Instance;

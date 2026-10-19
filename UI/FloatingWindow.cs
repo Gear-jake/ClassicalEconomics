@@ -188,12 +188,13 @@ namespace EconomyMod.UI
             _panelRoot.SetActive(false);
         }
 
-        /// <summary>UI 整体缩放（设置页 ui_scale，0.8~1.6，默认 1.2）：全部悬浮窗字体/行高统一乘此系数。</summary>
+        /// <summary>UI 整体缩放（设置页 ui_scale，0.8~3.0，默认 1.2；上限 2026-10-19 由 1.6 提到 3.0）：
+        /// 全部悬浮窗字体/行高统一乘此系数。</summary>
         protected static float Fs(float size)
         {
             var cfg = UnrestConfig.Instance;
             float scale = cfg != null ? cfg.UiScale : 1.2f;
-            return size * Mathf.Clamp(scale, 0.8f, 1.6f);
+            return size * Mathf.Clamp(scale, 0.8f, 3.0f);
         }
 
         /// <summary>
@@ -239,6 +240,12 @@ namespace EconomyMod.UI
                 // 绝不能再加 SkinTopInset —— 那是给内容避让用的，加到标题上会把标题推到带子下面。
                 TitleColor, Fs(TitleFontSize), TitleTopOffset, Fs(TitleLineHeight));
             // 标题栏金色下划线（装饰）—— 本体皮肤下本体已有标题栏，不再自绘（否则线会跑出框外）
+            // 【2026-10-19 架构改造】标题**归原版 `LocalizedText` 组件**（静态 key，`TitleKey` 是各子类
+            // 覆写的常量属性 ⇒ 运行期不变，适合交给组件）。切语言由游戏自己的流程刷新，
+            // 不再依赖 `RefreshAllTexts()` 里那句手写重写 —— 一处改动覆盖 HUD/内阁/事件流/富豪榜/侧面板/设置窗全部标题。
+            // 组件挂不上（异常）时才退回自己取词的写法。
+            if (!UIHelpers.AttachLocalized(_titleText, TitleKey) && _titleText != null)
+                _titleText.text = UIHelpers.L(TitleKey);
             if (!UseVanillaSkin)
             {
             var titleLine = new GameObject("TitleUnderline", typeof(RectTransform), typeof(Image));
@@ -274,7 +281,10 @@ namespace EconomyMod.UI
         /// </summary>
         public virtual void RefreshAllTexts()
         {
-            if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);
+            // 【2026-10-19 架构改造】标题不再手写：已由 `LocalizedText` 组件拥有
+            // （见 BuildPanel 里的 `UIHelpers.AttachLocalized(_titleText, TitleKey)`）。
+            // 组件由游戏切语言流程驱动刷新（`LocalizedTextManager.setLanguage` → `updateTexts()`），
+            // 这里保留方法本身给子类继续刷**动态内容**（表格行/数值），但不再碰标题。
         }
 
         /// <summary>套用本体窗口皮肤：底板 9-slice + 关闭按钮图标。

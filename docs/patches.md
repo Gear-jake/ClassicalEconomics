@@ -234,4 +234,5 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 覆盖键范围 | ① 所有挂了 `LocalizedText` 的键（`AttachLocalized` 自动登记）；② **第 1 批注入的时代/法典/富国强兵特质键**（`special_locale_id` / `special_locale_description`）与 `era_name` / `trait_group_classical_era` —— 否则切一次语言特质名会退回旧语言 |
 | 兜底 | 找不到 `setLanguage` ⇒ 补丁自废并记一条警告；`ConfigCallbacks.OnGameLanguageChanged()` 里的 `LocalizedTextBridge.RefreshAll()`（0.5s 轮询）仍能跟随，只是存在短暂窗口期 |
 | 风险 | **低**。Postfix 只做"覆盖式写表 + 刷新已注册文本"，不改原版任何逻辑；全程 try/catch，失败只记一次 |
-| 残留（诚实标注） | 目前只有**侧栏标签**与**折叠按钮**真正接上了组件；窗口标题、图例、其它面板仍走原有手工路径（`RefreshAllTexts` / `ControlMapLegend.Relocalize`）。机制已就位，剩下的只是逐处把 `text = L(key)` 换成 `AttachLocalized(text, key)` |
+| 残留（诚实标注） | 【2026-10-19 第 2 件后】接上组件的**静态 key** 站点：**侧栏标签/折叠按钮**、**全部窗口标题**（`FloatingWindow` 一处覆盖 HUD / 内阁 / 事件流 / 富豪榜 / 城市面板 / 王国面板 / 设置窗 / 选国家 / 事件抉择）、**控制力地图图例**（标题 + 三档标签）。相应地把 `SideBar.Relocalize()`、`ControlMapLegend.Relocalize()`、以及 `FloatingWindow.RefreshAllTexts()` 里的手写标题**都删掉了**（避免两套并存漂移）。<br>仍留在手工路径上的只有**动态拼接文本**：名牌 `名字 + 数值`（每帧零分配要求，见 §12）、表格/面板里运行时算出的行字符串、tooltip 注入（`EconomyUI.ReapplyTooltips`）—— 这些 key 不是静态的，**本来就不该由组件拥有**，故 `OnGameLanguageChanged()` 里保留 `LocalizedTextBridge.RefreshAll()` + 各窗口 `RefreshAllTexts()`。 |
+| 兜底 | 每个接组件的站点都写成 `if (!UIHelpers.AttachLocalized(text, key)) text.text = L(key);` —— 组件挂不上（异常/被禁用）时自动退回原手工写法，UI 不会因架构改造而空白。 |
