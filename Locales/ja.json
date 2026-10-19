@@ -96,6 +96,8 @@
     "overview_no_kingdom":  "王国なし",
     "col_kingdom":  "王国",
     "col_gdp":  "GDP",
+    "nameplate_gdp":  "GDP",
+    "nameplate_gdp_fmt":  " | {0} {1}",
     "col_avg":  "平均",
     "col_gini":  "ジニ",
     "chart_no_data":  "データなし",

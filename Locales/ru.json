@@ -96,6 +96,8 @@
     "overview_no_kingdom":  "  (Нет данных о королевствах)",
     "col_kingdom":  "Королевство",
     "col_gdp":  "ВВП",
+    "nameplate_gdp":  "ВВП",
+    "nameplate_gdp_fmt":  " | {0} {1}",
     "col_avg":  "Среднее",
     "col_gini":  "Джини",
     "chart_no_data":  "Тренд богатства (нужно минимум 2 записи)",

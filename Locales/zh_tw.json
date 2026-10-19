@@ -96,6 +96,8 @@
     "overview_no_kingdom":  "  （暫無王國數據）",
     "col_kingdom":  "王國",
     "col_gdp":  "GDP",
+    "nameplate_gdp":  "GDP",
+    "nameplate_gdp_fmt":  " | {0} {1}",
     "col_avg":  "人均",
     "col_gini":  "基尼",
     "chart_no_data":  "財富趨勢（需至少 2 條記錄）",

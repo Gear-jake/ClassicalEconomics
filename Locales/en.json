@@ -96,6 +96,8 @@
     "overview_no_kingdom":  "  (No kingdom data)",
     "col_kingdom":  "Kingdom",
     "col_gdp":  "GDP",
+    "nameplate_gdp":  "GDP",
+    "nameplate_gdp_fmt":  " | {0} {1}",
     "col_avg":  "Avg",
     "col_gini":  "Gini",
     "chart_no_data":  "Wealth trend (need at least 2 records)",

@@ -96,6 +96,8 @@
     "overview_no_kingdom":  "Keine Königreiche",
     "col_kingdom":  "Königreich",
     "col_gdp":  "GDP",
+    "nameplate_gdp":  "BIP",
+    "nameplate_gdp_fmt":  " | {0} {1}",
     "col_avg":  "Ø",
     "col_gini":  "Gini",
     "chart_no_data":  "Keine Daten",

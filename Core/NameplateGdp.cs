@@ -59,13 +59,40 @@ namespace EconomyMod.Core
         /// 独立于经济总开关：它只是"看不看得到"这个数字，关掉不影响任何经济行为。</summary>
         public static bool Enabled = true;
 
-        /// <summary>GDP 后缀的**稳定标记**：`" | GDP 1,234"`。
-        /// 【2026-10-19 宽度修复后】它只用来**拼出**后缀，不再有"按标记截断重建"的幂等逻辑 ——
-        /// 因为拼接发生在原版每次新建的入参字符串上（原版 `_old_text` 缓存天然幂等），
-        /// 不存在残留/累积，也就没有需要截断的东西。</summary>
-        internal const string Marker = " | GDP ";
+        // ===== 本地化（2026-10-19：六语）=====
+        //
+        // 键：`nameplate_gdp` = 标签（简中/繁中/英/日 = GDP，俄 = ВВП，德 = BIP）；
+        //     `nameplate_gdp_fmt` = **整段**格式模板 `" | {0} {1}"`（{0}=标签，{1}=数值）。
+        // 为什么连分隔符也走模板：这样代码里**一个语言相关的字面量都没有**，
+        // 任何语言想换分隔符/词序都只改语言包（本文件不含 "GDP" 字面量，门禁会盯着）。
+        //
+        // 【每帧零分配】名牌是每帧路径，所以：
+        //   · 标签与模板只在**语言变化时**查一次（`_locLang` 比对；`LocalizationService.CurrentLanguage`
+        //     自身也是缓存属性）⇒ 稳态下每次调用只是**一次字符串引用比较**；
+        //   · `LocalizationService.Get` 返回的是字典里存的那个字符串（无分配、无 string.Format）；
+        //   · 模板的 `{0}`/`{1}` 切分也只在语言变化时做一次，切成 prefix/mid/tail 三段缓存，
+        //     拼接时直接串接 ⇒ **本地化本身零分配**；
+        //   · 另加一条 best-effort 记忆：同 (标签引用, 数值, 分支) 重复请求直接返回上次那串。
+        // 说明：拼出后缀这**一次**字符串分配是原本就有的（改前是 `Marker + Format(v)`），
+        // 而且原版每帧自己就在拼 `名字 + " " + 人口`（也分配）—— 本次改动没有增加分配。
+        private static string _locLang;
+        private static string _locLabel;
+        private static string _locPrefix;   // 模板里 {0} 之前
+        private static string _locMid;      // 模板里 {0} 与 {1} 之间
+        private static string _locTail;     // 模板里 {1} 之后
+        private static bool _locWarned;
 
-        /// <summary>数字分组分隔符（与 `UIHelpers.FormatCompact`/内阁一致的呈现口径：每三位一个逗号）。</summary>
+        private static string _memoSuffix;
+        private static string _memoLabel;
+        private static long _memoValue;
+        private static bool _memoIsKingdom;
+
+        /// <summary>数字分组分隔符（与 `UIHelpers.FormatCompact` / 内阁表格 / 富豪榜一致的呈现口径：每三位一个逗号）。
+        /// 【不随语言变化，理由】：本模组**所有**数字展示都走 `CultureInfo.InvariantCulture`
+        /// （`UIHelpers.FormatCompact` 的 "N0"、`NationEngine.FormatGold`、王国排行表…），
+        /// 全仓库没有任何一处按语言切换千分位；只在名牌这一处切换会让同一屏上
+        /// "名牌 4.433 / 排行表 4,433" 自相矛盾。语言包的 `nameplate_gdp_fmt` 只负责
+        /// 标签与词序，分隔符维持 InvariantCulture。</summary>
         private const char GroupSeparator = ',';
 
         // ===== 名牌是否正在显示（条件①）=====
@@ -203,16 +230,90 @@ namespace EconomyMod.Core
                     if (!IsKingdomMode()) return null;           // 条件②③：只有国家模式
                     long gdpK = KingdomGdp(pKingdom);
                     if (gdpK <= 0L) return null;                 // 条件④
-                    return Marker + Format(gdpK);
+                    return Compose(true, gdpK);
                 }
                 if (pCity == null) return null;
                 if (!IsCityMode()) return null;                  // 条件②③：只有城市模式
                 long gdpC = CityGdp(pCity);
                 if (gdpC <= 0L) return null;                     // 条件④
-                return Marker + Format(gdpC);
+                return Compose(false, gdpC);
             }
-            // 异常 ⇒ 不显示，绝不炸渲染（这一行必须独占：门禁用它做"绝不抛出"的锚点）
+            // 异常 ⇒ 不显示，绝不炸渲染（这一行必须独占：门禁用"绝不抛出"的锚点）
             catch (Exception) { return null; }
+        }
+
+        // ===== 本地化取词 + 后缀拼装（每帧路径：稳态零查表、零分配，见类头注释）=====
+
+        /// <summary>
+        /// 语言变化时才查表：标签 + 模板切分三段。稳态（同一语言）只做一次字符串引用比较。
+        /// 异常/模板残缺 ⇒ 退回"分隔符+标签+空格+数值"的最小可用形态，并只警告一次。
+        /// </summary>
+        private static void EnsureLocalized()
+        {
+            try
+            {
+                string lang = Services.LocalizationService.CurrentLanguage;   // 自身已是缓存属性
+                if (lang == _locLang) return;
+                _locLang = lang;
+                _locLabel = Services.LocalizationService.Get("nameplate_gdp");
+                string fmt = Services.LocalizationService.Get("nameplate_gdp_fmt");
+                if (!SplitTemplate(fmt, out _locPrefix, out _locMid, out _locTail)) FallbackShape();
+            }
+            catch (Exception)
+            {
+                if (_locLabel == null) FallbackShape();
+            }
+        }
+
+        /// <summary>
+        /// 把 `"{前缀}{0}{中段}{1}{尾}"` 切成三段（**只允许 {0} 在 {1} 之前**，这是语言包契约，
+        /// 门禁会校验六语模板都满足）。任一段缺失 ⇒ 返回 false（调用方退回最小形态）。
+        /// </summary>
+        private static bool SplitTemplate(string pFmt, out string pPrefix, out string pMid, out string pTail)
+        {
+            pPrefix = null; pMid = null; pTail = null;
+            if (string.IsNullOrEmpty(pFmt)) return false;
+            int i0 = pFmt.IndexOf("{0}", StringComparison.Ordinal);
+            if (i0 < 0) return false;
+            int i1 = pFmt.IndexOf("{1}", StringComparison.Ordinal);
+            if (i1 < i0) return false;                       // 缺 {1} 或顺序反了
+            pPrefix = pFmt.Substring(0, i0);
+            pMid = pFmt.Substring(i0 + 3, i1 - i0 - 3);
+            pTail = pFmt.Substring(i1 + 3);
+            return true;
+        }
+
+        /// <summary>模板不可用时的最小形态：只保证"有分隔、有标签、不撞在数值上"，不含任何语言字面量。</summary>
+        private static void FallbackShape()
+        {
+            _locPrefix = " | ";
+            _locMid = " ";
+            _locTail = string.Empty;
+            if (_locLabel == null) _locLabel = string.Empty;
+            if (!_locWarned)
+            {
+                _locWarned = true;
+                try { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 名牌 GDP：语言键 nameplate_gdp / nameplate_gdp_fmt 缺失或格式异常，已退回最小形态"); }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>
+        /// 拼出整段后缀：`前缀 + 标签 + 中段 + 千分位数值 + 尾`。
+        /// 带一条 best-effort 记忆（同标签引用 + 同数值 + 同分支 ⇒ 直接返回上次那串）。
+        /// </summary>
+        private static string Compose(bool pIsKingdom, long pValue)
+        {
+            EnsureLocalized();
+            if (_memoSuffix != null && _memoValue == pValue && _memoIsKingdom == pIsKingdom
+                && ReferenceEquals(_memoLabel, _locLabel))
+                return _memoSuffix;
+            string s = _locPrefix + _locLabel + _locMid + Format(pValue) + _locTail;
+            _memoSuffix = s;
+            _memoValue = pValue;
+            _memoIsKingdom = pIsKingdom;
+            _memoLabel = _locLabel;
+            return s;
         }
 
         /// <summary>把 GDP 数字格式化成**无分配**的千分位文本（例：1234567 ⇒ `1,234,567`）。

@@ -49,6 +49,17 @@ $docs     = Read-T 'docs\patches.md'
 $buildPs1 = Read-T 'build_local.ps1'
 $auditPs1 = Read-T 'performance_audit.ps1'
 
+# 【2026-10-19 六语本地化】六个语言文件原文 + 解析后的键值（名牌标签必须来自这里）
+$LocaleFiles = @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')
+$localeText = @{}
+$localeMap = @{}
+foreach ($lf in $LocaleFiles) {
+    $t = Read-T ('Locales\' + $lf)
+    $localeText[$lf] = $t
+    if ([string]::IsNullOrWhiteSpace($t)) { $localeMap[$lf] = $null; continue }
+    try { $localeMap[$lf] = $t | ConvertFrom-Json } catch { $localeMap[$lf] = $null }
+}
+
 # 必需文件清单（成对：相对路径, 内容）；缺一即 RED（不假装通过）
 $required = @(
     @('Core\NameplateGdp.cs', $engine),
@@ -85,9 +96,12 @@ function Get-Body([string]$src, [string]$signature, [string]$endMarker) {
 function Get-Violation {
     param([string]$Engine, [string]$Patch, [string]$Installer, [string]$Collect,
           [string]$Worker, [string]$CityData, [string]$Economy, [string]$Docs,
-          [string]$BuildPs1, [string]$AuditPs1, [string]$PatchRaw)
+          [string]$BuildPs1, [string]$AuditPs1, [string]$PatchRaw, [hashtable]$Locales,
+          [string]$EngineRaw)
 
     if ([string]::IsNullOrEmpty($PatchRaw)) { $PatchRaw = $script:PatchRawText }
+    if ($null -eq $Locales) { $Locales = $script:LocaleMap }
+    if ([string]::IsNullOrEmpty($EngineRaw)) { $EngineRaw = $script:EngineRawText }
 
     # ═══ 0) 出处：必须写明参考实现与 719 对应点（防"以后有人不知道为什么要这么写"）═══
     #     这几条查**原文**（含注释）：出处就写在注释里，去注释后再查等于没查。
@@ -100,6 +114,37 @@ function Get-Violation {
     if ($PatchRaw -notmatch 'showTextKingdom') { return 'patch-must-target-showTextKingdom' }
     if ($PatchRaw -notmatch 'showTextCity') { return 'patch-must-target-showTextCity' }
     if ($Engine -notmatch 'Zones\.showMapNames\(\)') { return 'engine-must-ask-vanilla-whether-nameplates-show' }
+
+    # ═══ 0b) 【2026-10-19 六语】标签必须来自 locale 键，代码里不许有 "GDP" 字面量 ═══
+    if ($Engine -notmatch 'LocalizationService\.Get\("nameplate_gdp"\)') { return 'label-must-come-from-locale-key' }
+    if ($Engine -notmatch 'LocalizationService\.Get\("nameplate_gdp_fmt"\)') { return 'segment-format-must-come-from-locale-key' }
+    # 去注释后仍出现 "GDP" 双引号字面量 ⇒ 硬编码（中文注释里提到 GDP 不算，故先剥注释）
+    if ($Engine -match '"GDP') { return 'engine-must-not-hardcode-the-gdp-label' }
+    if ($Patch -match '"GDP') { return 'patch-must-not-hardcode-the-gdp-label' }
+    # 每帧路径：不许在取词链上做 string.Format / Lf（那会每帧分配）
+    if ($Engine -match 'string\.Format|\bLf\(') { return 'per-frame-path-must-not-format-strings' }
+    # 语言变化才查表（稳态零查表）：必须存在语言引用比较的短路
+    if ($Engine -notmatch 'if \(lang == _locLang\) return;') { return 'locale-lookup-must-be-cached-per-language' }
+
+    # ═══ 0c) 六语语言包：两个键齐全 + 各语言取值正确 + 模板占位符契约 ═══
+    foreach ($lf in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
+        $m = $Locales[$lf]
+        if ($null -eq $m) { return "locale-must-be-valid-json: $lf" }
+        $props = @($m.PSObject.Properties | ForEach-Object { $_.Name })
+        if ($props -notcontains 'nameplate_gdp') { return "locale-missing-label-key: $lf" }
+        if ($props -notcontains 'nameplate_gdp_fmt') { return "locale-missing-format-key: $lf" }
+        $label = [string]$m.nameplate_gdp
+        $fmt = [string]$m.nameplate_gdp_fmt
+        if ([string]::IsNullOrWhiteSpace($label)) { return "locale-empty-label: $lf" }
+        if ([string]::IsNullOrWhiteSpace($fmt)) { return "locale-empty-format: $lf" }
+        # 模板契约：{0} 必须在 {1} 之前（SplitTemplate 依赖它）
+        $i0 = $fmt.IndexOf('{0}'); $i1 = $fmt.IndexOf('{1}')
+        if ($i0 -lt 0 -or $i1 -lt 0 -or $i1 -lt $i0) { return "locale-format-must-be-prefix-0-then-1: $lf" }
+        # 【语言差异】俄语 ВВП / 德语 BIP；简繁英日 GDP —— 不许照抄英文
+        if ($lf -eq 'ru.json') { if ($label -notmatch 'ВВП') { return 'ru-label-must-be-VVP-not-GDP' } }
+        elseif ($lf -eq 'de.json') { if ($label -notmatch 'BIP') { return 'de-label-must-be-BIP-not-GDP' } }
+        else { if ($label -ne 'GDP') { return "label-must-be-GDP-for: $lf" } }
+    }
 
     # ═══ 1) 条件① 名牌不显示 ⇒ 不显示 GDP ═══
     #     NamesVisible() 必须真的问原版，且**异常时 fail-closed（false）**
@@ -228,6 +273,8 @@ function Get-Violation {
 }
 
 $script:EngineRaw = $engine
+$script:EngineRawText = $engine
+$script:LocaleMap = $localeMap
 $script:PatchRaw = $patch
 $script:PatchRawText = $patch
 # SuffixFor 末尾那个"绝不抛出"的 catch 的识别式：行锚 + **只许空格/制表符**收尾。
@@ -244,9 +291,9 @@ $script:AuditRaw = $auditPs1
 
 $v = Get-Violation (Strip-Comments $engine) (Strip-Comments $patch) (Strip-Comments $installer) `
                    (Strip-Comments $collect) (Strip-Comments $worker) (Strip-Comments $cityData) `
-                   (Strip-Comments $economy) (Strip-Comments $docs) (Strip-Comments $buildPs1) (Strip-Comments $auditPs1) $patch
+                   (Strip-Comments $economy) (Strip-Comments $docs) (Strip-Comments $buildPs1) (Strip-Comments $auditPs1) $patch $localeMap $engine
 if ($v -ne '') { Write-Host "NAMEPLATE_GDP_RED: $v"; exit 1 }
-Write-Host 'NAMEPLATE_GDP_GREEN: 四条显示条件齐备（名牌不显示⇒不显示；国家模式⇒国家 GDP；城市模式⇒城市 GDP；其它模式/无数据⇒不显示）+ 取值复用既有口径（KingdomStats / CityEconomy，同一 money+loot 和式）+ Postfix 幂等重建且文本未变不写 + 异常不炸 + 已登记 + 规则文档在册 + 本地编译同源 Publicized'
+Write-Host 'NAMEPLATE_GDP_GREEN: 四条显示条件齐备（名牌不显示⇒不显示；国家模式⇒国家 GDP；城市模式⇒城市 GDP；其它模式/无数据⇒不显示）+ 取值复用既有口径（KingdomStats / CityEconomy，同一 money+loot 和式）+ setText 前缀（宽度自适应，零渲染字段写入）+ 标签与整段格式全部来自六语 locale 键（代码无 "GDP" 字面量、按语言缓存零每帧查询）+ 异常不炸 + 已登记 + 规则文档在册 + 本地编译同源 Publicized'
 
 # ── 变异自证：每一条都必须变红 ──
 # 设计：Get-Violation 只吃**一个**源码哈希表（键 = 字段名），变异 = 复制一份哈希表再替换被变异的那一项。
@@ -255,11 +302,12 @@ $script:MutationCount = 0
 
 function New-Sources {
     param([string]$E, [string]$P, [string]$I, [string]$C, [string]$W, [string]$D,
-          [string]$Y, [string]$Doc, [string]$B, [string]$A)
+          [string]$Y, [string]$Doc, [string]$B, [string]$A, [hashtable]$Loc, [string]$ER)
     $h = @{
         Engine = $script:EngineRaw; Patch = $script:PatchRaw; Installer = $script:InstallerRaw
         Collect = $script:CollectRaw; Worker = $script:WorkerRaw; D = $script:CityDataRaw
         Economy = $script:EconomyRaw; Docs = $script:DocsRaw; Build = $script:BuildRaw; Audit = $script:AuditRaw
+        Loc = $script:LocaleMap; ER = $script:EngineRawText
     }
     if ($PSBoundParameters.ContainsKey('E')) { $h.Engine = $E }
     if ($PSBoundParameters.ContainsKey('P')) { $h.Patch = $P }
@@ -271,6 +319,8 @@ function New-Sources {
     if ($PSBoundParameters.ContainsKey('Doc')) { $h.Docs = $Doc }
     if ($PSBoundParameters.ContainsKey('B')) { $h.Build = $B }
     if ($PSBoundParameters.ContainsKey('A')) { $h.Audit = $A }
+    if ($PSBoundParameters.ContainsKey('Loc')) { $h.Loc = $Loc }
+    if ($PSBoundParameters.ContainsKey('ER')) { $h.ER = $ER }
     return $h
 }
 
@@ -281,7 +331,7 @@ function Test-Mutation {
     $vv = Get-Violation (Strip-Comments $Sources.Engine) (Strip-Comments $p2) (Strip-Comments $Sources.Installer) `
                         (Strip-Comments $Sources.Collect) (Strip-Comments $Sources.Worker) (Strip-Comments $Sources.D) `
                         (Strip-Comments $Sources.Economy) (Strip-Comments $Sources.Docs) (Strip-Comments $Sources.Build) `
-                        (Strip-Comments $Sources.Audit) $p2
+                        (Strip-Comments $Sources.Audit) $p2 $Sources.Loc $Sources.ER
     if ($vv -eq '') {
         Write-Host "NAMEPLATE_GDP_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -338,6 +388,37 @@ Test-Mutation 'patch-force-rebuilds-layout'     (New-Sources -P ($patch -replace
 Test-Mutation 'patch-touches-rect-size'         (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', 'pNewText = pNewText + suffix; var r = __instance.transform as RectTransform; r.sizeDelta = new UnityEngine.Vector2(r.sizeDelta.x + 50f, r.sizeDelta.y);'))
 Test-Mutation 'marker-surgery-comes-back'       (New-Sources -E ($engine + "`n        internal static int MarkerIndex(string p) { return -1; }"))
 Test-Mutation 'root-cause-undocumented'         (New-Sources -P ($patch -replace 'ContentSizeFitter', 'CSF'))
+
+# ⑧c 【六语本地化】变异：硬编码标签 / 照抄英文到俄德 / 模板缺占位符 / 语言包缺键 / 去掉查表缓存
+$locNoCache = @{}
+foreach ($k2 in $localeMap.Keys) { $locNoCache[$k2] = $localeMap[$k2] }
+Test-Mutation 'label-hardcoded' (New-Sources -E ($engine -replace 'Services\.LocalizationService\.Get\("nameplate_gdp"\)', '"GDP"'))
+Test-Mutation 'format-hardcoded' (New-Sources -E ($engine -replace 'Services\.LocalizationService\.Get\("nameplate_gdp_fmt"\)', '" | {0} {1}"'))
+Test-Mutation 'locale-lookup-not-cached' (New-Sources -E ($engine -replace 'if \(lang == _locLang\) return;', ''))
+Test-Mutation 'per-frame-string-format' (New-Sources -E ($engine -replace '_locPrefix \+ _locLabel \+ _locMid \+ Format\(pValue\) \+ _locTail', 'string.Format(Services.LocalizationService.Get("nameplate_gdp_fmt"), _locLabel, Format(pValue))'))
+# 俄语/德语照抄英文（"GDP"）
+$locRuCopy = @{}
+foreach ($k2 in $localeMap.Keys) { $locRuCopy[$k2] = $localeMap[$k2] }
+$locRuCopy['ru.json'] = ($localeMap['ru.json'] | ConvertTo-Json -Depth 3 | ConvertFrom-Json)
+$locRuCopy['ru.json'].nameplate_gdp = 'GDP'
+Test-Mutation 'ru-label-copied-from-en' (New-Sources -Loc $locRuCopy)
+$locDeCopy = @{}
+foreach ($k2 in $localeMap.Keys) { $locDeCopy[$k2] = $localeMap[$k2] }
+$locDeCopy['de.json'] = ($localeMap['de.json'] | ConvertTo-Json -Depth 3 | ConvertFrom-Json)
+$locDeCopy['de.json'].nameplate_gdp = 'GDP'
+Test-Mutation 'de-label-copied-from-en' (New-Sources -Loc $locDeCopy)
+# 模板缺 {1}（代码切分会失败 → 维度契约被破坏）
+$locFmtBroken = @{}
+foreach ($k2 in $localeMap.Keys) { $locFmtBroken[$k2] = $localeMap[$k2] }
+$locFmtBroken['ja.json'] = ($localeMap['ja.json'] | ConvertTo-Json -Depth 3 | ConvertFrom-Json)
+$locFmtBroken['ja.json'].nameplate_gdp_fmt = ' | {0}'
+Test-Mutation 'locale-format-loses-value-slot' (New-Sources -Loc $locFmtBroken)
+# 某个语言包缺 format 键
+$locMissing = @{}
+foreach ($k2 in $localeMap.Keys) { $locMissing[$k2] = $localeMap[$k2] }
+$locMissing['zh_tw.json'] = ($localeMap['zh_tw.json'] | ConvertTo-Json -Depth 3 | ConvertFrom-Json)
+$locMissing['zh_tw.json'].PSObject.Properties.Remove('nameplate_gdp_fmt')
+Test-Mutation 'locale-missing-format-key' (New-Sources -Loc $locMissing)
 
 # ⑨ 每帧分配回归（N0 格式化）
 Test-Mutation 'formatter-allocates' (New-Sources -E ($engine -replace 'return pValue\.ToString\(System\.Globalization\.CultureInfo\.InvariantCulture\);', 'return pValue.ToString("N0");'))
