@@ -364,7 +364,7 @@ namespace EconomyMod.Services
                     case "nation_play_enabled": u.NationPlayEnabled = v.BoolVal; break;
                     case "treasury_income_ratio": u.TreasuryIncomeRatio = ParseInt(v.TextVal, u.TreasuryIncomeRatio, 1, 20); break;
                     case "policy_slots": u.PolicySlots = ParseInt(v.TextVal, u.PolicySlots, 1, 5); break;
-                    case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 1.6f); break;
+                    case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 3.0f); break;
                     case "pause_on_panel_open": u.PauseOnPanelOpen = v.BoolVal; break;
                     case "event_chance_player": u.EventChancePlayer = ParseFloat(v.TextVal, u.EventChancePlayer, 0f, 1f); break;
                     case "event_chance_ai": u.EventChanceAi = ParseFloat(v.TextVal, u.EventChanceAi, 0f, 1f); break;
@@ -1206,7 +1206,7 @@ namespace EconomyMod.Services
         {
             // 【W6】侧栏按新比例重建（EnsureBuilt 内部检测比例变化）
             try { EconomyMod.UI.SideBar.EnsureBuilt(); } catch (System.Exception) { }
-            UnrestConfig.Instance.UiScale = ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 1.6f);
+            UnrestConfig.Instance.UiScale = ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 3.0f);
             try
             {
                 var cab = CabinetWindow.Instance;

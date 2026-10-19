@@ -52,7 +52,105 @@ namespace EconomyMod.UI
         protected override Vector2 AnchorMax => new Vector2(0f, 0.5f);
         protected override Vector2 Pivot => new Vector2(0f, 0.5f);
         protected override Vector2 AnchoredPosition => new Vector2(12f, 0f);
-        protected override Vector2 Size => new Vector2(PanelWidth, PanelHeight);
+        /// <summary>
+        /// 【task-7 · 2026-10-19】面板尺寸**跟随 ui_scale**，但以 1.2 档为回归基线：
+        /// 面板恒为 380×560 而字号/行高走 `Fs()`（= size × ui_scale）时，放大到 3.0 就是
+        /// "文字比卡片大 2.5 倍" ⇒ 统计行挤成 `0.0.000`、标题折行错位（实机 `25-hud-left.png`）。
+        /// 因子 = `ui_scale / 1.2` 且**不小于 1**：1.2 档 ⇒ 1.0（旧观感逐像素不变 ✓），
+        /// 小于 1.2 时也不缩面板（保持"字小留白大"的旧观感 ✓）。
+        /// 高度再夹到**屏幕可视高**（大缩放下面板不至于比屏幕还高；面板本身有滚动区，超出部分可滚）。
+        /// </summary>
+        protected override Vector2 Size
+        {
+            get
+            {
+                float k = PanelScale;
+                float w = PanelWidth * k;
+                float h = PanelHeight * k;
+                float maxH = LayoutHeight() - 2f * 12f;      // 上下各留一点边
+                if (maxH > 120f) h = Mathf.Min(h, maxH);
+                return new Vector2(w, h);
+            }
+        }
+
+        /// <summary>面板尺寸因子（见 <see cref="Size"/>）：1.2 档 = 1.0，往上按比例放大。</summary>
+        private static float PanelScale
+        {
+            get
+            {
+                try
+                {
+                    var cfg = UnrestConfig.Instance;
+                    float s = cfg != null ? cfg.UiScale : 1.2f;
+                    return Mathf.Max(1f, s / 1.2f);
+                }
+                catch (System.Exception) { return 1f; }
+            }
+        }
+
+        /// <summary>
+        /// 屏幕可视高（**布局单位**）＝ `Screen.height / 缩放因子`。
+        /// 缩放因子**不能读 `canvas.scaleFactor` / 画布 rect**：窗口刚建好那一帧它们还是未缩放值
+        /// （实机 `[UnitDiag] sf=1 rect=2560x1459` 而真实因子 1.342），所以按 CanvasScaler 配置复算
+        /// —— 与 `SideBar.CanvasHeight()` 同一套公式（同一坑、同一修法；抽出公共 helper 属后续重构）。
+        /// </summary>
+        private static float LayoutHeight()
+        {
+            try
+            {
+                var cfg = UnrestConfig.Instance;
+                float sf = 1f;
+                // CanvasScaler 的配置是"参考分辨率 + 匹配模式"，与侧栏同一约定（UIHelpers.SetupCanvas）
+                float refW = 1920f, refH = 1080f;
+                float logW = Mathf.Log((float)Screen.width / Mathf.Max(1f, refW), 2f);
+                float logH = Mathf.Log((float)Screen.height / Mathf.Max(1f, refH), 2f);
+                sf = Mathf.Pow(2f, 0.5f * (logW + logH));      // matchWidthOrHeight = 0.5（与 SetupCanvas 一致）
+                if (sf < 0.01f) sf = 1f;
+                float units = Screen.height / sf;
+                return units > 1f ? units : 1080f;
+            }
+            catch (System.Exception) { return 1080f; }
+        }
+
+        /// <summary>已经按哪个尺寸因子建过面板（-1 = 还没建）。</summary>
+        private static float _builtPanelScale = -1f;
+
+        /// <summary>
+        /// 【task-7】"写死宽度"的统一换算因子：`Fs(1f)` 就是当前 ui_scale 的钳制值（字号/行高都乘它），
+        /// 除以 1.2 是为了**保持 1.2 档的既有观感逐像素不变**（写死值原样），放大时按比例加宽。
+        /// 图例行的色条/名称/数值宽度用它（否则 3.0 下文字 3 倍、行宽还是 250 ⇒ 压字）。
+        /// </summary>
+        private static float UiK
+        {
+            get
+            {
+                try { return Mathf.Max(1f, Fs(1f) / 1.2f); }
+                catch (System.Exception) { return 1f; }
+            }
+        }
+
+        /// <summary>
+        /// 【task-7】ui_scale 变了 ⇒ 面板尺寸要跟着重算（否则内容按新字号重建、卡片还是旧宽度 ⇒ 压字）。
+        /// 自愈式：挂在每次内容刷新入口上做一次 float 比较，零额外调用点、不碰别人的文件。
+        /// </summary>
+        private void EnsurePanelScale()
+        {
+            try
+            {
+                float k = PanelScale;
+                if (Mathf.Abs(_builtPanelScale - k) < 0.001f) return;
+                _builtPanelScale = k;
+                if (_panelRect == null) return;
+                _panelRect.sizeDelta = Size;
+                UnityEngine.Debug.Log("[ClassicalEconomics] HUD 面板尺寸已随 ui_scale 重算：缩放因子="
+                    + k.ToString("0.###") + " 尺寸=" + Size.x.ToString("0.#") + "x" + Size.y.ToString("0.#"));
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] HUD 面板尺寸重算失败（不影响功能）: " + e.Message);
+            }
+        }
+
         protected override Color BgColor => Bg;
         /// <summary>【W2】套用本体窗口皮肤（不注册为 ScrollWindow，游戏不暂停）。</summary>
         protected override bool UseVanillaSkin => true;
@@ -270,6 +368,7 @@ namespace EconomyMod.UI
 
         public void RefreshCurrentSection()
         {
+            EnsurePanelScale();          // 【task-7】ui_scale 变了先重算面板尺寸（否则卡片宽度跟不上字号）
             ClearContent();
             // 非图表页：收起常驻图表宿主（不销毁，切回来直接用）
             if (_currentSection != Section.Chart) HideChartHosts();

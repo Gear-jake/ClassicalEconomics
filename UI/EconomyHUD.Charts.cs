@@ -549,10 +549,10 @@ namespace EconomyMod.UI
                 rowLg.childForceExpandWidth = false;
                 rowLg.childForceExpandHeight = false;
                 var rowRt = row.GetComponent<RectTransform>();
-                rowRt.sizeDelta = new Vector2(0, 18f);
+                rowRt.sizeDelta = new Vector2(0, 18f * UiK);   // 【task-7】行高随缩放
                 var rowEl = row.GetComponent<LayoutElement>();
-                rowEl.preferredHeight = 18f;
-                rowEl.preferredWidth = 250f;
+                rowEl.preferredHeight = 18f * UiK;
+                rowEl.preferredWidth = 250f * UiK;    // 【task-7】写死宽度随缩放（1.2 档 = 原值）
 
                 // 色条
                 var sw = new GameObject("Swatch", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
@@ -561,7 +561,7 @@ namespace EconomyMod.UI
                 swImg.raycastTarget = false;
                 sw.GetComponent<RectTransform>().sizeDelta = new Vector2(20f, 6f);
                 var swEl = sw.GetComponent<LayoutElement>();
-                swEl.preferredWidth = 20f;
+                swEl.preferredWidth = 20f * UiK;     // 【task-7】同上
                 swEl.preferredHeight = 6f;
 
                 // 名称（固定宽，超出省略号）
@@ -571,7 +571,7 @@ namespace EconomyMod.UI
                 nmT.horizontalOverflow = HorizontalWrapMode.Overflow;
                 nm.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 18f);
                 var nmEl = nm.AddComponent<LayoutElement>();
-                nmEl.preferredWidth = 150f;
+                nmEl.preferredWidth = 150f * UiK;    // 【task-7】同上
                 nmEl.preferredHeight = 18f;
 
                 // 最新值 / 已跌出状态
@@ -585,7 +585,7 @@ namespace EconomyMod.UI
                 vRt.anchoredPosition = new Vector2(0, 9f);
                 vRt.sizeDelta = new Vector2(70f, 18f);
                 var vEl = vGo.AddComponent<LayoutElement>();
-                vEl.preferredWidth = 70f;
+                vEl.preferredWidth = 70f * UiK;      // 【task-7】同上
                 vEl.preferredHeight = 18f;
 
                 _legendRows.Add(row);
