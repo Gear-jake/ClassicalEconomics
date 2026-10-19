@@ -31,6 +31,9 @@ $rxCjk = [regex]'[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\uf
 # 分类依据正则
 $rxLog     = [regex]'(Debug\.(Log|LogWarning|LogError|LogFormat)\s*\(|GameHelpers\.Log\s*\(|PerfCounters\.|LogWarning\s*\(|LogError\s*\(|throw new [A-Za-z]*Exception\s*\(|catch \([^)]*\)\s*\{[^}]*Log)'
 $rxPlayer  = [regex]'(UIHelpers\.Lf?\s*\(|LocalizationService\.Get\s*\(|NotifyLocalized\s*\(|Notify\s*\(|AddLine\s*\(|AddRowButton\s*\(|CreateText\s*\(|CreateWindowTitle\s*\(|CreateButton\s*\(|\.text\s*=|SetText\s*\(|tooltip|Tooltip|LogToWorldLog|WorldLog\.|Record\s*\(|LM\.Add|LocalizedTextManager)'
+# 【2026-10-19】只写不读的诊断串：MoneyFlow 流水备注（赋值给 note 变量，或 Record(kind, 中文) 的备注参数）
+# 证据：全仓库无 .Note 读取点；消费者只用 Aggregate()/AggregateWorld()，返回的 KingdomFlowYear 只有数值和。
+$rxDiagNote = [regex]'\bnote\s*=\s*"|FlowKind\.[A-Za-z]+\s*,\s*"'
 $rxId      = [regex]'(custom_data|SaveSchema\.|\.set\s*\(|\.get\s*\(|data\.id\s*==|AssetId|asset\.id|id\s*=\s*"|PowerId|TabId|GUID|LayerName|GameObject\s*\(|\.name\s*==|GetMethod\s*\(|GetField\s*\(|Dictionary<[^>]*>\s*\(|new Dictionary)'
 
 $files = @(Get-ChildItem -LiteralPath $Root -Filter '*.cs' -File -Recurse | Where-Object {
@@ -76,13 +79,25 @@ foreach ($f in $files) {
 
         $code = [regex]::Replace($line, '(?m)//.*$', '')
         $code = [regex]::Replace($code, '(?s)/\*.*?\*/', '')
-        if (-not $rxCjk.IsMatch($code) -and -not $code.Contains('"')) {
-            # 行尾注释里的中文：整句已定性时随句归属，否则算注释
+
+        # 【2026-10-19 修·第二处口径】代码里**没有**中文（中文只在行尾注释里）⇒ 这行不是代码中文，
+        # 只能算注释。原判据多了一个 `-and -not $code.Contains('"')`（本意是别把 `const string X = "law_x"; // 中文`
+        # 当成注释），结果是**所有"常量定义 + 行尾中文注释"的行全被归进 PLAYER** ——
+        # LawEngine 的 48 行全是这种（`public const string LawTradeFreedom = "law_trade_freedom"; // 贸易自由`），
+        # 它们其实是**内部标识**，一行都不用改。
+        # 现在：代码无中文 ⇒ 只可能是注释；但这一行仍要**参与语句拼接**（否则跨行日志会丢掉 `Log(` 上下文）。
+        $codeHasCjk = $rxCjk.IsMatch($code)
+        if (-not $codeHasCjk) {
             if ($stmtLines.Count -eq 0) {
                 $counts['COMMENT']++
-                $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = '行尾注释里的中文'; Text = $trim })
-                continue
+                $whyC = if ($trim.StartsWith('//') -or $trim.StartsWith('*') -or $trim.StartsWith('/*')) { '注释/文档行' } else { '行尾注释里的中文（代码本身无中文）' }
+                $rows.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Kind = 'COMMENT'; Why = $whyC; Text = $trim })
             }
+            $stmtBuf.Append(' ').Append($code) | Out-Null
+            if ($stmtBuf.ToString().Contains(';') -or $trim.EndsWith('{') -or $trim.EndsWith('}')) {
+                $stmtKind = 'NONE'; [void]$stmtBuf.Clear(); $stmtLines.Clear()
+            }
+            continue
         }
 
         [void]$stmtLines.Add($i)
@@ -93,7 +108,11 @@ foreach ($f in $files) {
         $hasSemi = $stmtText.Contains(';')
         $endsBlock = ($trim.EndsWith('{') -or $trim.EndsWith('}'))
         if ($hasSemi -or $endsBlock) {
-            if ($rxLog.IsMatch($stmtText) -and -not $rxPlayer.IsMatch($stmtText)) {
+            if ($rxDiagNote.IsMatch($stmtText)) {
+                # 【2026-10-19】MoneyFlow 的 note 参数是**只写不读**的诊断串：全仓库无 Note 读取点，
+                # 消费者只用 Aggregate()/AggregateWorld()，而 KingdomFlowYear 只有数值和 ⇒ 不进 UI。
+                $stmtKind = 'LOG'; $stmtWhy = 'MoneyFlow/流水 note（只写不读的诊断串，已实测无读取点）'
+            } elseif ($rxLog.IsMatch($stmtText) -and -not $rxPlayer.IsMatch($stmtText)) {
                 $stmtKind = 'LOG'; $stmtWhy = '日志/诊断语句（整句判定，含跨行拼接）'
             } elseif ($rxPlayer.IsMatch($stmtText)) {
                 $stmtKind = 'PLAYER'; $stmtWhy = '进入 UI/气泡/世界日志的字符串（整句判定）'
@@ -103,7 +122,8 @@ foreach ($f in $files) {
                 $stmtKind = 'PLAYER'; $stmtWhy = '兜底归入面向玩家（需人工复核）'
             }
             foreach ($li in $stmtLines) {
-                if (-not $rxCjk.IsMatch($lines[$li])) { continue }
+                $liCode = [regex]::Replace($lines[$li], '(?m)//.*$', '')
+                if (-not $rxCjk.IsMatch($liCode)) { continue }
                 $counts[$stmtKind]++
                 $rows.Add([pscustomobject]@{ File = $rel; Line = $li + 1; Kind = $stmtKind; Why = $stmtWhy; Text = $lines[$li].Trim() })
             }
