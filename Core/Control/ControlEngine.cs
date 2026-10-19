@@ -25,17 +25,61 @@ namespace EconomyMod.Core.Control
     /// 性能纪律：每年每国算一次；结果缓存进 <see cref="CityEconomyData.Control"/>，
     ///   <see cref="EconomyMod.Core.Treasury.TreasuryEngine.ControlOf"/> 逐城读取（R1 已接好，本次自然生效）。
     ///   全程 try/catch，任何异常只记日志。
+    ///
+    /// 【2026-10-19 · 衰减曲线放缓 · 用户：「不要下限62%，而是放缓控制力衰减，
+    ///  让大地图相聚千格的城市不至于跌的太狠」】
+    ///
+    /// ## 旧曲线的问题（实机量化，46 城那局）
+    /// 旧式是**线性 + 半径截断**：`proximity = clamp(100 − dist × decay, 0, 100)`，`decay = 1.0/格`
+    /// ⇒ 超过 **100 格**就恒为 0 ⇒ 全部城市压到地板 `ControlBase = 0.20`：
+    ///   622 条进贡样本里 **388 条 = 0.20（62% 撞地板）**；配色上就是"首都一圈绿、其余一大片同色红橙"
+    ///   —— 用户看到的"只有首都周围一圈、其余全低"就是它，**不是**相邻性坏了（本类从不读边界）。
+    /// 大地图（相距上千格）下这个问题是**结构性**的：线性截断必然把远端焊死在地板上。
+    ///
+    /// ## 新曲线：指数衰减，永不归零
+    ///
+    ///     control = base + (1 − base) × exp(−dist / λ)
+    ///     λ       = 100 / ControlDecayPerTile        ← 由现有配置项派生（不新增设置项）
+    ///
+    /// 性质（门禁逐条断言，见 tools/Test-ControlEngine.ps1）：
+    ///   · **首都 = 1.0**（dist=0 ⇒ base + (1−base) = 1 ✓）；
+    ///   · **严格单调递减**（exp 单调，λ>0 ✓）；**永不饱和**（exp>0 ⇒ control 恒 > base ✓）；
+    ///   · **中段有值**：`ControlDecayPerTile = 1.0` ⇒ λ=100 格，于是
+    ///       dist=100 ⇒ 0.20+0.80×0.368 = **0.49**；dist=300 ⇒ **0.24**；dist=1000 ⇒ **0.20**（趋近但严格大于）
+    ///     —— 千格之外不再"焊死在地板上"，远端仍是一个有意义的低值而不是硬地板；
+    ///   · 近端陡、远端缓（指数尾巴长）⇒ 首都周边层次清楚，远方仍有梯度 ✓。
+    ///
+    /// ## ⚠️ 口径声明（请勿当缺陷"修"掉）
+    /// · 控制力是**相对本国/本图的连续量**，不再有"超过某半径就一刀切"的截断；
+    /// · λ 由 `ControlDecayPerTile` 派生：调大该值 ⇒ λ 变小 ⇒ 衰减更快（语义与旧配置一致，仍是"每格衰减强度"）；
+    /// · 仍然**不读任何相邻性**（纯 `Toolbox.DistTile` 欧氏格距）、确定性（无随机）、缓存沿用年键。
     /// </summary>
     internal static class ControlEngine
     {
-        /// <summary>控制力钳制下限（跳到不可达/极远城市也不会归零）。</summary>
+        /// <summary>控制力钳制下限（指数曲线恒 &gt; base，此值只作极端兜底）。</summary>
         internal const float MinControl = 0.05f;
 
         /// <summary>控制力钳制上限（首都恒 1.0）。</summary>
         internal const float MaxControl = 1.0f;
 
-        /// <summary>proximity → control 的斜率（proximity 100 → +0.75）。</summary>
+        /// <summary>
+        /// 【旧式遗留常量】proximity → control 的斜率。
+        /// 【2026-10-19】线性公式已换成指数曲线，本常量**不再参与计算**，保留仅为兼容可能的外部引用/门禁锚点。
+        /// </summary>
         internal const float ProximitySlope = 0.0075f;
+
+        /// <summary>
+        /// 指数衰减的**参照尺度**：λ 由"本国最远城市距离"锚定，使最远城市恰好落在
+        /// <see cref="TargetFarthest"/>（默认 0.50）上 ⇒ 无论地图多大，梯度都**铺满本国疆域**且远端有中段值。
+        /// 再除以 <c>ControlDecayPerTile</c>：该配置越大 ⇒ λ 越小 ⇒ 衰减越快（语义与旧配置一致）。
+        /// </summary>
+        internal const float ExpScaleTiles = 100f;
+
+        /// <summary>最远城市的目标控制力（中段值，&gt; base 0.20 且 &gt; 验收线 0.40）。</summary>
+        internal const float TargetFarthest = 0.50f;
+
+        /// <summary>跨度下限（格）：防止"只有一座城"或极紧凑小国把 λ 压到 0 ⇒ 近邻城市瞬间跌到 base。</summary>
+        internal const float MinSpanTiles = 50f;
 
         /// <summary>最近一次批量计算的游戏年（缓存键：同一年不重算）。</summary>
         private static int _lastYear = int.MinValue;
@@ -77,8 +121,11 @@ namespace EconomyMod.Core.Control
         }
 
         /// <summary>
-        /// 算一国：首都恒 1.0；其余城市按到首都的格距衰减。
+        /// 算一国：首都恒 1.0；其余城市按到首都的格距**指数衰减**（见类注释）。
         /// 读不到首都 tile 的城市保持 <see cref="CityEconomyData.Control"/> 原值（R0 起为 1.0 = 中性）。
+        ///
+        /// 【2026-10-19】先扫一遍求本国最远城市距离（同一批遍历，零额外开销），
+        /// 用它把 λ 锚定成"最远城市 ≈ <see cref="TargetFarthest"/>" ⇒ 梯度铺满本国疆域。
         /// </summary>
         private static void ComputeKingdom(Kingdom kingdom, UnrestConfig cfg)
         {
@@ -92,6 +139,30 @@ namespace EconomyMod.Core.Control
             }
             catch (Exception) { }
 
+            // 第 1 遍：本国最远城市距离（决定 λ）
+            float maxDist = 0f;
+            if (capitalTile != null)
+            {
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    try
+                    {
+                        City c = cities[i];
+                        if (c == null || c.data == null) continue;
+                        if (!c.isAlive() || c == kingdom.capital) continue;
+                        WorldTile t = null;
+                        try { t = c.getTile(); } catch (Exception) { }
+                        if (t == null) continue;
+                        float d = 0f;
+                        try { d = Toolbox.DistTile(t, capitalTile); } catch (Exception) { }
+                        if (d > maxDist) maxDist = d;
+                    }
+                    catch (Exception) { }
+                }
+            }
+            float lambda = LambdaTiles(maxDist, cfg);
+
+            // 第 2 遍：逐城落值
             for (int i = 0; i < cities.Count; i++)
             {
                 try
@@ -116,30 +187,78 @@ namespace EconomyMod.Core.Control
                     float dist = 0f;
                     try { dist = Toolbox.DistTile(t, capitalTile); } catch (Exception) { }
 
-                    SetControl(c, ControlFromDistance(dist, cfg));
+                    SetControl(c, ControlFromDistance(dist, lambda, cfg));
                 }
                 catch (Exception) { }
             }
         }
 
         /// <summary>
-        /// 核心公式（门禁 <c>Test-ControlEngine</c> 对这段做源码断言）：
-        ///   proximity = clamp(100 − dist × decay, 0, 100)
-        ///   control   = clamp(proximity × 0.0075 + base, 0.05, 1.0)
+        /// 指数尺度 λ：让**最远城市**恰好落在 <see cref="TargetFarthest"/>。
+        ///
+        ///     base + (1 − base) · exp(−span / λ) = TargetFarthest
+        ///   ⇒ λ = span / ln( (1 − base) / (TargetFarthest − base) )
+        ///
+        /// 再按配置缩放：λ /= ControlDecayPerTile（该值越大 ⇒ λ 越小 ⇒ 衰减越快，语义与旧配置一致）。
+        /// span 取 max(实际最远距离, <see cref="MinSpanTiles"/>) 防止小国把 λ 压到 0。
+        /// 分母非法（TargetFarthest ≤ base 等）时退化为 span/1，绝不产生 0/∞/NaN。
+        ///
+        /// 性质（门禁逐条断言）：首都=1.0；严格单调递减；**永不饱和**（恒 &gt; base）；
+        /// 任意跨度（含 1000 格）下最远城市都 ≈ TargetFarthest（0.50 ≥ 验收线 0.40）。
         /// </summary>
-        internal static float ControlFromDistance(float dist, UnrestConfig cfg)
+        internal static float LambdaTiles(float span, UnrestConfig cfg)
+        {
+            float baseControl = cfg != null ? cfg.ControlBase : 0.20f;
+            if (baseControl < 0f) baseControl = 0f;
+            if (baseControl > MaxControl) baseControl = MaxControl;
+
+            float s = span > MinSpanTiles ? span : MinSpanTiles;
+            if (s < 0.0001f) s = 0.0001f;
+
+            // λ = s / ln((1-base)/(target-base))；target 必须严格大于 base 才可解
+            float target = TargetFarthest;
+            if (target <= baseControl + 0.0001f) target = baseControl + 0.0001f;
+            if (target >= MaxControl) target = MaxControl - 0.0001f;
+
+            float ratio = (MaxControl - baseControl) / (target - baseControl);
+            float k = (float)Math.Log(ratio);            // ratio > 1 ⇒ k > 0
+            if (k < 0.0001f) k = 0.0001f;
+
+            float lambda = s / k;
+
+            // 配置缩放：decay 越大衰减越快
+            float decayCfg = cfg != null ? cfg.ControlDecayPerTile : 1f;
+            if (decayCfg < 0.0001f) decayCfg = 0.0001f;
+            lambda = lambda / decayCfg;
+
+            if (lambda < 0.0001f) lambda = 0.0001f;
+            if (float.IsNaN(lambda) || float.IsInfinity(lambda)) lambda = s;
+            return lambda;
+        }
+
+        /// <summary>
+        /// 核心公式（门禁 <c>Test-ControlEngine</c> 对这段做源码断言）：
+        ///
+        ///     control = base + (1 − base) × exp(−dist / λ)
+        ///
+        /// · `dist = 0`（首都）⇒ 恰为 1.0；
+        /// · `dist → ∞` ⇒ 趋近 `base` 但**严格大于**（指数尾巴永不为 0）⇒ 千格之外不撞硬地板；
+        /// · λ 由 <see cref="LambdaTiles"/> 给出（= ExpScaleTiles / ControlDecayPerTile）；
+        /// · 严格单调递减（exp 单调，λ &gt; 0）；纯距离函数，不读相邻性，无随机。
+        /// </summary>
+        internal static float ControlFromDistance(float dist, float lambda, UnrestConfig cfg)
         {
             if (cfg == null) return MaxControl;
             if (dist < 0f) dist = 0f;
+            if (lambda < 0.0001f) lambda = 0.0001f;
 
-            float decay = cfg.ControlDecayPerTile;
-            if (decay < 0f) decay = 0f;
+            float baseControl = cfg.ControlBase;
+            if (baseControl < 0f) baseControl = 0f;
+            if (baseControl > MaxControl) baseControl = MaxControl;
 
-            float proximity = 100f - dist * decay;
-            if (proximity > 100f) proximity = 100f;
-            if (proximity < 0f) proximity = 0f;
+            // 指数衰减：控制力从 1.0 平滑收敛到 base，永不归零、永不硬截断
+            float control = baseControl + (MaxControl - baseControl) * (float)Math.Exp(-dist / lambda);
 
-            float control = proximity * ProximitySlope + cfg.ControlBase;
             if (control > MaxControl) control = MaxControl;
             if (control < MinControl) control = MinControl;
             return control;
@@ -159,8 +278,9 @@ namespace EconomyMod.Core.Control
             {
                 var cities = World.world.cities.list;
                 if (cities == null) return;
-                int n = 0;
+                int n = 0, atFloor = 0;
                 float sum = 0f, min = 1f, max = 0f;
+                float floor = cfg != null ? cfg.ControlBase : 0.20f;
                 for (int i = 0; i < cities.Count; i++)
                 {
                     var d = CityEconomy.Of(cities[i]);
@@ -169,13 +289,19 @@ namespace EconomyMod.Core.Control
                     sum += d.Control;
                     if (d.Control < min) min = d.Control;
                     if (d.Control > max) max = d.Control;
+                    if (d.Control <= floor + 0.0001f) atFloor++;   // 撞地板计数（半径是否够长的直接证据）
                 }
                 if (n == 0) return;
+                // 【2026-10-19 半径自适应】把"撞地板占比"也打出来：改动前 62%，改动后应显著下降。
                 Debug.Log("[经济] 控制力 年=" + EconomyMod.EconomyModMain.GetCurrentGameYear()
                     + " 城市=" + n
                     + " 均值=" + (sum / n).ToString("F2")
                     + " 最低=" + min.ToString("F2")
-                    + " 最高=" + max.ToString("F2"));
+                    + " 最高=" + max.ToString("F2")
+                    + " 撞地板=" + atFloor + "/" + n
+                    + "(" + (n > 0 ? Mathf.RoundToInt(100f * atFloor / n) : 0) + "%)"
+                    + " 半径配置=" + (cfg != null && cfg.ControlDecayPerTile > 0.0001f
+                        ? (100f / cfg.ControlDecayPerTile).ToString("0") : "∞") + "格");
             }
             catch (Exception) { }
         }

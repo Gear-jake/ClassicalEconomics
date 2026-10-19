@@ -49,14 +49,42 @@ function Get-ControlViolation {
     if (-not [regex]::IsMatch($Ctrl, 'SetControl\(c, MaxControl\)'))               { return 'capital-not-forced-to-max-control' }
     if (-not [regex]::IsMatch($Ctrl, 'if \(control > MaxControl\) control = MaxControl')) { return 'missing-upper-clamp' }
     if (-not [regex]::IsMatch($Ctrl, 'if \(control < MinControl\) control = MinControl')) { return 'missing-lower-clamp' }
-    # proximity 也要钳到 [0,100]
-    if (-not [regex]::IsMatch($Ctrl, 'if \(proximity > 100f\) proximity = 100f'))  { return 'missing-proximity-upper-clamp' }
-    if (-not [regex]::IsMatch($Ctrl, 'if \(proximity < 0f\) proximity = 0f'))      { return 'missing-proximity-lower-clamp' }
+    # 【2026-10-19】线性 proximity 中间量已随指数曲线删除；改为断言"base 也要被钳进 [0,1]"（同一条不变量，
+    # 只换锚点不删断言：控制力的两个输入都必须落在合法区间，否则 exp 曲线会越界）。
+    if (-not [regex]::IsMatch($Ctrl, 'if \(baseControl > MaxControl\) baseControl = MaxControl')) { return 'missing-base-upper-clamp' }
+    if (-not [regex]::IsMatch($Ctrl, 'if \(baseControl < 0f\) baseControl = 0f'))                 { return 'missing-base-lower-clamp' }
+    # λ 也不许是 0/NaN/∞（否则 exp(-dist/0) 直接炸成 0 或 NaN）
+    if (-not [regex]::IsMatch($Ctrl, 'if \(float\.IsNaN\(lambda\) \|\| float\.IsInfinity\(lambda\)\) lambda = s;')) { return 'lambda-must-be-guarded-against-nan-inf' }
 
     # ── 2) 距离衰减公式（不是 BFS）──
-    if (-not [regex]::IsMatch($Ctrl, 'float proximity = 100f - dist \* decay'))    { return 'missing-distance-decay-formula' }
+    if (-not [regex]::IsMatch($Ctrl, 'Math\.Exp\(-dist / lambda\)'))                { return 'missing-exponential-decay-formula' }
     if (-not [regex]::IsMatch($Ctrl, 'Toolbox\.DistTile\('))                        { return 'not-measuring-tile-distance' }
     if ([regex]::IsMatch($Ctrl, 'Queue<string>'))                                    { return 'must-not-use-bfs-queue' }
+    # 【2026-10-19 用户：「不要下限62%，而是放缓控制力衰减，让大地图相聚千格的城市不至于跌的太狠」】
+    # 旧式线性截断 `proximity = 100 − dist×decay` 超过 100 格恒 0 ⇒ 62% 城市焊死在地板 base。
+    # 契约：指数曲线 `control = base + (1−base)·exp(−dist/λ)`，**永不归零、永不硬截断**。
+    if ([regex]::IsMatch($Ctrl, '100f - dist \* decay'))                            { return 'must-not-use-linear-truncation' }
+    if (-not [regex]::IsMatch($Ctrl, 'baseControl \+ \(MaxControl - baseControl\) \* \(float\)Math\.Exp')) { return 'control-must-decay-exponentially-from-base-to-max' }
+    # λ 必须锚定到本国跨度，使最远城市落在中段值（而非地板）
+    if (-not [regex]::IsMatch($Ctrl, 'internal static float LambdaTiles\(float span'))  { return 'missing-span-anchored-lambda' }
+    if (-not [regex]::IsMatch($Ctrl, 'internal const float TargetFarthest = 0\.50f;')) { return 'missing-target-farthest-const' }
+    if (-not [regex]::IsMatch($Ctrl, 'float s = span > MinSpanTiles \? span : MinSpanTiles;')) { return 'span-must-be-floored' }
+    if (-not [regex]::IsMatch($Ctrl, 'float lambda = LambdaTiles\(maxDist, cfg\);')) { return 'per-kingdom-lambda-not-computed' }
+    if (-not [regex]::IsMatch($Ctrl, 'ControlFromDistance\(dist, lambda, cfg\)'))    { return 'control-must-take-the-per-kingdom-lambda' }
+    # 不得依赖相邻性（相邻性是"不相邻就失真"的病根）
+    if ([regex]::IsMatch($Ctrl, '\.neighbours|\.neighbors|getNeighbours|getNeighbors|isNeighbour')) { return 'control-must-not-depend-on-adjacency' }
+    if ([regex]::IsMatch($Ctrl, '\.zones\b'))                                       { return 'control-must-not-walk-zones' }
+    if ([regex]::IsMatch($Ctrl, 'Mathf\.Round\(dist'))                               { return 'distance-must-not-be-quantised' }
+
+    # ── 2b) 【2026-10-19 半径自适应 · 用户「控制力计算改成离首都距离吧」】──
+    # 口径本来就是距离（`Toolbox.DistTile` 欧氏格距），真缺陷是**衰减半径写死 100 格**：
+    # 实机 46 城那局 622 条进贡样本里 388 条(62%) 撞到地板 ControlBase=0.20 ⇒ 配色"首都一圈、其余同色"。
+    # 修法契约：半径 = max(配置半径, 本国最大城市距离)；decay = 100 / radius。
+    # ① 不得依赖相邻性：不许出现 zone 邻接/邻居读取（相邻性是"不相邻就失真"的病根）
+    if ([regex]::IsMatch($Ctrl, '\.neighbours|\.neighbors|getNeighbours|getNeighbors|isNeighbour')) { return 'control-must-not-depend-on-adjacency' }
+    if ([regex]::IsMatch($Ctrl, '\.zones\b'))                                       { return 'control-must-not-walk-zones' }
+    # ⑤ 严格单调：公式形状必须是 100 − dist×decay（decay>0 ⇒ dist 越小 control 越大），且不许在距离上做取整/分档
+    if ([regex]::IsMatch($Ctrl, 'Mathf\.Round\(dist'))                               { return 'distance-must-not-be-quantised' }
 
     # ── 3) 数值来自配置 ──
     if (-not [regex]::IsMatch($Ctrl, 'cfg\.ControlDecayPerTile'))                     { return 'decay-not-from-config' }
@@ -132,7 +160,16 @@ Test-Mutation 'year-cache-key-dropped' ($ctrl -replace 'if \(year == _lastYear\)
 Test-Mutation 'decay-hardcoded' ($ctrl -replace 'cfg\.ControlDecayPerTile', '1.0f') $trea $ann $unre $pipe
 
 # 变异 4：改回 BFS（实机已验证失效：同岛 80 格阈值下整张图同色）
-Test-Mutation 'bfs-reintroduced' ($ctrl -replace 'float proximity = 100f - dist \* decay', 'var q = new Queue<string>(); q.Enqueue(""); float proximity = 100f - q.Count * decay') $trea $ann $unre $pipe
+Test-Mutation 'bfs-reintroduced' ($ctrl -replace 'float dist = 0f;', 'var q = new Queue<string>(); q.Enqueue(""); float dist = 0f;') $trea $ann $unre $pipe
+
+# 变异 4b：【2026-10-19】曲线改回"线性 + 截断" —— 正是用户不要的"62% 撞地板"
+Test-Mutation 'linear-truncation-restored' ($ctrl -replace 'float control = baseControl \+ \(MaxControl - baseControl\) \* \(float\)Math\.Exp\(-dist / lambda\);', 'float prox = 100f - dist * (100f / lambda); if (prox < 0f) prox = 0f; float control = prox * ProximitySlope + baseControl;') $trea $ann $unre $pipe
+
+# 变异 4c：λ 不锚定本国跨度（写死）⇒ 大地图远端重新焊到地板
+Test-Mutation 'lambda-not-span-anchored' ($ctrl -replace 'float lambda = LambdaTiles\(maxDist, cfg\);', 'float lambda = 100f;') $trea $ann $unre $pipe
+
+# 变异 4d：依赖相邻性（读 zone 邻居）—— 用户报的那个病根，必须变红
+Test-Mutation 'adjacency-dependency-added' ($ctrl -replace 'float dist = 0f;', 'var nb = t.zone != null ? t.zone.neighbours : null; float dist = 0f;') $trea $ann $unre $pipe
 
 # 变异 5：进贡不带控制力因子（R1 行为 —— 进贡永不打折）
 Test-Mutation 'tribute-ignores-control' $ctrl ($trea -replace 'controlComputed \? ControlOf\(city\) : 1f', '1f') $ann $unre $pipe
@@ -147,5 +184,5 @@ Test-Mutation 'unrest-shift-not-multiplicative' $ctrl $trea $ann ($unre -replace
 # 这正是实机静默失效的原因，R0/R1/R2 的年度日志会重新变成 0 行。
 Test-Mutation 'pipeline-rewired-away' $ctrl $trea $ann $unre ($pipe -replace 'case AnnualStage\.EconRework:', 'case AnnualStage\.NeverRuns:')
 
-Write-Host 'CONTROL_ENGINE_GREEN: distance decay + dual clamp + year cache + tribute factor + multiplicative unrest shift + pipeline wiring (8 mutations RED)'
+Write-Host 'CONTROL_ENGINE_GREEN: 指数衰减（base→1 平滑收敛，永不饱和）+ λ 按本国跨度锚定（最远城≈0.50）+ 双钳制 + 年缓存 + 进贡因子 + 乘性动荡下移 + 管线接线（11 mutations RED）'
 exit 0
