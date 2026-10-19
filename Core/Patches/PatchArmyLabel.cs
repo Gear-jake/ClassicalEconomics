@@ -110,17 +110,46 @@ namespace EconomyMod.Core.Patches
             {
                 if (pArmy == null) return "0";
                 int n = pArmy.countUnits();
-                if (!Core.Military.ArmyRegistry.MapLabelActive()) return n.ToString();
+                if (!Core.Military.ArmyRegistry.MapLabelActive())
+                {
+                    LogFirstCall("门控关闭(MapLabelActive=false)", "-", n.ToString());
+                    return n.ToString();
+                }
 
                 string name = null;
                 try { name = pArmy.data != null ? pArmy.data.name : null; } catch (System.Exception) { }
-                if (string.IsNullOrEmpty(name)) name = Core.Military.ArmyRegistry.LabelOf(pArmy);
-                if (string.IsNullOrEmpty(name)) return n.ToString();
+                string fromRegistry = null;
+                if (string.IsNullOrEmpty(name)) { fromRegistry = Core.Military.ArmyRegistry.LabelOf(pArmy); name = fromRegistry; }
+                if (string.IsNullOrEmpty(name))
+                {
+                    LogFirstCall("名称为空 ⇒ 退化为纯数字", "-", n.ToString());
+                    return n.ToString();
+                }
 
                 // 名称与数量换行显示（TextMesh 支持 \n，与参考实现一致）
-                return name + "\n" + n;
+                string outText = name + "\n" + n;
+                LogFirstCall("正常", name, outText);
+                return outText;
             }
             catch (System.Exception) { return "0"; }
+        }
+
+        private static bool _armyLabelLogged;
+        /// <summary>
+        /// 【2026-10-19 永久诊断】`ArmyLabel` 的**首次调用**在日志里留一行 —— 用来分辨
+        /// "标签没带名称"到底是①门控关了 ②名称为空 ③**这个方法根本没被调用**（= Transpiler 没匹配上）。
+        /// 只打一次，不刷屏。
+        /// </summary>
+        private static void LogFirstCall(string pWhy, string pName, string pOut)
+        {
+            if (_armyLabelLogged) return;
+            _armyLabelLogged = true;
+            try
+            {
+                Debug.Log("[ClassicalEconomics] 军队标签首次调用：" + pWhy
+                    + " 名称='" + (pName ?? "null") + "' 输出='" + (pOut ?? "null").Replace("\n", "\\n") + "'");
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>
@@ -139,6 +168,7 @@ namespace EconomyMod.Core.Patches
                 MethodInfo ourLabel = AccessTools.Method(typeof(PatchArmyLabel), nameof(ArmyLabel));
                 if (toStr == null || ourLabel == null) return list;
 
+                int scanned = list.Count;
                 for (int i = 0; i < list.Count; i++)
                 {
                     CodeInstruction ci = list[i];
@@ -160,11 +190,33 @@ namespace EconomyMod.Core.Patches
                     repl.labels.AddRange(ci.labels);          // 保留原标签（跳转目标）
                     list.RemoveRange(i, end - i + 1);
                     list.Insert(i, repl);
-                    break;
+                    // 【永久诊断】匹配成功：日志里留一行，证明"名称路径"装上了
+                    LogPatchResult(true, scanned, i);
+                    return list;
                 }
+                // 【永久诊断】**没匹配上** ⇒ 地图上就只会是原版的纯数字 —— 这正是用户反馈的现象，
+                // 这行日志让它以后一眼可见（而不是静默退化）。
+                LogPatchResult(false, scanned, -1);
             }
             catch (System.Exception) { }
             return list;
+        }
+
+        private static bool _patchResultLogged;
+        /// <summary>【2026-10-19 永久诊断】Transpiler 是否真的匹配到 `countUnits().ToString()` 并替换成功。</summary>
+        private static void LogPatchResult(bool pMatched, int pCount, int pAt)
+        {
+            if (_patchResultLogged) return;
+            _patchResultLogged = true;
+            try
+            {
+                if (pMatched)
+                    Debug.Log("[ClassicalEconomics] 军队标签 Transpiler：**已匹配并替换**（原指令数=" + pCount + "，位置=" + pAt + "）⇒ 地图显示 名称↵数量");
+                else
+                    Debug.LogWarning("[ClassicalEconomics] 军队标签 Transpiler：**未匹配** `countUnits().ToString()`（指令数=" + pCount
+                        + "）⇒ 地图上仍是原版纯数字，名称不会出现");
+            }
+            catch (System.Exception) { }
         }
     }
 }
