@@ -240,12 +240,15 @@ namespace EconomyMod.UI
                 // 绝不能再加 SkinTopInset —— 那是给内容避让用的，加到标题上会把标题推到带子下面。
                 TitleColor, Fs(TitleFontSize), TitleTopOffset, Fs(TitleLineHeight));
             // 标题栏金色下划线（装饰）—— 本体皮肤下本体已有标题栏，不再自绘（否则线会跑出框外）
-            // 【2026-10-19 架构改造】标题**归原版 `LocalizedText` 组件**（静态 key，`TitleKey` 是各子类
-            // 覆写的常量属性 ⇒ 运行期不变，适合交给组件）。切语言由游戏自己的流程刷新，
-            // 不再依赖 `RefreshAllTexts()` 里那句手写重写 —— 一处改动覆盖 HUD/内阁/事件流/富豪榜/侧面板/设置窗全部标题。
-            // 组件挂不上（异常）时才退回自己取词的写法。
-            if (!UIHelpers.AttachLocalized(_titleText, TitleKey) && _titleText != null)
-                _titleText.text = UIHelpers.L(TitleKey);
+            // 【2026-10-19 架构改造·**已回退**】曾把标题交给原版 `LocalizedText` 组件
+            // （`AttachLocalized(_titleText, TitleKey)`）。**实机回归**：切到德语后 HUD 正文全德文
+            // （`Übersicht / Zyklus #1 / Boom / Blase 0`）、侧栏也全德文，**但窗口标题停在中文
+            // `古典经济学`**；而改造前同一操作标题是正确的（对照 `C1-half.png` 的 `Klassische Ökonomie`）。
+            // ⇒ 该站点的组件路径**不跟随**（原因待查：疑似注入时机与 `getText` 缺键回退叠加）。
+            // 按 Lead 的"不要为了架构收敛冒险"原则，**回退到已验证的手工路径** ——
+            // 标题仍由 `RefreshAllTexts()` 里那句 `UIHelpers.L(TitleKey)` 重写（见本文件下方），
+            // 与 9 个窗口标题的既有行为一致。详见 docs/patches.md §13 的"回退"行。
+            if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);
             if (!UseVanillaSkin)
             {
             var titleLine = new GameObject("TitleUnderline", typeof(RectTransform), typeof(Image));
@@ -276,15 +279,15 @@ namespace EconomyMod.UI
         }
 
         /// <summary>
-        /// 语言切换后刷新窗口文本。基类只重写标题（BuildPanel 仅在启动时执行一次，
+        /// 语言切换后刷新窗口文本。基类重写标题（BuildPanel 仅在启动时执行一次，
         /// 标题不会随 RefreshNow 重建）；子类重写时先调 base 再刷各自的按钮/内容。
         /// </summary>
         public virtual void RefreshAllTexts()
         {
-            // 【2026-10-19 架构改造】标题不再手写：已由 `LocalizedText` 组件拥有
-            // （见 BuildPanel 里的 `UIHelpers.AttachLocalized(_titleText, TitleKey)`）。
-            // 组件由游戏切语言流程驱动刷新（`LocalizedTextManager.setLanguage` → `updateTexts()`），
-            // 这里保留方法本身给子类继续刷**动态内容**（表格行/数值），但不再碰标题。
+            // 【2026-10-19 架构改造·已回退】标题一度改由 `LocalizedText` 组件拥有，
+            // 但实机切语言后标题不跟随（详见 BuildPanel 处的注释与 docs/patches.md §13）
+            // ⇒ 恢复为"手工重写标题"这条**已验证**路径。
+            if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);
         }
 
         /// <summary>套用本体窗口皮肤：底板 9-slice + 关闭按钮图标。

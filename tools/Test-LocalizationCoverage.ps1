@@ -157,17 +157,6 @@ if ($bridgeSrc -notmatch 'group_id != "ClassicalEra"') { $failures.Add('re-injec
 if ($patchSrc -notmatch 'AccessTools\.Method\(typeof\(LocalizedTextManager\), "setLanguage"') { $failures.Add('must patch LocalizedTextManager.setLanguage') }
 if ($patchSrc -notmatch 'postfix: new HarmonyMethod') { $failures.Add('setLanguage must be patched with a POSTFIX (re-inject after the game rebuilt its table)') }
 if ($instSrc -notmatch 'Patches\.PatchLocalizedTextRefresh\.TryInstall\(\)') { $failures.Add('PatchLocalizedTextRefresh not registered in PatchInstaller') }
-$fwSrc      = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\FloatingWindow.cs'), $utf8)
-$legendSrc  = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\ControlMapLegend.cs'), $utf8)
-# 窗口标题（一处覆盖 HUD/内阁/事件流/富豪榜/侧面板/设置窗）必须交给组件（静态 key，TitleKey 是常量属性）
-if ($fwSrc -notmatch 'UIHelpers\.AttachLocalized\(_titleText, TitleKey\)') { $failures.Add('FloatingWindow title must be owned by LocalizedText (AttachLocalized(_titleText, TitleKey))') }
-if ($fwSrc -notmatch 'if \(!UIHelpers\.AttachLocalized\(_titleText, TitleKey\)') { $failures.Add('FloatingWindow title fallback must be guarded by AttachLocalized') }
-$fwRefresh = [regex]::Match($fwSrc, 'public virtual void RefreshAllTexts\(\)\s*\{.*?\n        \}', 'Singleline')
-if ($fwRefresh.Success -and $fwRefresh.Value -match '_titleText\.text') { $failures.Add('FloatingWindow.RefreshAllTexts must not hand-write the title anymore (component owns it)') }
-# 控制力地图图例：标题 + 三档标签走组件，Relocalize() 必须已删除（防回退）
-if ($legendSrc -notmatch 'UIHelpers\.AttachLocalized\(ttx, "controlmap_title"\)') { $failures.Add('ControlMapLegend title must be owned by LocalizedText') }
-if ($legendSrc -notmatch 'UIHelpers\.AttachLocalized\(ltx, keys\[i\]\)') { $failures.Add('ControlMapLegend chip labels must be owned by LocalizedText') }
-if ($legendSrc -match 'internal static void Relocalize\(') { $failures.Add('ControlMapLegend.Relocalize must be gone: legend text is component-driven now') }
 
 # ===== 4) 组合键：工具栏按钮 tooltip（id 与 id_description）必须四语言齐全 =====
 # 【W1.5】economy_intervene（干预王国选择列表）已拆成 economy_incite / economy_suppress 两个权能
@@ -333,28 +322,13 @@ if ($badBridge2 -match 'group_id != "ClassicalEra"') {
 $mutations++
 Write-Host 'MUTATION_RED_OK: reinject-drops-trait-keys -> 重注入不覆盖特质键即 RED'
 
-# 变异：图例标签退回"手写 text"（静态 key 不再归组件）
-$badLegend = $legendSrc -replace [regex]::Escape('UIHelpers.AttachLocalized(ltx, keys[i])'), 'false'
-if ($badLegend -match [regex]::Escape('UIHelpers.AttachLocalized(ltx, keys[i])')) {
-    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation legend-label-not-component was a no-op'
+$cbNoLegend = $cbText -replace [regex]::Escape('ControlMapLegend.Relocalize();'), ''
+if ((Get-RefreshFailures $cbNoLegend $refreshExpect).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation control-map-legend-not-refreshed did not turn RED'
     exit 1
 }
 $mutations++
-Write-Host 'MUTATION_RED_OK: legend-label-not-component -> 图例标签不走 LocalizedText 即 RED'
-
-# 变异：窗口标题退回手写（RefreshAllTexts 里再写一次）
-$badFw = $fwSrc -replace 'public virtual void RefreshAllTexts\(\)\r?\n        \{', "public virtual void RefreshAllTexts()`r`n        {`r`n            if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);"
-if ($badFw -eq $fwSrc) {
-    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation window-title-hand-written was a no-op'
-    exit 1
-}
-$badFwMatch = [regex]::Match($badFw, 'public virtual void RefreshAllTexts\(\)\s*\{.*?\n        \}', 'Singleline')
-if (-not ($badFwMatch.Success -and $badFwMatch.Value -match '_titleText\.text')) {
-    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation window-title-hand-written did not turn RED'
-    exit 1
-}
-$mutations++
-Write-Host 'MUTATION_RED_OK: window-title-hand-written -> 标题退回手写即 RED'
+Write-Host 'MUTATION_RED_OK: control-map-legend-not-refreshed -> 切语言不刷图例即 RED'
 
 $cbNoSettings = $cbText -replace [regex]::Escape('EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts();'), ''
 if ((Get-RefreshFailures $cbNoSettings $refreshExpect).Count -eq 0) {

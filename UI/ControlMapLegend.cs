@@ -39,17 +39,11 @@ namespace EconomyMod.UI
                     UIStyles.AccentGold, font, 20f, "LegendTitle");
                 if (title != null)
                 {
-                    // 【2026-10-19 架构改造】图例标题/三档标签都是**静态 key** ⇒ 交给原版
-                    // `LocalizedText` 组件（切语言由游戏流程刷新），`Relocalize()` 已删除。
-                    // 组件挂不上时才退回自己取词（兜底，见 patches.md §13）。
-                    var ttx = title.GetComponent<Text>();
-                    if (!UIHelpers.AttachLocalized(ttx, "controlmap_title") && ttx != null)
-                        ttx.text = UIHelpers.L("controlmap_title");
                     var trt = title.GetComponent<RectTransform>();
                     trt.anchorMin = new Vector2(0f, 1f); trt.anchorMax = new Vector2(1f, 1f);
                     trt.pivot = new Vector2(0.5f, 1f);
                     trt.offsetMin = new Vector2(10f, -26f); trt.offsetMax = new Vector2(-10f, -6f);
-                    if (ttx != null) ttx.alignment = TextAnchor.MiddleLeft;
+                    var ttx = title.GetComponent<Text>(); if (ttx != null) ttx.alignment = TextAnchor.MiddleLeft;
                 }
 
                 string[] keys = { "controlmap_low", "controlmap_mid", "controlmap_high" };
@@ -69,16 +63,12 @@ namespace EconomyMod.UI
                         UIStyles.TextSecondary, font, 18f, "ChipLabel" + i);
                     if (label != null)
                     {
-                        var ltx = label.GetComponent<Text>();
-                        // 静态 key ⇒ 组件驱动（同上）
-                        if (!UIHelpers.AttachLocalized(ltx, keys[i]) && ltx != null)
-                            ltx.text = UIHelpers.L(keys[i]);
                         var lrt = label.GetComponent<RectTransform>();
                         lrt.anchorMin = new Vector2(0f, 1f); lrt.anchorMax = new Vector2(1f, 1f);
                         lrt.pivot = new Vector2(0f, 1f);
                         lrt.offsetMin = new Vector2(34f, -34f - i * 22f - 16f);
                         lrt.offsetMax = new Vector2(-10f, -34f - i * 22f);
-                        if (ltx != null) ltx.alignment = TextAnchor.MiddleLeft;
+                        var ltx = label.GetComponent<Text>(); if (ltx != null) ltx.alignment = TextAnchor.MiddleLeft;
                     }
                 }
                 _root = panel.gameObject;
@@ -95,9 +85,23 @@ namespace EconomyMod.UI
             _root = null;
         }
 
-        // 【2026-10-19 架构改造】原来的 `Relocalize()`（切语言后 Hide+Show 整块重建图例）
-        // **已删除**：标题与三档标签现在都是**静态 key**，已交给原版 `LocalizedText` 组件
-        // （见 `Show` 里的 `UIHelpers.AttachLocalized`）⇒ 由游戏切语言流程刷新，
-        // 不再需要"重建图例"这种绕路（重建还有副作用：会闪一下、并打断地图模式的交互）。
+        /// <summary>
+        /// 【2026-10-19】切语言后用新语言重建图例（标题 + 三档标签都是 `L(key)` 取词，
+        /// 但只在 <see cref="Show"/> 里写过一次；`Show` 有 `_root != null` 早退，语言变化不会重跑）。
+        /// 只在图例**正显示**时重建：先 Hide 再 Show，不动画布本体，也不影响控制力地图本身。
+        /// </summary>
+        internal static void Relocalize()
+        {
+            try
+            {
+                if (_root == null) return;      // 未显示 ⇒ 下次 Show 自然是新语言
+                Hide();
+                Show();
+            }
+            catch (Exception e)
+            {
+                try { Debug.LogWarning("[ClassicalEconomics] 控制力地图图例本地化刷新失败（不影响功能）: " + e.Message); } catch (Exception) { }
+            }
+        }
     }
 }
