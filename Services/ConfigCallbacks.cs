@@ -536,7 +536,12 @@ namespace EconomyMod.Services
             try { KingdomSidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             // 显式限定命名空间：NeoModLoader.General 里也有一个 SettingsWindow，简写会绑到 NML 那个（CS0117）
             try { EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
-            try { SideBar.Relocalize(); } catch (System.Exception) { }
+            // 【2026-10-19 架构改造】侧栏/窗口标题等**静态 key** 文案已改由原版 `LocalizedText` 组件拥有，
+            // 不再逐个窗口手写刷新：这里只做**一处通用刷新**（重注入我们的键 + 让所有 LocalizedText 重读）。
+            // 正常路径是 `LocalizedTextManager.setLanguage` 的 Postfix（同帧、无窗口期）；
+            // 本函数是 0.5s 轮询兜底（Postfix 安装失败时仍能跟随，只是有短暂窗口期）。
+            try { LocalizedTextBridge.RefreshAll(); } catch (System.Exception) { }
+            // 控制力地图图例：文本在 Show() 里整块建，走"重建"路径而非组件（见 ControlMapLegend 注释）
             try { ControlMapLegend.Relocalize(); } catch (System.Exception) { }
             // 时代/法典/富国强兵特质的名称与描述是写进**游戏本地化表**的，必须按新语言重灌，
             // 否则切语言后特质提示框仍是旧语言（见 EconomyModMain.RefreshTraitLocale）。

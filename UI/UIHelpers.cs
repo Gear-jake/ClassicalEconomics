@@ -368,6 +368,16 @@ namespace EconomyMod.UI
 
         public static string L(string key) => LocalizationService.Get(key);
 
+        /// <summary>
+        /// 【2026-10-19 架构改造】把**静态 key** 的文案交给原版 `LocalizedText` 组件：
+        /// 挂组件 + `setKeyAndUpdate(key)` ⇒ 文案由**游戏自己的切语言流程**驱动刷新，
+        /// 不用再手写 `Text.text`，也不用为每个窗口单独挂刷新钩子（见 LocalizedTextBridge 的说明）。
+        /// 只用于**静态 key**；动态拼接文本（名牌、表格运行时串）仍走 `L(...)` + 自己拼。
+        /// 返回是否成功（失败时调用方应退回 `t.text = L(key)` 的兜底写法）。
+        /// </summary>
+        public static bool AttachLocalized(UnityEngine.UI.Text t, string key)
+            => Services.LocalizedTextBridge.Attach(t, key);
+
         public static string Lf(string key, params object[] args)
         {
             try { return string.Format(L(key), args); }

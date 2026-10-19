@@ -126,11 +126,37 @@ $refreshExpect = @{
     'CitySidePanel'    = 'CitySidePanel.Instance?.RefreshAllTexts()'
     'KingdomSidePanel' = 'KingdomSidePanel.Instance?.RefreshAllTexts()'
     'SettingsWindow'   = 'EconomyMod.UI.SettingsWindow.Instance?.RefreshAllTexts()'
-    'SideBar'          = 'SideBar.Relocalize()'
+    # 【2026-10-19 架构改造】侧栏静态 key 文案已交给原版 LocalizedText 组件，
+    # 刷新收敛成**一处通用口**（重注入 + updateTexts），故锚点从 SideBar.Relocalize() 换到这里。
+    'LocalizedTextBridge' = 'LocalizedTextBridge.RefreshAll()'
     'ControlMapLegend' = 'ControlMapLegend.Relocalize()'
     'toolbar-tooltips' = 'EconomyUI.ReapplyTooltips()'
 }
 foreach ($f4 in (Get-RefreshFailures $cbText $refreshExpect)) { $failures.Add($f4) }
+
+# ===== 3b) 【2026-10-19 架构】静态 key 文案必须走原版 `LocalizedText` 组件 =====
+# 口径：**静态 key** 文本交给组件（`UIHelpers.AttachLocalized` → 挂 LocalizedText + setKeyAndUpdate），
+# 由游戏自己的切语言流程驱动 ⇒ 不再需要每个窗口手写刷新钩子（侧栏那次漏刷就是这类坑）。
+# 动态拼接文本（名牌、表格运行时串）**不**适用，仍走 L(...) + 自己拼。
+# 同时守两条前提（否则挂了也是裸键名）：
+#   ① 必须在 `LocalizedTextManager.setLanguage` 上挂 **Postfix** 同帧重注入（0.5s 轮询有窗口期）；
+#   ② 重注入必须**幂等**（pReplace:true）且**覆盖特质键**（否则切语言后特质名退回旧语言）。
+$sideSrc   = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\SideBar.cs'), $utf8)
+$helperSrc = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\UIHelpers.cs'), $utf8)
+$bridgeSrc = [System.IO.File]::ReadAllText((Join-Path $Root 'Services\LocalizedTextBridge.cs'), $utf8)
+$patchSrc  = [System.IO.File]::ReadAllText((Join-Path $Root 'Core\Patches\PatchLocalizedTextRefresh.cs'), $utf8)
+$instSrc   = [System.IO.File]::ReadAllText((Join-Path $Root 'Core\PatchInstaller.cs'), $utf8)
+
+if ($helperSrc -notmatch 'public static bool AttachLocalized\(') { $failures.Add('static-key text must go through UIHelpers.AttachLocalized (LocalizedText component)') }
+if ($sideSrc -notmatch 'UIHelpers\.AttachLocalized\(txt, pEntry\.LabelKey\)') { $failures.Add('SideBar labels must be owned by LocalizedText, not hand-written Text.text') }
+if ($sideSrc -match 'internal static void Relocalize\(') { $failures.Add('SideBar.Relocalize must be gone: static-key labels are component-driven now') }
+if ($bridgeSrc -notmatch 'setKeyAndUpdate\(pKey\)') { $failures.Add('LocalizedTextBridge must call setKeyAndUpdate to hand the key to the component') }
+if ($bridgeSrc -notmatch 'LocalizedTextManager\.updateTexts\(\)') { $failures.Add('LocalizedTextBridge.RefreshAll must call LocalizedTextManager.updateTexts()') }
+if ($bridgeSrc -notmatch 'LocalizedTextManager\.add\(pKey, v, true,') { $failures.Add('re-injection must be idempotent (LocalizedTextManager.add with pReplace:true)') }
+if ($bridgeSrc -notmatch 'group_id != "ClassicalEra"') { $failures.Add('re-injection must also cover ClassicalEra trait keys (else switching language reverts trait names)') }
+if ($patchSrc -notmatch 'AccessTools\.Method\(typeof\(LocalizedTextManager\), "setLanguage"') { $failures.Add('must patch LocalizedTextManager.setLanguage') }
+if ($patchSrc -notmatch 'postfix: new HarmonyMethod') { $failures.Add('setLanguage must be patched with a POSTFIX (re-inject after the game rebuilt its table)') }
+if ($instSrc -notmatch 'Patches\.PatchLocalizedTextRefresh\.TryInstall\(\)') { $failures.Add('PatchLocalizedTextRefresh not registered in PatchInstaller') }
 
 # ===== 4) 组合键：工具栏按钮 tooltip（id 与 id_description）必须四语言齐全 =====
 # 【W1.5】economy_intervene（干预王国选择列表）已拆成 economy_incite / economy_suppress 两个权能
@@ -261,13 +287,40 @@ Write-Host 'MUTATION_RED_OK: de-missing-key -> de 少一个键即 RED'
 
 # 【2026-10-19 切语言刷新覆盖面】变异：任一自建 UI 漏刷都必须 RED
 #   （正是本轮真实修的那个 bug：侧栏没被刷新 ⇒ 俄语会话下侧栏仍是中文）
-$cbNoSideBar = $cbText -replace [regex]::Escape('SideBar.Relocalize();'), ''
-if ((Get-RefreshFailures $cbNoSideBar $refreshExpect).Count -eq 0) {
-    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation side-bar-not-refreshed did not turn RED'
+$cbNoBridge = $cbText -replace [regex]::Escape('LocalizedTextBridge.RefreshAll();'), ''
+if ((Get-RefreshFailures $cbNoBridge $refreshExpect).Count -eq 0) {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation localized-text-bridge-not-called did not turn RED'
     exit 1
 }
 $mutations++
-Write-Host 'MUTATION_RED_OK: side-bar-not-refreshed -> 切语言不刷侧栏即 RED'
+Write-Host 'MUTATION_RED_OK: localized-text-bridge-not-called -> 切语言不走通用刷新口即 RED'
+
+# 变异：侧栏退回"手写 Text.text"（静态 key 不再归组件）
+$badSide = $sideSrc -replace 'UIHelpers\.AttachLocalized\(txt, pEntry\.LabelKey\)', 'txt.text = UIHelpers.L(pEntry.LabelKey)'
+if ($badSide -match 'UIHelpers\.AttachLocalized\(txt, pEntry\.LabelKey\)') {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation sidebar-static-key-not-component was a no-op'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: sidebar-static-key-not-component -> 侧栏静态 key 不走 LocalizedText 即 RED'
+
+# 变异：重注入改用 pReplace:false（会刷 Already exists 错误日志、且非覆盖 ⇒ 幂等性破）
+$badBridge = $bridgeSrc -replace 'LocalizedTextManager\.add\(pKey, v, true,', 'LocalizedTextManager.add(pKey, v, false,'
+if ($badBridge -match 'LocalizedTextManager\.add\(pKey, v, true,') {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation reinject-not-idempotent was a no-op'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: reinject-not-idempotent -> 重注入不是 pReplace:true 即 RED'
+
+# 变异：重注入漏掉特质键
+$badBridge2 = $bridgeSrc -replace 'group_id != "ClassicalEra"', 'group_id != "ClassicalEraXX"'
+if ($badBridge2 -match 'group_id != "ClassicalEra"') {
+    Write-Host 'LOCALIZATION_COVERAGE_RED: mutation reinject-drops-trait-keys was a no-op'
+    exit 1
+}
+$mutations++
+Write-Host 'MUTATION_RED_OK: reinject-drops-trait-keys -> 重注入不覆盖特质键即 RED'
 
 $cbNoLegend = $cbText -replace [regex]::Escape('ControlMapLegend.Relocalize();'), ''
 if ((Get-RefreshFailures $cbNoLegend $refreshExpect).Count -eq 0) {

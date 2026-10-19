@@ -144,10 +144,17 @@ namespace EconomyMod.UI
         // ───────────────────────── 构建 ─────────────────────────
 
         private static RectTransform _root;      // 画布根
-        private static RectTransform _bar;       // 竖列容器（滑动动画作用于它）
+        private static RectTransform _bar;       // 条目容器（滚动内容）
         private static Font _font;
         private static float _builtScale = -1f;
         private static int _builtTier = -1;
+        // ── 【2026-10-19 用户：「侧边栏对于手机还是小，可以再加个滚动条吗，这样 ui 大小就可以
+        //      继续增加而不用担心按键被放在框外了」】竖直滚动（视口 + 滚动条）──
+        private static RectTransform _scrollRoot;  // 视口：ScrollRect + RectMask2D（收起滑动作用在它身上）
+        private static Scrollbar _scrollbar;
+        private static GameObject _scrollbarGo;
+        private static bool _scrollNeeded;         // 内容高于视口 ⇒ 显示滚动条（**构建时算一次**，不每帧算）
+        private static float _builtCanvasH = -1f;  // 画布高度（窗口/分辨率变化 ⇒ 重建，手机转屏也走这条）
         private static readonly Dictionary<string, Image> _bg = new Dictionary<string, Image>();
         private static readonly Dictionary<string, Text> _label = new Dictionary<string, Text>();
         private static readonly Dictionary<string, Button> _btn = new Dictionary<string, Button>();
@@ -162,6 +169,10 @@ namespace EconomyMod.UI
         private const float DeskButtonW = 96f, DeskButtonH = 40f, DeskIcon = 32f, DeskLabel = 12f, DeskGap = 5f;
         private const float PadX = 6f, PadY = 8f;
         private const float StripW = 14f;
+        /// <summary>视口上下各留的边距（侧栏不贴屏幕边：手机圆角/刘海与系统手势条都在这条带里）。</summary>
+        private const float VerticalMargin = 12f;
+        /// <summary>滚动条宽度 / 它离面板右内缘的距离。</summary>
+        private const float ScrollbarW = 8f, ScrollbarPad = 3f;
 
         /// <summary>屏分级：手机（高 DPI）/ 桌面。用户要求同时适配两端。</summary>
         internal static bool IsPhoneTier()
@@ -196,7 +207,11 @@ namespace EconomyMod.UI
                 float scale = UnrestConfig.Instance != null ? UnrestConfig.Instance.UiScale : 1.2f;
                 scale = Mathf.Clamp(scale, 0.8f, 1.6f);
                 int tier = IsPhoneTier() ? 1 : 0;
-                if (_root != null && Mathf.Abs(_builtScale - scale) < 0.001f && _builtTier == tier) return;
+                float canvasH = CanvasHeight();
+                // 【2026-10-19】可视高度也进构建键：视口高按画布高度算上限，窗口缩放/手机转屏
+                // 都会改变它；不等它，滚动条会在"换个可视高度"之后仍然按旧高度算（条目就又跑出框）。
+                if (_root != null && Mathf.Abs(_builtScale - scale) < 0.001f && _builtTier == tier
+                    && Mathf.Abs(_builtCanvasH - canvasH) < 1f) return;
                 Build(scale, tier);
             }
             catch (System.Exception e)
@@ -206,37 +221,34 @@ namespace EconomyMod.UI
         }
 
         /// <summary>
-        /// 【2026-10-19 修·切语言后侧栏还是旧语言】侧栏按钮的文案只在 <see cref="Build"/> 里写过一次
-        /// （`txt.text = UIHelpers.L(pEntry.LabelKey)`），而 `Build` 只在"缩放/档位变化"或首次构建时跑 ——
-        /// 于是游戏语言一变，HUD/内阁/事件窗都换成新语言了，**侧栏还留着旧语言**（实机复现：俄语会话下侧栏仍是中文）。
-        ///
-        /// 这里按入口表把已有 Text 逐个重写：不重建 GameObject、不动布局/图标/回调，
-        /// 因此不会闪、不会丢状态，成本也只是 N 次字典查表（N = 侧栏条目数，≈13）。
-        /// 长按说明气泡不用管：<see cref="ShowTip"/> 每次显示时才取词，本来就是新语言。
+        /// 画布高度（画布单位）：滚动视口的高度上限由它决定。
+        /// 画布 rect 还没量出来时（构建发生在建 Canvas 的同一帧）回退到 `Screen.height / canvas.scaleFactor`；
+        /// 两者都不可用时给参考分辨率高度 1080。**只在构建一个批次里调用**，不进帧循环。
         /// </summary>
-        internal static void Relocalize()
+        private static float CanvasHeight()
         {
             try
             {
-                if (_root == null) return;                 // 没构建过就无需刷新（下次构建自然是新语言）
-                var entries = Entries();
-                for (int i = 0; i < entries.Count; i++)
+                if (_root != null && _root.rect.height > 1f) return _root.rect.height;
+                float sf = 1f;
+                if (_root != null)
                 {
-                    Text t;
-                    if (_label.TryGetValue(entries[i].Id, out t) && t != null)
-                        t.text = UIHelpers.L(entries[i].LabelKey);
+                    var cv = _root.GetComponent<Canvas>();
+                    if (cv != null && cv.scaleFactor > 0.01f) sf = cv.scaleFactor;
                 }
-                if (_collapseBtn != null)
-                {
-                    var ct = _collapseBtn.GetComponentInChildren<Text>();
-                    if (ct != null) ct.text = UIHelpers.L("sidebar_collapse");
-                }
+                float h = Screen.height / sf;
+                return h > 1f ? h : 1080f;
             }
-            catch (System.Exception e)
-            {
-                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 侧栏本地化刷新失败（不影响功能）: " + e.Message);
-            }
+            catch (System.Exception) { return 1080f; }
         }
+
+        // 【2026-10-19 架构改造】原来的 `Relocalize()`（切语言后手工把每个 Label 的 text 重写一遍）
+        // **已删除**：侧栏文案现在由**原版 `LocalizedText` 组件**拥有 —— 见 `BuildEntryButton` 里的
+        // `UIHelpers.AttachLocalized(txt, pEntry.LabelKey)`。切语言时
+        // `PatchLocalizedTextRefresh`（挂在 `LocalizedTextManager.setLanguage` 的 Postfix）会在
+        // 游戏重建语言表之后的**同一帧**重注入我们的键并调 `updateTexts()`，
+        // 由游戏自己的流程把文案刷成新语言 ⇒ 不再需要每处记着挂刷新钩子（上次漏掉侧栏就是这类坑）。
+        // 长按说明气泡（ShowTip）本来每次显示时才取词，无需处理。
 
         private static void Build(float pScale, int pTier)
         {
@@ -280,17 +292,54 @@ namespace EconomyMod.UI
             }
             total -= gap;
 
+            // ── 视口（竖直滚动容器）────────────────────────────────────────────
+            // 【2026-10-19】内容高于可视高度时只显示一屏 + 滚动条，而不是把条目甩到屏幕外：
+            //   · 视口高 = min(内容高, 画布高 − 上下边距) ⇒ 条目永远落在屏幕内（可达、可点）；
+            //   · 内容（Bar）保持"完整内容高度"，ScrollRect 只挪它的 y ⇒ 原有的手写 y 布局一行没改；
+            //   · 滚动条可见性 = `_scrollNeeded`，**在构建时算一次**（内容高度构建时就定了），
+            //     所以侧栏没有任何每帧布局回调（门禁 resident-sidebar-must-not-recompute-every-frame）。
+            float verticalMargin = VerticalMargin * pScale;
+            float available = CanvasHeight() - 2f * verticalMargin;
+            float viewH = Mathf.Min(total, available);
+            _scrollNeeded = total > viewH + 0.5f;
+
+            var viewGo = new GameObject("ScrollRoot", typeof(RectTransform), typeof(Image),
+                typeof(ScrollRect), typeof(RectMask2D));
+            _scrollRoot = viewGo.GetComponent<RectTransform>();
+            _scrollRoot.SetParent(_root, false);
+            _scrollRoot.anchorMin = new Vector2(1f, 0.5f);
+            _scrollRoot.anchorMax = new Vector2(1f, 0.5f);
+            _scrollRoot.pivot = new Vector2(1f, 0.5f);
+            _scrollRoot.sizeDelta = new Vector2(bw + padX * 2f, viewH);
+            _scrollRoot.anchoredPosition = new Vector2(-(6f + inset), 0f);   // 与收起细条同一偏移，收起/展开不跳
+            // 这张图只当"滚轮命中区"：α=1/255（肉眼不可见，但 raycastTarget 有效 —— α=0 在 Unity 里
+            // 仍然是有效命中，可见性只影响观感）。指针落在侧栏上时滚轮滚侧栏，不再去缩放地图。
+            var viewImg = viewGo.GetComponent<Image>();
+            viewImg.color = new Color(0f, 0f, 0f, 1f / 255f);
+            viewImg.raycastTarget = true;
+
             var barGo = new GameObject("Bar", typeof(RectTransform), typeof(Image));
             _bar = barGo.GetComponent<RectTransform>();
-            _bar.SetParent(_root, false);
-            _bar.anchorMin = new Vector2(1f, 0.5f);
-            _bar.anchorMax = new Vector2(1f, 0.5f);
-            _bar.pivot = new Vector2(1f, 0.5f);
-            _bar.sizeDelta = new Vector2(bw + padX * 2f, total);
-            _bar.anchoredPosition = new Vector2(-(6f + inset), 0f);
+            _bar.SetParent(_scrollRoot, false);
+            _bar.anchorMin = new Vector2(0f, 1f);      // 内容：横向铺满视口，纵向 = 完整内容高度
+            _bar.anchorMax = new Vector2(1f, 1f);
+            _bar.pivot = new Vector2(0.5f, 1f);
+            _bar.sizeDelta = new Vector2(0f, total);   // 内容高度**唯一来源**：与 _scrollNeeded 同一个 total
+            _bar.anchoredPosition = Vector2.zero;      // 顶部对齐 ⇒ 打开时就在最上面一条
             var barBg = barGo.GetComponent<Image>();
             barBg.color = new Color(0.03f, 0.04f, 0.07f, phone ? 0.55f : 0.42f);   // 手机更实一点，保证可读
             barBg.raycastTarget = false;
+
+            var sr = viewGo.GetComponent<ScrollRect>();
+            sr.content = _bar;
+            sr.viewport = _scrollRoot;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;   // 不许拖出界 ⇒ 条目不会被"拖丢"在框外
+            sr.inertia = true;
+            sr.scrollSensitivity = 30f * pScale;                 // UI 越大，一格滚得越多（手指/滚轮同一口）
+            BuildScrollbar(pScale, collapseH + gap);
+            sr.verticalScrollbar = _scrollbar;
 
             // 【2026-10-18 修·用户截图"有些重合了"】条目必须从顶部「收回」按钮**下方**开始排：
             // 背景板顶部先被 collapseH 占掉，再留 padY 边距与一个 gap，否则两者重叠 (collapseH − padY)。
@@ -332,10 +381,66 @@ namespace EconomyMod.UI
 
             _builtScale = pScale;
             _builtTier = pTier;
+            _builtCanvasH = CanvasHeight();
             _collapsed = UiPrefs.ResolveStartCollapsed(phone);
             ApplyCollapsed(true);
             UnityEngine.Debug.Log("[ClassicalEconomics] W6 侧栏 v2 已构建：" + entries.Count + " 项 / "
-                + (phone ? "手机档" : "桌面档") + " / 图标化大按钮 / 可折叠 / 动画=" + (UIFx.AnimationsEnabled ? "开" : "关"));
+                + (phone ? "手机档" : "桌面档") + " / 图标化大按钮 / 可折叠 / 动画=" + (UIFx.AnimationsEnabled ? "开" : "关")
+                + " / 内容高=" + total.ToString("0.#") + " 视口高=" + viewH.ToString("0.#")
+                + (_scrollNeeded ? " ⇒ 可滚动" : " ⇒ 一屏放得下") + " / 滚动条=" + (_scrollNeeded ? "显示" : "隐藏")
+                + " / 滚动条素材=" + SideBarScrollSkin.Describe());
+        }
+
+        /// <summary>
+        /// 竖直滚动条：贴在视口**右内缘**、浮在内容之上（和本体窗口一样不占内容宽度），
+        /// 轨道从"顶部收回按钮那一行"之下开始 —— 否则滚动条会盖住收回箭头的右半边。
+        ///
+        /// 外观优先取本体窗口预制体里的滚动条素材（<see cref="SideBarScrollSkin"/>）；
+        /// 取不到才回退成与侧栏底板同一族的扁平深色块（侧栏本身就是扁平深色，不引入新风格）。
+        /// 不需要滚动时整条 `SetActive(false)` ⇒ **不占位**（原版 ScrollWindow 的习惯：
+        /// 内容不满一屏就把滚动条收起来，见 ScrollWindow.toggleScrollbar）。
+        /// 轨道不接收点击（按钮的整块区域仍然可点），只有把手可拖 —— 触屏拖滚动条走这里。
+        /// </summary>
+        private static void BuildScrollbar(float scale, float topInset)
+        {
+            float w = ScrollbarW * scale;
+            float pad = ScrollbarPad * scale;
+            var go = new GameObject("Scrollbar Vertical", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            _scrollbarGo = go;
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(_scrollRoot, false);
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 0.5f);
+            rt.offsetMin = new Vector2(-(w + pad), pad);
+            rt.offsetMax = new Vector2(-pad, -(topInset + pad));
+            var track = go.GetComponent<Image>();
+            track.color = SideBarScrollSkin.TrackColor;
+            track.raycastTarget = false;                 // 轨道不吃点击：条目整块区域仍可点
+
+            var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            var hrt = handleGo.GetComponent<RectTransform>();
+            hrt.SetParent(go.transform, false);
+            hrt.anchorMin = Vector2.zero; hrt.anchorMax = Vector2.one;
+            hrt.offsetMin = Vector2.zero; hrt.offsetMax = Vector2.zero;
+            var handle = handleGo.GetComponent<Image>();
+            Sprite h = SideBarScrollSkin.HandleSprite;
+            if (h != null)
+            {
+                handle.sprite = h;
+                // 本体素材自带 border 就按 9-slice 拉伸（手柄会随"内容/视口"比例变长短）
+                handle.type = h.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            }
+            handle.color = SideBarScrollSkin.HandleColor;
+            handle.raycastTarget = true;                 // 把手可拖（触屏/鼠标都能拖）
+
+            var sc = go.GetComponent<Scrollbar>();
+            sc.direction = Scrollbar.Direction.BottomToTop;   // 值 1 = 顶部（与 ScrollRect 的归一化位置一致）
+            sc.handleRect = hrt;
+            sc.targetGraphic = handle;
+            sc.transition = Selectable.Transition.None;       // 别让 Selectable 的状态色盖掉本体素材的颜色
+            _scrollbar = sc;
+            go.SetActive(_scrollNeeded && !_collapsed);
         }
 
         private static void BuildEntryButton(Entry pEntry, float bw, float bh, float iconSize, float labelSize, float scale, float y)
@@ -377,7 +482,10 @@ namespace EconomyMod.UI
             trt.offsetMin = new Vector2(iconSize + 10f * scale, 0f);
             trt.offsetMax = new Vector2(-6f * scale, 0f);
             var txt = txtGo.GetComponent<Text>();
-            txt.text = UIHelpers.L(pEntry.LabelKey);
+            // 【2026-10-19 架构改造】静态 key 文案交给原版 LocalizedText 组件（切语言由游戏流程刷新）；
+            // 组件挂不上（异常）才退回自己取词写 text 的兜底。
+            if (!UIHelpers.AttachLocalized(txt, pEntry.LabelKey))
+                txt.text = UIHelpers.L(pEntry.LabelKey);
             txt.font = _font;
             txt.fontSize = Mathf.RoundToInt(labelSize);
             txt.color = Color.white;
@@ -395,12 +503,15 @@ namespace EconomyMod.UI
         /// 展开态顶部的「收回」箭头：点它把侧栏收到右边缘细条。
         /// 用户 2026-10-18 反馈「无法点击回收箭头，只有打开箭头」—— 收起态有展开箭头，
         /// 展开态却只能进设置窗口点「立即收起/展开」，这条补上对称的入口。
+        ///
+        /// 【2026-10-19 滚动改造】父级是**视口**而不是内容条：条目会滚动，但「收回」必须一直在。
+        /// 内容条顶部本来就为它留了 collapseH（见 Build 里的 y 起点），滚到中段时条目从它**下面**穿过。
         /// </summary>
         private static void BuildCollapseButton(float bw, float h, float scale)
         {
             var go = new GameObject("CollapseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(_bar, false);
+            rt.SetParent(_scrollRoot, false);
             rt.anchorMin = new Vector2(0f, 1f);        // 贴背景板顶部，横向跟随内宽
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
@@ -433,7 +544,8 @@ namespace EconomyMod.UI
             trt.offsetMin = new Vector2(6f * scale, 0f);
             trt.offsetMax = new Vector2(-18f * scale, 0f);
             var label = txt.GetComponent<Text>();
-            label.text = UIHelpers.L("sidebar_collapse");
+            if (!UIHelpers.AttachLocalized(label, "sidebar_collapse"))
+                label.text = UIHelpers.L("sidebar_collapse");
             label.font = _font;
             label.fontSize = Mathf.RoundToInt(10f * scale);
             label.color = UIStyles.TextSecondary;
@@ -517,9 +629,11 @@ namespace EconomyMod.UI
 
         private static void ApplyCollapsed(bool instant)
         {
-            if (_bar == null) return;
+            if (_scrollRoot == null) return;
             if (_strip != null) _strip.SetActive(_collapsed);
             if (_collapseBtn != null) _collapseBtn.SetActive(!_collapsed);   // 展开态才需要「收回」箭头
+            // 收起态只剩右边缘细条 ⇒ 滚动条一并收起（不需要滚动时也不显示：内容不满一屏就不占位）
+            if (_scrollbarGo != null) _scrollbarGo.SetActive(_scrollNeeded && !_collapsed);
             var entries = Entries();
             for (int i = 0; i < entries.Count; i++)
             {
@@ -528,10 +642,10 @@ namespace EconomyMod.UI
                     img.transform.parent.gameObject.SetActive(!_collapsed);
             }
             if (_stripArrow != null) _stripArrow.sprite = SideBarIcon.Get(_collapsed ? "chevron" : "chevron_right");
-            float targetX = _collapsed ? (_bar.sizeDelta.x - StripW) : 0f;
-            float fromX = _bar.anchoredPosition.x;
-            if (instant || !UIFx.AnimationsEnabled) _bar.anchoredPosition = new Vector2(targetX, _bar.anchoredPosition.y);
-            else UIFx.SlideX(_bar, fromX, targetX);
+            float targetX = _collapsed ? (_scrollRoot.sizeDelta.x - StripW) : 0f;
+            float fromX = _scrollRoot.anchoredPosition.x;
+            if (instant || !UIFx.AnimationsEnabled) _scrollRoot.anchoredPosition = new Vector2(targetX, _scrollRoot.anchoredPosition.y);
+            else UIFx.SlideX(_scrollRoot, fromX, targetX);
             RefreshHighlight();
         }
 
@@ -542,6 +656,7 @@ namespace EconomyMod.UI
             try
             {
                 if (SideBarButtonFx.ConsumeLongPress(pEntry.Id)) return;   // 长按只看说明，不触发动作
+                if (SideBarButtonFx.ConsumeDrag(pEntry.Id)) return;        // 拖动滚动（触屏滑/滚轮）不误触条目
                 // 年度结算在途时禁用「立即采集/切换阶段」（与旧 tab 按钮同一条不变量）
                 if (_settling && (pEntry.Id == "collect" || pEntry.Id == "phase")) return;
                 if (pEntry.Kind == SideBarKind.Panel) TogglePanel(pEntry.Panel);
@@ -555,16 +670,27 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>长按/悬停显示说明（手机没有 hover）。由 <see cref="SideBarButtonFx"/> 调用。</summary>
+        /// <summary>
+        /// 长按/悬停显示说明（手机没有 hover）。由 <see cref="SideBarButtonFx"/> 调用。
+        ///
+        /// 【2026-10-19 滚动改造】气泡位置改成取按钮在**画布里的真实坐标**：
+        /// 内容会滚动、父级也从"屏幕右侧居中"换成了"视口内的内容条"，继续按
+        /// `_bar.anchoredPosition.y + 按钮相对位置` 相加会算错（滚过之后气泡跑到别处）。
+        /// 再夹一次屏幕上下边界（条目贴边时气泡不跑出屏幕）。显示时才计算，不是每帧。
+        /// </summary>
         internal static void ShowTip(string pDescKey, RectTransform pButton)
         {
             try
             {
                 if (_tip == null || _tipText == null) return;
                 _tipText.text = UIHelpers.L(pDescKey);
-                float y = _bar != null ? _bar.anchoredPosition.y : 0f;
-                if (pButton != null) y += pButton.anchoredPosition.y;
-                float x = _bar != null ? -(_bar.sizeDelta.x + 8f) : -220f;
+                float y = 0f;
+                if (pButton != null && _root != null)
+                    y = _root.InverseTransformPoint(pButton.TransformPoint(pButton.rect.center)).y;
+                float half = _tip.sizeDelta.y * 0.5f;
+                float canvasH = CanvasHeight();
+                y = Mathf.Clamp(y, -canvasH * 0.5f + half + 4f, canvasH * 0.5f - half - 4f);
+                float x = _scrollRoot != null ? -(_scrollRoot.sizeDelta.x + 8f) : -220f;
                 _tip.anchoredPosition = new Vector2(x, y);
                 _tip.gameObject.SetActive(true);
             }
@@ -715,6 +841,8 @@ namespace EconomyMod.UI
             _bg.Clear(); _label.Clear(); _btn.Clear();
             if (_root != null) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
             _bar = null; _strip = null; _tip = null; _tipText = null; _stripArrow = null; _collapseBtn = null;
+            _scrollRoot = null; _scrollbar = null; _scrollbarGo = null;
+            _scrollNeeded = false; _builtCanvasH = -1f;
             _builtScale = -1f; _builtTier = -1;
         }
     }
@@ -769,18 +897,116 @@ namespace EconomyMod.UI
     }
 
     /// <summary>
+    /// 【W6.3 · 2026-10-19】侧栏滚动条素材：优先从**本体窗口预制体**的 Scrollbar 上抽
+    /// 轨道 / 把手 的 Sprite 与颜色（UI 风格规范：一切视觉元素取自游戏本体，不自绘），
+    /// 抽不到才回退成侧栏本来就在用的扁平深色块（侧栏底板/按钮本来就是扁平色块，
+    /// 不算"自造一套皮肤"）。
+    ///
+    /// 与 <c>VanillaSkin</c> 同一纪律：**只读预制体资源上的组件，从不 Instantiate**
+    /// （`Instantiate(prefab, parent, false)` 的第三个参数是 instantiateInWorldSpace，
+    /// 不是"是否激活" —— 会激活本体窗口的 Awake/OnEnable，实测 41 次空引用 + 可能暂停游戏）。
+    /// 探测只做一次（静态缓存），失败后不再重试，任何异常都只是"用兜底色"。
+    /// </summary>
+    internal static class SideBarScrollSkin
+    {
+        private static bool _probed;
+        private static Sprite _track;
+        private static Sprite _handle;
+        private static Color _trackColor = new Color(0.03f, 0.04f, 0.07f, 0.55f);   // 与侧栏底板同族
+        private static Color _handleColor = new Color(0.62f, 0.64f, 0.70f, 0.85f);
+        private static string _source = "自绘兜底";
+
+        /// <summary>轨道 Sprite；不可用返回 null（用兜底纯色）。</summary>
+        internal static Sprite TrackSprite { get { Probe(); return _track; } }
+        /// <summary>把手 Sprite；不可用返回 null（用兜底纯色）。</summary>
+        internal static Sprite HandleSprite { get { Probe(); return _handle; } }
+        internal static Color TrackColor { get { Probe(); return _trackColor; } }
+        internal static Color HandleColor { get { Probe(); return _handleColor; } }
+        /// <summary>素材来源（进构建日志，便于实机核对到底抽没抽到）。</summary>
+        internal static string Describe() { Probe(); return _source; }
+
+        private static void Probe()
+        {
+            if (_probed) return;
+            _probed = true;
+            try
+            {
+                // 与 VanillaSkin 同一个模板窗口（标准列表型窗口，本体滚动条就在这里）
+                var prefab = Resources.Load("windows/kingdom", typeof(GameObject)) as GameObject;
+                if (prefab == null)
+                {
+                    Debug.LogWarning("[ClassicalEconomics] 滚动条素材：windows/kingdom 未找到（用兜底纯色）");
+                    return;
+                }
+                var bars = prefab.GetComponentsInChildren<Scrollbar>(true);
+                var sbDiag = new System.Text.StringBuilder();
+                sbDiag.Append("[ClassicalEconomics][ScrollSkinDiag] windows/kingdom 的 Scrollbar 候选 ")
+                      .Append(bars.Length).Append(" 个:");
+                for (int i = 0; i < bars.Length; i++)
+                {
+                    var sc = bars[i];
+                    if (sc == null) continue;
+                    var own = sc.GetComponent<Image>();
+                    Sprite ownSprite = own != null ? own.sprite : null;
+                    Sprite handleSprite = null;
+                    Color handleColor = Color.white;
+                    if (sc.handleRect != null)
+                    {
+                        var hi = sc.handleRect.GetComponent<Image>();
+                        if (hi == null) hi = sc.handleRect.GetComponentInChildren<Image>(true);
+                        if (hi != null) { handleSprite = hi.sprite; handleColor = hi.color; }
+                    }
+                    sbDiag.Append(" | [").Append(sc.gameObject.name).Append("] dir=").Append(sc.direction)
+                          .Append(" size=").Append(sc.size.ToString("0.##"))
+                          .Append(" track=").Append(ownSprite != null ? ownSprite.name : "(null)")
+                          .Append(" trackColor=").Append(own != null ? own.color.ToString() : "(null)")
+                          .Append(" handle=").Append(sc.handleRect != null ? sc.handleRect.name : "(null)")
+                          .Append("/").Append(handleSprite != null ? handleSprite.name : "(null)")
+                          .Append(" handleColor=").Append(handleColor);
+                    if (ownSprite == null && handleSprite == null) continue;
+                    // 择优：本体窗口里第一个同时给出"轨道 + 把手"的滚动条就是我们要的观感
+                    if (_track == null && ownSprite != null) _track = ownSprite;
+                    if (_handle == null && handleSprite != null)
+                    {
+                        _handle = handleSprite;
+                        _handleColor = handleColor;
+                        if (own != null) _trackColor = own.color;
+                        _source = "本体 windows/kingdom · " + sc.gameObject.name;
+                    }
+                }
+                Debug.Log(sbDiag.ToString());
+                Debug.Log("[ClassicalEconomics] 侧栏滚动条素材: track=" + (_track != null ? _track.name : "(null)")
+                    + " handle=" + (_handle != null ? _handle.name : "(null)") + " src=" + _source);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] 滚动条素材抽取失败（用兜底纯色）: " + e.Message);
+            }
+        }
+    }
+
+    /// <summary>
     /// 侧栏按钮的指针反馈 + **长按显示说明**（用户要求：手机没有 hover）。
     /// 长按 0.6s 弹出说明气泡；长按触发后**抑制这次点击**（只读说明，不误触动作）。
+    ///
+    /// 【2026-10-19 滚动改造】多一条抑制：按下后**指针移动超过阈值**⇒ 这次是"在滚动列表"
+    /// （触屏上单指滑动侧栏就是滚动的唯一手势），抬手不再当成点击 —— 否则滑一下列表就会
+    /// 顺手打开/触发某个条目。位移只在按下期间比较，不存在每帧重算布局。
     /// </summary>
     internal sealed class SideBarButtonFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerEnterHandler
     {
         private const float LongPressSeconds = 0.6f;
+        /// <summary>按下期间位移超过这么多**屏幕像素** ⇒ 判定为"滚动"，本次不触发点击。</summary>
+        private const float DragThresholdPixels = 14f;
         private static readonly HashSet<string> _longPressed = new HashSet<string>();
+        private static readonly HashSet<string> _dragged = new HashSet<string>();
 
         private string _id;
         private string _descKey;
         private float _downAt = -1f;
         private bool _fired;
+        private Vector2 _downPos;
+        private bool _moved;
 
         internal void Bind(string pId, string pDescKey) { _id = pId; _descKey = pDescKey; }
 
@@ -793,9 +1019,20 @@ namespace EconomyMod.UI
             return was;
         }
 
+        /// <summary>取走「这次点击其实是滚动拖动」的标记（取走即清）。</summary>
+        internal static bool ConsumeDrag(string pId)
+        {
+            if (pId == null) return false;
+            bool was = _dragged.Contains(pId);
+            if (was) _dragged.Remove(pId);
+            return was;
+        }
+
         public void OnPointerDown(PointerEventData pEvent)
         {
             _downAt = Time.unscaledTime;
+            _downPos = pEvent.position;
+            _moved = false;
             _fired = false;
         }
 
@@ -812,18 +1049,39 @@ namespace EconomyMod.UI
 
         public void OnPointerUp(PointerEventData pEvent)
         {
-            if (_downAt > 0f && !_fired && (Time.unscaledTime - _downAt) >= LongPressSeconds)
+            if (_moved || Vector2.Distance(_downPos, pEvent.position) > DragThresholdPixels)
+            {
+                _dragged.Add(_id);               // 这次是滚动，不是点击（抬手时抑制 onClick）
+            }
+            else if (_downAt > 0f && !_fired && (Time.unscaledTime - _downAt) >= LongPressSeconds)
+            {
                 _longPressed.Add(_id);           // 抑制紧随其后的 onClick
+            }
             _downAt = -1f;
+            _moved = false;
         }
 
         private void Update()
         {
             if (_downAt <= 0f || _fired) return;
+            // 按下期间指针移开 ⇒ 判定为滚动：取消长按说明（不然一边滑一边弹气泡，还抑制不了点击）
+            if (!_moved && Vector2.Distance(_downPos, PointerPos()) > DragThresholdPixels) _moved = true;
+            if (_moved) return;
             if ((Time.unscaledTime - _downAt) < LongPressSeconds) return;
             _fired = true;
             _longPressed.Add(_id);               // 手指不动也要抑制这次点击
             SideBar.ShowTip(_descKey, transform as RectTransform);
+        }
+
+        /// <summary>
+        /// 按下期间的指针当前位置：鼠标与单指触摸读同一个口（Unity 默认把单指触摸映射到鼠标）。
+        /// 万一该 API 在此平台不可用（旧 Input 被禁用），返回零向量 ⇒ 只退化成"没有拖动判定"，
+        /// 长按/点击的既有行为不受影响。
+        /// </summary>
+        private static Vector2 PointerPos()
+        {
+            try { return Input.mousePosition; }
+            catch (System.Exception) { return Vector2.zero; }
         }
     }
 }

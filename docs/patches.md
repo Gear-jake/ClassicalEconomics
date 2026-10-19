@@ -216,3 +216,22 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 门控 | `NameplateGdp.Enabled`（会话开关，默认开）；`SuffixFor` 每次复核全部显示条件 |
 | **本地化（2026-10-19 六语）** | 标签与整段格式全部走语言键，代码里**零** "GDP" 字面量：<br>· `nameplate_gdp` = 标签：简中/繁中/英/日 `GDP`、俄 `ВВП`、德 `BIP`；<br>· `nameplate_gdp_fmt` = 整段模板 `" \| {0} {1}"`（`{0}`=标签，`{1}`=数值；契约：`{0}` 必须在 `{1}` 之前）。<br>连分隔符也走模板 ⇒ 任何语言想换分隔符/词序只改语言包。<br>**千分位保持 InvariantCulture 逗号**：本模组所有数字展示（`UIHelpers.FormatCompact` 的 "N0"、`NationEngine.FormatGold`、王国排行表）都统一用 InvariantCulture，**全仓库没有任何一处按语言切换千分位**；只在名牌这一处切换会让同一屏上"名牌 4.433 / 排行表 4,433"自相矛盾。模板只负责标签与词序。<br>**每帧零分配**：`LocalizationService.CurrentLanguage` 已是缓存属性，标签/模板只在**语言变化时**查一次（`if (lang == _locLang) return;`），`LocalizationService.Get` 返回字典里存的那个字符串（无分配、无 `string.Format`），模板 `{0}/{1}` 切分也只在语言变化时做一次并缓存三段 ⇒ **本地化本身零分配**；另加 best-effort 记忆（同标签引用+同数值+同分支直接返回上次那串）。 |
 | 门禁 | `tools/Test-NameplateGdp.ps1`（正断言 + **45 条变异**自证，含"回去写渲染字段/手工重排/手改尺寸"三条宽度契约变异，与"硬编码标签/俄德照抄英文/模板丢占位符/语言包缺键/去掉按语言缓存/每帧 string.Format"六条本地化变异）；`performance_audit.ps1` 第 11 节（名牌热路径契约）；`Test-LocalizationCoverage.ps1`（六语键齐全 + 六语键集合一致） |
+
+---
+
+### 13. PatchLocalizedTextRefresh
+
+| 项 | 说明 |
+|---|---|
+| 文件 | `Core/Patches/PatchLocalizedTextRefresh.cs`（桥接层在 `Services/LocalizedTextBridge.cs`） |
+| HarmonyId | `com.classicaleconomics.localizedtextrefresh` |
+| 目标 | `LocalizedTextManager.setLanguage(string)`（**实例**方法的 **Postfix**） |
+| 类型 | Postfix |
+| 用途 | 【本地化架构】自建 UI 的**静态 key** 文案改由原版 `LocalizedText` 组件拥有（`UIHelpers.AttachLocalized`）。但 `updateText()` 读的是**游戏自己的表**，而切语言时 `setLanguage → loadLocalizedText()` 会**重建该表**（清掉我们注入的条目），并**在同一函数内同步**跑 `updateTexts()` ⇒ 那一刻我们的键已不在表里、组件会显示**裸键名**。本 Postfix 在游戏重建完表之后**同一帧**重注入我们的键并再调一次 `updateTexts()` ⇒ 窗口期归零 |
+| 为什么必须 Postfix | 必须在"游戏重建表 + 跑完它自己的 updateTexts"**之后**执行，否则重注入会被随后的重建覆盖 |
+| 覆盖路径 | 游戏内语言列表点选（`LocalizationButton.cs:104`）、读档按存档语言重设（`GameLoadedEvent.cs:63`）、Steam 语言（`SteamSDK.cs:80`）、版本检查纠正（`VersionCheck.cs:180`）—— 全都走 `setLanguage` |
+| 幂等 | 重注入用 `LocalizedTextManager.add(key, value, pReplace: true, …)`（覆盖式）⇒ 反复调用只覆盖同值，不会像 `pReplace:false` 那样刷 "Already exists" 错误日志；键集合是 `HashSet`，重复登记无副作用 |
+| 覆盖键范围 | ① 所有挂了 `LocalizedText` 的键（`AttachLocalized` 自动登记）；② **第 1 批注入的时代/法典/富国强兵特质键**（`special_locale_id` / `special_locale_description`）与 `era_name` / `trait_group_classical_era` —— 否则切一次语言特质名会退回旧语言 |
+| 兜底 | 找不到 `setLanguage` ⇒ 补丁自废并记一条警告；`ConfigCallbacks.OnGameLanguageChanged()` 里的 `LocalizedTextBridge.RefreshAll()`（0.5s 轮询）仍能跟随，只是存在短暂窗口期 |
+| 风险 | **低**。Postfix 只做"覆盖式写表 + 刷新已注册文本"，不改原版任何逻辑；全程 try/catch，失败只记一次 |
+| 残留（诚实标注） | 目前只有**侧栏标签**与**折叠按钮**真正接上了组件；窗口标题、图例、其它面板仍走原有手工路径（`RefreshAllTexts` / `ControlMapLegend.Relocalize`）。机制已就位，剩下的只是逐处把 `text = L(key)` 换成 `AttachLocalized(text, key)` |
