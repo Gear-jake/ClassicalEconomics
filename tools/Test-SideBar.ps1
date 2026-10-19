@@ -4,6 +4,7 @@
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 【W6 · 侧栏式 UI】v1 2026-10-18 ／ v2 2026-10-18（用户选定后重写）
+#   ／ v3 2026-10-19（竖直滚动：手机太小 ⇒ 加滚动条，ui_scale 可以继续加大）
 #
 # 用户 v1 原话：「把现在分散的入口收敛成屏幕右侧的一条竖列按钮条」：
 #   ① 点开、再点收回；② 点别的直接切换；③ 竖列贴屏幕右侧。
@@ -20,7 +21,9 @@
 #   互斥 / toggle / 切换 / 右侧锚点 / 高亮同步（含 X·Esc 回流）/ 单一 TogglePanel 入口 /
 #   图标化（原版或自有图标可解析）/ 手机-桌面双档尺寸 + 安全区 / 可折叠（手机默认收起）/
 #   动画只走 UIFx 且可关（关掉立刻落终态）/ 分组细线 / 长按说明且长按抑制点击 /
-#   设置窗口可开 / tab 已精简为「权能 + 模组设置」/ 六语言键齐备。
+#   设置窗口可开 / tab 已精简为「权能 + 模组设置」/ 六语言键齐备 /
+#   【v3】竖直滚动：视口 + 掩码 + 只竖不横 + Clamped + 视口高按画布夹住 + 滚动条可见性由内容高驱动
+#         （构建时算一次，**不得每帧算**）+ 滚动条素材取本体 + 拖动滚动不误触条目 / 收起滑视口。
 # ─────────────────────────────────────────────────────────────────────────────
 
 $ErrorActionPreference = 'Stop'
@@ -90,7 +93,9 @@ function Get-Violation {
     if ($Side -notmatch 'rt\.anchorMin = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right' }
     if ($Side -notmatch 'rt\.anchorMax = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right-max' }
     if ($Side -notmatch 'rt\.pivot = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-pivot-right' }
-    if ($Side -notmatch '_bar\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);') { return 'sidebar-must-offset-inward' }
+    # 【v3 换锚点】内缩偏移现在挂在**视口**上（内容条改成视口内的滚动内容，坐标语义变了）；
+    # 断言本身不删：侧栏必须离屏幕右缘内缩 (6 + 安全区)。
+    if ($Side -notmatch '_scrollRoot\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);') { return 'sidebar-must-offset-inward' }
 
     # ── ③ 高亮同步（含 X / Esc 关掉时）──
     if ($Side -notmatch 'Color c = on \? StateButton\.OnColor : StateButton\.OffColor;') { return 'highlight-must-use-state-colors' }
@@ -193,7 +198,9 @@ function Get-Violation {
     if ($Fw -notmatch 'UIFx\.SlideInFromRight\(_panelRect, _restingX\);') { return 'window-show-must-slide-in-from-the-right' }
     if ($Fw -notmatch 'SlideOutThenHide\(\);') { return 'window-hide-must-slide-out-to-the-right' }
     if ($Fw -notmatch 'if \(!_visible && root != null\) root\.SetActive\(false\);') { return 'fadeout-callback-must-recheck-visibility' }
-    if ($Side -notmatch 'UIFx\.SlideX\(_bar, fromX, targetX\);') { return 'sidebar-collapse-must-slide' }
+    # 【v3 换锚点】收起动画作用在**视口**上（视口才是"看得见的那块面板"；滑内容条会被掩码裁成"擦除"）；
+    # 断言本身不删：收起必须走动画（UIFx.SlideX），不能瞬移。
+    if ($Side -notmatch 'UIFx\.SlideX\(_scrollRoot, fromX, targetX\);') { return 'sidebar-collapse-must-slide' }
     if ($Set -notmatch 'UIFx\.AnimationsEnabled = UiPrefs\.Animations;') { return 'settings-must-drive-the-animation-switch' }
 
     # ── ⑨ 分组细线 ──
@@ -226,6 +233,55 @@ function Get-Violation {
     if ($Side -notmatch 'BuildEntryButton\(e, bw, bh, icon, label, pScale, y - bh \* 0\.5f\);') { return 'entry-row-must-convert-top-edge-to-center' }
     if ($Side -notmatch 'rt\.offsetMin = new Vector2\(PadX \* scale, y - bh \* 0\.5f\);') { return 'entry-button-must-follow-the-bar-inner-width' }
     if ($Side -notmatch 'rt\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);') { return 'strip-must-share-the-bar-offset' }
+
+    # ── ⑬ 【v3 · 2026-10-19】竖直滚动（用户：「侧边栏对于手机还是小，可以再加个滚动条吗，
+    #        这样 ui 大小就可以继续增加而不用担心按键被放在框外了」）──
+    if ($Side -notmatch 'private static RectTransform _scrollRoot;') { return 'scroll-viewport-missing' }
+    # 视口必须同时有 ScrollRect 与 RectMask2D：没有掩码 ⇒ 滚出视口的条目还画在屏幕外/压在别处
+    if ($Side -notmatch 'typeof\(ScrollRect\), typeof\(RectMask2D\)') { return 'scroll-viewport-must-mask-and-scroll' }
+    if ($Side -notmatch 'sr\.content = _bar;') { return 'scroll-rect-must-drive-the-bar' }
+    if ($Side -notmatch 'sr\.viewport = _scrollRoot;') { return 'scroll-rect-must-use-the-viewport' }
+    if ($Side -notmatch 'sr\.horizontal = false;\s*\r?\n\s*sr\.vertical = true;') { return 'sidebar-scroll-must-be-vertical-only' }
+    # Clamped：允许把条目拖出可视范围又不回弹 ⇒ 条目会"漂"到框外再也点不到（用户要修的正是这个）
+    if ($Side -notmatch 'ScrollRect\.MovementType\.Clamped') { return 'scroll-must-clamp-so-entries-cannot-be-lost' }
+    if ($Side -notmatch 'sr\.scrollSensitivity = ') { return 'scroll-must-respond-to-the-wheel' }
+    # 视口自己要有命中区（否则指针落在条目之间的空隙上，滚轮会去缩放地图）
+    if ($Side -notmatch 'viewImg\.raycastTarget = true;') { return 'scroll-viewport-must-catch-the-wheel' }
+    # 视口高必须被画布高夹住，否则"UI 放大"就又把条目推出屏幕（= 本轮要修的问题本身）
+    if ($Side -notmatch 'float available = CanvasHeight\(\) - 2f \* verticalMargin;') { return 'viewport-must-leave-a-vertical-margin' }
+    if ($Side -notmatch 'float viewH = Mathf\.Min\(total, available\);') { return 'viewport-height-must-be-clamped-to-the-screen' }
+    if ($Side -notmatch '_bar\.sizeDelta = new Vector2\(0f, total\);') { return 'content-height-must-be-the-same-total' }
+    if ($Side -notmatch 'private static float CanvasHeight\(\)') { return 'canvas-height-probe-missing' }
+    # 可视高度进构建键：窗口缩放/手机转屏后必须按新高度重算（否则滚动条按旧高度算 ⇒ 条目又跑出框）
+    if ($Side -notmatch 'float canvasH = CanvasHeight\(\);') { return 'build-key-must-read-the-canvas-height' }
+    if ($Side -notmatch 'Mathf\.Abs\(_builtCanvasH - canvasH\) < 1f') { return 'canvas-height-must-trigger-a-rebuild' }
+    # 滚动条：存在、竖直、底部到顶部（值 1 = 顶部，与 ScrollRect 归一化位置一致）、接到 ScrollRect 上
+    if ($Side -notmatch 'private static Scrollbar _scrollbar;') { return 'scrollbar-missing' }
+    if ($Side -notmatch 'sc\.direction = Scrollbar\.Direction\.BottomToTop;') { return 'scrollbar-direction-must-be-bottom-to-top' }
+    if ($Side -notmatch 'sr\.verticalScrollbar = _scrollbar;') { return 'scrollbar-must-drive-the-scroll-rect' }
+    # 可见性由**内容高度**驱动（不是恒显/恒隐），且不超出时不占位；两条路径（构建 / 收起）都要管
+    if ($Side -notmatch '_scrollNeeded = total > viewH \+ 0\.5f;') { return 'scrollbar-visibility-must-follow-the-content-height' }
+    if ($Side -notmatch 'go\.SetActive\(_scrollNeeded && !_collapsed\);') { return 'scrollbar-must-auto-hide-when-content-fits' }
+    if ($Side -notmatch '_scrollbarGo\.SetActive\(_scrollNeeded && !_collapsed\);') { return 'collapse-must-also-toggle-the-scrollbar' }
+    # 外观取自本体（UI 风格规范）；取不到才回退纯色
+    if ($Side -notmatch 'class SideBarScrollSkin') { return 'scrollbar-skin-probe-missing' }
+    if ($Side -notmatch 'Resources\.Load\("windows/') { return 'scrollbar-skin-must-probe-the-base-game-prefab' }
+    if ($Side -notmatch 'Sprite h = SideBarScrollSkin\.HandleSprite;') { return 'scrollbar-handle-must-use-the-vanilla-sprite' }
+    if ($Side -notmatch '_handleColor = handleColor;') { return 'scrollbar-skin-must-take-the-base-game-colors' }
+    # 触屏：拖动滚动（滑列表）不能顺手触发条目
+    if ($Side -notmatch 'if \(SideBarButtonFx\.ConsumeDrag\(pEntry\.Id\)\) return;') { return 'scroll-drag-must-not-trigger-the-entry' }
+    if ($Side -notmatch '_dragged\.Add\(_id\);') { return 'drag-release-must-set-the-suppression-flag' }
+    # 判据必须是"**滚动内容真的动了**"：指针位移在合成/自动化输入下与真实光标不一致（会误判），
+    # 且"内容没动"时不抑制点击 ⇒ 不改变侧栏原本的点击手感（Unity Button 也不因位移取消点击）。
+    if ($Side -notmatch 'if \(!_moved && Mathf\.Abs\(SideBar\.ContentY\(\) - _downContentY\) > 1f\) _moved = true;') { return 'drag-must-be-detected-by-content-movement' }
+    if ($Side -notmatch '_downContentY = SideBar\.ContentY\(\);') { return 'drag-baseline-must-be-captured-on-press' }
+    if ($Side -notmatch 'internal static float ContentY\(\)') { return 'content-y-accessor-missing' }
+    # 常驻 UI 性能纪律：侧栏本体不得有每帧布局回调（滚动条可见性只在构建/收起两个入口算）
+    $sbStart = $Side.IndexOf('internal static class SideBar')
+    $sbEnd = $Side.IndexOf('internal static class SideBarIcon')
+    if ($sbStart -lt 0 -or $sbEnd -le $sbStart) { return 'sidebar-class-extent-unknown' }
+    $sbBody = $Side.Substring($sbStart, $sbEnd - $sbStart)
+    if ($sbBody -match 'void (Update|LateUpdate)\s*\(') { return 'resident-sidebar-must-not-recompute-every-frame' }
 
     # ── ⑪ 设置窗口 ──
     if ($Set -notmatch 'class SettingsWindow : FloatingWindow') { return 'settings-window-must-be-a-floating-window' }
@@ -306,7 +362,9 @@ Test-Mutation -Name 'safe-area-ignored' -Side2 ($side -replace 'float inset = Sa
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'collapse-not-default-on-phone' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set `
     -Prefs2 ($prefs -replace 'return pIsPhone && SideBarCollapsedOnPhone;', 'return false;') -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
-Test-Mutation -Name 'collapse-does-not-slide' -Side2 ($side -replace 'UIFx\.SlideX\(_bar, fromX, targetX\);', '') `
+Test-Mutation -Name 'collapse-does-not-slide' -Side2 ($side -replace 'UIFx\.SlideX\(_scrollRoot, fromX, targetX\);', '') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'sidebar-offset-removed' -Side2 ($side -replace '_scrollRoot\.anchoredPosition = new Vector2\(-\(6f \+ inset\), 0f\);', '_scrollRoot.anchoredPosition = new Vector2(0f, 0f);') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'animation-switch-ignored' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'internal static bool AnimationsEnabled = true;', '') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'animations-use-scaled-time' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'Time\.unscaledDeltaTime', 'Time.deltaTime') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
@@ -341,6 +399,38 @@ Test-Mutation -Name 'power-registered-after-button' -Side2 $side -Ui2 (($ui -rep
 Test-Mutation -Name 'fadein-from-current-alpha' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'float startAlpha = FadeInStartAlpha;', 'float startAlpha = pGroup.alpha;') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'settings-rows-collapse' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 ($set -replace 'le\.preferredHeight = Fs\(30f\);', '') -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'locale-key-missing' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langsNoKey -IconDir2 $IconDir
+
+# ── ⑬ 【v3】竖直滚动的变异：每条都要能把新断言打红 ──
+Test-Mutation -Name 'scroll-viewport-mask-removed' -Side2 ($side -replace 'typeof\(ScrollRect\), typeof\(RectMask2D\)', 'typeof(ScrollRect)') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scroll-rect-does-not-drive-the-bar' -Side2 ($side -replace 'sr\.content = _bar;', 'sr.content = null;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scroll-becomes-horizontal' -Side2 ($side -replace 'sr\.vertical = true;', 'sr.vertical = false;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scroll-unclamped' -Side2 ($side -replace 'ScrollRect\.MovementType\.Clamped', 'ScrollRect.MovementType.Unrestricted') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'viewport-not-clamped-to-screen' -Side2 ($side -replace 'float viewH = Mathf\.Min\(total, available\);', 'float viewH = total;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'canvas-height-not-in-build-key' -Side2 ($side -replace 'Mathf\.Abs\(_builtCanvasH - canvasH\) < 1f', 'true') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scrollbar-visibility-ignores-content' -Side2 ($side -replace '_scrollNeeded = total > viewH \+ 0\.5f;', '_scrollNeeded = true;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scrollbar-always-visible' -Side2 ($side -replace 'go\.SetActive\(_scrollNeeded && !_collapsed\);', 'go.SetActive(true);') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scrollbar-not-toggled-on-collapse' -Side2 ($side -replace '_scrollbarGo\.SetActive\(_scrollNeeded && !_collapsed\);', '') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'viewport-does-not-catch-the-wheel' -Side2 ($side -replace 'viewImg\.raycastTarget = true;', 'viewImg.raycastTarget = false;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scrollbar-skin-no-longer-from-vanilla' -Side2 ($side -replace 'Sprite h = SideBarScrollSkin\.HandleSprite;', 'Sprite h = null;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'scrollbar-skin-probe-not-reading-the-prefab' -Side2 ($side -replace 'Resources\.Load\("windows/', 'Resources.Load("mods/') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'drag-does-not-suppress-the-click' -Side2 ($side -replace 'if \(SideBarButtonFx\.ConsumeDrag\(pEntry\.Id\)\) return;', '') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'drag-detection-by-pointer-not-content' -Side2 ($side -replace 'if \(!_moved && Mathf\.Abs\(SideBar\.ContentY\(\) - _downContentY\) > 1f\) _moved = true;', 'if (!_moved && Vector2.Distance(Vector2.zero, Vector2.one) > 1f) _moved = true;') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'resident-sidebar-recomputes-every-frame' -Side2 ($side -replace 'internal static class SideBar\b', "internal static class SideBar`n    {`n        private static void Update() { }") `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 
 Write-Host ("SIDEBAR_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

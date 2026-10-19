@@ -140,6 +140,11 @@ namespace EconomyMod.UI
         internal static SideBarPanel Current { get { return _current; } }
         internal static int PanelCount { get { return Entries().Count; } }
         internal static bool Collapsed { get { return _collapsed; } }
+        /// <summary>
+        /// 滚动内容的当前 y（画布单位）：条目按钮用它判断"按下期间列表有没有被滑走"
+        /// （滑走了 ⇒ 抬手不算点击，见 <see cref="SideBarButtonFx"/>）。只读一个 float，无分配。
+        /// </summary>
+        internal static float ContentY() { return _bar != null ? _bar.anchoredPosition.y : 0f; }
 
         // ───────────────────────── 构建 ─────────────────────────
 
@@ -385,8 +390,8 @@ namespace EconomyMod.UI
             _collapsed = UiPrefs.ResolveStartCollapsed(phone);
             ApplyCollapsed(true);
             UnityEngine.Debug.Log("[ClassicalEconomics] W6 侧栏 v2 已构建：" + entries.Count + " 项 / "
-                + (phone ? "手机档" : "桌面档") + " / 图标化大按钮 / 可折叠 / 动画=" + (UIFx.AnimationsEnabled ? "开" : "关")
-                + " / 内容高=" + total.ToString("0.#") + " 视口高=" + viewH.ToString("0.#")
+                + (phone ? "手机档" : "桌面档") + " / 缩放=" + pScale.ToString("0.##") + " / 图标化大按钮 / 可折叠 / 动画=" + (UIFx.AnimationsEnabled ? "开" : "关")
+                + " / 画布高=" + CanvasHeight().ToString("0.#") + " 内容高=" + total.ToString("0.#") + " 视口高=" + viewH.ToString("0.#")
                 + (_scrollNeeded ? " ⇒ 可滚动" : " ⇒ 一屏放得下") + " / 滚动条=" + (_scrollNeeded ? "显示" : "隐藏")
                 + " / 滚动条素材=" + SideBarScrollSkin.Describe());
         }
@@ -942,36 +947,48 @@ namespace EconomyMod.UI
                 var sbDiag = new System.Text.StringBuilder();
                 sbDiag.Append("[ClassicalEconomics][ScrollSkinDiag] windows/kingdom 的 Scrollbar 候选 ")
                       .Append(bars.Length).Append(" 个:");
-                for (int i = 0; i < bars.Length; i++)
+                // 【择优必须挑竖的那条】本体 windows/kingdom 里**横竖各一条**（实机日志实测：
+                //   [Scrollbar Horizontal] dir=LeftToRight track=Background（白底不透明）handle=UISprite（白）
+                //   [Scrollbar Vertical]   dir=BottomToTop track=ScrollBar_BG（α=0）handle=ScrollBar_Handle_gray
+                //                          handleColor=RGBA(0.906,0.325,0.251)=#E75340 —— 正是 ScrollWindow
+                //                          在"需要滚动"时给滚动条补的那个色）。
+                //   随手取第一条 ⇒ 拿横条的素材去画竖条，观感就是错的（第一版实机日志就是这么暴露的）。
+                // 两趟：第 0 趟只要竖条；一条竖的都没有，第 1 趟才退而用横条（保底"至少有本体素材"）。
+                for (int pass = 0; pass < 2 && _handle == null; pass++)
                 {
-                    var sc = bars[i];
-                    if (sc == null) continue;
-                    var own = sc.GetComponent<Image>();
-                    Sprite ownSprite = own != null ? own.sprite : null;
-                    Sprite handleSprite = null;
-                    Color handleColor = Color.white;
-                    if (sc.handleRect != null)
+                    for (int i = 0; i < bars.Length; i++)
                     {
-                        var hi = sc.handleRect.GetComponent<Image>();
-                        if (hi == null) hi = sc.handleRect.GetComponentInChildren<Image>(true);
-                        if (hi != null) { handleSprite = hi.sprite; handleColor = hi.color; }
-                    }
-                    sbDiag.Append(" | [").Append(sc.gameObject.name).Append("] dir=").Append(sc.direction)
-                          .Append(" size=").Append(sc.size.ToString("0.##"))
-                          .Append(" track=").Append(ownSprite != null ? ownSprite.name : "(null)")
-                          .Append(" trackColor=").Append(own != null ? own.color.ToString() : "(null)")
-                          .Append(" handle=").Append(sc.handleRect != null ? sc.handleRect.name : "(null)")
-                          .Append("/").Append(handleSprite != null ? handleSprite.name : "(null)")
-                          .Append(" handleColor=").Append(handleColor);
-                    if (ownSprite == null && handleSprite == null) continue;
-                    // 择优：本体窗口里第一个同时给出"轨道 + 把手"的滚动条就是我们要的观感
-                    if (_track == null && ownSprite != null) _track = ownSprite;
-                    if (_handle == null && handleSprite != null)
-                    {
-                        _handle = handleSprite;
+                        var sc = bars[i];
+                        if (sc == null) continue;
+                        var own = sc.GetComponent<Image>();
+                        Sprite ownSprite = own != null ? own.sprite : null;
+                        Sprite handleSprite = null;
+                        Color handleColor = Color.white;
+                        if (sc.handleRect != null)
+                        {
+                            var hi = sc.handleRect.GetComponent<Image>();
+                            if (hi == null) hi = sc.handleRect.GetComponentInChildren<Image>(true);
+                            if (hi != null) { handleSprite = hi.sprite; handleColor = hi.color; }
+                        }
+                        bool vertical = sc.direction == Scrollbar.Direction.BottomToTop
+                            || (sc.gameObject.name.IndexOf("Vertical", StringComparison.OrdinalIgnoreCase) >= 0);
+                        if (pass == 0)
+                        {
+                            sbDiag.Append(" | [").Append(sc.gameObject.name).Append("] dir=").Append(sc.direction)
+                                  .Append(" size=").Append(sc.size.ToString("0.##"))
+                                  .Append(" track=").Append(ownSprite != null ? ownSprite.name : "(null)")
+                                  .Append(" trackColor=").Append(own != null ? own.color.ToString() : "(null)")
+                                  .Append(" handle=").Append(sc.handleRect != null ? sc.handleRect.name : "(null)")
+                                  .Append("/").Append(handleSprite != null ? handleSprite.name : "(null)")
+                                  .Append(" handleColor=").Append(handleColor);
+                        }
+                        if (handleSprite == null) continue;
+                        if (pass == 0 && !vertical) continue;
+                        _handle = handleSprite;                      // 面板的把手：本体素材（含本体颜色）
                         _handleColor = handleColor;
-                        if (own != null) _trackColor = own.color;
+                        if (own != null) { _track = ownSprite; _trackColor = own.color; }
                         _source = "本体 windows/kingdom · " + sc.gameObject.name;
+                        break;
                     }
                 }
                 Debug.Log(sbDiag.ToString());
@@ -989,15 +1006,14 @@ namespace EconomyMod.UI
     /// 侧栏按钮的指针反馈 + **长按显示说明**（用户要求：手机没有 hover）。
     /// 长按 0.6s 弹出说明气泡；长按触发后**抑制这次点击**（只读说明，不误触动作）。
     ///
-    /// 【2026-10-19 滚动改造】多一条抑制：按下后**指针移动超过阈值**⇒ 这次是"在滚动列表"
+    /// 【2026-10-19 滚动改造】多一条抑制：按下后**滚动内容移动了** ⇒ 这次是"在滑列表"
     /// （触屏上单指滑动侧栏就是滚动的唯一手势），抬手不再当成点击 —— 否则滑一下列表就会
-    /// 顺手打开/触发某个条目。位移只在按下期间比较，不存在每帧重算布局。
+    /// 顺手打开/触发某个条目。判据是内容位移、不是指针位移（见 <see cref="Update"/> 里的说明），
+    /// 只在按下期间读一个 float，不存在每帧重算布局。
     /// </summary>
     internal sealed class SideBarButtonFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerEnterHandler
     {
         private const float LongPressSeconds = 0.6f;
-        /// <summary>按下期间位移超过这么多**屏幕像素** ⇒ 判定为"滚动"，本次不触发点击。</summary>
-        private const float DragThresholdPixels = 14f;
         private static readonly HashSet<string> _longPressed = new HashSet<string>();
         private static readonly HashSet<string> _dragged = new HashSet<string>();
 
@@ -1005,7 +1021,7 @@ namespace EconomyMod.UI
         private string _descKey;
         private float _downAt = -1f;
         private bool _fired;
-        private Vector2 _downPos;
+        private float _downContentY;
         private bool _moved;
 
         internal void Bind(string pId, string pDescKey) { _id = pId; _descKey = pDescKey; }
@@ -1031,7 +1047,7 @@ namespace EconomyMod.UI
         public void OnPointerDown(PointerEventData pEvent)
         {
             _downAt = Time.unscaledTime;
-            _downPos = pEvent.position;
+            _downContentY = SideBar.ContentY();
             _moved = false;
             _fired = false;
         }
@@ -1049,7 +1065,7 @@ namespace EconomyMod.UI
 
         public void OnPointerUp(PointerEventData pEvent)
         {
-            if (_moved || Vector2.Distance(_downPos, pEvent.position) > DragThresholdPixels)
+            if (_moved)
             {
                 _dragged.Add(_id);               // 这次是滚动，不是点击（抬手时抑制 onClick）
             }
@@ -1064,24 +1080,16 @@ namespace EconomyMod.UI
         private void Update()
         {
             if (_downAt <= 0f || _fired) return;
-            // 按下期间指针移开 ⇒ 判定为滚动：取消长按说明（不然一边滑一边弹气泡，还抑制不了点击）
-            if (!_moved && Vector2.Distance(_downPos, PointerPos()) > DragThresholdPixels) _moved = true;
+            // 按下期间**滚动内容真的动了** ⇒ 这次是"在滑列表"：取消长按说明（不然一边滑一边弹气泡），
+            // 抬手时也不点这个条目（否则滑一下列表就顺手打开/触发滑到手指下的那一条）。
+            // 判据用"内容位移"而不是"指针位移"：指针位移在合成/自动化输入下与真实光标不一致（会误判），
+            // 而且"内容没动"时不抑制点击 ⇒ 不改变侧栏原本的点击手感（Unity Button 也不会因位移取消点击）。
+            if (!_moved && Mathf.Abs(SideBar.ContentY() - _downContentY) > 1f) _moved = true;
             if (_moved) return;
             if ((Time.unscaledTime - _downAt) < LongPressSeconds) return;
             _fired = true;
             _longPressed.Add(_id);               // 手指不动也要抑制这次点击
             SideBar.ShowTip(_descKey, transform as RectTransform);
-        }
-
-        /// <summary>
-        /// 按下期间的指针当前位置：鼠标与单指触摸读同一个口（Unity 默认把单指触摸映射到鼠标）。
-        /// 万一该 API 在此平台不可用（旧 Input 被禁用），返回零向量 ⇒ 只退化成"没有拖动判定"，
-        /// 长按/点击的既有行为不受影响。
-        /// </summary>
-        private static Vector2 PointerPos()
-        {
-            try { return Input.mousePosition; }
-            catch (System.Exception) { return Vector2.zero; }
         }
     }
 }
