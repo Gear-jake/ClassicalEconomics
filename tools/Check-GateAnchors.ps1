@@ -139,3 +139,13 @@ if ($stale.Count -gt 0) {
 }
 if (-not $Quiet) { Write-Host ("ANCHORS_GREEN: 全部 {0} 条锚点仍然匹配各自目标（{1} 条跳过）" -f $checked, $skipped) }
 exit 0
+
+# ## 已核实的已知假阳性（2026-10-19，务必先看这条）
+# `Assert-True ($x -notmatch 'R') 'msg'` 是**负向断言**（"R 必须不出现"）⇒ 匹配不到 = **健康** ✓，
+# 但本工具目前会把它报成 STALE ✗。
+# 实测案例：`Test-BankSystem.ps1:15/21/25/26/27` 报的 5 条（`Actor\s+\w+;` /
+# `CollectDue…foreach (var a in units)` / `SnapshotCities(kingdom, new List<City>` /
+# `var seen = new HashSet<long>` / `var deadCities = new List<long>`）经人工核实**全部是健康的**
+# —— 它们正是"账本不得持有 Actor 引用""不得每年新分配快照集合"这类**禁令** ✓ ⇒ **不是空守，不是缺陷** ✓。
+# 修法（下一轮）：在判定前先跳过 `Assert-True(... -notmatch ...)` 形态（第三种语义）。
+# ⇒ 在此修复落地前，**`Assert-True` + `-notmatch` 的 STALE 一律视为假阳性** ✗。
