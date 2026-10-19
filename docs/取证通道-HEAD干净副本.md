@@ -1,4 +1,4 @@
-# 取证通道：从 HEAD 干净副本部署（不被他人 in-flight 挡住）
+﻿# 取证通道：从 HEAD 干净副本部署（不被他人 in-flight 挡住）
 
 ## 为什么需要它
 `tools/deploy_source.ps1` 部署的是**脚本所在仓库的工作树**（`$root = Split-Path -Parent $PSScriptRoot`），
@@ -37,3 +37,16 @@ git -C "E:\code\new\工程\_verify-head\ce" status --porcelain
 * 日志一致性：`setLanguage Postfix 命中 lang=ru 已登记键=14` —— 键数从组件化时的 **21** 回到 **14**
   ⇒ 与"标题/图例两处已回退"完全吻合 ✓（这条数字本身就是一个回归/回退的旁证）
 * 证据文件：`evidence/gdp-nameplate/F0-ru.png`、`F0-hud.png`
+
+## 附：`已登记键` 基线（回归/回退的指示器）
+切语言时 Postfix 会打一条
+`[ClassicalEconomics] 本地化刷新：setLanguage Postfix 命中 lang=<语言> 已登记键=<N>`。
+`N` 是**当前挂到 `LocalizedText` 组件上的键数**，因此它就是一个廉价的"组件化范围"指示器：
+
+| 状态 | `N` | 含义 |
+|---|---|---|
+| **当前基线** | **14** | 13 个侧栏条目 + 1 个折叠按钮（`sidebar_collapse`）—— 唯一接上组件的站点 |
+| 曾达到 | 21 | 侧栏 14 + 控制力地图图例 4（`controlmap_title/low/mid/high`）+ 窗口标题 3 ⇒ 那次**实验已回退**（实机回归，见 §13 与提交 `f4e7994`）|
+
+**用法**：任何人改动本地化架构后跑一次切语言，`N` 若与预期不符 ⇒ 立即察觉组件化范围被改动
+（多挂/漏挂/回退遗留）。改动这个数时请同步更新本表。
