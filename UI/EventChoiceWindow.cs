@@ -293,7 +293,7 @@ namespace EconomyMod.UI
         {
             var cfg = UnrestConfig.Instance;
             float s = cfg != null ? cfg.UiScale : 1.2f;
-            return Mathf.Clamp(s, 0.8f, 1.6f);
+            return Mathf.Clamp(s, 0.8f, 3.0f);   // 上限随 ui_scale 提到 3.0（2026-10-19）
         }
     }
 }

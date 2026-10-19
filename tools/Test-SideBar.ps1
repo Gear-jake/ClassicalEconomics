@@ -288,8 +288,14 @@ function Get-Violation {
     if ($Set -notmatch 'protected override string TitleKey => "settings_title";') { return 'settings-window-title-key-missing' }
     if ($Side -notmatch 'case SideBarPanel\.Settings: return SettingsWindow\.Instance;') { return 'settings-must-be-mapped-in-sidebar' }
     if ($Side -notmatch 'if \(pWindow is SettingsWindow\) return SideBarPanel\.Settings;') { return 'settings-must-be-identified-by-sidebar' }
-    if ($Set -notmatch 'cfg\.UiScale = Mathf\.Clamp\(cfg\.UiScale \+ pDelta, 0\.8f, 1\.6f\);') { return 'settings-must-adjust-ui-scale' }
+    # 【2026-10-19 用户要求「把上限调成 3.0」】上限只换锚点（1.6f → 3.0f），断言本身不删：
+    # 设置窗口必须能改 ui_scale，且**上限必须是 3.0**（改回 1.6 必须变红）。
+    if ($Set -notmatch 'cfg\.UiScale = Mathf\.Clamp\(cfg\.UiScale \+ pDelta, 0\.8f, 3\.0f\);') { return 'settings-must-adjust-ui-scale-to-3.0' }
     if ($Set -notmatch 'SideBar\.EnsureBuilt\(\);') { return 'settings-must-rebuild-the-sidebar-after-scale-change' }
+    # 侧栏自己也会钳一次（否则设置里调到 3.0、侧栏仍按 1.6 画）
+    if ($Side -notmatch 'scale = Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);') { return 'sidebar-must-honour-the-3.0-ui-scale-cap' }
+    # 全部悬浮窗的字号/行高走 FloatingWindow.Fs()：它钳到 1.6 的话，用户调 3.0 面板纹丝不动
+    if ($Fw -notmatch 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);') { return 'floating-windows-must-honour-the-3.0-ui-scale-cap' }
 
     # ── ⑪·补 【2026-10-18 用户截图：挤一块了，略微错位】设置窗口必须参与布局 ──
     # 内容区是 VerticalLayoutGroup 且 childControlHeight=true ⇒ 子物体高度取 preferredHeight；
@@ -431,6 +437,16 @@ Test-Mutation -Name 'drag-detection-by-pointer-not-content' -Side2 ($side -repla
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'resident-sidebar-recomputes-every-frame' -Side2 ($side -replace 'internal static class SideBar\b', "internal static class SideBar`n    {`n        private static void Update() { }") `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+
+# ── ⑭ 【task-6】ui_scale 上限 3.0 的变异：把 3.0 改回 1.6 必须变红 ──
+Test-Mutation -Name 'settings-scale-cap-reverted-to-1.6' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx `
+    -Set2 ($set -replace 'cfg\.UiScale \+ pDelta, 0\.8f, 3\.0f\);', 'cfg.UiScale + pDelta, 0.8f, 1.6f);') `
+    -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'sidebar-scale-cap-reverted-to-1.6' -Side2 ($side -replace 'scale = Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);', 'scale = Mathf.Clamp(scale, 0.8f, 1.6f);') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'floating-window-scale-cap-reverted-to-1.6' -Side2 $side -Ui2 $ui `
+    -Fw2 ($fw -replace 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);', 'return size * Mathf.Clamp(scale, 0.8f, 1.6f);') `
+    -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 
 Write-Host ("SIDEBAR_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

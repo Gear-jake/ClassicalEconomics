@@ -435,7 +435,7 @@
  "difficulty_preset":  "Difficulty preset (0=easy / 1=standard / 2=harsh)",
     "difficulty_preset Description":  "Controls pressure: Gini threshold (0.95/0.90/0.85), grace period (12/8/5 years), wealth tax (20%/30%/40%), debt rate (4%/6%/9%), monopoly cut (10%/15%/20%), pressure decay (4/2/1)",
     "ui_scale":  "UI Scale",
-    "ui_scale Description":  "Overall scale of the cabinet panel font and buttons (0.8-1.6, default 1.2); takes effect immediately",
+    "ui_scale Description":  "Overall scale of the cabinet panel font and buttons (0.8-3.0, default 1.2); takes effect immediately",
     "pause_on_panel_open":  "Pause on panel open",
     "pause_on_panel_open Description":  "Pause the game while a mod panel (cabinet / event feed / choice window) is open; time resumes when the last panel closes. Default off, and it never overrides a pause you pressed yourself.",
     "econ_rework_enabled":  "Economy rework (master switch)",

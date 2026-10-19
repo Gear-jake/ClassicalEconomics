@@ -112,6 +112,13 @@ function Get-Violation {
     if (-not [regex]::IsMatch($Cb, 'ApplyPacePreset\(u, ParseInt\(ppv\.TextVal')) { return 'pace-preset-not-applied-on-sync' }
     if (-not [regex]::IsMatch($Cb, 'ApplyDifficultyPreset\(u, ParseInt\(dpv\.TextVal')) { return 'difficulty-preset-not-applied-on-sync' }
 
+    # ── 5) 【2026-10-19 用户要求】ui_scale 上限 1.6 → 3.0（下限仍 0.8）：两处解析钳制 + 六语描述数值 ──
+    if ($Cb -notmatch 'case "ui_scale": u\.UiScale = ParseFloat\(v\.TextVal, u\.UiScale, 0\.8f, 3\.0f\);') { return 'ui-scale-sync-cap-must-be-3.0' }
+    if ($Cb -notmatch 'UnrestConfig\.Instance\.UiScale = ParseFloat\(pValue, UnrestConfig\.Instance\.UiScale, 0\.8f, 3\.0f\);') { return 'ui-scale-callback-cap-must-be-3.0' }
+    foreach ($loc in ($Langs.Keys | Sort-Object)) {
+        if ($Langs[$loc] -notmatch '"ui_scale Description"\s*:\s*"[^"]*0\.8\s*[~\-–]\s*3\.0') { return "locale-ui-scale-range-must-say-3.0: $loc" }
+    }
+
     return ''
 }
 
@@ -145,6 +152,14 @@ Test-Mutation 'field-removed'            $jsonText ($unrest -replace 'public int
 Test-Mutation 'parse-removed'            $jsonText $unrest ($cb -replace 'TryGetValue\("pace_preset"', 'TryGetValue("pace_preset_x"') $readme $readmeEn $langs
 Test-Mutation 'preset-not-applied'       $jsonText $unrest ($cb -replace 'ApplyPacePreset\(u, ParseInt\(ppv\.TextVal', 'Noop(u, ParseInt(ppv.TextVal') $readme $readmeEn $langs
 Test-Mutation 'readme-mention-removed'   $jsonText $unrest $cb ($readme -replace '`pace_preset`', 'pace_preset') $readmeEn $langs
+
+# ── 【task-6】ui_scale 上限 3.0：把任何一处改回 1.6 都要变红 ──
+Test-Mutation 'ui-scale-sync-cap-reverted'     $jsonText $unrest ($cb -replace 'ParseFloat\(v\.TextVal, u\.UiScale, 0\.8f, 3\.0f\)', 'ParseFloat(v.TextVal, u.UiScale, 0.8f, 1.6f)') $readme $readmeEn $langs
+Test-Mutation 'ui-scale-callback-cap-reverted' $jsonText $unrest ($cb -replace 'ParseFloat\(pValue, UnrestConfig\.Instance\.UiScale, 0\.8f, 3\.0f\)', 'ParseFloat(pValue, UnrestConfig.Instance.UiScale, 0.8f, 1.6f)') $readme $readmeEn $langs
+$langOldRange = @{}
+foreach ($k in $langs.Keys) { $langOldRange[$k] = $langs[$k] }
+$langOldRange['en.json'] = ($langs['en.json'] -replace '\(0\.8-3\.0, default 1\.2\)', '(0.8-1.6, default 1.2)')
+Test-Mutation 'locale-range-not-updated'       $jsonText $unrest $cb $readme $readmeEn $langOldRange
 
 Write-Host ("CONFIG_DOCS_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

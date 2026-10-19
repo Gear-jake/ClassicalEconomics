@@ -210,7 +210,8 @@ namespace EconomyMod.UI
             try
             {
                 float scale = UnrestConfig.Instance != null ? UnrestConfig.Instance.UiScale : 1.2f;
-                scale = Mathf.Clamp(scale, 0.8f, 1.6f);
+                // 上限随 ui_scale 提到 3.0（2026-10-19 用户要求）；放大后条目超出视口也能滚到
+                scale = Mathf.Clamp(scale, 0.8f, 3.0f);
                 int tier = IsPhoneTier() ? 1 : 0;
                 float canvasH = CanvasHeight();
                 // 【2026-10-19】可视高度也进构建键：视口高按画布高度算上限，窗口缩放/手机转屏

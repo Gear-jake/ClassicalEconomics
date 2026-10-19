@@ -434,7 +434,7 @@
  "difficulty_preset":  "Schwierigkeit (0=locker / 1=Standard / 2=hart)",
     "difficulty_preset Description":  "Druck: Gini-Schwelle (0.95/0.90/0.85), Schonfrist (12/8/5 Jahre), Vermögensteuer (20%/30%/40%), Schuldzins (4%/6%/9%), Monopolanteil (10%/15%/20%), Unmut-Abbau (4/2/1)",
     "ui_scale":  "UI-Skalierung",
-    "ui_scale Description":  "Gesamtskalierung von Schrift und Buttons des Kabinetts (0.8-1.6)",
+    "ui_scale Description":  "Gesamtskalierung von Schrift und Buttons des Kabinetts (0.8-3.0)",
     "pause_on_panel_open":  "Pause beim Öffnen von Panels",
     "pause_on_panel_open Description":  "Pausiert das Spiel, solange ein Mod-Panel (Kabinett / Ereignisliste / Auswahlfenster) geöffnet ist; beim Schließen des letzten Panels läuft die Zeit weiter. Standard: aus, eine selbst gesetzte Pause wird nie überschrieben.",
     "econ_rework_enabled":  "Wirtschafts-Überarbeitung (Hauptschalter)",

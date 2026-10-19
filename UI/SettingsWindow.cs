@@ -13,7 +13,7 @@ namespace EconomyMod.UI
     /// 所以需要一个真正的设置窗口：原 tab 上的 9 个按钮搬进侧栏后，**设置**留在 tab 上（也从侧栏可进）。
     ///
     /// 内容只放**界面外观**类（玩法开关仍在游戏「模组设置」里，那 10 个是用户 2026-10-17 定的口径）：
-    ///   · 界面缩放（ui_scale，0.8–1.6，步进 0.1）
+    ///   · 界面缩放（ui_scale，0.8–3.0，步进 0.1；上限 2026-10-19 由 1.6 提到 3.0）
     ///   · 侧栏默认收起（手机档）
     ///   · 侧栏动画开关
     ///   · 重置 HUD 布局（原 tab 功能）
@@ -121,7 +121,7 @@ namespace EconomyMod.UI
         {
             var cfg = UnrestConfig.Instance;
             if (cfg == null) return;
-            cfg.UiScale = Mathf.Clamp(cfg.UiScale + pDelta, 0.8f, 1.6f);
+            cfg.UiScale = Mathf.Clamp(cfg.UiScale + pDelta, 0.8f, 3.0f);
             Services.EconomyConfigCallbacks.SetConfigFloat("ui_scale", cfg.UiScale);
             try
             {
