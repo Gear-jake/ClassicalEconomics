@@ -99,7 +99,22 @@ namespace EconomyMod.Core.Control
                 RoadCities = withRoad;
                 TotalCities = total;
 
-                Debug.Log("[ClassicalEconomics] 道路: 有路城数=" + withRoad + "/" + total);
+                // 两种模式的年度统计行（②③ 之后：未装 Frontiers 时由 RoadBuilder 兜底铺路）
+                if (FrontiersDetected)
+                {
+                    Debug.Log("[ClassicalEconomics] 道路：检测到 Frontiers（由它负责铺路），本模组不铺路"
+                        + "；有路城数=" + withRoad + "/" + total);
+                }
+                else
+                {
+                    int laid = 0, planned = 0;
+                    try { laid = RoadBuilder.Laid; planned = RoadBuilder.Planned; } catch (Exception) { }
+                    int pending = total - withRoad;
+                    if (pending < 0) pending = 0;
+                    Debug.Log("[ClassicalEconomics] 道路：未检测到 Frontiers，本模组负责铺路（本年新建 "
+                        + laid + " 格，已规划路线 " + planned + " 条，剩余 " + pending + " 城待连）"
+                        + "；有路城数=" + withRoad + "/" + total);
+                }
                 return true;
             }
             catch (Exception e)
@@ -201,9 +216,16 @@ namespace EconomyMod.Core.Control
             catch (Exception) { found = false; }
 
             FrontiersDetected = found;
-            Debug.Log(found
-                ? "[ClassicalEconomics] 道路：检测到 Frontiers（由它负责铺路），本模组只读取连通性"
-                : "[ClassicalEconomics] 道路：未检测到 Frontiers（本模组不铺路，仅读取原版/他模组已存在的道路）");
+            if (found)
+            {
+                Debug.Log("[ClassicalEconomics] 道路：检测到 Frontiers（由它负责铺路），本模组不铺路");
+            }
+            else
+            {
+                // 未检测到 Frontiers ⇒ 由本模组兜底铺路（RoadBuilder 负责），这里是开场声明；
+                // 年度统计行由 RoadLink.ComputeAll 里的「本年新建 N 条，剩余 M 城待连」给出。
+                Debug.Log("[ClassicalEconomics] 道路：未检测到 Frontiers，本模组负责铺路");
+            }
         }
 
         /// <summary>
@@ -276,5 +298,6 @@ namespace EconomyMod.Core.Control
             _cityIsland.Clear();
             RoadCities = 0;
             TotalCities = 0;
+            try { RoadBuilder.Reset(); } catch (Exception) { }
         }    }
 }

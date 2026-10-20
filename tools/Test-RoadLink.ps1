@@ -29,9 +29,10 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $roadPath  = Join-Path $Root 'Core\Control\RoadLink.cs'
 $marketPath = Join-Path $Root 'Core\Market\NationalMarket.cs'
 $ctlPath    = Join-Path $Root 'Core\Control\ControlEngine.cs'
+$builderPath = Join-Path $Root 'Core\Control\RoadBuilder.cs'
 $schemaPath = Join-Path $Root 'Core\SaveSchema.cs'
 $configPath = Join-Path $Root 'default_config.json'
-foreach ($p in @($roadPath, $marketPath, $ctlPath, $schemaPath, $configPath)) {
+foreach ($p in @($roadPath, $marketPath, $ctlPath, $builderPath, $schemaPath, $configPath)) {
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
         Write-Host "ROAD_LINK_RED: missing $p"
         exit 1
@@ -40,6 +41,7 @@ foreach ($p in @($roadPath, $marketPath, $ctlPath, $schemaPath, $configPath)) {
 $road   = [System.IO.File]::ReadAllText($roadPath,   $utf8)
 $market = [System.IO.File]::ReadAllText($marketPath, $utf8)
 $ctl    = [System.IO.File]::ReadAllText($ctlPath, $utf8)
+$builder = [System.IO.File]::ReadAllText($builderPath, $utf8)
 
 # 全部产品 C# 源码（只读纪律要全仓库扫）
 $srcRoot = $Root
@@ -60,36 +62,110 @@ function Get-RoadViolation {
     param(
         [string]$Road, [string]$Market, [string[]]$Sources,
         [string]$Ctl,
+        [string]$Builder,
         [string]$SchemaPath, [string]$ConfigPath
     )
 
     if ([string]::IsNullOrWhiteSpace($Road))   { return 'road-source-missing' }
     if ([string]::IsNullOrWhiteSpace($Market)) { return 'market-source-missing' }
 
-    # ── 1) 只读纪律：全仓库不得铺 tile ──
-    #    注意 ①：**先剥注释**再判 —— 文档里提到 API 名字（例如"不得调用 createRoadTile"）不该误报。
-    #    注意 ②：RoadLink.cs / NationalMarket.cs 用**传入的（可能已变异）文本**替换磁盘内容，
-    #             否则变异测试看不到注入的调用（门禁会"对变异无感"）。
-    $forbidden = @(
-        'MapAction\.createRoadTile\s*\(',
+    # ── 1) 双向只读纪律 ──
+    #    · **永远禁**：`makeRoadBetween(` 与 `.addRoads(`（"省事方案"，用户已否决）；
+    #    · **`createRoadTile(` / `terraformTile(` 有条件允许**：
+    #        ① 只许出现在 `RoadBuilder.cs`（其它文件一律禁）；
+    #        ② 在 RoadBuilder 内只许出现在「未检测到 Frontiers」闸**之后**
+    #           （核心锁：检测到 Frontiers 时我们一条 tile 都不碰）；
+    #        ③ `terraformTile` 只许用于"遇水先填沙"那一处（`TileLibrary.sand`）。
+    #    注意 ①：**先剥注释**再判 —— 文档提到 API 名字不该误报。
+    #    注意 ②：用**传入的（可能已变异）文本**替换磁盘内容，否则变异测试无感。
+    $alwaysForbidden = @(
         'MapAction\.makeRoadBetween\s*\(',
-        'MapAction\.terraformTile\s*\(',
         '\.addRoads\s*\('
+    )
+    $guardedCalls = @(
+        'MapAction\.createRoadTile\s*\(',
+        'MapAction\.terraformTile\s*\('
     )
     $scan = @()
     foreach ($f in $Sources) {
         $leaf = Split-Path -Leaf $f
         if ($leaf -eq 'RoadLink.cs')           { $scan += ,@($leaf, $Road) }
         elseif ($leaf -eq 'NationalMarket.cs') { $scan += ,@($leaf, $Market) }
+        elseif ($leaf -eq 'RoadBuilder.cs')    { $scan += ,@($leaf, $Builder) }
+        elseif ($leaf -eq 'ControlEngine.cs')  { $scan += ,@($leaf, $Ctl) }
         else { $scan += ,@($leaf, [System.IO.File]::ReadAllText($f, $utf8)) }
     }
     foreach ($entry in $scan) {
         $text = Remove-CodeComments $entry[1]
-        foreach ($rx in $forbidden) {
+        foreach ($rx in $alwaysForbidden) {
             if ([regex]::IsMatch($text, $rx)) {
                 return ('read-only-violated:' + $entry[0] + ':' + $rx)
             }
         }
+    }
+
+    # ── 1b) 核心锁：createRoadTile / terraformTile 只许在 RoadBuilder.cs 且只许在
+    #         「未检测到 Frontiers」闸之后（其它文件出现 = 越界）──
+    foreach ($entry in $scan) {
+        if ($entry[0] -eq 'RoadBuilder.cs') { continue }
+        $t2 = Remove-CodeComments $entry[1]
+        foreach ($rx in $guardedCalls) {
+            if ([regex]::IsMatch($t2, $rx)) { return ('tile-write-outside-road-builder:' + $entry[0] + ':' + $rx) }
+        }
+    }
+    $build = Remove-CodeComments $Builder
+    if ($build -notmatch 'MapAction\.createRoadTile\s*\(') { return 'road-builder-must-lay-tiles' }
+    $guardIdx = $build.IndexOf('if (RoadLink.FrontiersDetected) return;')
+    if ($guardIdx -lt 0) { return 'frontiers-guard-must-be-first-in-tick' }
+    $layIdx = $build.IndexOf('MapAction.createRoadTile(')
+    if ($layIdx -lt $guardIdx) { return 'create-road-tile-must-be-inside-not-frontiers-branch' }
+    # 闸之外（闸之前）不许有任何铺路调用
+    $beforeGuard = $build.Substring(0, $guardIdx)
+    if ($beforeGuard -match 'MapAction\.createRoadTile\s*\(') { return 'create-road-tile-outside-guard' }
+    if ($beforeGuard -match 'MapAction\.terraformTile\s*\(')  { return 'terraform-outside-guard' }
+    # 每个铺路调用点都必须落在闸之后（多次出现时逐个校验）
+    foreach ($m in [regex]::Matches($build, 'MapAction\.createRoadTile\s*\(')) {
+        if ($m.Index -lt $guardIdx) { return 'create-road-tile-outside-guard' }
+    }
+
+    # ── 1c) 照抄的 7 条机制：逐值断言（每项配一个能变红的变异）──
+    if ($build -notmatch 'internal const int Margin = 24;')          { return 'mechanism-margin-24' }
+    if ($build -notmatch 'internal const int PerVisit = 6;')         { return 'mechanism-per-visit-6' }
+    if ($build -notmatch 'internal const int WaterRuns = 5;')        { return 'mechanism-water-runs-5' }
+    if ($build -notmatch 'internal const int MaxBridge = 4;')        { return 'mechanism-max-bridge-4' }
+    if ($build -notmatch 'internal const int MaxCells = 2000000;')   { return 'mechanism-max-cells-2m' }
+    if ($build -notmatch 'internal const int MaxPops = 400000;')     { return 'mechanism-max-pops-400k' }
+    if ($build -notmatch 'internal const double PlanEvery = 20\.0;') { return 'mechanism-plan-every-20' }
+    if ($build -notmatch 'internal const double Relay = 600\.0;')    { return 'mechanism-relay-600' }
+    # 代价表五个数值
+    if ($build -notmatch 'internal const float CostRoad = 0\.4f;')      { return 'mechanism-cost-road-0.4' }
+    if ($build -notmatch 'internal const float CostField = 3f;')        { return 'mechanism-cost-field-3' }
+    if ($build -notmatch 'internal const float CostBuilding = 1\.5f;')  { return 'mechanism-cost-building-1.5' }
+    if ($build -notmatch 'internal const float CostWater = 4f;')        { return 'mechanism-cost-water-4' }
+    if ($build -notmatch 'internal const float CostPlain = 1f;')        { return 'mechanism-cost-plain-1' }
+    # 机制 1：只从首都发起 + 选最近未连城
+    if ($build -notmatch 'isCapital = capital\.isCapitalCity\(\)')   { return 'mechanism-capital-only' }
+    if ($build -notmatch 'if \(!isCapital\) return;')                { return 'mechanism-capital-guard' }
+    if ($build -notmatch 'if \(sqr < bestSqr\) \{ bestSqr = sqr; best = c; \}') { return 'mechanism-nearest-city' }
+    # 机制 3：城门等价物（朝对方那侧的出口砖）
+    if ($build -notmatch 'private static WorldTile Door\(City c, Vector2 toward\)') { return 'mechanism-door-toward' }
+    # 机制 5：遇水先填沙
+    if ($build -notmatch 'MapAction\.terraformTile\(t, TileLibrary\.sand, null, TerraformLibrary\.draw, false\)') {
+        return 'mechanism-fill-sand-before-road'
+    }
+    # 机制 6：Route 簿记
+    if ($build -notmatch 'private sealed class Route') { return 'mechanism-route-bookkeeping' }
+    if ($build -notmatch 'Dictionary<long, Route> _routes') { return 'mechanism-route-dict' }
+    # 机制 7：失败退避 600s × 2^(Fails-1)，上限 ×32
+    if ($build -notmatch 'Relay \* \(double\)\(1 << shift\)') { return 'mechanism-fail-backoff' }
+    if ($build -notmatch 'if \(shift > 5\) shift = 5;')       { return 'mechanism-backoff-cap-32x' }
+    # 机制 4：每次 ≤ PerVisit 格
+    if ($build -notmatch 'int budget = PerVisit;') { return 'mechanism-budget-per-visit' }
+    # 驱动：挂在已有的每帧 Update 上（不是新增补丁）
+    $mainPath = Join-Path $Root 'EconomyModMain.cs'
+    if (-not (Test-Path -LiteralPath $mainPath -PathType Leaf)) { return 'main-missing' }
+    if ([System.IO.File]::ReadAllText($mainPath, $utf8) -notmatch 'RoadBuilder\.Tick\(\)') {
+        return 'road-builder-must-be-driven-by-per-frame-update'
     }
 
     # ── 2) 运力因子真的接上（成交额那行必须乘它）──
@@ -138,8 +214,8 @@ function Get-RoadViolation {
 
     # ── 8) ③ Frontiers 弱检测：只做文件探测，不 using / 不反射；只影响文案不影响行为 ──
     if ($Road -notmatch 'private static void ProbeFrontiersOnce\(\)')     { return 'frontiers-probe-missing' }
-    if ($Road -notmatch '检测到 Frontiers（由它负责铺路），本模组只读取连通性') { return 'frontiers-log-branch-found-missing' }
-    if ($Road -notmatch '未检测到 Frontiers（本模组不铺路，仅读取原版/他模组已存在的道路）') { return 'frontiers-log-branch-absent-missing' }
+    if ($Road -notmatch '检测到 Frontiers（由它负责铺路），本模组不铺路') { return 'frontiers-log-branch-found-missing' }
+    if ($Road -notmatch '未检测到 Frontiers，本模组负责铺路') { return 'frontiers-log-branch-absent-missing' }
     if ($Road -match 'using\s+Frontiers')                                 { return 'must-not-reference-frontiers-namespace' }
     if ($Road -match 'Assembly\.Load|GetType\("Frontiers|Type\.GetType') { return 'must-not-reflect-third-party-types' }
     # 检测结果只能出现在日志/面板，不能参与控制力或贸易的数值
@@ -166,15 +242,15 @@ function Get-RoadViolation {
     return ''
 }
 
-$violation = Get-RoadViolation $road $market $sources $ctl $schemaPath $configPath
+$violation = Get-RoadViolation $road $market $sources $ctl $builder $schemaPath $configPath
 if ($violation -ne '') {
     Write-Host "ROAD_LINK_RED: $violation"
     exit 1
 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Road, [string]$Market, [string]$CtlText = $ctl)
-    $v = Get-RoadViolation $Road $Market $sources $CtlText $schemaPath $configPath
+    param([string]$Name, [string]$Road, [string]$Market, [string]$CtlText = $ctl, [string]$BuilderText = $builder)
+    $v = Get-RoadViolation $Road $Market $sources $CtlText $BuilderText $schemaPath $configPath
     if ($v -eq '') {
         Write-Host "ROAD_LINK_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -183,13 +259,13 @@ function Test-Mutation {
 }
 
 # 变异 1：只读纪律 —— 我们自己去铺路（最严重的越界）
-Test-Mutation 'tile-laying-reintroduced' ($road -replace '(?s)(internal static float TradeFactor)', 'private static void Lay(WorldTile t) { MapAction.createRoadTile(t); }`n`n        $1') $market
+Test-Mutation 'tile-laying-outside-guard' $road $market $ctl ($builder -replace [regex]::Escape('if (RoadLink.FrontiersDetected) return;'), 'MapAction.createRoadTile(null); if (RoadLink.FrontiersDetected) return;')
 
 # 变异 1b：把铺路塞进市场侧（同样必须被抓）
 Test-Mutation 'market-lays-tiles' $road ($market -replace '(?s)(RoadLink\.ComputeAll\(\);)', '$1 MapAction.createRoadTile(null);')
 
 # 变异 1c：用 terraform 破坏地形
-Test-Mutation 'terraform-reintroduced' ($road -replace '(?s)(internal static float TradeFactor)', 'private static void Fill(WorldTile t) { MapAction.terraformTile(t, TileLibrary.sand, null, TerraformLibrary.draw, false); }`n`n        $1') $market
+Test-Mutation 'terraform-reintroduced' $road $market $ctl ($builder -replace [regex]::Escape('if (RoadLink.FrontiersDetected) return;'), 'MapAction.terraformTile(null, TileLibrary.sand, null, TerraformLibrary.draw, false); if (RoadLink.FrontiersDetected) return;')
 
 # 变异 2：运力因子没接上（成交额处写死 1.0）
 Test-Mutation 'route-factor-unwired' $road ($market -replace 'RoadLink\.TradeFactor\s*\(\s*seller\s*,\s*buyer\s*\)', '1f')
@@ -224,5 +300,30 @@ Test-Mutation 'frontiers-probe-uses-reflection' ($road -replace 'private static 
 # 变异 10【③】：反射探测之外，改用 using 引入第三方命名空间（同样禁止）
 Test-Mutation 'frontiers-namespace-imported' ($road -replace '(?s)(namespace EconomyMod\.Core\.Control)', 'using Frontiers;`n`n$1') $market
 
-Write-Host 'ROAD_LINK_GREEN: 只读原版 road_island（禁铺 tile）+ ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers 弱检测（只影响日志/面板）+ 年度缓存 + 不加存档键/对外设置（13 mutations RED）'
+
+# ── 照抄机制 7 条的逐项变异（每条都必须变红）──────────────────────────────
+Test-Mutation 'mechanism-margin-changed'      $road $market $ctl ($builder -replace 'internal const int Margin = 24;', 'internal const int Margin = 8;')
+Test-Mutation 'mechanism-per-visit-changed'   $road $market $ctl ($builder -replace 'internal const int PerVisit = 6;', 'internal const int PerVisit = 999;')
+Test-Mutation 'mechanism-water-runs-changed'  $road $market $ctl ($builder -replace 'internal const int WaterRuns = 5;', 'internal const int WaterRuns = 3;')
+Test-Mutation 'mechanism-max-bridge-changed'  $road $market $ctl ($builder -replace 'internal const int MaxBridge = 4;', 'internal const int MaxBridge = 99;')
+Test-Mutation 'mechanism-max-cells-changed'   $road $market $ctl ($builder -replace 'internal const int MaxCells = 2000000;', 'internal const int MaxCells = 0;')
+Test-Mutation 'mechanism-max-pops-changed'    $road $market $ctl ($builder -replace 'internal const int MaxPops = 400000;', 'internal const int MaxPops = 1;')
+Test-Mutation 'mechanism-plan-every-changed'  $road $market $ctl ($builder -replace 'internal const double PlanEvery = 20\.0;', 'internal const double PlanEvery = 0.0;')
+Test-Mutation 'mechanism-relay-changed'       $road $market $ctl ($builder -replace 'internal const double Relay = 600\.0;', 'internal const double Relay = 1.0;')
+Test-Mutation 'mechanism-cost-road-changed'   $road $market $ctl ($builder -replace 'internal const float CostRoad = 0\.4f;', 'internal const float CostRoad = 9f;')
+Test-Mutation 'mechanism-cost-field-changed'  $road $market $ctl ($builder -replace 'internal const float CostField = 3f;', 'internal const float CostField = 0f;')
+Test-Mutation 'mechanism-cost-building-changed' $road $market $ctl ($builder -replace 'internal const float CostBuilding = 1\.5f;', 'internal const float CostBuilding = 0f;')
+Test-Mutation 'mechanism-cost-water-changed'  $road $market $ctl ($builder -replace 'internal const float CostWater = 4f;', 'internal const float CostWater = 1f;')
+Test-Mutation 'mechanism-cost-plain-changed'  $road $market $ctl ($builder -replace 'internal const float CostPlain = 1f;', 'internal const float CostPlain = 5f;')
+Test-Mutation 'mechanism-capital-only-dropped' $road $market $ctl ($builder -replace 'if \(!isCapital\) return;', '')
+Test-Mutation 'mechanism-nearest-dropped'     $road $market $ctl ($builder -replace 'if \(sqr < bestSqr\) \{ bestSqr = sqr; best = c; \}', '')
+Test-Mutation 'mechanism-door-toward-dropped' $road $market $ctl ($builder -replace 'private static WorldTile Door\(City c, Vector2 toward\)', 'private static WorldTile Door(City c)')
+Test-Mutation 'mechanism-fill-sand-dropped'   $road $market $ctl ($builder -replace 'MapAction\.terraformTile\(t, TileLibrary\.sand, null, TerraformLibrary\.draw, false\);', '')
+Test-Mutation 'mechanism-route-dict-dropped'  $road $market $ctl ($builder -replace 'Dictionary<long, Route> _routes', 'Dictionary<long, object> _routes')
+Test-Mutation 'mechanism-fail-backoff-dropped' $road $market $ctl ($builder -replace 'Relay \* \(double\)\(1 << shift\)', 'Relay')
+Test-Mutation 'mechanism-backoff-cap-dropped' $road $market $ctl ($builder -replace 'if \(shift > 5\) shift = 5;', '')
+Test-Mutation 'mechanism-budget-dropped'      $road $market $ctl ($builder -replace 'int budget = PerVisit;', 'int budget = int.MaxValue;')
+Test-Mutation 'frontiers-guard-removed'       $road $market $ctl ($builder -replace 'if \(RoadLink\.FrontiersDetected\) return;', '')
+
+Write-Host 'ROAD_LINK_GREEN: 只读原版 road_island（禁铺 tile）+ ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers 弱检测（只影响日志/面板）+ 年度缓存 + 不加存档键/对外设置（35 mutations RED）'
 exit 0
