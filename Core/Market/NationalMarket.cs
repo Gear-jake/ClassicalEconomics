@@ -75,6 +75,9 @@ namespace EconomyMod.Core.Market
                 var all = world.cities.list;
                 if (all == null || all.Count == 0) return;
 
+                // 【道路连接 ①】年度刷新一次"每城路岛"缓存（只读原版 road_island，O(城数)，此后全年读字典）
+                try { Core.Control.RoadLink.ComputeAll(); } catch (Exception) { }
+
                 int assigned = AssignSpecialties(all);
                 PerfCounters.AddCount("specialty.assigned", assigned);
                 Produce(all);
@@ -389,7 +392,8 @@ namespace EconomyMod.Core.Market
                         float bControl = CityEconomy.Of(buyer).Control;
                         if (bControl < 0f) bControl = 0f;
                         if (bControl > 1f) bControl = 1f;
-                        long amount = (long)Math.Round(qty * (double)price * bControl);   // 边城购买力打折
+                        long amount = (long)Math.Round(qty * (double)price * bControl
+                            * Core.Control.RoadLink.TradeFactor(seller, buyer));   // 【道路①】运力因子（同路岛 1.0 / 无路 0.80）：只缩放成交额，守恒结构不变
                         if (amount <= 0) continue;
 
                         int paid = CityTreasury.Withdraw(buyer, amount, FlowKind.Trade, "特产:" + kv.Key);

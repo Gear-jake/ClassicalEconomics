@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EconomyMod.Core.Control
+{
+    /// <summary>
+    /// 【道路连接 ① · 城际贸易运力因子 · 只读】
+    ///
+    /// 把原版**已经存在**的道路连通性读进本模组，供 <c>NationalMarket</c> 的城际成交额使用：
+    /// 买卖两城在**同一个路岛** ⇒ 因子 1.0；否则 ⇒ <see cref="NoRoadTradeFactor"/>（0.80）。
+    ///
+    /// ## 只读纪律（门禁 tools/Test-RoadLink.ps1 断言）
+    /// 本类**绝不铺 tile**：全仓库 C# 不得出现 <c>MapAction.createRoadTile(</c> /
+    /// <c>MapAction.makeRoadBetween(</c> / <c>MapAction.terraformTile(</c> / <c>.addRoads(</c>。
+    /// 道路的**生成**交给原版或第三方模组，我们只**读**连通性。
+    ///
+    /// ## 原版口径（0.51.2 已核实）
+    /// · 路是逐 tile 的 <c>top_type = road</c>；连通分量挂在 <c>WorldTile.road_island</c>（<c>TileIsland</c>）；
+    /// · <c>TileIsland.id</c>（public readonly int）可只读 ⇒ **两城是否连通 = 代表路砖的 road_island.id 相等**；
+    /// · 代表路砖：先试城心 <c>city.getTile()</c>，再试城内建筑的**门砖**（原版 <c>RoadGenerator</c> 修路
+    ///   正是从 <c>building.door_tile</c> 起算，故门砖通常已是路砖），最后试建筑占位砖；
+    /// · 任一环拿不到 ⇒ 该城按「无路」处理（id 记 0）。**两个 0 不构成连通**。
+    ///
+    /// ## 缓存纪律
+    /// 年度算一次 <c>Dictionary&lt;long,int&gt;</c>（cityId → road_island.id，0 = 无路），全年只读字典；
+    /// 复杂度 **O(城市数)**，**没有全图 tile 扫描**，也**不在每帧/每次刷新里调用**。
+    /// 不新增存档键（纯派生量，年年重算）。
+    /// </summary>
+    internal static class RoadLink
+    {
+        /// <summary>无路时的城际贸易运力因子（同路岛 = 1.0）。内部常量：不新增对外设置项。</summary>
+        internal const float NoRoadTradeFactor = 0.80f;
+
+        /// <summary>cityId → road_island.id（0 = 无路）。年度填充，全年只读。</summary>
+        private static readonly Dictionary<long, int> _cityIsland = new Dictionary<long, int>();
+
+        private static int _lastYear = int.MinValue;
+
+        /// <summary>本年诊断：有路城数 / 总城数（实机证据用）。</summary>
+        internal static int RoadCities { get; private set; }
+
+        internal static int TotalCities { get; private set; }
+
+        /// <summary>
+        /// 年度批处理：刷新每城的路岛缓存。由 <c>NationalMarket.RunYear</c> 在每年开头调用一次
+        /// （与贸易同生命周期 ⇒ 不受控制力开关影响）。
+        /// </summary>
+        /// <returns>是否真的算了（false = 没有可读的城市）。</returns>
+        internal static bool ComputeAll()
+        {
+            try
+            {
+                if (World.world == null || World.world.cities == null) return false;
+                var cities = World.world.cities.list;
+                if (cities == null || cities.Count == 0) return false;
+
+                int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
+                if (year == _lastYear) return true;      // 同一年不重算
+
+                _cityIsland.Clear();
+                int withRoad = 0, total = 0;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = null;
+                    try { c = cities[i]; } catch (Exception) { }
+                    if (c == null || c.data == null) continue;
+                    try { if (!c.isAlive()) continue; } catch (Exception) { continue; }
+
+                    long id = 0L;
+                    try { id = c.data.id; } catch (Exception) { id = 0L; }
+                    if (id == 0L) continue;
+
+                    int island = 0;
+                    try { island = IslandOf(c); } catch (Exception) { island = 0; }
+                    _cityIsland[id] = island;
+
+                    total++;
+                    if (island > 0) withRoad++;
+                }
+
+                _lastYear = year;
+                RoadCities = withRoad;
+                TotalCities = total;
+
+                Debug.Log("[ClassicalEconomics] 道路: 有路城数=" + withRoad + "/" + total);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[经济] 道路连通性计算异常: " + e.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 城际贸易运力因子：两城在同一路岛 ⇒ 1.0，否则 <see cref="NoRoadTradeFactor"/>。
+        /// 任何异常/取不到值 ⇒ 返回 1.0（中性）⇒ **绝不影响守恒**。
+        /// </summary>
+        internal static float TradeFactor(City pA, City pB)
+        {
+            try
+            {
+                if (pA == null || pB == null) return 1f;
+                int a = CachedIsland(pA);
+                int b = CachedIsland(pB);
+                // 0 = 无路：两个"无路"**不**构成连通
+                if (a > 0 && b > 0 && a == b) return 1f;
+                return NoRoadTradeFactor;
+            }
+            catch (Exception) { return 1f; }
+        }
+
+        /// <summary>读缓存；缓存未命中（如当年新建城）才回退到即时读取一次（仍只读）。</summary>
+        private static int CachedIsland(City pCity)
+        {
+            try
+            {
+                long id = 0L;
+                try { id = pCity.data.id; } catch (Exception) { id = 0L; }
+                if (id != 0L)
+                {
+                    int cached;
+                    if (_cityIsland.TryGetValue(id, out cached)) return cached;
+                }
+                return IslandOf(pCity);
+            }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>
+        /// 取一城的「路岛 id」：城心 → 建筑门砖 → 建筑占位砖，逐级尝试；都拿不到返回 0。
+        /// 全程**只读** <c>road_island</c>，不改任何状态。
+        /// </summary>
+        private static int IslandOf(City pCity)
+        {
+            // 1) 城心
+            try
+            {
+                var center = pCity.getTile();
+                int v = IslandOfTile(center);
+                if (v > 0) return v;
+            }
+            catch (Exception) { }
+
+            // 2) 门砖（原版修路起点）；3) 占位砖
+            try
+            {
+                var buildings = pCity.buildings;
+                if (buildings == null) return 0;
+                for (int i = 0; i < buildings.Count; i++)
+                {
+                    Building b = null;
+                    try { b = buildings[i]; } catch (Exception) { continue; }
+                    if (b == null) continue;
+
+                    try
+                    {
+                        int v = IslandOfTile(b.door_tile);
+                        if (v > 0) return v;
+                    }
+                    catch (Exception) { }
+
+                    try
+                    {
+                        var tiles = b.tiles;
+                        if (tiles == null) continue;
+                        for (int j = 0; j < tiles.Count; j++)
+                        {
+                            int v = IslandOfTile(tiles[j]);
+                            if (v > 0) return v;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+            return 0;
+        }
+
+        /// <summary>读单块砖的路岛 id（0 = 不是路砖 / 不在任何路岛）。</summary>
+        private static int IslandOfTile(WorldTile pTile)
+        {
+            try
+            {
+                if (pTile == null) return 0;
+                var island = pTile.road_island;
+                if (island == null) return 0;
+                return island.id;
+            }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>世界卸载 / 新地图：清空年度缓存。</summary>
+        internal static void Reset()
+        {
+            _lastYear = int.MinValue;
+            _cityIsland.Clear();
+            RoadCities = 0;
+            TotalCities = 0;
+        }
+    }
+}
