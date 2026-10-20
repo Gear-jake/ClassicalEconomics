@@ -101,6 +101,11 @@ namespace EconomyMod.Core.Control
                 if (year == _lastYear) return true;
                 _lastYear = year;
 
+                // 【道路连接 ②③】年度先刷新每城"路岛"缓存（只读；含 Frontiers 弱检测）。
+                //   顺序：本方法在 AnnualEconomy 里**先于** NationalMarket.RunYear 执行 ⇒
+                //   必须在这里也填一次（年键短路 ⇒ 贸易侧再调是空操作）。
+                try { RoadLink.ComputeAll(); } catch (Exception) { }
+
                 var kingdoms = GameHelpers.KingdomSnapshot();
                 for (int i = 0; i < kingdoms.Count; i++)
                 {
@@ -187,7 +192,11 @@ namespace EconomyMod.Core.Control
                     float dist = 0f;
                     try { dist = Toolbox.DistTile(t, capitalTile); } catch (Exception) { }
 
-                    SetControl(c, ControlFromDistance(dist, lambda, cfg));
+                    // 【道路连接 ②】有路通首都 ⇒ +RoadLink.ControlBonus；无路 ⇒ +0。
+                    //   加成一律走 WithBonus(...) 的**统一封顶**（投入+建筑+道路 ≤ RoadLink.BonusCapTotal）
+                    float roadBonus = 0f;
+                    try { roadBonus = RoadLink.ControlBonusFor(c); } catch (Exception) { roadBonus = 0f; }
+                    SetControl(c, WithBonus(ControlFromDistance(dist, lambda, cfg), roadBonus));
                 }
                 catch (Exception) { }
             }
@@ -262,6 +271,29 @@ namespace EconomyMod.Core.Control
             if (control > MaxControl) control = MaxControl;
             if (control < MinControl) control = MinControl;
             return control;
+        }
+
+        /// <summary>
+        /// **统一加成入口**（门禁 <c>Test-RoadLink</c> 对本段做源码断言）。
+        ///
+        ///     final = clamp(距离值 + bonus, MinControl, MaxControl)，且 bonus ≤ RoadLink.BonusCapTotal
+        ///
+        /// 设计约束：
+        /// · **只有一个封顶**（`投入 + 建筑 + 道路 ≤ 0.60`），不另开上限；
+        /// · 首都仍走 <see cref="MaxControl"/>（1.0）⇒ 首都永远是唯一满值；
+        /// · **没有加成时与纯距离曲线逐位一致** ⇒「无加成时远端可以到 0」的语义不被本函数破坏；
+        /// · bonus 为 NaN/∞ 一律当 0，绝不让加成污染控制力。
+        /// </summary>
+        internal static float WithBonus(float distControl, float bonus)
+        {
+            if (float.IsNaN(bonus) || float.IsInfinity(bonus)) bonus = 0f;
+            if (bonus < 0f) bonus = 0f;
+            if (bonus > RoadLink.BonusCapTotal) bonus = RoadLink.BonusCapTotal;
+
+            float v = distControl + bonus;
+            if (v > MaxControl) v = MaxControl;
+            if (v < MinControl) v = MinControl;
+            return v;
         }
 
         private static void SetControl(City c, float v)

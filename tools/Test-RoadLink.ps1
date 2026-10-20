@@ -28,9 +28,10 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 $roadPath  = Join-Path $Root 'Core\Control\RoadLink.cs'
 $marketPath = Join-Path $Root 'Core\Market\NationalMarket.cs'
+$ctlPath    = Join-Path $Root 'Core\Control\ControlEngine.cs'
 $schemaPath = Join-Path $Root 'Core\SaveSchema.cs'
 $configPath = Join-Path $Root 'default_config.json'
-foreach ($p in @($roadPath, $marketPath, $schemaPath, $configPath)) {
+foreach ($p in @($roadPath, $marketPath, $ctlPath, $schemaPath, $configPath)) {
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
         Write-Host "ROAD_LINK_RED: missing $p"
         exit 1
@@ -38,6 +39,7 @@ foreach ($p in @($roadPath, $marketPath, $schemaPath, $configPath)) {
 }
 $road   = [System.IO.File]::ReadAllText($roadPath,   $utf8)
 $market = [System.IO.File]::ReadAllText($marketPath, $utf8)
+$ctl    = [System.IO.File]::ReadAllText($ctlPath, $utf8)
 
 # 全部产品 C# 源码（只读纪律要全仓库扫）
 $srcRoot = $Root
@@ -57,6 +59,7 @@ function Remove-CodeComments {
 function Get-RoadViolation {
     param(
         [string]$Road, [string]$Market, [string[]]$Sources,
+        [string]$Ctl,
         [string]$SchemaPath, [string]$ConfigPath
     )
 
@@ -109,7 +112,7 @@ function Get-RoadViolation {
     foreach ($entry in $scan) {
         $computeCalls += ([regex]::Matches((Remove-CodeComments $entry[1]), 'RoadLink\.ComputeAll\s*\(')).Count
     }
-    if ($computeCalls -ne 1) { return ('compute-all-call-count=' + $computeCalls) }
+    if ($computeCalls -ne 2) { return ('compute-all-call-count=' + $computeCalls) }
     if ($Market -notmatch 'RoadLink\.ComputeAll\(\)') { return 'compute-all-must-live-in-market-yearly' }
     if ($Market -match 'void\s+Update\s*\(|void\s+OnGUI\s*\(') { return 'no-per-frame-entry-in-market' }
 
@@ -122,18 +125,56 @@ function Get-RoadViolation {
     $ids = @($cfg.PSObject.Properties.Value | ForEach-Object { $_.Id })
     if ($ids.Count -ne 10) { return ('external-settings-must-stay-10 (got ' + $ids.Count + ')') }
 
+    # ── 7) ② 控制力加成：+0.05，且并入**统一封顶** 0.60（不许另开上限）──
+    if ($Road -notmatch 'internal const float ControlBonus = 0\.05f')     { return 'road-control-bonus-must-be-0.05' }
+    if ($Road -notmatch 'internal const float BonusCapTotal = 0\.60f')    { return 'unified-bonus-cap-must-be-0.60' }
+    if ($Road -notmatch 'internal static float ControlBonusFor\(City pCity\)') { return 'control-bonus-entry-missing' }
+    # 加成必须真的接进控制力（走 WithBonus，而不是直接加）
+    if ($Ctl -notmatch 'RoadLink\.ControlBonusFor\(c\)')                  { return 'road-bonus-not-wired-into-control' }
+    if ($Ctl -notmatch 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)') { return 'road-bonus-must-go-through-withbonus' }
+    if ($Ctl -notmatch 'if \(bonus > RoadLink\.BonusCapTotal\) bonus = RoadLink\.BonusCapTotal;') { return 'withbonus-must-clamp-to-unified-cap' }
+    # 「没有加成时远端可到 0」：WithBonus 不得引入地板（只允许 MinControl 那一道既有钳制）
+    if ($Ctl -match 'bonus\s*\?\?\s*0\.05f')                              { return 'no-hidden-default-bonus' }
+
+    # ── 8) ③ Frontiers 弱检测：只做文件探测，不 using / 不反射；只影响文案不影响行为 ──
+    if ($Road -notmatch 'private static void ProbeFrontiersOnce\(\)')     { return 'frontiers-probe-missing' }
+    if ($Road -notmatch '检测到 Frontiers（由它负责铺路），本模组只读取连通性') { return 'frontiers-log-branch-found-missing' }
+    if ($Road -notmatch '未检测到 Frontiers（本模组不铺路，仅读取原版/他模组已存在的道路）') { return 'frontiers-log-branch-absent-missing' }
+    if ($Road -match 'using\s+Frontiers')                                 { return 'must-not-reference-frontiers-namespace' }
+    if ($Road -match 'Assembly\.Load|GetType\("Frontiers|Type\.GetType') { return 'must-not-reflect-third-party-types' }
+    # 检测结果只能出现在日志/面板，不能参与控制力或贸易的数值
+    if ($Road -match 'FrontiersDetected\s*\?[^;]*TradeFactor')           { return 'frontiers-must-not-change-numbers' }
+
+    # ── 9) 面板文案 + 6 语言键齐全（Test-LocalizationCoverage 的同一口径）──
+    $panel = Join-Path $Root 'UI\CityPanelKit.cs'
+    if (-not (Test-Path -LiteralPath $panel -PathType Leaf)) { return 'city-panel-missing' }
+    $panelText = [System.IO.File]::ReadAllText($panel, $utf8)
+    foreach ($k in @('cabinet_city_road', 'cabinet_city_road_yes', 'cabinet_city_road_no',
+                     'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_vanilla')) {
+        if ($panelText -notmatch [regex]::Escape($k)) { return ('panel-must-show:' + $k) }
+    }
+    foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja.json')) {
+        $lp = Join-Path (Join-Path $Root 'Locales') $loc
+        if (-not (Test-Path -LiteralPath $lp -PathType Leaf)) { return ('locale-missing:' + $loc) }
+        $lt = [System.IO.File]::ReadAllText($lp, $utf8)
+        foreach ($k in @('cabinet_city_road', 'cabinet_city_road_yes', 'cabinet_city_road_no',
+                         'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_vanilla')) {
+            if ($lt -notmatch ('"' + [regex]::Escape($k) + '"\s*:')) { return ('locale-key-missing:' + $loc + ':' + $k) }
+        }
+    }
+
     return ''
 }
 
-$violation = Get-RoadViolation $road $market $sources $schemaPath $configPath
+$violation = Get-RoadViolation $road $market $sources $ctl $schemaPath $configPath
 if ($violation -ne '') {
     Write-Host "ROAD_LINK_RED: $violation"
     exit 1
 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Road, [string]$Market)
-    $v = Get-RoadViolation $Road $Market $sources $schemaPath $configPath
+    param([string]$Name, [string]$Road, [string]$Market, [string]$CtlText = $ctl)
+    $v = Get-RoadViolation $Road $Market $sources $CtlText $schemaPath $configPath
     if ($v -eq '') {
         Write-Host "ROAD_LINK_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -165,5 +206,23 @@ Test-Mutation 'year-cache-key-dropped' ($road -replace 'if \(year == _lastYear\)
 # 变异 5：把 ComputeAll 塞进每帧入口
 Test-Mutation 'per-frame-scan-added' ($road -replace '(?s)(internal static float TradeFactor)', 'internal static void Update() { RoadLink.ComputeAll(); }`n`n        $1') $market
 
-Write-Host 'ROAD_LINK_GREEN: 只读原版 road_island（禁铺 tile）+ 贸易运力因子 0.80 已接上 + 两个 0 不连通 + 年度缓存 + 不加存档键/对外设置（8 mutations RED）'
+# 变异 6【②】：控制力加成没接进控制力（远端永远拿不到道路加成）
+Test-Mutation 'road-bonus-unwired' $road $market ($ctl -replace 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)', 'SetControl(c, ControlFromDistance(dist, lambda, cfg))')
+
+# 变异 7【②】：绕过统一封顶（另开一个上限 = 可以叠满 1.0）
+Test-Mutation 'cap-0.60-bypassed' ($road -replace 'internal const float BonusCapTotal = 0\.60f', 'internal const float BonusCapTotal = 1.00f') $market
+
+# 变异 7b【②】：加成改成"直接相加"，跳过 WithBonus 的封顶与钳制
+Test-Mutation 'bonus-added-directly' $road $market ($ctl -replace 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)', 'SetControl(c, ControlFromDistance(dist, lambda, cfg) + roadBonus)')
+
+# 变异 8【③】：检测结果被拿去改数值（弱检测只许影响文案，不许影响行为）
+Test-Mutation 'frontiers-detection-changed-behavior' ($road -replace 'if \(year == _lastYear\) return true;', 'if (FrontiersDetected && year == _lastYear) return true;') $market
+
+# 变异 9【③】：改用反射探测第三方类型（我们不允许依赖它的类型）
+Test-Mutation 'frontiers-probe-uses-reflection' ($road -replace 'private static void ProbeFrontiersOnce\(\)', 'private static void ProbeFrontiersOnce() { try { var t = System.Type.GetType("Frontiers.FrontiersMod"); } catch (Exception) { }') $market
+
+# 变异 10【③】：反射探测之外，改用 using 引入第三方命名空间（同样禁止）
+Test-Mutation 'frontiers-namespace-imported' ($road -replace '(?s)(namespace EconomyMod\.Core\.Control)', 'using Frontiers;`n`n$1') $market
+
+Write-Host 'ROAD_LINK_GREEN: 只读原版 road_island（禁铺 tile）+ ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers 弱检测（只影响日志/面板）+ 年度缓存 + 不加存档键/对外设置（13 mutations RED）'
 exit 0

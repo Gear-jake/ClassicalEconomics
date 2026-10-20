@@ -180,6 +180,19 @@ namespace EconomyMod.UI
                 es.Control < 0.5f ? PanelLineTone.Warn : PanelLineTone.Primary);
             into.Row(UIHelpers.Lf("cabinet_city_tax_wealth",
                 UIHelpers.FormatCompact(es.TaxBase), UIHelpers.FormatCompact(es.Wealth)), PanelLineTone.Info);
+
+            // 【道路连接 ③】通/不通 + 谁负责铺路（让玩家知道"为什么有路/没路"；
+            //   弱检测只影响**文案**，不影响我们的行为 —— 两种情况我们都不写 tile）
+            try
+            {
+                bool roadOk = Core.Control.RoadLink.HasRoadToCapital(city);
+                into.Row(UIHelpers.Lf("cabinet_city_road",
+                        UIHelpers.L(roadOk ? "cabinet_city_road_yes" : "cabinet_city_road_no"),
+                        UIHelpers.L(Core.Control.RoadLink.FrontiersDetected
+                            ? "cabinet_city_road_by_frontiers" : "cabinet_city_road_by_vanilla")),
+                    roadOk ? PanelLineTone.Primary : PanelLineTone.Muted);
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>4 阶层人口与份额。</summary>

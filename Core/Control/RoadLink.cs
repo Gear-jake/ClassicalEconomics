@@ -32,10 +32,24 @@ namespace EconomyMod.Core.Control
         /// <summary>无路时的城际贸易运力因子（同路岛 = 1.0）。内部常量：不新增对外设置项。</summary>
         internal const float NoRoadTradeFactor = 0.80f;
 
+        /// <summary>「有路通首都」的控制力加成（并入统一封顶 <see cref="BonusCapTotal"/>）。内部常量。</summary>
+        internal const float ControlBonus = 0.05f;
+
+        /// <summary>
+        /// **统一加成封顶**：`投入 + 建筑 + 道路` 三项合计不得超过此值（**只此一个上限**，不许另开）。
+        /// 首都仍是唯一的 1.0；**没有任何加成时，远端城市仍可到 0**（本封顶不引入地板）。
+        /// </summary>
+        internal const float BonusCapTotal = 0.60f;
+
         /// <summary>cityId → road_island.id（0 = 无路）。年度填充，全年只读。</summary>
         private static readonly Dictionary<long, int> _cityIsland = new Dictionary<long, int>();
 
         private static int _lastYear = int.MinValue;
+
+        /// <summary>弱检测结果：本会话是否发现 Frontiers（只影响日志与面板文案，**不改变我们的行为**）。</summary>
+        internal static bool FrontiersDetected { get; private set; }
+
+        private static bool _frontierProbed;
 
         /// <summary>本年诊断：有路城数 / 总城数（实机证据用）。</summary>
         internal static int RoadCities { get; private set; }
@@ -57,6 +71,8 @@ namespace EconomyMod.Core.Control
 
                 int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
                 if (year == _lastYear) return true;      // 同一年不重算
+
+                ProbeFrontiersOnce();
 
                 _cityIsland.Clear();
                 int withRoad = 0, total = 0;
@@ -129,6 +145,68 @@ namespace EconomyMod.Core.Control
         }
 
         /// <summary>
+        /// 【道路连接 ②】控制力加成：该城**有路通本国首都** ⇒ <see cref="ControlBonus"/>，否则 0。
+        /// 首都自身视为「通」。加成最终由 <c>ControlEngine.WithBonus</c> 并入统一封顶。
+        /// </summary>
+        internal static float ControlBonusFor(City pCity)
+        {
+            try
+            {
+                if (pCity == null) return 0f;
+                return HasRoadToCapital(pCity) ? ControlBonus : 0f;
+            }
+            catch (Exception) { return 0f; }
+        }
+
+        /// <summary>该城是否与本国首都在同一路岛（面板显示 / 诊断用）。</summary>
+        internal static bool HasRoadToCapital(City pCity)
+        {
+            try
+            {
+                if (pCity == null || pCity.data == null) return false;
+                Kingdom k = null;
+                try { k = pCity.kingdom; } catch (Exception) { }
+                if (k == null || k.capital == null) return false;
+                if (k.capital == pCity) return true;          // 首都自身视为"通"
+                int a = CachedIsland(pCity);
+                int b = CachedIsland(k.capital);
+                return a > 0 && b > 0 && a == b;              // 两个 0 不构成连通
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 【道路连接 ③】Frontiers **弱检测**（只在文件层探测，**不 using 它的命名空间、不反射它的类型**）：
+        /// 命中 ⇒ 日志明确「由它负责铺路，本模组只读取连通性」；
+        /// 未命中 ⇒ 同样**不铺路**，日志写「仅读取原版/他模组已存在的道路」。
+        /// **两种情况下我们都不写 tile**（由门禁的只读纪律锁住）。
+        /// 检测失败（任何异常）一律当「没装」。只探测一次，避免每年读盘。
+        /// </summary>
+        private static void ProbeFrontiersOnce()
+        {
+            if (_frontierProbed) return;
+            _frontierProbed = true;
+            bool found = false;
+            try
+            {
+                string root = null;
+                try { root = System.IO.Path.GetDirectoryName(Application.dataPath); } catch (Exception) { }
+                if (!string.IsNullOrEmpty(root))
+                {
+                    string dir = System.IO.Path.Combine(System.IO.Path.Combine(root, "Mods"), "Frontiers");
+                    found = System.IO.File.Exists(System.IO.Path.Combine(dir, "mod.json"))
+                         || System.IO.File.Exists(System.IO.Path.Combine(dir, "Frontiers.dll"));
+                }
+            }
+            catch (Exception) { found = false; }
+
+            FrontiersDetected = found;
+            Debug.Log(found
+                ? "[ClassicalEconomics] 道路：检测到 Frontiers（由它负责铺路），本模组只读取连通性"
+                : "[ClassicalEconomics] 道路：未检测到 Frontiers（本模组不铺路，仅读取原版/他模组已存在的道路）");
+        }
+
+        /// <summary>
         /// 取一城的「路岛 id」：城心 → 建筑门砖 → 建筑占位砖，逐级尝试；都拿不到返回 0。
         /// 全程**只读** <c>road_island</c>，不改任何状态。
         /// </summary>
@@ -198,6 +276,5 @@ namespace EconomyMod.Core.Control
             _cityIsland.Clear();
             RoadCities = 0;
             TotalCities = 0;
-        }
-    }
+        }    }
 }
