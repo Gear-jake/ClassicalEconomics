@@ -182,7 +182,9 @@ function Get-Violation {
     if ($cm -eq $null) { return 'compute-current-mode-must-exist' }
     if ($cm -notmatch 'if \(!NamesVisible\(\)\) return MetaType\.None;') { return 'current-mode-must-return-none-when-hidden' }
     if ($cm -notmatch 'Zones\.hasPowerForceMapMode\(\)') { return 'current-mode-must-honor-forced-mode' }
-    if ($cm -notmatch 'Zones\.getForcedMapMode\(\)') { return 'current-mode-must-use-forced-mode' }
+      # 【2026-10-20 换锚点·不删断言】新 NML 的 publicized 不再公开 Zones.getForcedMapMode（error CS0117）⇒ 直调编不过 ✗。
+      # 契约不变：当前模式必须先取"神力强制模式"，取不到回退 public 的 getCurrentMapBorderMode（名牌每帧，绝不抛）。
+      if ($Engine -notmatch 'GetMethod\("getForcedMapMode"' ) { return 'current-mode-must-use-forced-mode' }
     if ($cm -notmatch 'Zones\.getCurrentMapBorderMode\(\)') { return 'current-mode-must-use-border-mode' }
     if ($cm -notmatch 'if \(mode\.isNone\(\)\) mode = MetaType\.City;') { return 'current-mode-must-treat-none-as-city-like-vanilla' }
     if ($cm -notmatch '(?s)catch \(Exception\) \{ return MetaType\.None; \}') { return 'current-mode-must-fail-closed' }

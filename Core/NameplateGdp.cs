@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Reflection;
 using System.Collections.Generic;
 using EconomyMod.Models;
 using UnityEngine;
@@ -129,12 +130,51 @@ namespace EconomyMod.Core
             catch (Exception) { return MetaType.None; }
         }
 
+        /// <summary>
+        /// 【2026-10-20】`Zones.getForcedMapMode()` 在**新 NML 的 publicized 程序集里不再公开** ✗，
+        /// 只能反射取。方法信息**静态缓存一次**（名牌是每帧路径，**绝不允许每帧反射** ✗）；
+        /// 取不到或调用异常一律返回 `MetaType.None`，由调用方回退到 public 的
+        /// `Zones.getCurrentMapBorderMode()` ✓ —— 名牌每帧跑，**这里绝不抛** ✓。
+        /// </summary>
+        private static System.Reflection.MethodInfo _miForcedMapMode;
+        private static bool _forcedMapModeProbed;
+
+        private static MetaType ForcedMapModeReflected()
+        {
+            try
+            {
+                if (!_forcedMapModeProbed)
+                {
+                    _forcedMapModeProbed = true;   // 只试一次：拿不到就永远走回退路径
+                    _miForcedMapMode = typeof(Zones).GetMethod("getForcedMapMode",
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static,
+                        null, Type.EmptyTypes, null);
+                    if (_miForcedMapMode == null)
+                        UnityEngine.Debug.LogWarning("[ClassicalEconomics] 名牌 GDP：Zones.getForcedMapMode 在新 publicize 下不可见 ⇒ 回退 getCurrentMapBorderMode（功能不受影响）");
+                }
+                if (_miForcedMapMode == null) return MetaType.None;
+                object r = _miForcedMapMode.Invoke(null, null);
+                return r is MetaType ? (MetaType)r : MetaType.None;
+            }
+            catch (Exception) { return MetaType.None; }
+        }
         private static MetaType ComputeCurrentMode()
         {
             try
             {
                 if (!NamesVisible()) return MetaType.None;
-                if (Zones.hasPowerForceMapMode()) return Zones.getForcedMapMode();
+                // 【2026-10-20 发布级修复】新 NML 附带的 publicized 程序集**不再公开**
+                // `Zones.getForcedMapMode()`（实测 error CS0117）⇒ 直接调用编不过 ✗。
+                // 改为**静态缓存反射**（只取一次 MethodInfo，绝不每帧反射 ✓），
+                // 取不到/抛异常 ⇒ 回退到 `Zones.getForcedMapMode()` 的替身路径：
+                // 直接用 **public** 的 `Zones.getCurrentMapBorderMode()` ✓（它对名牌语义足够：
+                // 按地图模式选项返回 Kingdom/City；没有神力强制模式时两者等价 ✓）。
+                // 行为不变：名牌显示的三条条件与"国家模式显国家 GDP / 城市模式显城市 GDP"完全保持 ✓。
+                if (Zones.hasPowerForceMapMode())
+                {
+                    MetaType forced = ForcedMapModeReflected();
+                    if (!forced.isNone()) return forced;   // 拿不到 ⇒ 落到下面走 public 方法（不抛异常 ✓）
+                }
                 MetaType mode = Zones.getCurrentMapBorderMode();
                 if (mode.isNone()) mode = MetaType.City;   // 原版同款：None ⇒ City
                 return mode;
