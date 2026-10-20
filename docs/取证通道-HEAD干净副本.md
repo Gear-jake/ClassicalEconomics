@@ -102,3 +102,19 @@ $env:CLASSICALECONOMICS_LIBS = 'E:\code\new\工程\共用游戏源码\libs'
 > **不要为消噪音去改别人的门禁断言** ✗。
 
 同时防了两种错：① 把**环境噪音**当**代码回归** ⇒ 白改代码 / 白报阻塞；② 为消噪音去**改别人的断言** ⇒ 门禁被削弱（本项目已发生过"整文件回退吞掉他人改动"的同类事故）。
+## 编译判据（2026-10-20 变更，重要）
+
+**新 NML 不再在游戏目录附带 `Assembly-CSharp-Publicized.dll`** ✗（它很可能在**内存里** publicize）。
+后果：`build_local.ps1` 会回退到 `libs` 里的**旧 publicized 副本**，并在 `build_diag.txt` 记
+`PUBLICIZED_FALLBACK`。
+
+⇒ **本地编译从此不再等价于游戏内编译** ✗：
+* 本地 `BUILD_OK` 只是**必要条件**，**不是充分条件** ✓；
+* **"游戏内编译通过"是唯一权威判据** ✓ —— 判据就是 `Player.log` 里的
+  `Compile Mod 古典经济学 = <秒>` + **`error CS` 0** 行；
+* 因此：**任何涉及 internal 成员**（`Zones.*` / `MetaObject<T>` / `NameplateText.*` / `DebugConfig.isOn` 等）
+  的改动，**必须靠实机重启**来判定能不能编 ✓。最近一例：新 publicize 不再公开 `Zones.getForcedMapMode()`
+  ⇒ 本地（旧 publicized）能过、新 NML 下 `error CS0117` ✗，最后改成**静态缓存反射 + 回退 public 方法** ✓。
+
+**纪律**：`build_diag.txt` 出现 `PUBLICIZED_FALLBACK` 时，**不得**据此宣称"能在新 NML 下编译" ✗；
+必须写"实机重启后确认"或"未验证" ✓。
