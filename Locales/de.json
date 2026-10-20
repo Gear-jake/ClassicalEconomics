@@ -3750,7 +3750,7 @@
   "cabinet_city_road_yes": "verbunden",
   "cabinet_city_road_no": "nicht verbunden",
   "cabinet_city_road_by_frontiers": "von Frontiers gebaut",
-  "cabinet_city_road_by_vanilla": "von Vanilla/anderen Mods gebaut",
+    "cabinet_city_road_by_us": "von dieser Mod gebaut",
     "cabinet_city_tax_wealth":  "Steuerbasis {0}   Vermoegen {1} (Marktwert)",
     "cabinet_city_estates":  "Staende (gesamt {0})",
     "cabinet_city_estate_row":  "{0}   {1} Personen   {2}%",

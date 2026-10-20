@@ -263,7 +263,7 @@ function Get-RoadViolation {
     if (-not (Test-Path -LiteralPath $panel -PathType Leaf)) { return 'city-panel-missing' }
     $panelText = [System.IO.File]::ReadAllText($panel, $utf8)
     foreach ($k in @('cabinet_city_road', 'cabinet_city_road_yes', 'cabinet_city_road_no',
-                     'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_vanilla')) {
+                     'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_us')) {
         if ($panelText -notmatch [regex]::Escape($k)) { return ('panel-must-show:' + $k) }
     }
     foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja.json')) {
@@ -271,7 +271,7 @@ function Get-RoadViolation {
         if (-not (Test-Path -LiteralPath $lp -PathType Leaf)) { return ('locale-missing:' + $loc) }
         $lt = [System.IO.File]::ReadAllText($lp, $utf8)
         foreach ($k in @('cabinet_city_road', 'cabinet_city_road_yes', 'cabinet_city_road_no',
-                         'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_vanilla')) {
+                         'cabinet_city_road_by_frontiers', 'cabinet_city_road_by_us')) {
             if ($lt -notmatch ('"' + [regex]::Escape($k) + '"\s*:')) { return ('locale-key-missing:' + $loc + ':' + $k) }
         }
     }

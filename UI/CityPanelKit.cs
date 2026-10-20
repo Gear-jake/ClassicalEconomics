@@ -181,15 +181,17 @@ namespace EconomyMod.UI
             into.Row(UIHelpers.Lf("cabinet_city_tax_wealth",
                 UIHelpers.FormatCompact(es.TaxBase), UIHelpers.FormatCompact(es.Wealth)), PanelLineTone.Info);
 
-            // 【道路连接 ③】通/不通 + 谁负责铺路（让玩家知道"为什么有路/没路"；
-            //   弱检测只影响**文案**，不影响我们的行为 —— 两种情况我们都不写 tile）
+            // 【道路连接 ③】通/不通 + **谁在负责铺路**（让玩家知道"为什么有路/为什么还没路"）。
+            //   2.3.1 起检测结果**决定行为**：装了/启用 Frontiers ⇒ 由它铺（我们一条 tile 都不碰）；
+            //   没检测到 ⇒ 由本模组的 RoadBuilder 兜底铺（照抄 Frontiers 的 Roads）。
+            //   文案必须跟着这个分叉走，否则玩家会看到"不通（原版/他模组）"而以为没人管。
             try
             {
                 bool roadOk = Core.Control.RoadLink.HasRoadToCapital(city);
                 into.Row(UIHelpers.Lf("cabinet_city_road",
                         UIHelpers.L(roadOk ? "cabinet_city_road_yes" : "cabinet_city_road_no"),
                         UIHelpers.L(Core.Control.RoadLink.FrontiersDetected
-                            ? "cabinet_city_road_by_frontiers" : "cabinet_city_road_by_vanilla")),
+                            ? "cabinet_city_road_by_frontiers" : "cabinet_city_road_by_us")),
                     roadOk ? PanelLineTone.Primary : PanelLineTone.Muted);
             }
             catch (System.Exception) { }

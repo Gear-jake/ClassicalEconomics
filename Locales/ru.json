@@ -3750,7 +3750,7 @@
   "cabinet_city_road_yes": "есть",
   "cabinet_city_road_no": "нет",
   "cabinet_city_road_by_frontiers": "строит Frontiers",
-  "cabinet_city_road_by_vanilla": "строит ваниль/др. моды",
+    "cabinet_city_road_by_us": "строит этот мод",
     "cabinet_city_tax_wealth":  "Налоговая база {0}   Богатство {1} (рыночная стоимость)",
     "cabinet_city_estates":  "Сословия (всего {0})",
     "cabinet_city_estate_row":  "{0}   {1} чел.   {2}%",
