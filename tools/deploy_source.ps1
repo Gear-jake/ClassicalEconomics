@@ -81,6 +81,18 @@ foreach ($stale in @('_BUILD.txt')) {
 }
 if ($removedDll.Count -gt 0) { Write-Host ("DEPLOY_PRUNE: 已移除预编译残留（否则 NML 会跳过 Source 编译）: " + ($removedDll -join ", ")) }
 
+# ── 3c) 【2026-10-20 实机踩坑】mod.json.close = 该模组在 NML 模组中心被**停用** ──
+#   NML 的启停约定是把 mod.json 改名成 mod.json.close（Disable 时改名、Enable 时改回来）。
+#   现象：模组被停用后，CompiledMods\JAKE_古典经济学.dll 的时间戳**不再更新**，
+#         源码改了却完全"没效果"，而且日志里连 "Compile Mod 古典经济学" 都不会出现 ——
+#         很容易被误判成"编译失败"或"改动没生效"。
+#   部署 = 要它跑起来 ⇒ 必须把残留的 .close 清掉（只清我们自己的这个）。
+$closedMarker = Join-Path $target 'mod.json.close'
+if (Test-Path -LiteralPath $closedMarker) {
+    Remove-Item -LiteralPath $closedMarker -Force
+    Write-Host "DEPLOY_PRUNE: 已移除 mod.json.close（该模组之前被停用，本次部署重新启用）"
+}
+
 # ── 4) 投放 ──
 foreach ($f in @('mod.json', 'default_config.json', 'events.json', 'icon.png')) {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination $target -Force
