@@ -11,9 +11,13 @@ namespace EconomyMod.Core.Control
     /// 买卖两城在**同一个路岛** ⇒ 因子 1.0；否则 ⇒ <see cref="NoRoadTradeFactor"/>（0.80）。
     ///
     /// ## 只读纪律（门禁 tools/Test-RoadLink.ps1 断言）
-    /// 本类**绝不铺 tile**：全仓库 C# 不得出现 <c>MapAction.createRoadTile(</c> /
-    /// <c>MapAction.makeRoadBetween(</c> / <c>MapAction.terraformTile(</c> / <c>.addRoads(</c>。
-    /// 道路的**生成**交给原版或第三方模组，我们只**读**连通性。
+    /// **2.3.1 起口径变更**：本类自身**仍然只读**（不铺 tile）；但**同目录的
+    /// <see cref="RoadBuilder"/> 会在「未检测到 Frontiers」时**负责铺路**。
+    /// ⇒ 铺 tile 的调用只允许出现在 `RoadBuilder.cs` 内、且只允许出现在
+    /// 「未检测到 Frontiers」闸之后（`MapAction.createRoadTile(` / `MapAction.terraformTile(`
+    /// 各仅一处）；其它文件出现即越界。
+    /// **`MapAction.makeRoadBetween(` 与 `.addRoads(` 仍然全仓库禁用**
+    /// （原版那条 API 有 ≤20 格硬上限，远城会被静默丢弃 ⇒ 无法替代 Frontiers）。
     ///
     /// ## 原版口径（0.51.2 已核实）
     /// · 路是逐 tile 的 <c>top_type = road</c>；连通分量挂在 <c>WorldTile.road_island</c>（<c>TileIsland</c>）；
@@ -46,10 +50,27 @@ namespace EconomyMod.Core.Control
 
         private static int _lastYear = int.MinValue;
 
-        /// <summary>弱检测结果：本会话是否发现 Frontiers（只影响日志与面板文案，**不改变我们的行为**）。</summary>
+        /// <summary>
+        /// 弱检测结果：本会话是否发现 Frontiers。
+        /// **它决定我们铺不铺路**（true ⇒ <see cref="RoadBuilder"/> 整套不跑、一条 tile 都不碰；
+        /// false ⇒ 由我们兜底铺路）。日志与城市面板文案也据此切换。
+        /// </summary>
         internal static bool FrontiersDetected { get; private set; }
 
         private static bool _frontierProbed;
+
+        /// <summary>
+        /// 【D1 必修】类型初始化时**立刻**探测一次。
+        /// 原因：<see cref="RoadBuilder.Tick"/> 由每帧 <c>Update()</c> 驱动，而
+        /// <see cref="ComputeAll"/> 只在**年度**入口跑且有年键早退 ⇒ 若只在 ComputeAll 里探测，
+        /// 「读档 → 第一次跨年」这段窗口里 <see cref="FrontiersDetected"/> 恒为 false，
+        /// 装了 Frontiers 的玩家会被我们抢先铺路（违反「检测到 ⇒ 一条 tile 都不碰」）。
+        /// 静态构造发生在**首次访问本类型任何成员之前**，`Tick()` 的第一行闸因此才可靠。
+        /// </summary>
+        static RoadLink()
+        {
+            try { ProbeFrontiersOnce(); } catch (Exception) { }
+        }
 
         /// <summary>本年诊断：有路城数 / 总城数（实机证据用）。</summary>
         internal static int RoadCities { get; private set; }
@@ -107,12 +128,14 @@ namespace EconomyMod.Core.Control
                 }
                 else
                 {
-                    int laid = 0, planned = 0;
-                    try { laid = RoadBuilder.Laid; planned = RoadBuilder.Planned; } catch (Exception) { }
+                    // 本年增量（取完即清零；原件 Survey 口径：Laid/Bridged/Planned/NoWay/Felled）
+                    int laid = 0, bridged = 0, planned = 0, noWay = 0, felled = 0;
+                    try { RoadBuilder.TakeYearly(out laid, out bridged, out planned, out noWay, out felled); } catch (Exception) { }
                     int pending = total - withRoad;
                     if (pending < 0) pending = 0;
                     Debug.Log("[ClassicalEconomics] 道路：未检测到 Frontiers，本模组负责铺路（本年新建 "
-                        + laid + " 格，已规划路线 " + planned + " 条，剩余 " + pending + " 城待连）"
+                        + laid + " 格，填沙 " + bridged + " 格，砍树/矿 " + felled + " 处，已规划路线 "
+                        + planned + " 条，无路可走 " + noWay + " 次，剩余 " + pending + " 城待连）"
                         + "；有路城数=" + withRoad + "/" + total);
                 }
                 return true;
@@ -191,26 +214,42 @@ namespace EconomyMod.Core.Control
         }
 
         /// <summary>
-        /// 【道路连接 ③】Frontiers **弱检测**（只在文件层探测，**不 using 它的命名空间、不反射它的类型**）：
-        /// 命中 ⇒ 日志明确「由它负责铺路，本模组只读取连通性」；
-        /// 未命中 ⇒ 同样**不铺路**，日志写「仅读取原版/他模组已存在的道路」。
-        /// **两种情况下我们都不写 tile**（由门禁的只读纪律锁住）。
-        /// 检测失败（任何异常）一律当「没装」。只探测一次，避免每年读盘。
+        /// 【道路连接 ③】Frontiers **弱检测**（只在文件层探测，**不 using 它的命名空间、不反射它的类型**）。
+        ///
+        /// **判据 = `mod.json` 存在**（NML 的启用约定：`mod.json.close` = 已安装但**被禁用**）。
+        /// ⇒ "装了但关掉" 必须判为**未启用**，由我们兜底铺路（这正是用户 21:34 的状态）。
+        /// 旧写法"`mod.json` 或 `Frontiers.dll`"会把禁用态误判为启用 ⇒ 我们既不铺、它也不铺（双输）。
+        ///
+        /// 同时扫两个根（NML 的两处安装位置都可能）：
+        ///   `<game>\Mods\<name>\mod.json`
+        ///   `<game>\worldbox_Data\StreamingAssets\mods\<name>\mod.json`
+        ///
+        /// 检测失败（任何异常）一律当「未启用」。只探测一次，避免每年读盘。
         /// </summary>
         private static void ProbeFrontiersOnce()
         {
             if (_frontierProbed) return;
             _frontierProbed = true;
             bool found = false;
+            string hitPath = "";
             try
             {
-                string root = null;
-                try { root = System.IO.Path.GetDirectoryName(Application.dataPath); } catch (Exception) { }
-                if (!string.IsNullOrEmpty(root))
+                string gameRoot = null;
+                try { gameRoot = System.IO.Path.GetDirectoryName(Application.dataPath); } catch (Exception) { }
+                if (!string.IsNullOrEmpty(gameRoot))
                 {
-                    string dir = System.IO.Path.Combine(System.IO.Path.Combine(root, "Mods"), "Frontiers");
-                    found = System.IO.File.Exists(System.IO.Path.Combine(dir, "mod.json"))
-                         || System.IO.File.Exists(System.IO.Path.Combine(dir, "Frontiers.dll"));
+                    string[] roots = new string[]
+                    {
+                        System.IO.Path.Combine(gameRoot, "Mods"),
+                        System.IO.Path.Combine(System.IO.Path.Combine(System.IO.Path.Combine(gameRoot, "worldbox_Data"), "StreamingAssets"), "mods")
+                    };
+                    for (int i = 0; i < roots.Length; i++)
+                    {
+                        if (string.IsNullOrEmpty(roots[i])) continue;
+                        string modJson = System.IO.Path.Combine(System.IO.Path.Combine(roots[i], "Frontiers"), "mod.json");
+                        if (System.IO.File.Exists(modJson)) { found = true; hitPath = modJson; break; }
+                    }
+                    if (!found) hitPath = System.IO.Path.Combine(roots[0], System.IO.Path.Combine("Frontiers", "mod.json"));
                 }
             }
             catch (Exception) { found = false; }
@@ -218,13 +257,16 @@ namespace EconomyMod.Core.Control
             FrontiersDetected = found;
             if (found)
             {
-                Debug.Log("[ClassicalEconomics] 道路：检测到 Frontiers（由它负责铺路），本模组不铺路");
+                // 判据写进日志，便于实机核对（Lead 要求：说清看的是哪条路径）
+                Debug.Log("[ClassicalEconomics] 道路：检测到 Frontiers 已启用（由它负责铺路），本模组不铺路；判据="
+                    + hitPath);
             }
             else
             {
-                // 未检测到 Frontiers ⇒ 由本模组兜底铺路（RoadBuilder 负责），这里是开场声明；
-                // 年度统计行由 RoadLink.ComputeAll 里的「本年新建 N 条，剩余 M 城待连」给出。
-                Debug.Log("[ClassicalEconomics] 道路：未检测到 Frontiers，本模组负责铺路");
+                // 未检测到（含"装了但被禁用"）⇒ 由本模组兜底铺路（RoadBuilder 负责）。
+                // 年度统计行由 RoadLink.ComputeAll 给出（本年新建/填沙/砍伐/规划/无路可走/待连）。
+                Debug.Log("[ClassicalEconomics] 道路：未检测到 Frontiers 已启用（本模组负责铺路）；判据=找不到 "
+                    + hitPath);
             }
         }
 

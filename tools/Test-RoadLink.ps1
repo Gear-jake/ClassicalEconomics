@@ -131,8 +131,8 @@ function Get-RoadViolation {
     # ── 1c) 照抄的 7 条机制：逐值断言（每项配一个能变红的变异）──
     if ($build -notmatch 'internal const int Margin = 24;')          { return 'mechanism-margin-24' }
     if ($build -notmatch 'internal const int PerVisit = 6;')         { return 'mechanism-per-visit-6' }
-    if ($build -notmatch 'internal const int WaterRuns = 5;')        { return 'mechanism-water-runs-5' }
     if ($build -notmatch 'internal const int MaxBridge = 4;')        { return 'mechanism-max-bridge-4' }
+    if ($build -notmatch 'internal const int WaterRuns = 5;')        { return 'mechanism-water-runs-5' }
     if ($build -notmatch 'internal const int MaxCells = 2000000;')   { return 'mechanism-max-cells-2m' }
     if ($build -notmatch 'internal const int MaxPops = 400000;')     { return 'mechanism-max-pops-400k' }
     if ($build -notmatch 'internal const double PlanEvery = 20\.0;') { return 'mechanism-plan-every-20' }
@@ -148,7 +148,6 @@ function Get-RoadViolation {
     if ($build -notmatch 'if \(!isCapital\) return;')                { return 'mechanism-capital-guard' }
     if ($build -notmatch 'if \(sqr < bestSqr\) \{ bestSqr = sqr; best = c; \}') { return 'mechanism-nearest-city' }
     # 机制 3：城门等价物（朝对方那侧的出口砖）
-    if ($build -notmatch 'private static WorldTile Door\(City c, Vector2 toward\)') { return 'mechanism-door-toward' }
     # 机制 5：遇水先填沙
     if ($build -notmatch 'MapAction\.terraformTile\(t, TileLibrary\.sand, null, TerraformLibrary\.draw, false\)') {
         return 'mechanism-fill-sand-before-road'
@@ -161,6 +160,44 @@ function Get-RoadViolation {
     if ($build -notmatch 'if \(shift > 5\) shift = 5;')       { return 'mechanism-backoff-cap-32x' }
     # 机制 4：每次 ≤ PerVisit 格
     if ($build -notmatch 'int budget = PerVisit;') { return 'mechanism-budget-per-visit' }
+    # ── 1d) 原件对账：驱动 / 时钟 / 闸 / Heur / Door 回落 / 砍伐 / 计数（逐条对原件）──
+    if ($build -notmatch '_carry \+= Time\.deltaTime \* \(float\)list\.Count') { return 'driver-carry-accumulator' }
+    if ($build -notmatch 'while \(_carry >= 1f && _frameVisits < MaxVisitsPerFrame\)') { return 'driver-visit-cap-48' }
+    if ($build -notmatch 'internal const int MaxVisitsPerFrame = 48;') { return 'driver-visit-cap-const-48' }
+    if ($build -notmatch '_cursor = \(_cursor \+ 1\) % cities\.Count') { return 'driver-round-robin' }
+    if ($build -notmatch 'if \(_carry > \(float\)list\.Count\) _carry = list\.Count;') { return 'driver-carry-clamp' }
+    if ($build -notmatch 'world == null \|\| world\.isPaused\(\) \|\| world\.cities == null \|\| world\.tiles_list == null') { return 'driver-pause-guard' }
+    if ($build -notmatch 'if \(world\.map_stats != _worldStats\)') { return 'driver-world-key-map-stats' }
+    if ($build -notmatch 'private static MapStats _worldStats;') { return 'driver-world-key-field' }
+    if ($build -match 'Time\.unscaledTime') { return 'clock-must-be-world-time' }
+    if ($build -notmatch 'double now = world\.getCurWorldTime\(\);') { return 'clock-world-time-in-tick' }
+    if ($build -notmatch 'r\.At = World\.world\.getCurWorldTime\(\);') { return 'clock-world-time-in-lay' }
+    if ($build -notmatch 'if \(inDanger\) return;') { return 'capital-danger-guard' }
+    if ($build -notmatch 'inDanger = capital\.isInDanger\(\)') { return 'capital-danger-read' }
+    if ($build -notmatch 'return HeurFactor \* \(float\)\(Math\.Abs\(goal\.x - x\) \+ Math\.Abs\(goal\.y - y\)\)') { return 'heur-must-be-manhattan' }
+    if ($build -notmatch 'internal const float HeurFactor = 0\.4f;') { return 'heur-factor-0.4' }
+    if ($build -notmatch 'private static WorldTile Door\(City c, Vector2 toward\)') { return 'mechanism-door-toward' }
+    if ($build -notmatch 'return c\.getTile\(false\);') { return 'door-must-fall-back-to-city-tile' }
+    if ($build -notmatch 'if \(t\.building != null && IsFellableTile\(t\)\) FellTile\(t, capital\);') { return 'fell-before-road' }
+    if ($build -notmatch 'int type = \(int\)b\.asset\.building_type;') { return 'fellable-must-use-building-type' }
+    if ($build -notmatch 'return type >= 1 && type <= 7;') { return 'fellable-range-1-to-7' }
+    if ($build -notmatch 'b\.startDestroyBuilding\(\);') { return 'fell-must-start-destroy' }
+    if ($build -notmatch 'city\.addResourcesToRandomStockpile\("wood", 1\)') { return 'fell-wood' }
+    if ($build -notmatch 'city\.addResourcesToRandomStockpile\("stone", 1\)') { return 'fell-stone' }
+    if ($build -notmatch 'internal static int Laid') { return 'counter-laid' }
+    if ($build -notmatch 'internal static int Bridged') { return 'counter-bridged' }
+    if ($build -notmatch 'internal static int Planned') { return 'counter-planned' }
+    if ($build -notmatch 'internal static int NoWay') { return 'counter-noway' }
+    if ($build -notmatch 'internal static int Felled') { return 'counter-felled' }
+    if ($build -notmatch 'internal static void TakeYearly\(') { return 'yearly-increment-missing' }
+    if ($build -notmatch 'Bridged\+\+;') { return 'bridged-must-increment' }
+    if ($build -notmatch 'Felled\+\+;') { return 'felled-must-increment' }
+    # 探针：以 mod.json 为准（禁用态 = mod.json.close ⇒ 判为未启用），且扫两个根
+    if ((Remove-CodeComments $Road) -match 'Frontiers\.dll') { return 'frontiers-probe-must-use-mod-json' }
+    if ($Road -notmatch 'worldbox_Data"\), "StreamingAssets"\), "mods"') { return 'frontiers-probe-second-root' }
+    # 年度日志必须用 TakeYearly（本年增量），不许直接读累计
+    if ($Road -notmatch 'RoadBuilder\.TakeYearly\(') { return 'yearly-log-must-use-takeyearly' }
+
     # 驱动：挂在已有的每帧 Update 上（不是新增补丁）
     $mainPath = Join-Path $Root 'EconomyModMain.cs'
     if (-not (Test-Path -LiteralPath $mainPath -PathType Leaf)) { return 'main-missing' }
@@ -325,5 +362,34 @@ Test-Mutation 'mechanism-backoff-cap-dropped' $road $market $ctl ($builder -repl
 Test-Mutation 'mechanism-budget-dropped'      $road $market $ctl ($builder -replace 'int budget = PerVisit;', 'int budget = int.MaxValue;')
 Test-Mutation 'frontiers-guard-removed'       $road $market $ctl ($builder -replace 'if \(RoadLink\.FrontiersDetected\) return;', '')
 
-Write-Host 'ROAD_LINK_GREEN: 只读原版 road_island（禁铺 tile）+ ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers 弱检测（只影响日志/面板）+ 年度缓存 + 不加存档键/对外设置（35 mutations RED）'
+# ── 原件对账：驱动/时钟/闸/Heur/Door/砍伐/计数 的逐项变异（全部对着原件值）──
+Test-Mutation 'driver-carry-accumulator-dropped' $road $market $ctl ($builder -replace [regex]::Escape('_carry += Time.deltaTime * (float)list.Count'), '_carry += 0f')
+Test-Mutation 'driver-visit-cap-48-dropped' $road $market $ctl ($builder -replace [regex]::Escape('internal const int MaxVisitsPerFrame = 48;'), 'internal const int MaxVisitsPerFrame = 9999;')
+Test-Mutation 'driver-round-robin-dropped' $road $market $ctl ($builder -replace [regex]::Escape('_cursor = (_cursor + 1) % cities.Count'), '_cursor = 0')
+Test-Mutation 'driver-carry-clamp-dropped' $road $market $ctl ($builder -replace [regex]::Escape('if (_carry > (float)list.Count) _carry = list.Count;'), '')
+Test-Mutation 'driver-pause-guard-dropped' $road $market $ctl ($builder -replace [regex]::Escape('world.isPaused() || '), '')
+Test-Mutation 'driver-world-key-must-be-map-stats' $road $market $ctl ($builder -replace [regex]::Escape('if (world.map_stats != _worldStats)'), 'if (false)')
+Test-Mutation 'clock-must-be-world-time' $road $market $ctl ($builder -replace [regex]::Escape('double now = world.getCurWorldTime();'), 'double now = Time.unscaledTimeAsDouble;')
+Test-Mutation 'clock-lay-must-be-world-time' $road $market $ctl ($builder -replace [regex]::Escape('r.At = World.world.getCurWorldTime();'), 'r.At = Time.unscaledTimeAsDouble;')
+Test-Mutation 'capital-danger-guard-dropped' $road $market $ctl ($builder -replace [regex]::Escape('if (inDanger) return;'), '')
+Test-Mutation 'heur-must-be-0.4' $road $market $ctl ($builder -replace [regex]::Escape('internal const float HeurFactor = 0.4f;'), 'internal const float HeurFactor = 1.0f;')
+Test-Mutation 'door-must-fall-back-to-city-tile' $road $market $ctl ($builder -replace [regex]::Escape('return c.getTile(false);'), 'return null;')
+Test-Mutation 'door-toward-signature-dropped' $road $market $ctl ($builder -replace [regex]::Escape('Door(City c, Vector2 toward)'), 'Door(City c)')
+Test-Mutation 'fell-before-road-dropped' $road $market $ctl ($builder -replace [regex]::Escape('if (t.building != null && IsFellableTile(t)) FellTile(t, capital);'), '')
+Test-Mutation 'fellable-must-use-building-type' $road $market $ctl ($builder -replace [regex]::Escape('int type = (int)b.asset.building_type;'), 'int type = 0;')
+Test-Mutation 'fellable-range-changed' $road $market $ctl ($builder -replace [regex]::Escape('return type >= 1 && type <= 7;'), 'return false;')
+Test-Mutation 'fell-start-destroy-dropped' $road $market $ctl ($builder -replace [regex]::Escape('b.startDestroyBuilding();'), '')
+Test-Mutation 'fell-wood-dropped' $road $market $ctl ($builder -replace [regex]::Escape('city.addResourcesToRandomStockpile("wood", 1)'), '0')
+Test-Mutation 'fell-stone-dropped' $road $market $ctl ($builder -replace [regex]::Escape('city.addResourcesToRandomStockpile("stone", 1)'), '0')
+Test-Mutation 'counter-laid-dropped' $road $market $ctl ($builder -replace [regex]::Escape('internal static int Laid'), 'internal static int OtherLaid')
+Test-Mutation 'counter-planned-dropped' $road $market $ctl ($builder -replace [regex]::Escape('internal static int Planned'), 'internal static int OtherPlanned')
+Test-Mutation 'counter-bridged-dropped' $road $market $ctl ($builder -replace [regex]::Escape('Bridged++;'), '')
+Test-Mutation 'counter-felled-dropped' $road $market $ctl ($builder -replace [regex]::Escape('Felled++;'), '')
+Test-Mutation 'counter-noway-dropped' $road $market $ctl ($builder -replace [regex]::Escape('internal static int NoWay'), 'internal static int OtherCounter')
+Test-Mutation 'yearly-increment-dropped' $road $market $ctl ($builder -replace [regex]::Escape('internal static void TakeYearly('), 'internal static void OtherTake(')
+Test-Mutation 'yearly-log-must-use-takeyearly' ($road -replace [regex]::Escape('RoadBuilder.TakeYearly('), 'RoadBuilderNoYearly(') $market $ctl
+Test-Mutation 'frontiers-probe-must-use-mod-json' ($road -replace [regex]::Escape('if (System.IO.File.Exists(modJson))'), 'if (System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.Combine(roots[i], "Frontiers"), "Frontiers.dll")))') $market $ctl
+Test-Mutation 'frontiers-probe-second-root-dropped' ($road -replace [regex]::Escape('System.IO.Path.Combine(System.IO.Path.Combine(System.IO.Path.Combine(gameRoot, "worldbox_Data"), "StreamingAssets"), "mods")'), 'System.IO.Path.Combine(gameRoot, "Mods2")') $market $ctl
+
+Write-Host 'ROAD_LINK_GREEN: ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers(mod.json) 决定铺不铺 + RoadBuilder 逐行照抄原件（carry/48上限/轮转/暂停闸/map_stats/世界时间/isInDanger/Heur0.4/Door回落/先砍后铺/五计数）+ 年度缓存 + 不加存档键/对外设置（60 mutations RED）'
 exit 0
