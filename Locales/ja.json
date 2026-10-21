@@ -3893,6 +3893,7 @@
     "sidebar_reset":  "配置を初期化",
     "settings_scale":  "UI 拡大率：{0}",
     "settings_anim":  "UI アニメ：{0}",
+    "settings_armylabel":  "マップ軍隊ラベル：{0}",
     "economy_settings_description":  "古典経済学の設定を開く（UI 拡大率 / サイドバー / アニメ）",
     "sidebar_rich":  "富豪榜",
     "settings_toggle":  "切替",

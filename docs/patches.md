@@ -152,7 +152,7 @@ PatchInstaller.InstallAll();
 | 参考实现 | **0.22 DLC**（用户指定）：`E:\code\new\工程\政治经济文化dlc\Code\更好的显示生物信息\ArmyCountDisplay.cs`<br>· `ArmyNameTranspiler`：把 `unitGroup.countUnits().ToString()` 整段换成 `ArmyLabel(unitGroup)` → `城名 + "军\n" + 数量`<br>· `ForceArmyTextPatch`：Prefix 让 `ShowWarriorsCityText` / `ShowAmountNearArmy` 恒为 true |
 | 719 对应点 | 719 **没有** `MapIconLibrary`（0.22 的类）→ 对应物是 `QuantumSpriteLibrary.drawArmies`（`base/QuantumSpriteLibrary.cs:3296`，同为 `army.countUnits().ToString() ?? ""`、同被 `DebugConfig.isOn(DebugOption.ShowAmountNearArmy)` 挡住）；国家/城市兵力行在 `base/NameplateText.cs:336/445/495` |
 | 安全性 | **匹配不到模式 → 原指令原样返回**（最坏只是不显示名称）；不新增 GameObject、不加每帧逻辑；`ArmyLabel` 全程 try/catch，异常退化纯数字；Transpiler 保留原标签（跳转目标） |
-| 门控 | `ArmyRegistry.MapLabelActive()` = 经济总开关 + 国家经营 + 内阁"地图军队名牌"会话开关；关掉 ⇒ Prefix 放行原逻辑 |
+| 门控 | `ArmyRegistry.MapLabelActive()` = 经济总开关 + 国家经营 + **地图军队名牌开关**（`UiPrefs.ArmyMapLabel`，持久化到 `ui_prefs.json`，默认开；设置窗口与内阁"经济线"页各一个按钮）；关掉 ⇒ Prefix 放行原逻辑、`ArmyLabel` 返回纯数字 |
 | 回退 | 内阁「经济线」页有「切换显示」按钮；或关掉国家经营；或删除本补丁的 Registry 行 |
 
 ---

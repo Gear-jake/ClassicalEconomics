@@ -46,6 +46,12 @@ namespace EconomyMod.UI
         protected override Color BgColor => Bg;
         protected override bool UseVanillaSkin => true;
 
+        // 【2026-10-20 说明】本窗口保持「固定 470px + 内容滚动」，**不要**改成 AutoFitHeight：
+        // 门禁 tools\Test-SideBar.ps1:315/316 明确锁死
+        //   · 禁止 `AutoFitHeight => true`（settings-window-must-scroll-instead-of-autofit）
+        //   · 必须保留 `private const float PanelHeight = 470f;`
+        // 新增的「地图军队名牌」行靠滚动可达，不许为它改窗口高度策略。
+
         public static void Create()
         {
             if (_instance != null) return;
@@ -111,6 +117,24 @@ namespace EconomyMod.UI
                 cfg.PerfDiagnosticsEnabled = !cfg.PerfDiagnosticsEnabled;
                 Services.EconomyConfigCallbacks.SetConfigBool("perf_diagnostics_enabled", cfg.PerfDiagnosticsEnabled);
             }, 190f);
+
+            AddDivider(UIStyles.Divider);
+
+            // ⑤ 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
+            //   地图军队名牌 = `长安军`↵`24`。关掉 ⇒ 恢复原版形态（只显示数字，
+            //   且数字重新受原版开发者模式门槛限制）。
+            //   持久化走 ui_prefs.json（UiPrefs），**不占 config.json 那 10 项名额**；
+            //   内阁"经济线"页有同一个开关，两处共用 ArmyRegistry.MapLabelEnabled 属性 ⇒ 自动同步。
+            AddLine(UIHelpers.Lf("settings_armylabel",
+                    UIHelpers.L(Core.Military.ArmyRegistry.MapLabelEnabled ? "cab_econ_on" : "cab_econ_off")),
+                UIStyles.TextPrimary, 12f);
+            var rowArmy = NewRow();
+            AddRowButton(rowArmy, UIHelpers.L("settings_toggle"), () =>
+            {
+                Core.Military.ArmyRegistry.MapLabelEnabled = !Core.Military.ArmyRegistry.MapLabelEnabled;
+                RefreshNow();   // 立刻重绘本窗口（开关状态即时可见）
+                // 内阁"经济线"页那张卡片在**打开时**重建，且读的是同一个属性 ⇒ 不需要在这里主动刷新它。
+            }, 120f);
 
             AddDivider(UIStyles.Divider);
             AddLine(UIHelpers.L("settings_hint_game"), Muted, 11f);

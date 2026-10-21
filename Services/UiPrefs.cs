@@ -28,6 +28,15 @@ namespace EconomyMod.Services
         /// <summary>【2026-10-18】控制力地图是否开启（用户点一次就长期生效，重启后自动恢复）。</summary>
         internal static bool ControlMapOn;
 
+        /// <summary>
+        /// 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
+        /// 地图军队名牌（`长安军`↵`24`）是否显示。**默认开**；关掉 ⇒ 恢复原版形态
+        /// （只显示数字，且数字重新受原版开发者模式门槛限制）。
+        /// 为什么放这里而不是 config.json：它和侧栏/动画一样属于**显示偏好**，
+        /// 走 sidecar 才不占「设置精简到 10 项」的名额（见类注释）。
+        /// </summary>
+        internal static bool ArmyMapLabel = true;
+
         private static bool _loaded;
         private static bool _hasStoredCollapsed;
 
@@ -64,6 +73,7 @@ namespace EconomyMod.Services
                 Animations = dto.Animations;
                 SideBarCollapsed = dto.Collapsed;
                 ControlMapOn = dto.ControlMapOn;   // 【2026-10-18 实机修】这一行原先漏了：文件里是 true、内存里永远 false
+                ArmyMapLabel = dto.ArmyMapLabel;   // 【2026-10-20】老文件缺这个键 ⇒ DTO 初值 true ⇒ 默认开（见 PrefsDto 注释）
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -87,6 +97,7 @@ namespace EconomyMod.Services
                     Animations = Animations,
                     Collapsed = SideBarCollapsed,
                     ControlMapOn = ControlMapOn,   // 【2026-10-18 实机修】这一行原先也漏了：Save 不写 ⇒ 重启后偏好丢失
+                    ArmyMapLabel = ArmyMapLabel,   // 【2026-10-20】同上：读写必须成对，否则"军队名牌"关一次重启又开了
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -99,6 +110,15 @@ namespace EconomyMod.Services
             public bool Animations { get; set; }
             public bool Collapsed { get; set; }
             public bool ControlMapOn { get; set; }
+
+            /// <summary>
+            /// ⚠️ 初值 **必须** 是 `true`：Newtonsoft 对 JSON 里**缺失的键不赋值**，
+            /// 所以老玩家的 `ui_prefs.json`（只有上面 4 个键）反序列化后就是这里的初值。
+            /// 若写成 `public bool ArmyMapLabel { get; set; }`（默认 false），
+            /// `Load()` 里的无条件赋值会把"默认开启"直接冲成关闭 —— 用户口径被打反。
+            /// 门禁 `tools/Test-ArmyLabelToggle.ps1` 断言这个 `= true`（变异：删掉 ⇒ 红）。
+            /// </summary>
+            public bool ArmyMapLabel { get; set; } = true;
         }
     }
 }

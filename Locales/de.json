@@ -3893,6 +3893,7 @@
     "sidebar_reset":  "Layout zurücksetzen",
     "settings_scale":  "UI-Skalierung: {0}",
     "settings_anim":  "UI-Animationen: {0}",
+    "settings_armylabel":  "Armee-Namensschilder auf der Karte: {0}",
     "economy_settings_description":  "Classical-Economics-Einstellungen öffnen (Skalierung / Sidebar / Animationen)",
     "sidebar_rich":  "Reiche",
     "settings_toggle":  "Umschalten",

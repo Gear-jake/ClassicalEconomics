@@ -32,8 +32,11 @@ namespace EconomyMod.Core.Patches
     ///   · **匹配不到模式 → 原指令原样返回**：最坏只是不显示名称，绝不破坏渲染；
     ///   · 不新增 GameObject、不加每帧逻辑 —— 只在原版写文本那一行换内容；
     ///   · `ArmyLabel` 全程 try/catch，异常退化回纯数字；
-    ///   · 受 `ArmyRegistry.MapLabelActive()` 门控（经济总开关 + 国家经营 + 面板开关）：
-    ///     关掉时 Prefix 直接放行原逻辑（`isOn` 走原实现），Transpiler 也不改指令。
+    ///   · 受 `ArmyRegistry.MapLabelActive()` 门控（经济总开关 + 国家经营 + **用户开关**）：
+    ///     关掉时 Prefix 直接放行原逻辑（`isOn` 走原实现 ⇒ 数字恢复原版开发者模式门槛）；
+    ///     **Transpiler 一律替换指令**（安装期不看开关），运行时由 `ArmyLabel()` 决定返回
+    ///     「名称↵数量」还是纯数字 —— 理由：Harmony 只装一次，若安装期就按开关早退，
+    ///     「存成关 → 进游戏 → 再打开开关」这条路径下名称将**永远**不出现。
     /// </summary>
     internal static class PatchArmyLabel
     {
@@ -162,8 +165,11 @@ namespace EconomyMod.Core.Patches
             var list = new List<CodeInstruction>(pInstructions);
             try
             {
-                if (!Core.Military.ArmyRegistry.MapLabelActive()) return list;
-
+                // 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
+                //   这里**故意不看** MapLabelActive()：Harmony 只装一次，装的时候若开关是关的，
+                //   指令就不会被替换 ⇒ 之后把开关打开也没用（要重启）。所以一律替换，
+                //   开关只在运行时生效：ArmyLabel() 关 ⇒ 返回纯数字；IsOnPrefix 关 ⇒ 放行原门槛。
+                //   门禁 tools/Test-ArmyLabelToggle.ps1 断言这句安装期判定必须不存在。
                 MethodInfo toStr = typeof(int).GetMethod("ToString", Type.EmptyTypes);
                 MethodInfo ourLabel = AccessTools.Method(typeof(PatchArmyLabel), nameof(ArmyLabel));
                 if (toStr == null || ourLabel == null) return list;

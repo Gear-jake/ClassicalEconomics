@@ -48,12 +48,35 @@ namespace EconomyMod.Core.Military
         }
 
         /// <summary>
-        /// 【2026-10-18】地图军队标签开关（会话级，内阁"经济线"页有按钮）。
-        /// 关掉 ⇒ 地图上的军队标签恢复原版（只显示数字，且仍受开发者模式门槛限制）。
+        /// 【2026-10-18 / 2026-10-20 改持久化】地图军队标签开关。
+        /// **持久化到 `ui_prefs.json`（默认开）** —— 用户 2026-10-20 要求
+        /// 「军队名称和数字显示改为可选，默认开启」。
+        /// 关掉 ⇒ 地图上的军队标签恢复原版（只显示数字，且数字重新受原版开发者模式门槛限制）。
+        ///
+        /// 为什么是属性：写入点有两处（内阁"经济线"页按钮、设置窗口按钮），
+        /// 读点在 `ArmyLabel()`（**每帧每支军队**）—— 全部经由这里，才能做到
+        /// 「点一下立刻双向生效 + 重启后保持」。
+        /// getter 不分配、不抛（`UiPrefs.Load()` 由 `_loaded` 短路，常数级）。
         /// </summary>
-        internal static bool MapLabelEnabled = true;
+        internal static bool MapLabelEnabled
+        {
+            get
+            {
+                try { EconomyMod.Services.UiPrefs.Load(); return EconomyMod.Services.UiPrefs.ArmyMapLabel; }
+                catch (Exception) { return true; }     // 偏好读不到 ⇒ 默认开（不许因偏好故障而丢功能）
+            }
+            set
+            {
+                try
+                {
+                    EconomyMod.Services.UiPrefs.ArmyMapLabel = value;
+                    EconomyMod.Services.UiPrefs.Save();   // 立即落盘 ⇒ 重启后保持
+                }
+                catch (Exception) { }
+            }
+        }
 
-        /// <summary>地图标签是否生效：会话开关 + 上述门控。</summary>
+        /// <summary>地图标签是否生效：上述开关 + 经济重构/国家经营门控。</summary>
         internal static bool MapLabelActive() => MapLabelEnabled && Enabled();
 
         /// <summary>年度入口：按"城市名 + 军"改名（幂等）。返回本次改名数（诊断用）。</summary>

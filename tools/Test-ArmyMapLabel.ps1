@@ -105,8 +105,13 @@ function Get-Violation {
     if ($Patch -notmatch 'if \(_installed\) return;') { return 'install-must-be-idempotent' }
     if ($Installer -notmatch 'Patches\.PatchArmyLabel\.TryInstall\(\)') { return 'patch-not-registered-in-installer' }
 
-    # ── ⑤ 会话开关 + 内阁按钮 + 六语言 ──
-    if ($Reg -notmatch 'internal static bool MapLabelEnabled = true;') { return 'map-label-toggle-missing' }
+    # ── ⑤ 开关 + 内阁按钮 + 六语言 ──
+    # 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
+    #   开关由"会话级字段 `MapLabelEnabled = true`"改成**持久化属性**（读 UiPrefs.ArmyMapLabel）：
+    #   这里只锁「属性存在 + 必须经由 UiPrefs」；默认值/DTO 初值/落盘/双击即生效等细节
+    #   由 tools\Test-ArmyLabelToggle.ps1 专门负责（那个门禁才是这次需求的主门禁）。
+    if ($Reg -notmatch 'internal static bool MapLabelEnabled\s*\{') { return 'map-label-toggle-property-missing' }
+    if ($Reg -notmatch 'UiPrefs\.ArmyMapLabel') { return 'map-label-toggle-must-use-prefs' }
     if ($Reg -notmatch 'internal static bool MapLabelActive\(\) => MapLabelEnabled && Enabled\(\);') { return 'map-label-active-must-combine-toggle-and-gate' }
     if ($Cab -notmatch 'Core\.Military\.ArmyRegistry\.MapLabelEnabled = !Core\.Military\.ArmyRegistry\.MapLabelEnabled;') { return 'cabinet-toggle-button-missing' }
     if ($Cab -notmatch 'UIHelpers\.L\("cab_econ_armylabel_btn"\)') { return 'cabinet-toggle-label-missing' }
@@ -164,7 +169,7 @@ Test-Mutation -Name 'transpiler-throws' -Patch2 ($patch -replace '(?s)catch \(Sy
 Test-Mutation -Name 'not-registered' -Patch2 $patch -Installer2 ($installer -replace 'Patches\.PatchArmyLabel\.TryInstall\(\)', '') `
     -Reg2 $reg -Cab2 $cab -Langs2 $langs
 Test-Mutation -Name 'toggle-missing' -Patch2 $patch -Installer2 $installer `
-    -Reg2 ($reg -replace 'internal static bool MapLabelEnabled = true;', '') -Cab2 $cab -Langs2 $langs
+    -Reg2 ($reg -replace 'internal static bool MapLabelEnabled\s*\{', 'internal static bool MapLabelEnabledRenamed {') -Cab2 $cab -Langs2 $langs
 Test-Mutation -Name 'cabinet-button-missing' -Patch2 $patch -Installer2 $installer -Reg2 $reg `
     -Cab2 ($cab -replace 'Core\.Military\.ArmyRegistry\.MapLabelEnabled = !Core\.Military\.ArmyRegistry\.MapLabelEnabled;', '') -Langs2 $langs
 Test-Mutation -Name 'locale-key-missing' -Patch2 $patch -Installer2 $installer -Reg2 $reg -Cab2 $cab -Langs2 $langsNoKey

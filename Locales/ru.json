@@ -3893,6 +3893,7 @@
     "sidebar_reset":  "Сбросить вид",
     "settings_scale":  "Масштаб интерфейса: {0}",
     "settings_anim":  "Анимации: {0}",
+    "settings_armylabel":  "Названия армий на карте: {0}",
     "economy_settings_description":  "Открыть настройки Classical Economics (масштаб / панель / анимации)",
     "sidebar_rich":  "Богачи",
     "settings_toggle":  "Переключить",

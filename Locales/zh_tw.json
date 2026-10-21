@@ -3893,6 +3893,7 @@
     "sidebar_reset":  "重置版面",
     "settings_scale":  "介面縮放：{0}",
     "settings_anim":  "介面動畫：{0}",
+    "settings_armylabel":  "地圖軍隊名牌：{0}",
     "economy_settings_description":  "開啟古典經濟學設定（介面縮放 / 側欄 / 動畫）",
     "sidebar_rich":  "富豪榜",
     "settings_toggle":  "切換",
