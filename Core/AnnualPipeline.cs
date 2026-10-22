@@ -159,6 +159,8 @@ namespace EconomyMod.Core
                 case AnnualStage.Disaster:
                 case AnnualStage.Banking:
                 case AnnualStage.Bank:
+                case AnnualStage.CycleModulator:   // 周期（注币/蒸发/情绪）—— 不许我们造周期
+                case AnnualStage.Population:       // 人口产出 —— 归第三方
                 case AnnualStage.EconRework:
                     return true;
                 default:

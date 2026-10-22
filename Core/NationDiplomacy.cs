@@ -224,6 +224,7 @@ namespace EconomyMod.Core
         internal static bool StartWarBetween(Kingdom a, Kingdom b, out string msgKey)
         {
             msgKey = "toast_dip_declare_ok";
+            if (Compat.CompatMode.Active) { return false; }
             if (a == null || b == null || a.data == null || b.data == null) { msgKey = "toast_dip_no_nation"; return false; }
             try
             {
@@ -261,6 +262,7 @@ namespace EconomyMod.Core
         public static bool SueForPeace(Kingdom target, out string msgKey)
         {
             msgKey = "toast_dip_peace_ok";
+            if (Compat.CompatMode.Active) { return false; }
             var mine = Mine();
             if (mine == null || target == null || target.data == null) { msgKey = "toast_dip_no_nation"; return false; }
             if (!IsAtWarWith(target)) { msgKey = "toast_dip_not_war"; return false; }
@@ -309,6 +311,7 @@ namespace EconomyMod.Core
         internal static bool FormAllianceBetween(Kingdom a, Kingdom b, out string msgKey)
         {
             msgKey = "toast_dip_alliance_ok";
+            if (Compat.CompatMode.Active) { return false; }
             if (a == null || b == null || a.data == null || b.data == null) { msgKey = "toast_dip_no_nation"; return false; }
             if (a.isEnemy(b)) { msgKey = "toast_dip_alliance_war"; return false; }
             if (a.hasAlliance() && b.hasAlliance() && a.getAlliance() == b.getAlliance()) { msgKey = "toast_dip_alliance_exists"; return false; }
@@ -392,6 +395,7 @@ namespace EconomyMod.Core
         /// <summary>对除本国外全部王国增减外交好感（抉择事件通道；clamp 到好感上限内）。</summary>
         public static void AddGoodwillAll(int delta)
         {
+            if (Compat.CompatMode.Active) return;
             if (delta == 0) return;
             var kingdoms = World.world != null ? World.world.kingdoms : null;
             if (kingdoms == null) return;
@@ -409,6 +413,9 @@ namespace EconomyMod.Core
         /// <summary>年度管线：双边经济协定年费（金库 → 消耗）+ 协约国纳贡收入（对方居民 → 本国金库）。</summary>
         public static void RunAnnual(int year)
         {
+            // 【兼容模式 P1-c】外交让位给「外交大修」：不主动宣战/结盟/和谈，也不从别国国民抽钱进我们国库。
+            //   未开启兼容时行为与今天完全一致（门禁 Test-CompatMode 锁死）。
+            if (Compat.CompatMode.Active) return;
             if (_pacts.Count == 0) return;
             var stats = NationEngine.NationStats();
             float gdp = stats != null ? stats.GDP : 0f;

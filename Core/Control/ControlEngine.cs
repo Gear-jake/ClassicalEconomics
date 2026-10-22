@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EconomyMod.Core.Compat;
 using EconomyMod.Core.Data;
 using EconomyMod.Models;
 using UnityEngine;
@@ -88,6 +89,11 @@ namespace EconomyMod.Core.Control
         /// <returns>是否真的算了（false = 被开关挡下或没有可算的城市）。</returns>
         internal static bool ComputeAll()
         {
+            // 【兼容模式 P1-c · 2026-10-22】用户口径：「帝盒自己有控制力之类的东西，我们自己只显示颜色等」。
+            //   ⇒ 兼容模式下**不再计算/写入我们自己的控制力模型**（`CityEconomyData.Control` 保持中性 1.0，
+            //   显示层由后续 CompatMetrics 从帝盒 `AdministrativeControlSystem.Get(city)` 填充颜色）。
+            if (CompatMode.Active) return false;
+
             var cfg = UnrestConfig.Instance;
             if (!cfg.EconReworkEnabled || !cfg.ControlEnabled) return false;
 

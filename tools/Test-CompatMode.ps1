@@ -42,6 +42,8 @@ $pipe = Read-T 'Core\AnnualPipeline.cs'
 $patchTax = Read-T 'Core\Patches\PatchTaxFlow.cs'
 $patchFood = Read-T 'Core\Patches\PatchFoodPayment.cs'
 $patchInh = Read-T 'Core\Patches\PatchInheritance.cs'
+$ctl = Read-T 'Core\Control\ControlEngine.cs'
+$nd = Read-T 'Core\NationDiplomacy.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -64,13 +66,15 @@ $AllowedActiveReaders = @(
     'Core\AnnualPipeline.cs',
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
-    'Core\Patches\PatchInheritance.cs'
+    'Core\Patches\PatchInheritance.cs',
+    'Core\Control\ControlEngine.cs',
+    'Core\NationDiplomacy.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
-$SkipAllowed = @('WealthTax', 'Spending', 'Disaster', 'Banking', 'Bank', 'EconRework')
+$SkipAllowed = @('WealthTax', 'Spending', 'Disaster', 'Banking', 'Bank', 'CycleModulator', 'Population', 'EconRework')
 $SkipForbidden = @('Events', 'Nation', 'Unrest', 'Policy', 'SocialCrisis', 'KingdomMonitor',
-                   'EraEvaluate', 'EraTick', 'Snapshot', 'Population', 'CycleModulator')
+                   'EraEvaluate', 'EraTick', 'Snapshot')
 
 function Strip-Comments([string]$s) {
     if ([string]::IsNullOrEmpty($s)) { return '' }
@@ -94,7 +98,7 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
 
 function Get-Violation {
     param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
-          [string]$PTax, [string]$PFood, [string]$PInh, [hashtable]$Langs, [string[]]$Illegal)
+          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [hashtable]$Langs, [string[]]$Illegal)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
@@ -151,6 +155,10 @@ function Get-Violation {
         if ($text -notmatch '兼容模式：跳过补丁') { return ('patch-yield-must-log:' + $name) }
     }
 
+    # ── 6b) P1-c：控制力模型让位 + 外交让位 ──
+    if ($Ctl -notmatch 'if \(CompatMode\.Active\) return false;') { return 'control-must-yield-in-compat' }
+    if (([regex]::Matches($Nd, 'Compat\.CompatMode\.Active')).Count -lt 5) { return ('diplomacy-must-yield-in-compat:' + ([regex]::Matches($Nd, 'Compat\.CompatMode\.Active')).Count) }
+
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -159,16 +167,20 @@ function Get-Violation {
 
 $illegal = Find-IllegalActiveReaders $Root
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
-    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) $langs $illegal
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) $langs $illegal
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
-Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a 让位（仅 6 个纯写钱阶段 + 3 个钱流补丁）+ Active 仅白名单 7 文件可读（零越界）'
+Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ Active 仅白名单 9 文件可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
-          [string]$PTax2, [string]$PFood2, [string]$PInh2, [hashtable]$Langs2, [string[]]$Illegal2)
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+    if ([string]::IsNullOrEmpty($Ctl2)) { $Ctl2 = $ctl }
+    if ([string]::IsNullOrEmpty($Nd2)) { $Nd2 = $nd }
+    if ($null -eq $Langs2) { $Langs2 = $langs }
+    if ($null -eq $Illegal2) { $Illegal2 = @() }
     $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
-        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) $Langs2 $Illegal2
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) $Langs2 $Illegal2
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -212,6 +224,10 @@ Test-Mutation -Name 'events-added-to-skip' -Prefs2 $prefs -Compat2 $compat -Main
 Test-Mutation -Name 'patch-tax-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 ($patchTax.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'patch-food-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 ($patchFood.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'patch-inherit-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 ($patchInh.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -Langs2 $langs -Illegal2 $empty
+
+# ── P1-c：控制力 / 外交让位 ──
+Test-Mutation -Name 'control-not-gated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 ($ctl.Replace('if (CompatMode.Active) return false;', '' )) -Nd2 $nd -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'diplomacy-guards-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 ($nd.Replace('Compat.CompatMode.Active', 'false')) -Langs2 $langs -Illegal2 $empty
 
 # ── 零越界 ──
 Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')
