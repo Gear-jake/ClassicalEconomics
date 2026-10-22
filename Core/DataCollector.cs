@@ -1,3 +1,4 @@
+using EconomyMod.Core.Compat;
 using System.Collections.Generic;
 using EconomyMod.Models;
 using UnityEngine;
@@ -161,6 +162,19 @@ namespace EconomyMod.Core
                     if (k == null || k.data == null) continue;
                     int pop = 0, cap = 0, cities = 0, boats = 0;
                     try { pop = k.getPopulationTotal(); } catch (System.Exception) { }
+                    // 【兼容模式 P2 · 2026-10-22】帝盒把人口**虚拟化**了：原版 getPopulationTotal 只数实体小人，
+                    //   实机症状是「世界里 462 人、我们只算出 5 人 ⇒ GDP 5 / 人均 0.8 / 基尼 0.833 自相矛盾」。
+                    //   用户口径「读这些模组自己的」⇒ 兼容模式下人口改读帝盒 `CityPopulationSystem.GetTotal(city)` 的求和；
+                    //   拿不到就**保持原值**（绝不写 0 冒充数据）。
+                    if (CompatMode.Active)
+                    {
+                        try
+                        {
+                            float ecPop;
+                            if (CompatMetrics.TryKingdomPopulation(k, out ecPop) && ecPop > 0f) pop = (int)ecPop;
+                        }
+                        catch (System.Exception) { }
+                    }
                     try { cap = k.getPopulationTotalPossible(); } catch (System.Exception) { }
                     try { foreach (var c in k.getCities()) cities++; } catch (System.Exception) { }
                     try { boats = k.countBoats(); } catch (System.Exception) { }

@@ -1,0 +1,180 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+
+namespace EconomyMod.Core.Compat
+{
+    /// <summary>
+    /// 【2026-10-22 · 兼容模式 P2】把第三方模组**自己的**经济数据读进来，填我们现有的显示结构。
+    ///
+    /// ## 为什么需要（实机症状）
+    /// 帝盒把人口**虚拟化**了：原版 `Kingdom.getPopulationTotal()` 只数"实体小人"，
+    /// 于是面板出现「世界里 462 人 / 我们只算出 5 人 ⇒ GDP 5、人均 0.8、基尼 0.833」这种自相矛盾的数字。
+    /// 用户口径：「这些模组有自己的阶层，gdp，财富占比，特产等等，**读这些模组自己的**」⇒ 这里就是那个读取层。
+    ///
+    /// ## 纪律
+    /// · **只用反射**：不引用第三方程序集、不 `Assembly.Load`、不补三方 Harmony（帝盒 README 明令禁止给它的前缀再打补丁）；
+    /// · **逐项 fail-soft**：每个成员独立 try/catch，拿不到就返回 false，调用方保持原值（绝不写 0 冒充数据）；
+    /// · **会话内缓存**：`MethodInfo` 只在第一次解析，之后常数级；
+    /// · **不抛异常**：任何异常一律当"没有该能力"。
+    ///
+    /// ## 已核实的三方接口（见 docs/分析-帝盒EmpireCraft经济系统.md §4）
+    /// · 人口（含虚拟人口）：`EmpireCraft.Scripts.GeneralSystems.CityPopulationSystem.GetTotal(City)` → float
+    /// · 城市收入（它自己的年化值）：`CityPopulationData.last_income`（经 `CityExtension.GetOrCreate(City,bool)` 取）
+    /// · 国家金库：`KingdomExtension.GetTreasuryBalance(Kingdom)` → long
+    /// · 行政控制力：`AdministrativeControlSystem.Get(City)` → float（0~1）
+    /// </summary>
+    internal static class CompatMetrics
+    {
+        private const string EcPopulationType = "EmpireCraft.Scripts.GeneralSystems.CityPopulationSystem";
+        private const string EcControlType = "EmpireCraft.Scripts.GeneralSystems.AdministrativeControlSystem";
+        private const string EcKingdomExtType = "EmpireCraft.Scripts.GameClassExtensions.KingdomExtension";
+
+        private static bool _resolved;
+        private static MethodInfo _mCityTotal;      // GetTotal(City) → float
+        private static MethodInfo _mControlGet;     // Get(City) → float
+        private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
+
+        /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
+        internal static bool AnyAvailable
+        {
+            get { Resolve(); return _mCityTotal != null || _mControlGet != null || _mTreasury != null; }
+        }
+
+        /// <summary>在已加载程序集里按**全名**找类型（不 Load、不 GetType(string) 的静态入口）。</summary>
+        private static Type FindType(string pFullName)
+        {
+            try
+            {
+                Assembly[] asms = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < asms.Length; i++)
+                {
+                    try
+                    {
+                        Type t = asms[i].GetType(pFullName, false);
+                        if (t != null) return t;
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        private static void Resolve()
+        {
+            if (_resolved) return;
+            _resolved = true;
+            try
+            {
+                Type pop = FindType(EcPopulationType);
+                if (pop != null)
+                {
+                    try { _mCityTotal = pop.GetMethod("GetTotal", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
+                    catch (Exception) { }
+                }
+                Type ctl = FindType(EcControlType);
+                if (ctl != null)
+                {
+                    try { _mControlGet = ctl.GetMethod("Get", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
+                    catch (Exception) { }
+                }
+                Type kext = FindType(EcKingdomExtType);
+                if (kext != null)
+                {
+                    try { _mTreasury = kext.GetMethod("GetTreasuryBalance", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>单城人口（**含帝盒的虚拟人口**）。拿不到 ⇒ false（调用方保持原值）。</summary>
+        internal static bool TryCityPopulation(City pCity, out float pValue)
+        {
+            pValue = 0f;
+            if (pCity == null) return false;
+            try
+            {
+                Resolve();
+                if (_mCityTotal == null) return false;
+                object r = _mCityTotal.Invoke(null, new object[] { pCity });
+                if (r == null) return false;
+                pValue = Convert.ToSingle(r);
+                return pValue > 0f;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>全国人口 = 各城人口求和（城级是帝盒口径，求和只是汇总，不改变口径）。</summary>
+        internal static bool TryKingdomPopulation(Kingdom pKingdom, out float pValue)
+        {
+            pValue = 0f;
+            if (pKingdom == null) return false;
+            try
+            {
+                Resolve();
+                if (_mCityTotal == null) return false;
+                var cities = pKingdom.cities;
+                if (cities == null || cities.Count == 0) return false;
+                float sum = 0f;
+                bool any = false;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = null;
+                    try { c = cities[i]; } catch (Exception) { continue; }
+                    if (c == null) continue;
+                    float v;
+                    if (TryCityPopulation(c, out v)) { sum += v; any = true; }
+                }
+                if (!any) return false;
+                pValue = sum;
+                return sum > 0f;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>城的行政控制力 0~1（帝盒口径；我们只用来上色）。</summary>
+        internal static bool TryCityControl(City pCity, out float pValue)
+        {
+            pValue = 0f;
+            if (pCity == null) return false;
+            try
+            {
+                Resolve();
+                if (_mControlGet == null) return false;
+                object r = _mControlGet.Invoke(null, new object[] { pCity });
+                if (r == null) return false;
+                pValue = Convert.ToSingle(r);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>国家金库余额（帝盒自建的 long 账本，不是原版 gold）。</summary>
+        internal static bool TryKingdomTreasury(Kingdom pKingdom, out long pValue)
+        {
+            pValue = 0L;
+            if (pKingdom == null) return false;
+            try
+            {
+                Resolve();
+                if (_mTreasury == null) return false;
+                object r = _mTreasury.Invoke(null, new object[] { pKingdom });
+                if (r == null) return false;
+                pValue = Convert.ToInt64(r);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>启动/年度日志用：一行说清解析到了哪几项（排障时不用猜）。</summary>
+        internal static string Describe()
+        {
+            Resolve();
+            return "人口=" + (_mCityTotal != null ? "OK" : "缺")
+                 + " 控制力=" + (_mControlGet != null ? "OK" : "缺")
+                 + " 金库=" + (_mTreasury != null ? "OK" : "缺");
+        }
+    }
+}
