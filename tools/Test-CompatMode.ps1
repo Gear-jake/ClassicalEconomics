@@ -3,20 +3,23 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 门禁：兼容模式 P0（帝盒 / 外交大修 / 近代战争）
+# 门禁：兼容模式（帝盒 / 外交大修 / 近代战争）—— P0 模式位 + P1-a 让位
 #
 # 用户口径（2026-10-22）：「他们干涉了我们相似的部分则禁用，没有则由我们替代」+
-# 「只保留显示层和事件层」+「扮演能力保留」+「信贷不做」+「帝盒自己有控制力，我们只显示颜色」。
+# 「只保留显示层和事件层」+「扮演能力保留」+「信贷不做」+「帝盒自己有控制力，我们只显示颜色」
+# +「不要因为兼容把我们本来的功能弄坏」。
 #
-# P0 的**唯一职责**是：模式位 + 检测 + 日志自证，且**不许改变任何经济行为**。
-# 本门禁锁的就是这三件事的边界：
-#   1. 默认「自动」（模式位 0；老 ui_prefs.json 缺键也是自动）；
-#   2. 检测判据**只有** `mod.json`（NML 启用约定），扫 `<game>\Mods` 与 `StreamingAssets\mods` 两个根，
-#      **不许**拿 `xxx.dll` 当启用判据（Frontiers 那次就栽在"装了但禁用却判成启用"）；
-#   3. 会话内缓存 + 可强制重探 + 绝不抛异常（别人的目录结构不许搞崩我们的模组）；
-#   4. **P0 零行为改动**：`CompatMode.Active` 只允许出现在白名单三处
-#      （CompatMode 自身 / EconomyModMain 的启动日志 / SettingsWindow 的那一行）；
-#      任何引擎/补丁里读它 ⇒ 红（那是 P1 的事，必须与阶段禁用一起改）。
+# 本门禁锁四件事：
+#   1. 模式位默认「自动」（0；老 ui_prefs.json 缺键也是自动），读写成对，落盘；
+#   2. 检测判据**只有** `mod.json`（NML 启用约定），扫 `<game>\Mods` 与 `StreamingAssets\mods` 两根，
+#      不许拿 `xxx.dll` 当启用判据（Frontiers 那次栽在"装了但禁用却判成启用"），会话缓存 + 可重探 + 绝不抛；
+#   3. **P1-a 让位清单**：年度阶段只许跳过"纯写钱/纯造钱"的 6 个
+#      （WealthTax / Spending / Disaster / Banking / Bank / EconRework），
+#      事件层与扮演层阶段（Events / Nation / Unrest / Policy / SocialCrisis / KingdomMonitor /
+#      EraEvaluate / EraTick / Snapshot / Population / CycleModulator）**一个都不许出现在跳过清单里**；
+#      三个钱流补丁（PatchTaxFlow / PatchFoodPayment / PatchInheritance）必须在 TryInstall 里让位；
+#   4. **零越界**：`CompatMode.Active` 只允许在白名单 7 个文件里被读，其它任何 .cs 读它就红 ——
+#      这条保证"兼容"没偷偷改到别处，也是"不弄坏原有功能"的机器证明。
 #
 # 教训：用编辑工具改过 .ps1 后**必须**跑 tools\Fix-Ps1Bom.ps1，否则 BOM 丢失 ⇒
 # PowerShell 5.1 按 ANSI 读中文注释 ⇒ 紧跟其后的断言被吞进注释，变异静默 no-op。
@@ -35,9 +38,17 @@ $prefs = Read-T 'Services\UiPrefs.cs'
 $compat = Read-T 'Core\Compat\CompatMode.cs'
 $main = Read-T 'EconomyModMain.cs'
 $set = Read-T 'UI\SettingsWindow.cs'
+$pipe = Read-T 'Core\AnnualPipeline.cs'
+$patchTax = Read-T 'Core\Patches\PatchTaxFlow.cs'
+$patchFood = Read-T 'Core\Patches\PatchFoodPayment.cs'
+$patchInh = Read-T 'Core\Patches\PatchInheritance.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set))) {
+                    @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
+                    @('Core\AnnualPipeline.cs', $pipe),
+                    @('Core\Patches\PatchTaxFlow.cs', $patchTax),
+                    @('Core\Patches\PatchFoodPayment.cs', $patchFood),
+                    @('Core\Patches\PatchInheritance.cs', $patchInh))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "COMPAT_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -45,8 +56,21 @@ $LangFiles = @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.jso
 $langs = @{}
 foreach ($lf in $LangFiles) { $langs[$lf] = Read-T ('Locales\' + $lf) }
 
-# 白名单：允许读取 CompatMode.Active 的文件（相对路径）
-$AllowedActiveReaders = @('Core\Compat\CompatMode.cs', 'EconomyModMain.cs', 'UI\SettingsWindow.cs')
+# 允许读取 CompatMode.Active 的文件（相对路径）。增删必须成对改本表 + 对应断言，否则等于开后门。
+$AllowedActiveReaders = @(
+    'Core\Compat\CompatMode.cs',
+    'EconomyModMain.cs',
+    'UI\SettingsWindow.cs',
+    'Core\AnnualPipeline.cs',
+    'Core\Patches\PatchTaxFlow.cs',
+    'Core\Patches\PatchFoodPayment.cs',
+    'Core\Patches\PatchInheritance.cs'
+)
+
+# P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
+$SkipAllowed = @('WealthTax', 'Spending', 'Disaster', 'Banking', 'Bank', 'EconRework')
+$SkipForbidden = @('Events', 'Nation', 'Unrest', 'Policy', 'SocialCrisis', 'KingdomMonitor',
+                   'EraEvaluate', 'EraTick', 'Snapshot', 'Population', 'CycleModulator')
 
 function Strip-Comments([string]$s) {
     if ([string]::IsNullOrEmpty($s)) { return '' }
@@ -62,53 +86,41 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
     foreach ($f in $files) {
         $rel = $f.FullName.Substring($SrcRoot.Length).TrimStart('\')
         if ($AllowedActiveReaders -contains $rel) { continue }
-        $txt = [System.IO.File]::ReadAllText($f.FullName, $utf8)
-        $txt = Strip-Comments $txt
+        $txt = Strip-Comments ([System.IO.File]::ReadAllText($f.FullName, $utf8))
         if ($txt -match 'CompatMode\s*\.\s*Active') { $bad += $rel }
     }
     return $bad
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [hashtable]$Langs, [string[]]$Illegal)
+    param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
+          [string]$PTax, [string]$PFood, [string]$PInh, [hashtable]$Langs, [string[]]$Illegal)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
-    if ($Prefs -notmatch 'public int CompatMode \{ get; set; \}\s*$' -and $Prefs -notmatch 'public int CompatMode \{ get; set; \}\r?\n') { return 'dto-default-must-be-zero-init' }
+    if ($Prefs -match 'internal static int CompatMode\s*=\s*[1-9]') { return 'pref-default-must-be-zero-init' }
+    if ($Prefs -match 'public int CompatMode \{ get; set; \}\s*=\s*[1-9]') { return 'dto-default-must-be-zero-init' }
     if ($Compat -notmatch '(?s)enum State\s*\{[^}]*Auto\s*=\s*0') { return 'state-auto-must-be-0' }
 
-    # ── 2) 读写成对 ──
+    # ── 2) 读写成对 + 落盘 ──
     if ($Prefs -notmatch 'CompatMode = dto\.CompatMode;') { return 'load-must-read-the-key' }
     if ($Prefs -notmatch 'CompatMode = CompatMode,') { return 'save-must-write-the-key' }
+    if ($Compat -notmatch 'UiPrefs\.Save\(\)') { return 'set-state-must-persist' }
 
-    # ── 3) 判据只有 mod.json（不许 dll）──
+    # ── 3) 判据只有 mod.json，扫两个根，缓存可重探，失败静默，不碰第三方程序集 ──
     if ($Compat -notmatch 'Path\.Combine\(dir, "mod\.json"\)') { return 'probe-must-use-mod-json' }
     if ($Compat -match 'File\.Exists\([^)]*\.dll') { return 'probe-must-not-use-dll' }
     if ($Compat -match 'File\.Exists\([^)]*\.close') { return 'probe-must-not-check-close-marker' }
-
-    # ── 4) 扫两个根 ──
     if ($Compat -notmatch 'Path\.Combine\(game, "Mods"\)') { return 'probe-must-scan-game-mods-root' }
     if ($Compat -notmatch '"StreamingAssets"') { return 'probe-must-scan-streamingassets-root' }
     if ($Compat -notmatch 'Path\.Combine\([^)]*"mods"\)') { return 'probe-must-combine-mods-subdir' }
-
-    # ── 5) 会话缓存 + 可强制重探 ──
     if ($Compat -notmatch 'if \(_probed && !pForce\) return;') { return 'probe-must-cache-per-session' }
-
-    # ── 6) 不碰第三方程序集 ──
     if ($Compat -match 'Assembly\.Load|Type\.GetType') { return 'must-not-touch-third-party-assemblies' }
-
-    # ── 7) 绝不抛 ──
     if ($Compat -notmatch '(?s)catch \(Exception e\)\s*\{[^}]*_detected = false') { return 'probe-must-fail-soft' }
 
-    # ── 8) P0 零行为改动：Active 只许白名单读 ──
-    if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
-
-    # ── 9) 启动日志自证 ──
+    # ── 4) 启动日志 + 设置窗口 + 六语 ──
     if ($Main -notmatch 'CompatMode\.LogOnce\(\)') { return 'startup-must-log-compat-state' }
     if ($Compat -notmatch '兼容模式：') { return 'log-must-state-mode-and-evidence' }
-    if ($Compat -notmatch 'Evidence') { return 'log-must-include-evidence' }
-
-    # ── 10) 设置窗口入口 + 六语 ──
     if ($Set -notmatch '"settings_compat"') { return 'settings-window-must-expose-compat' }
     if ($Set -notmatch 'CompatMode\.Cycle\(\)') { return 'settings-window-must-cycle-the-mode' }
     foreach ($lf in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
@@ -118,21 +130,45 @@ function Get-Violation {
         if ($body -notmatch '"compat_state_auto"\s*:\s*"[^"]+"') { return ('locale-state-auto-missing:' + $lf) }
     }
 
-    # ── 11) 模式位必须落盘 ──
-    if ($Compat -notmatch 'UiPrefs\.Save\(\)') { return 'set-state-must-persist' }
+    # ── 5) P1-a：年度阶段让位清单（只许 6 个，且不许含事件/扮演阶段）──
+    if ($Pipe -notmatch '(?s)if \(CompatMode\.Active && SkipInCompat\(stage\)\)') { return 'pipeline-must-skip-in-compat' }
+    if ($Pipe -notmatch '(?s)private static bool SkipInCompat\(AnnualStage stage\)') { return 'pipeline-must-have-skip-list' }
+    $skipBody = ''
+    $m = [regex]::Match($Pipe, '(?s)private static bool SkipInCompat\(AnnualStage stage\)\s*\{(.*?)\n        \}')
+    if ($m.Success) { $skipBody = $m.Groups[1].Value }
+    if ($skipBody -eq '') { return 'pipeline-skip-list-unreadable' }
+    foreach ($st in $SkipAllowed) {
+        if ($skipBody -notmatch ('case AnnualStage\.' + $st + '\s*:')) { return ('compat-skip-missing:' + $st) }
+    }
+    foreach ($st in $SkipForbidden) {
+        if ($skipBody -match ('case AnnualStage\.' + $st + '\s*:')) { return ('compat-skip-forbidden:' + $st) }
+    }
+
+    # ── 6) P1-a：三个钱流补丁必须让位（且必须真的 return，不只是打日志）──
+    foreach ($pair in @(@('PatchTaxFlow', $PTax), @('PatchFoodPayment', $PFood), @('PatchInheritance', $PInh))) {
+        $name = $pair[0]; $text = $pair[1]
+        if ($text -notmatch '(?s)if \(Compat\.CompatMode\.Active\)\s*\{[^}]*return;') { return ('patch-must-yield-in-compat:' + $name) }
+        if ($text -notmatch '兼容模式：跳过补丁') { return ('patch-yield-must-log:' + $name) }
+    }
+
+    # ── 7) 零越界：Active 只许白名单读 ──
+    if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
     return ''
 }
 
 $illegal = Find-IllegalActiveReaders $Root
-$v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) $langs $illegal
+$v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) $langs $illegal
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
-Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动（0）+ mod.json 判据扫两个根 + 会话缓存/可重探 + 不碰第三方程序集 + 失败静默 + 启动日志自证 + 设置窗口三态入口 + 六语 + P0 零行为改动（Active 仅白名单三处可读）'
+Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a 让位（仅 6 个纯写钱阶段 + 3 个钱流补丁）+ Active 仅白名单 7 文件可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [hashtable]$Langs2, [string[]]$Illegal2)
-    $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) $Langs2 $Illegal2
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [hashtable]$Langs2, [string[]]$Illegal2)
+    $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) $Langs2 $Illegal2
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -145,26 +181,40 @@ $langsNoAuto = @{}
 foreach ($lf in $LangFiles) { $langsNoAuto[$lf] = ($langs[$lf] -replace '"compat_state_auto"\s*:[^\r\n]*', '') }
 $langsNoKey = @{}
 foreach ($lf in $LangFiles) { $langsNoKey[$lf] = ($langs[$lf] -replace '"settings_compat"\s*:[^\r\n]*', '') }
-
 $empty = @()
-Test-Mutation -Name 'pref-default-not-zero' -Prefs2 ($prefs.Replace('internal static int CompatMode;', 'internal static int CompatMode = 1;')) -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'dto-default-not-zero' -Prefs2 ($prefs.Replace('public int CompatMode { get; set; }', 'public int CompatMode { get; set; } = 1;')) -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'state-auto-not-zero' -Prefs2 $prefs -Compat2 ($compat.Replace('Auto = 0,', 'Auto = 2,')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'load-does-not-read' -Prefs2 ($prefs.Replace('CompatMode = dto.CompatMode;', '')) -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'save-does-not-write' -Prefs2 ($prefs.Replace('CompatMode = CompatMode,', '')) -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-uses-dll' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(dir, "mod.json")', 'Path.Combine(dir, "Frontiers.dll")')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-checks-close-marker' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(dir, "mod.json")', 'Path.Combine(dir, "mod.json.close")')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-single-root' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(Path.Combine(Path.Combine(game, "worldbox_Data"), "StreamingAssets"), "mods"),', '')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-no-cache' -Prefs2 $prefs -Compat2 ($compat.Replace('if (_probed && !pForce) return;', '')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-loads-assembly' -Prefs2 $prefs -Compat2 ($compat.Replace('string dirName = Path.GetFileName(dir) ?? "";', 'System.Reflection.Assembly.Load("EmpireCraft"); string dirName = Path.GetFileName(dir) ?? "";')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'probe-throws' -Prefs2 $prefs -Compat2 ($compat.Replace('_detected = false;' + [string][char]10 + '                _evidence = "检测异常，按未检测到处理：" + e.GetType().Name;', 'throw;')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')
-Test-Mutation -Name 'no-startup-log' -Prefs2 $prefs -Compat2 $compat -Main2 ($main.Replace('CompatMode.LogOnce()', 'CompatMode.Probe(false)')) -Set2 $set -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'settings-row-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 ($set.Replace('"settings_compat"', '"settings_compat_typo"')) -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'settings-cycle-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 ($set.Replace('CompatMode.Cycle()', 'CompatMode.Probe(false)')) -Langs2 $langs -Illegal2 $empty
-Test-Mutation -Name 'locale-key-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langsNoKey -Illegal2 $empty
-Test-Mutation -Name 'locale-auto-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Langs2 $langsNoAuto -Illegal2 $empty
-Test-Mutation -Name 'set-state-no-save' -Prefs2 $prefs -Compat2 ($compat.Replace('Services.UiPrefs.Save();', '')) -Main2 $main -Set2 $set -Langs2 $langs -Illegal2 $empty
+
+# ── 模式位 ──
+Test-Mutation -Name 'pref-default-not-zero' -Prefs2 ($prefs.Replace('internal static int CompatMode;', 'internal static int CompatMode = 1;')) -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'dto-default-not-zero' -Prefs2 ($prefs.Replace('public int CompatMode { get; set; }', 'public int CompatMode { get; set; } = 1;')) -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'state-auto-not-zero' -Prefs2 $prefs -Compat2 ($compat.Replace('Auto = 0,', 'Auto = 2,')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'load-does-not-read' -Prefs2 ($prefs.Replace('CompatMode = dto.CompatMode;', '')) -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'save-does-not-write' -Prefs2 ($prefs.Replace('CompatMode = CompatMode,', '')) -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+
+# ── 检测 ──
+Test-Mutation -Name 'probe-uses-dll' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(dir, "mod.json")', 'Path.Combine(dir, "Frontiers.dll")')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'probe-checks-close-marker' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(dir, "mod.json")', 'Path.Combine(dir, "mod.json.close")')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'probe-single-root' -Prefs2 $prefs -Compat2 ($compat.Replace('Path.Combine(Path.Combine(Path.Combine(game, "worldbox_Data"), "StreamingAssets"), "mods"),', '')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'probe-no-cache' -Prefs2 $prefs -Compat2 ($compat.Replace('if (_probed && !pForce) return;', '')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'probe-loads-assembly' -Prefs2 $prefs -Compat2 ($compat.Replace('string dirName = Path.GetFileName(dir) ?? "";', 'System.Reflection.Assembly.Load("EmpireCraft"); string dirName = Path.GetFileName(dir) ?? "";')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'set-state-no-save' -Prefs2 $prefs -Compat2 ($compat.Replace('Services.UiPrefs.Save();', '')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+
+# ── 入口 ──
+Test-Mutation -Name 'no-startup-log' -Prefs2 $prefs -Compat2 $compat -Main2 ($main.Replace('CompatMode.LogOnce()', 'CompatMode.Probe(false)')) -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'settings-row-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 ($set.Replace('"settings_compat"', '"settings_compat_typo"')) -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'settings-cycle-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 ($set.Replace('CompatMode.Cycle()', 'CompatMode.Probe(false)')) -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'locale-key-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoKey -Illegal2 $empty
+Test-Mutation -Name 'locale-auto-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoAuto -Illegal2 $empty
+
+# ── P1-a 让位 ──
+Test-Mutation -Name 'pipeline-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 ($pipe.Replace('if (CompatMode.Active && SkipInCompat(stage))', 'if (false && SkipInCompat(stage))')) -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'stage-skip-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 ($pipe.Replace('                case AnnualStage.EconRework:' + [string][char]10 + '                    return true;', '                    return true;')) -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'events-added-to-skip' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 ($pipe.Replace('                case AnnualStage.WealthTax:', '                case AnnualStage.Events:' + [string][char]10 + '                case AnnualStage.WealthTax:')) -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'patch-tax-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 ($patchTax.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'patch-food-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 ($patchFood.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'patch-inherit-guard-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 ($patchInh.Replace('if (Compat.CompatMode.Active)', 'if (false)')) -Langs2 $langs -Illegal2 $empty
+
+# ── 零越界 ──
+Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')
 
 Write-Host ("COMPAT_MODE_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

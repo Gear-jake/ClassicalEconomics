@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Diagnostics;
+using EconomyMod.Core.Compat;
 using EconomyMod.Models;
 using UnityEngine;
 
@@ -141,8 +143,52 @@ namespace EconomyMod.Core
             }
         }
 
+        /// <summary>
+        /// 【兼容模式 P1-a】要跳过的年度阶段 = **纯写钱/纯造钱**的干预机制。
+        /// 纪律：本清单**只许放"我们的经济干预"**，不许放事件层/扮演层阶段。
+        /// （Events / Nation / Unrest / Policy / SocialCrisis / KingdomMonitor / Era* / Snapshot /
+        ///   Population / CycleModulator 属于后续批次，见 docs/设计-兼容模式-只留事件与扮演.md §2）
+        /// 门禁 tools/Test-CompatMode.ps1 逐条断言：列出的必须在这里，没列的必须不在。
+        /// </summary>
+        private static bool SkipInCompat(AnnualStage stage)
+        {
+            switch (stage)
+            {
+                case AnnualStage.WealthTax:
+                case AnnualStage.Spending:
+                case AnnualStage.Disaster:
+                case AnnualStage.Banking:
+                case AnnualStage.Bank:
+                case AnnualStage.EconRework:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static readonly HashSet<AnnualStage> _compatSkipLogged = new HashSet<AnnualStage>();
+
+        /// <summary>每个阶段只在日志里报一次（避免每年刷屏）。</summary>
+        private static void LogCompatSkip(AnnualStage stage)
+        {
+            try
+            {
+                if (!_compatSkipLogged.Add(stage)) return;
+                UnityEngine.Debug.Log("[ClassicalEconomics] 兼容模式：跳过年度阶段 " + stage + "（我们的经济干预让位给第三方）");
+            }
+            catch (System.Exception) { }
+        }
         private static void RunStage(AnnualStage stage)
         {
+            // 【兼容模式 P1-a · 2026-10-22】与「帝盒/外交大修/近代战争」共存时让位：
+            //   这些阶段是**纯写钱/纯造钱**的干预机制（富豪税、消费批次、灾害蒸发、银行、商业税、金库结算）。
+            //   用户口径：「除玩家手段外，会干涉经济周期运转的我们的机制全部禁用」。
+            //   ⚠️ 只在 CompatMode.Active 时跳过；未开启兼容时**一行都不变**（P0 起就由门禁锁死这条）。
+            if (CompatMode.Active && SkipInCompat(stage))
+            {
+                LogCompatSkip(stage);
+                return;   // 早退即可：Tick 在 RunStage 之后无条件推进 _cursor（见上方 :135），顺序契约不变
+            }
             switch (stage)
             {
                 case AnnualStage.WealthTax:

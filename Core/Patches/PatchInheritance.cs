@@ -47,7 +47,15 @@ namespace EconomyMod.Core.Patches
         {
             if (_installed) return;
             _installed = true;
-            try
+
+            // 【兼容模式 P1-a · 2026-10-22】与「帝盒 / 外交大修 / 近代战争」共存时让位：
+            //   本补丁改的是**原版钱流**，三方都有同类系统 ⇒ 装了就会双计/互相抽干（见 docs/兼容-功能覆盖矩阵与处置.md）。
+            //   ⚠️ 未开启兼容时行为与今天**完全一致**（门禁 tools/Test-CompatMode.ps1 锁死这条）。
+            if (Compat.CompatMode.Active)
+            {
+                UnityEngine.Debug.Log("[ClassicalEconomics] 兼容模式：跳过补丁 PatchInheritance（原版钱流让位给第三方）");
+                return;
+            }            try
             {
                 var target = AccessTools.Method(typeof(Actor), "die");
                 if (target == null)
