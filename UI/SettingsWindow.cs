@@ -136,6 +136,21 @@ namespace EconomyMod.UI
                 // 内阁"经济线"页那张卡片在**打开时**重建，且读的是同一个属性 ⇒ 不需要在这里主动刷新它。
             }, 120f);
 
+            // ⑥ 【兼容模式 · 2026-10-22】与「帝盒 / 外交大修 / 近代战争」共存时的模式位。
+            //   三态循环：自动 → 强制开 → 强制关 → 自动（自动 = 检测到任一方就进入）。
+            //   持久化走 ui_prefs.json（UiPrefs.CompatMode），**仍然不占 config.json 那 10 项名额**。
+            //   ⚠️ 点击只写模式位并重探一次，不改任何引擎 —— P0 阶段此值只影响日志与这一行显示。
+            Core.Compat.CompatMode.Probe(true);      // 打开设置窗口时重探一次（用户可能刚启停过模组）
+            AddLine(UIHelpers.Lf("settings_compat", UIHelpers.L(Core.Compat.CompatMode.StateKey())),
+                Core.Compat.CompatMode.Active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
+            AddLine(UIHelpers.L(Core.Compat.CompatMode.Evidence), UIStyles.TextMuted, 11f);
+            var rowCompat = NewRow();
+            AddRowButton(rowCompat, UIHelpers.L("settings_toggle"), () =>
+            {
+                Core.Compat.CompatMode.Cycle();
+                RefreshNow();   // 立刻重绘：模式与依据都要当场可见
+            }, 120f);
+
             AddDivider(UIStyles.Divider);
             AddLine(UIHelpers.L("settings_hint_game"), Muted, 11f);
             AddLine(UIHelpers.L("settings_hint_keys"), Muted, 11f);

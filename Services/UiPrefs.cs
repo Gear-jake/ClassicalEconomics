@@ -37,6 +37,14 @@ namespace EconomyMod.Services
         /// </summary>
         internal static bool ArmyMapLabel = true;
 
+        /// <summary>
+        /// 【2026-10-22 兼容模式】0 = 自动（检测到帝盒/外交大修/近代战争就进入）、
+        /// 1 = 强制开、2 = 强制关。**默认 0 自动**。
+        /// 为什么用 int 而不是 enum：DTO 要 JSON 往返，int 最稳（旧文件缺键 ⇒ 初值 0 ⇒ 自动）。
+        /// 为什么不进 config.json：用户铁律「设置精简到 10 项以内」，这只算模式位（同 ArmyMapLabel 走 sidecar）。
+        /// </summary>
+        internal static int CompatMode;
+
         private static bool _loaded;
         private static bool _hasStoredCollapsed;
 
@@ -74,6 +82,7 @@ namespace EconomyMod.Services
                 SideBarCollapsed = dto.Collapsed;
                 ControlMapOn = dto.ControlMapOn;   // 【2026-10-18 实机修】这一行原先漏了：文件里是 true、内存里永远 false
                 ArmyMapLabel = dto.ArmyMapLabel;   // 【2026-10-20】老文件缺这个键 ⇒ DTO 初值 true ⇒ 默认开（见 PrefsDto 注释）
+                CompatMode = dto.CompatMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -98,6 +107,7 @@ namespace EconomyMod.Services
                     Collapsed = SideBarCollapsed,
                     ControlMapOn = ControlMapOn,   // 【2026-10-18 实机修】这一行原先也漏了：Save 不写 ⇒ 重启后偏好丢失
                     ArmyMapLabel = ArmyMapLabel,   // 【2026-10-20】同上：读写必须成对，否则"军队名牌"关一次重启又开了
+                    CompatMode = CompatMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -119,6 +129,14 @@ namespace EconomyMod.Services
             /// 门禁 `tools/Test-ArmyLabelToggle.ps1` 断言这个 `= true`（变异：删掉 ⇒ 红）。
             /// </summary>
             public bool ArmyMapLabel { get; set; } = true;
+
+            /// <summary>
+            /// 兼容模式位：0 = 自动 / 1 = 强制开 / 2 = 强制关。
+            /// ⚠️ 初值必须是 0（自动）：老玩家的 ui_prefs.json 没有这个键，
+            /// Newtonsoft 不赋值 ⇒ 保持初值；写成别的值等于替玩家改默认。
+            /// 门禁 tools/Test-CompatMode.ps1 断言这个 0。
+            /// </summary>
+            public int CompatMode { get; set; }
         }
     }
 }

@@ -14,6 +14,10 @@ namespace EconomyMod
         protected override void OnModLoad()
         {
             Debug.Log("[ClassicalEconomics] Economy Mod 已加载");
+            // 【兼容模式 P0·2026-10-22】启动就探一次盘并留一行日志：
+            //   「兼容模式：开启/关闭（模式=自动/强制开/强制关；检测到…/未检测到…）」。
+            //   ⚠️ P0 只写日志不改变行为（真正禁用经济引擎是 P1，必须与阶段禁用一起改）。
+            try { Core.Compat.CompatMode.LogOnce(); } catch (System.Exception) { }
             // 配置全部由 NML 模组设置管理：先注册本地化（设置窗口标签）+ 同步初始值，再初始化 UI
             Services.EconomyConfigCallbacks.RegisterLocales();
             Services.EconomyConfigCallbacks.SyncFromModConfig();
