@@ -30,7 +30,9 @@ namespace EconomyMod.Core.Compat
         private const string EcControlType = "EmpireCraft.Scripts.GeneralSystems.AdministrativeControlSystem";
         private const string EcKingdomExtType = "EmpireCraft.Scripts.GameClassExtensions.KingdomExtension";
 
-        private static bool _resolved;
+        private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
+        private static float _nextRetryAt;  // 失败重试节流（秒，基于 Time.unscaledTime）
+        private static string _diag = "";   // 诊断：最后看到多少程序集/是否见到帝盒程序集
         private static MethodInfo _mCityTotal;      // GetTotal(City) → float
         private static MethodInfo _mControlGet;     // Get(City) → float
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
@@ -42,6 +44,26 @@ namespace EconomyMod.Core.Compat
         }
 
         /// <summary>在已加载程序集里按**全名**找类型（不 Load、不 GetType(string) 的静态入口）。</summary>
+        /// <summary>按**简单类型名**兜底扫（帝盒是源码模组，程序集名带中文/改过，namespace 也可能变）。</summary>
+        private static Type FindTypeBySimpleName(string pSimpleName)
+        {
+            try
+            {
+                Assembly[] asms = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < asms.Length; i++)
+                {
+                    Type[] ts;
+                    try { ts = asms[i].GetTypes(); } catch (Exception) { continue; }
+                    for (int k = 0; k < ts.Length; k++)
+                    {
+                        if (ts[k] != null && ts[k].Name == pSimpleName) return ts[k];
+                    }
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
         private static Type FindType(string pFullName)
         {
             try
@@ -64,27 +86,45 @@ namespace EconomyMod.Core.Compat
         private static void Resolve()
         {
             if (_resolved) return;
-            _resolved = true;
+            // ⚠️【实机 2026-10-22】不能"失败即永久缓存"：模组加载顺序不一定（我们的 OnModLoad 可能早于帝盒），
+            //   第一次解析时帝盒程序集还没进 AppDomain ⇒ 永远「缺」。改为失败可重试（2 秒节流）。
+            float now = Time.unscaledTime;
+            if (now < _nextRetryAt) return;
+            _nextRetryAt = now + 2f;
             try
             {
-                Type pop = FindType(EcPopulationType);
-                if (pop != null)
+                Type pop = FindType(EcPopulationType) ?? FindTypeBySimpleName("CityPopulationSystem");
+                if (pop != null && _mCityTotal == null)
                 {
                     try { _mCityTotal = pop.GetMethod("GetTotal", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
                     catch (Exception) { }
                 }
-                Type ctl = FindType(EcControlType);
-                if (ctl != null)
+                Type ctl = FindType(EcControlType) ?? FindTypeBySimpleName("AdministrativeControlSystem");
+                if (ctl != null && _mControlGet == null)
                 {
                     try { _mControlGet = ctl.GetMethod("Get", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
                     catch (Exception) { }
                 }
-                Type kext = FindType(EcKingdomExtType);
-                if (kext != null)
+                Type kext = FindType(EcKingdomExtType) ?? FindTypeBySimpleName("KingdomExtension");
+                if (kext != null && _mTreasury == null)
                 {
                     try { _mTreasury = kext.GetMethod("GetTreasuryBalance", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
                     catch (Exception) { }
                 }
+                if (_mCityTotal != null && _mControlGet != null && _mTreasury != null) _resolved = true;
+                try
+                {
+                    Assembly[] asms = AppDomain.CurrentDomain.GetAssemblies();
+                    int ecAsm = 0;
+                    for (int i = 0; i < asms.Length; i++)
+                    {
+                        string n = null;
+                        try { n = asms[i].GetName() != null ? asms[i].GetName().Name : null; } catch (Exception) { }
+                        if (n != null && (n.IndexOf("EmpireCraft", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("EMPIRECRAFT", StringComparison.OrdinalIgnoreCase) >= 0)) ecAsm++;
+                    }
+                    _diag = "程序集=" + asms.Length + " 帝盒程序集=" + ecAsm;
+                }
+                catch (Exception) { }
             }
             catch (Exception) { }
         }
@@ -172,7 +212,7 @@ namespace EconomyMod.Core.Compat
         internal static string Describe()
         {
             Resolve();
-            return "人口=" + (_mCityTotal != null ? "OK" : "缺")
+            return (_diag.Length > 0 ? (_diag + "；") : "") + "人口=" + (_mCityTotal != null ? "OK" : "缺")
                  + " 控制力=" + (_mControlGet != null ? "OK" : "缺")
                  + " 金库=" + (_mTreasury != null ? "OK" : "缺");
         }

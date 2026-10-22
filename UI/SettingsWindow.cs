@@ -141,6 +141,7 @@ namespace EconomyMod.UI
             //   持久化走 ui_prefs.json（UiPrefs.CompatMode），**仍然不占 config.json 那 10 项名额**。
             //   ⚠️ 点击只写模式位并重探一次，不改任何引擎 —— P0 阶段此值只影响日志与这一行显示。
             Core.Compat.CompatMode.Probe(true);      // 打开设置窗口时重探一次（用户可能刚启停过模组）
+            try { Core.Compat.CompatMode.WriteProbe(); } catch (System.Exception) { }   // 顺手刷新探针：此刻反射结果才可信
             AddLine(UIHelpers.Lf("settings_compat", UIHelpers.L(Core.Compat.CompatMode.StateKey())),
                 Core.Compat.CompatMode.Active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
             // 【诊断·2026-10-22】把"检测依据 + 反射解析结果"都摆出来：用户只要截这一行，

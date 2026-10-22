@@ -212,6 +212,38 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { return new string[0]; }
         }
 
+        /// <summary>一行自证文本：模式 + 检测依据 + 反射解析结果（日志、探针文件、设置窗口三处共用）。</summary>
+        internal static string BuildLine()
+        {
+            try
+            {
+                State s = Current;
+                bool active = Active;
+                string stateText = s == State.Auto ? "自动" : (s == State.ForceOn ? "强制开" : "强制关");
+                return "兼容模式：" + (active ? "**开启**" : "关闭")
+                    + "（模式=" + stateText + "；" + Evidence + "）"
+                    + "｜反射：" + CompatMetrics.Describe();
+            }
+            catch (Exception) { return "兼容模式：状态未知"; }
+        }
+
+        /// <summary>
+        /// 落盘探针：`&lt;mod 目录&gt;\compat_probe.txt`（覆盖写）。
+        /// 为什么需要：本机拿不到 Player.log（owl 配置下 Player.log 可能是 0 字节），排障必须有个能直接读的文件。
+        /// 启动时写一次；**设置窗口每次重建也会刷新一次** —— 那时帝盒程序集早已加载，反射结果才可信。
+        /// </summary>
+        internal static void WriteProbe()
+        {
+            try
+            {
+                var decl = EconomyModMain.Instance != null ? EconomyModMain.Instance.GetDeclaration() : null;
+                string dir = decl != null ? decl.FolderPath : null;
+                if (string.IsNullOrEmpty(dir)) return;
+                File.WriteAllText(Path.Combine(dir, "compat_probe.txt"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + BuildLine());
+            }
+            catch (Exception) { }
+        }
         /// <summary>启动日志：一行写清「模式 + 依据」（用户排障只看得到画面，日志必须自证）。</summary>
         internal static void LogOnce()
         {
@@ -219,23 +251,10 @@ namespace EconomyMod.Core.Compat
             _logged = true;
             try
             {
-                State s = Current;
-                bool active = Active;
-                string stateText = s == State.Auto ? "自动" : (s == State.ForceOn ? "强制开" : "强制关");
-                string line = "兼容模式：" + (active ? "**开启**" : "关闭")
-                    + "（模式=" + stateText + "；" + Evidence + "）"
-                    + "｜反射：" + CompatMetrics.Describe();
-                Debug.Log("[ClassicalEconomics] " + line);
-                // 【2026-10-22 诊断】同时落一个纯文本探针：用户机器上拿不到 Player.log 时，
-                //   以这个文件为准（覆盖写，只留最近一次启动）。排障时先读它，不用猜。
-                try
-                {
-                    var decl = EconomyModMain.Instance != null ? EconomyModMain.Instance.GetDeclaration() : null;
-                    string dir = decl != null ? decl.FolderPath : null;
-                    if (!string.IsNullOrEmpty(dir))
-                        File.WriteAllText(Path.Combine(dir, "compat_probe.txt"), line);
-                }
-                catch (Exception) { }
+                Debug.Log("[ClassicalEconomics] " + BuildLine());
+                WriteProbe();
+                // 【2026-10-22 诊断】同时落一个纯文本探针（见 WriteProbe）：用户机器上拿不到 Player.log 时以它为准。
+
             }
             catch (Exception) { }
         }
