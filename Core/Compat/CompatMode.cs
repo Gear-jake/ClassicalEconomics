@@ -222,8 +222,20 @@ namespace EconomyMod.Core.Compat
                 State s = Current;
                 bool active = Active;
                 string stateText = s == State.Auto ? "自动" : (s == State.ForceOn ? "强制开" : "强制关");
-                Debug.Log("[ClassicalEconomics] 兼容模式：" + (active ? "**开启**" : "关闭")
-                    + "（模式=" + stateText + "；" + Evidence + "）");
+                string line = "兼容模式：" + (active ? "**开启**" : "关闭")
+                    + "（模式=" + stateText + "；" + Evidence + "）"
+                    + "｜反射：" + CompatMetrics.Describe();
+                Debug.Log("[ClassicalEconomics] " + line);
+                // 【2026-10-22 诊断】同时落一个纯文本探针：用户机器上拿不到 Player.log 时，
+                //   以这个文件为准（覆盖写，只留最近一次启动）。排障时先读它，不用猜。
+                try
+                {
+                    var decl = EconomyModMain.Instance != null ? EconomyModMain.Instance.GetDeclaration() : null;
+                    string dir = decl != null ? decl.FolderPath : null;
+                    if (!string.IsNullOrEmpty(dir))
+                        File.WriteAllText(Path.Combine(dir, "compat_probe.txt"), line);
+                }
+                catch (Exception) { }
             }
             catch (Exception) { }
         }

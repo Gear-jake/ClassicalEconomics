@@ -143,7 +143,10 @@ namespace EconomyMod.UI
             Core.Compat.CompatMode.Probe(true);      // 打开设置窗口时重探一次（用户可能刚启停过模组）
             AddLine(UIHelpers.Lf("settings_compat", UIHelpers.L(Core.Compat.CompatMode.StateKey())),
                 Core.Compat.CompatMode.Active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
-            AddLine(UIHelpers.L(Core.Compat.CompatMode.Evidence), UIStyles.TextMuted, 11f);
+            // 【诊断·2026-10-22】把"检测依据 + 反射解析结果"都摆出来：用户只要截这一行，
+            //   就能分辨是①没检测到 ②检测到了但反射没命中 ③都正常只是数字口径还没换。
+            AddLine(UIHelpers.L(Core.Compat.CompatMode.Evidence
+                    + "｜" + Core.Compat.CompatMetrics.Describe()), UIStyles.TextMuted, 11f);
             var rowCompat = NewRow();
             AddRowButton(rowCompat, UIHelpers.L("settings_toggle"), () =>
             {
