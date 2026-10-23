@@ -709,12 +709,17 @@ namespace EconomyMod.Core
         /// 金额为负数时按退款处理（外交赠礼未发出部分的退回）。</summary>
         public static bool TrySpend(long amount)
         {
+            // 【兼容模式 A · 2026-10-23】用户裁定：帝盒有的都让位 ⇒ 认领国的金库支出在兼容模式下停用
+            //   （金库税负/政策支出/国债/专营/皇庄全部由帝盒负责，我们只做界面与叙事）。
+            if (Compat.CompatMode.Active) return false;
             return TryPay(amount);
         }
 
         /// <summary>金库入账（公开给外交模块用：双边经济协定纳贡收入）。</summary>
         public static void AddTreasury(long amount)
         {
+            // 【兼容模式 A】让位：国库不再由我们增发/收取（帝盒 KingdomExtraData.Money 才是真源）。
+            if (Compat.CompatMode.Active) return;
             if (amount > 0) _treasury += amount;
         }
 

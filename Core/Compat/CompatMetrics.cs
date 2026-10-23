@@ -43,6 +43,7 @@ namespace EconomyMod.Core.Compat
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
         private static MethodInfo _mReport;         // TreasurySystem.Report(Kingdom) → TreasuryReport
         private static MethodInfo _mCityTreasury;   // CityExtension.GetTreasuryBalance(City) → long
+        private static MethodInfo _mGetEmpire;      // Kingdom.GetEmpire() → Empire（帝国榜用）
 
         /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
         internal static bool AnyAvailable
@@ -159,6 +160,46 @@ namespace EconomyMod.Core.Compat
         /// 人口 ← `CityPopulationSystem.GetTotal(city)` 求和；人均 ← 两者相除。
         /// **不做派生产出**：不累加 `last_income`、不算 GDP 代理。任一项拿不到 ⇒ **保持原值**（绝不写 0 冒充）。
         /// </summary>
+        /// <summary>
+        /// 【帝国榜 · 2026-10-23】读帝盒的帝国级金币：`EmpireCraft.Scripts.Layer.Empire.CurrentMoney`
+        /// （`Layer/Empire.cs:103` = `CoreKingdom.GetMoney()`），名称取 `data.name`，成员数取 `kingdoms_list.Count`。
+        /// 用户裁定：帝国榜的 GDP 列就用 `CurrentMoney`（现成、与帝盒自己的面板同源，不做派生）。
+        /// </summary>
+        internal static bool TryKingdomEmpire(Kingdom pKingdom, out string pName, out long pMoney, out int pMembers)
+        {
+            pName = null; pMoney = 0L; pMembers = 0;
+            if (pKingdom == null) return false;
+            try
+            {
+                Resolve();
+                object empire = null;
+                if (_mGetEmpire != null) empire = _mGetEmpire.Invoke(null, new object[] { pKingdom });
+                if (empire == null) return false;
+                object nm = ReadObj(empire, "data");
+                if (nm != null) { object nameV = ReadObj(nm, "name"); pName = nameV as string; }
+                object moneyV = ReadObj(empire, "CurrentMoney");
+                if (moneyV != null) pMoney = Convert.ToInt64(moneyV);
+                object listV = ReadObj(empire, "kingdoms_list");
+                var list = listV as System.Collections.IList;
+                if (list != null) pMembers = list.Count;
+                return pName != null || pMoney != 0L;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static object ReadObj(object pObj, string pName)
+        {
+            try
+            {
+                Type t = pObj.GetType();
+                System.Reflection.PropertyInfo pi = t.GetProperty(pName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.NonPublic);
+                if (pi != null) return pi.GetValue(pObj, null);
+                System.Reflection.FieldInfo fi = t.GetField(pName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.NonPublic);
+                if (fi != null) return fi.GetValue(pObj);
+            }
+            catch (Exception) { }
+            return null;
+        }
         /// <summary>上一次兼容覆盖的中间结果（供日志/探针诊断）。</summary>
         internal static string LastOverride() { return _lastOverride; }
 
