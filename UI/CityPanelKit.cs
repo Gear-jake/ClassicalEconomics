@@ -319,7 +319,19 @@ namespace EconomyMod.UI
             if (into == null) return;
             try
             {
-                into.Row(UIHelpers.Lf("cabinet_treasury", NationEngine.FormatGold(NationEngine.Treasury)), PanelLineTone.Gold);
+                // 【兼容模式 · 2026-10-23】帝盒启用时我们的国库让位（NationEngine.Treasury 恒 0）⇒ 显示**该王国**的帝盒金库余额。
+            long _tre = NationEngine.Treasury;
+            try
+            {
+                if (Core.Compat.CompatMode.Active)
+                {
+                    var _k = GameHelpers.FindKingdom(kingdomId);
+                    long _ec;
+                    if (_k != null && Core.Compat.CompatMetrics.TryKingdomTreasury(_k, out _ec)) _tre = _ec;
+                }
+            }
+            catch (System.Exception) { }
+            into.Row(UIHelpers.Lf("cabinet_treasury", NationEngine.FormatGold(_tre)), PanelLineTone.Gold);
                 into.Row(UIHelpers.Lf("cabinet_flow",
                     NationEngine.FormatGold(NationEngine.LastIncome),
                     NationEngine.FormatGold(NationEngine.LastExpense)), PanelLineTone.Muted);

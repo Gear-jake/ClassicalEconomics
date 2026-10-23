@@ -90,7 +90,8 @@ $AllowedActiveReaders = @(
     'Core\InheritanceEngine.cs',
     'Core\LaborEngine.cs',
     'Core\NameplateGdp.cs',
-    'Core\EraEngine.cs'
+    'Core\EraEngine.cs',
+    'UI\CityPanelKit.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
