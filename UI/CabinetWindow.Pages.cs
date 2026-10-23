@@ -314,8 +314,8 @@ namespace EconomyMod.UI
                 }
             }
             catch (System.Exception) { }
-            AddLine(UIHelpers.Lf("cabinet_flow", NationEngine.FormatGold(NationEngine.LastIncome),
-                NationEngine.FormatGold(NationEngine.LastExpense)), Muted, 12f);
+            AddLine(UIHelpers.Lf("cabinet_flow", NationEngine.FormatGold(_inc),
+                NationEngine.FormatGold(_exp)), Muted, 12f);
             int cooldown = NationEngine.LastSwitchYear + 10 - year;
             if (cooldown > 0)
                 AddLine(UIHelpers.Lf("cabinet_switch_cooldown", cooldown), Muted, 12f);

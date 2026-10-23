@@ -70,6 +70,13 @@ namespace EconomyMod.UI
             try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { }
             AddLine(UIHelpers.Lf("rich_subtitle", year, EconomyEngine.AliveActorCount), SubColor, 12f);
 
+            // 【兼容模式 G · 2026-10-23】榜单**数据源不换**（帝盒没有等价的"个人财富榜"接口，硬换会误导），
+            //   只在其人口被虚拟化时于顶部加一行**口径说明**：TopRich 只统计实体小人。
+            //   闸在 `DataCollector.RichListCompatNoteVisible`（它读 CompatMode.Active，白名单内文件），
+            //   未开兼容时这里一行都不加 —— 榜单与兼容前逐像素一致。
+            if (DataCollector.RichListCompatNoteVisible)
+                AddLine(UIHelpers.L("richlist_compat_note"), new Color(0.82f, 0.76f, 0.55f), 11f);
+
             AddDivider(DividerColor);
 
             if (entries.Count == 0)

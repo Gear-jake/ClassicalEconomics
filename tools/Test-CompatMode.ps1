@@ -55,6 +55,7 @@ $inh = Read-T 'Core\InheritanceEngine.cs'
 $lab = Read-T 'Core\LaborEngine.cs'
 $np = Read-T 'Core\NameplateGdp.cs'
 $era = Read-T 'Core\EraEngine.cs'
+$kpk = Read-T 'UI\CityPanelKit.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -91,7 +92,13 @@ $AllowedActiveReaders = @(
     'Core\LaborEngine.cs',
     'Core\NameplateGdp.cs',
     'Core\EraEngine.cs',
-    'UI\CityPanelKit.cs'
+    'UI\CityPanelKit.cs',
+    'Core\Patches\PatchAnnualEconomy.cs',
+    'Core\LawAi.cs',
+    'Core\Control\RoadBuilder.cs',
+    'Core\EconomyCycleModulator.cs',
+    'Core\GameHelpers.cs',
+    'Core\SocialCrisisEngine.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -121,7 +128,7 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
 
 function Get-Violation {
     param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
-          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [string]$Hud, [string]$Pg, [string]$Ne, [string]$Inh, [string]$Lab, [string]$Np, [string]$Era, [hashtable]$Langs, [string[]]$Illegal)
+          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [string]$Hud, [string]$Pg, [string]$Ne, [string]$Inh, [string]$Lab, [string]$Np, [string]$Era, [string]$Kp, [hashtable]$Langs, [string[]]$Illegal)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
@@ -230,6 +237,17 @@ function Get-Violation {
     if ($Met -notmatch 'MarketSystem') { return 'market-reader-must-use-ec-marketsystem' }
     if ($Np -notmatch 'CompatMetrics\.TryCityIncome') { return 'city-gdp-must-read-ec-income' }
     if ($Era -notmatch 'CompatMode\.Active\) \{ try \{ city\.addResourcesToRandomStockpile') { return 'era-gold-payout-must-be-gated' }
+    # ── 6d) 城市面板市场区换源：兼容模式下读**帝盒四商品**（TryMarketSlot），且必须被 Active 闸住 ──
+    # 口径来源：帝盒 `MarketSystem.Goods = {Food, Wood, Stone, Metal}`（已核实其源码），
+    # 我们那 24 种商品它没有 ⇒ 两块分开画，我们的表保留但标注「本模组口径，帝盒无对应」。
+    if ($Kp -notmatch 'CompatMetrics\.TryMarketSlot\(city, i') { return 'city-panel-must-read-ec-market-slot' }
+    if ($Kp -notmatch 'MarketGoodCount') { return 'city-panel-ec-market-must-read-good-count' }
+    if ($Kp -notmatch 'if \(!any\) return;') { return 'city-panel-ec-market-must-hide-when-unavailable' }
+    if ($Kp -notmatch '(?s)if \(Core\.Compat\.CompatMode\.Active\)\s*BuildEcMarket\(city, into\);') { return 'city-panel-ec-market-block-must-be-gated' }
+    foreach ($lf5 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
+        if ($Langs[$lf5] -notmatch '"market_ours_note"\s*:\s*"[^"]+') { return ('locale-market-ours-note-missing:' + $lf5) }
+        if ($Langs[$lf5] -notmatch '"market_ec_head"\s*:\s*"[^"]+') { return ('locale-market-ec-head-missing:' + $lf5) }
+    }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -238,14 +256,14 @@ function Get-Violation {
 
 $illegal = Find-IllegalActiveReaders $Root
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
-    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) (Strip-Comments $inh) (Strip-Comments $lab) (Strip-Comments $np) (Strip-Comments $era) $langs $illegal
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) (Strip-Comments $inh) (Strip-Comments $lab) (Strip-Comments $np) (Strip-Comments $era) (Strip-Comments $kpk) $langs $illegal
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
-Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ Active 仅白名单 9 文件可读（零越界）'
+Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ 城市面板市场区换源（帝盒四商品 TryMarketSlot，Active 闸住，未开兼容不变）+ Active 仅白名单可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
-          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [string]$Inh2 = $null, [string]$Lab2 = $null, [string]$Np2 = $null, [string]$Era2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [string]$Inh2 = $null, [string]$Lab2 = $null, [string]$Np2 = $null, [string]$Era2 = $null, [string]$Kp2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
     if ([string]::IsNullOrEmpty($Ctl2)) { $Ctl2 = $ctl }
     if ([string]::IsNullOrEmpty($Nd2)) { $Nd2 = $nd }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
@@ -258,10 +276,11 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Lab2)) { $Lab2 = $lab }
     if ([string]::IsNullOrEmpty($Np2)) { $Np2 = $np }
     if ([string]::IsNullOrEmpty($Era2)) { $Era2 = $era }
+    if ([string]::IsNullOrEmpty($Kp2)) { $Kp2 = $kpk }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = @() }
     $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
-        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) (Strip-Comments $Inh2) (Strip-Comments $Lab2) (Strip-Comments $Np2) (Strip-Comments $Era2) $Langs2 $Illegal2
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) (Strip-Comments $Inh2) (Strip-Comments $Lab2) (Strip-Comments $Np2) (Strip-Comments $Era2) (Strip-Comments $Kp2) $Langs2 $Illegal2
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -274,6 +293,8 @@ $langsNoAuto = @{}
 foreach ($lf in $LangFiles) { $langsNoAuto[$lf] = ($langs[$lf] -replace '"compat_state_auto"\s*:[^\r\n]*', '') }
 $langsNoKey = @{}
 foreach ($lf in $LangFiles) { $langsNoKey[$lf] = ($langs[$lf] -replace '"settings_compat"\s*:[^\r\n]*', '') }
+$langsNoNote = @{}
+foreach ($lf in $LangFiles) { $langsNoNote[$lf] = ($langs[$lf] -replace '"market_ours_note"\s*:[^\r\n]*', '') }
 $empty = @()
 
 # ── 模式位 ──
@@ -321,6 +342,12 @@ Test-Mutation -Name 'percapita-uses-our-gdp' -Prefs2 $prefs -Compat2 $compat -Ma
 Test-Mutation -Name 'treasury-fallback-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 ($met.Replace('if (income <= 0 && hasTreasury && treasury > 0) income = treasury;', 'if (false) { }')) -Col2 $col -Eng2 $eng -Langs2 $langs -Illegal2 $empty
 
 Test-Mutation -Name 'globals-not-recomputed' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Eng2 ($eng.Replace('GlobalGDP = gGdp;', '')) -Langs2 $langs -Illegal2 $empty
+
+# ── 城市面板市场区换源（帝盒四商品）──
+Test-Mutation -Name 'city-panel-market-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('TryMarketSlot(city, i', 'TryMarketSlot(city, 0'))
+Test-Mutation -Name 'city-panel-ec-market-ungated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (Core.Compat.CompatMode.Active) BuildEcMarket(city, into);', 'BuildEcMarket(city, into);'))
+Test-Mutation -Name 'city-panel-ec-market-zero-on-miss' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (!any) return;', 'if (false) return;'))
+Test-Mutation -Name 'locale-market-ours-note-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoNote -Illegal2 $empty
 
 # ── 零越界 ──
 Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')

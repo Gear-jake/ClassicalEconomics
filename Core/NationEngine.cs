@@ -568,7 +568,9 @@ namespace EconomyMod.Core
                     long take = gold * ratio / 100;
                     if (cap > 0 && income + take > cap) take = cap - income;
                     if (take <= 0) continue;
-                    c.takeResource("gold", (int)System.Math.Min(take, int.MaxValue));
+                    // 【兼容模式 H · 2026-10-23】城库「金库税负」= 我们的机制从城市仓库**真扣金币**
+                    //   （这是第 4 处直写城库；380-415 那 3 处 P1 已让位，这处漏了）⇒ 兼容模式下不扣。
+                    if (!Compat.CompatMode.Active) c.takeResource("gold", (int)System.Math.Min(take, int.MaxValue));
                     income += take;
                 }
                 catch (System.Exception) { }
@@ -585,7 +587,9 @@ namespace EconomyMod.Core
             long remaining = cap > 0 ? System.Math.Max(0, cap - income) : residentTarget;
             long residentIncome = CollectFromResidents(kingdom, System.Math.Min(residentTarget, remaining));
             income += residentIncome;
-            _treasury += income;
+            // 【兼容模式 H】金库余额也不许入账：否则上面「没真扣」的收入会变成我们自己的可用余额，
+            //   玩家侧国家操作（扶贫/庆典/政策）一旦 TryPay 通过就会给国民**凭空造钱**。
+            if (!Compat.CompatMode.Active) _treasury += income;
 
             // 3. 持续政策：扣费/收税 + 效果
             for (int i = _slots.Count - 1; i >= 0; i--)
@@ -639,7 +643,8 @@ namespace EconomyMod.Core
             }
 
             // 统治者性格：贪婪/欺诈王侵蚀国库收入进国王私囊（议会制衡；诚实王分文不取）
-            long skim = RulerEngine.TreasurySkim(_nationKingdomId, income);
+            // 【兼容模式 H】已确认是**真金币入口**（国王私囊 addMoney）⇒ 兼容模式下抽成归零，一行都不进。
+            long skim = Compat.CompatMode.Active ? 0L : RulerEngine.TreasurySkim(_nationKingdomId, income);
             if (skim > 0 && TryPay(skim))
             {
                 var king = kingdom.king;
@@ -668,6 +673,8 @@ namespace EconomyMod.Core
         /// <summary>从本国居民征收金币（关税/加税口径；真实转移，上限为居民财富的 10%）。</summary>
         internal static long CollectFromResidents(Kingdom kingdom, long target)
         {
+            // 【兼容模式 H】向国民真扣金币（居民税/加税/专卖）⇒ 让位给帝盒的税收体系，兼容模式下不征收。
+            if (Compat.CompatMode.Active) return 0L;
             if (target <= 0 || kingdom == null || kingdom.units == null) return 0L;
             var units = SnapshotActors(kingdom, _actorPool);
             if (units.Count == 0) return 0L;
@@ -686,6 +693,8 @@ namespace EconomyMod.Core
         /// <summary>把钱分给本国贫困线（人均×0.8）以下国民（余数补第一人，精确守恒）。</summary>
         internal static void DistributeToPoor(Kingdom kingdom, long amount, EconomyMod.Models.KingdomStats stats)
         {
+            // 【兼容模式 H】扶贫发放 = 我们给国民**发真金币**（AddPositiveMoney）⇒ 兼容模式下不发放。
+            if (Compat.CompatMode.Active) return;
             if (amount <= 0 || kingdom == null || kingdom.units == null) return;
             float line = (stats?.AvgWealth ?? 0f) * 0.8f;
             var units = SnapshotActors(kingdom, _actorPool);

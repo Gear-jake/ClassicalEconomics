@@ -73,10 +73,74 @@ namespace EconomyMod.UI
             }
         }
 
+        /// <summary>
+        /// 帝盒四商品的显示顺序与文案键。**顺序必须与帝盒 `MarketSystem.Goods` 一致**：
+        /// 已核实其源码 `public static readonly Good[] Goods = { Good.Food, Good.Wood, Good.Stone, Good.Metal };`
+        /// ⇒ index 0..3 = 食物 / 木材 / 石头 / 金属（CompatMetrics.TryMarketSlot 用的就是这个下标）。
+        /// </summary>
+        private static readonly string[] EcGoodKeys =
+        {
+            "market_good_food", "market_good_wood", "market_good_stone", "market_good_metal"
+        };
+
+        /// <summary>
+        /// 【兼容模式 · 2026-10-23】帝盒市场区块：**它那四商品**（食物/木材/石头/金属）× 库存 / 容量 / 价格。
+        ///
+        /// 为什么整块另起：帝盒的市场只有 4 种商品（`MarketSystem.Goods`，已核实其源码），帝国级流通由它的
+        /// `Settle` 结算；我们那 24 种是另一套模型，两者不同源、也不能相加。用户口径「帝盒有的我们让位，
+        /// 只保留显示层」⇒ 兼容模式下把**它的**行情补进来，我们自己那张表保留但另行标注。
+        ///
+        /// 纪律：
+        ///   · 逐行走 <see cref="Core.Compat.CompatMetrics.TryMarketSlot"/>（反射、逐项 fail-soft）；
+        ///   · **拿不到就整块不显示**——一行都取不到时连标题都不出，绝不写 0 冒充数据；
+        ///   · 未开兼容时本方法一行都不执行 ⇒ 面板与本改动前完全一致。
+        /// </summary>
+        internal static void BuildEcMarket(City city, PanelText into)
+        {
+            if (into == null || city == null) return;
+            if (!Core.Compat.CompatMode.Active) return;
+            try
+            {
+                int n = Core.Compat.CompatMetrics.MarketGoodCount;
+                if (n <= 0) return;
+                // 它的商品数通常就是 4；万一它以后加商品，我们没有对应文案 ⇒ 只画已知的这几种（不猜名字）
+                if (n > EcGoodKeys.Length) n = EcGoodKeys.Length;
+
+                // 先探一轮：一行都取不到 ⇒ 整块不显示（不是显示 0）
+                bool any = false;
+                for (int i = 0; i < n; i++)
+                {
+                    int probeStock, probeCap;
+                    float probePrice;
+                    if (Core.Compat.CompatMetrics.TryMarketSlot(city, i, out probeStock, out probeCap, out probePrice)) { any = true; break; }
+                }
+                if (!any) return;
+
+                into.Head(UIHelpers.L("market_ec_head"));
+                for (int i = 0; i < n; i++)
+                {
+                    int stock, cap;
+                    float price;
+                    // 逐项 fail-soft：这一行取不到就跳过这一行（不写 0）
+                    if (!Core.Compat.CompatMetrics.TryMarketSlot(city, i, out stock, out cap, out price)) continue;
+                    into.Row(UIHelpers.Lf("market_ec_row", UIHelpers.L(EcGoodKeys[i]), stock, cap, price.ToString("F2")),
+                        PanelLineTone.Info);
+                }
+
+                // 分界标注：下面这些（本地行情 / 24 行市场表）都是**本模组**的口径，帝盒没有对应。
+                into.Row(UIHelpers.Lf("market_ours_note_fmt", UIHelpers.L("market_ours_note")), PanelLineTone.Muted);
+            }
+            catch (System.Exception) { }
+        }
+
         /// <summary>本地行情：食物（需求/供给/库存/满足率/市价）+ 本城特产（库存/年产/王国价）。</summary>
         internal static void BuildLocalQuote(City city, long kingdomId, PanelText into)
         {
             if (into == null || city == null) return;
+
+            // 【兼容模式 · 2026-10-23】帝盒有的市场让位：先画**它的**四商品区块（拿不到整块不显示），
+            // 再画我们自己的行情（下方 market_ours_note 标注了这是我们口径）。未开兼容 ⇒ 本行不成立，行为不变。
+            if (Core.Compat.CompatMode.Active) BuildEcMarket(city, into);
 
             var q = MarketBoard.CityMarket(city);
             if (q.Price <= 0f && q.Demand <= 0f)

@@ -24,6 +24,17 @@ namespace EconomyMod.Core
 
         /// <summary>最近一次采集得到的财富 Top10（降序；未采集时为空）。</summary>
         public static readonly List<RichEntryData> TopRich = new List<RichEntryData>(10);
+        /// <summary>
+        /// 【兼容模式 G · 富豪榜口径说明】`TopRich` **只扫实体小人**的财富 —— 帝盒把人口虚拟化了，
+        /// 它的「虚拟人口」不在这份榜单里，于是兼容模式下榜单数字明显偏小（用户口径：不许换源，
+        /// 帝盒没有等价的"个人财富榜"接口，硬换只会误导），只允许在榜单顶部打一行口径说明。
+        ///
+        /// 为什么闸在这里、而不是 UI：`CompatMode.Active` 的读取白名单由
+        /// `tools/Test-CompatMode.ps1` 的 `$AllowedActiveReaders` 锁定（零越界断言），
+        /// 本文件已在白名单内（人口覆盖那处），UI 只消费本标志 ⇒ 不必再给 UI 开白名单口子。
+        /// 未开兼容时本值为 false，富豪榜**一行都不变**。
+        /// </summary>
+        internal static bool RichListCompatNoteVisible { get { return CompatMode.Active; } }
 
         /// <summary>
         /// 采集时顺带收集的"富裕"智慧生物（wealth &gt; SpendingEngine.WealthyThreshold），

@@ -509,6 +509,10 @@ namespace EconomyMod.Core
         public static long RedistributeWithinKingdom(Kingdom kingdom,
             int richCount, int poorCount, float taxRatio, float capMult)
         {
+            // 【兼容模式 H · 2026-10-23】王国内劫富济贫 = 直接把真金币从富人扣走发给穷人 ⇒ 让位。
+            //   闸放在 helper 一处，覆盖全部三个调用点（PolicyEngine 年度贫富调节、UnrestEngine 暴乱
+            //   触发与手动镇压）；叙事层（特质/通知/事件记录）不在本函数里，照旧保留。
+            if (Core.Compat.CompatMode.Active) return 0L;
             if (kingdom == null || kingdom.units == null || kingdom.units.Count == 0) return 0L;
             if (richCount <= 0 || poorCount <= 0) return 0L;
 

@@ -132,7 +132,9 @@ namespace EconomyMod.Core
                         {
                             foreach (var a in poorest)
                             {
-                                try { a.addMoney((int)System.Math.Min(per, (long)int.MaxValue)); } catch { }
+                                // 【兼容模式 H · 2026-10-23】复兴期救济金 = 我们给国民**发真金币**（同函数
+                                //   上面城库那条已让位，这处漏了）⇒ 兼容模式下不发放；时代特质/叙事保留。
+                                if (!Core.Compat.CompatMode.Active) { try { a.addMoney((int)System.Math.Min(per, (long)int.MaxValue)); } catch { } }
                             }
                         }
                     }

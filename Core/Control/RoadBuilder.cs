@@ -504,8 +504,14 @@ namespace EconomyMod.Core.Control
 
                 int type = (int)b.asset.building_type;
                 b.startDestroyBuilding();
-                if (type == 1) city.addResourcesToRandomStockpile("wood", 1);
-                else if (type == 7) city.addResourcesToRandomStockpile("stone", 1);
+                // 【兼容模式 H · 2026-10-23】伐木/采矿顺手给城市仓库 +1 wood/stone 是**资源写入**
+                //   ⇒ 帝盒自己有木材/石头/金属市场，兼容模式下这一处让位（不闸铺路本身：
+                //   铺路是 tile 写入、不是经济；Frontiers 那条既有闸保持原样）。
+                if (!Core.Compat.CompatMode.Active)
+                {
+                    if (type == 1) city.addResourcesToRandomStockpile("wood", 1);
+                    else if (type == 7) city.addResourcesToRandomStockpile("stone", 1);
+                }
                 Felled++;
                 return true;
             }

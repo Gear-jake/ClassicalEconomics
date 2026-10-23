@@ -65,6 +65,11 @@ namespace EconomyMod.Core
                 default:                      logName = "经济复苏"; break;
             }
             GameHelpers.Log($"[ClassicalEconomics] 玩家手动切换经济阶段 → {logName}");
+            // 【兼容模式 H · 2026-10-23】ApplyPhasePolicies 会**立刻真跑**该阶段的货币政策
+            //   （繁荣期向全体文明注币 / 衰退萧条期按比例蒸发硬币）—— 侧栏那个按钮等于手动造钱/销毁钱。
+            //   年度链（AnnualPipeline.CycleModulator 阶段）已让位，这条 UI 直通链原先漏了：
+            //   兼容模式下只切**显示用阶段标签**，一分钱都不动。
+            if (Core.Compat.CompatMode.Active) return;
             try { ApplyPhasePolicies(UnrestConfig.Instance); }
             catch (System.Exception) { }
         }

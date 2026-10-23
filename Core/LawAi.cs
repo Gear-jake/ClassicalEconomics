@@ -204,6 +204,11 @@ namespace EconomyMod.Core
         /// <summary>AI 变法费用：城市仓库 + 居民征收（守恒）；不足返回 false。</summary>
         public static bool CollectAIFunds(Kingdom kingdom, long cost)
         {
+            // 【兼容模式 H · 2026-10-23】AI 每年自发改法时的**变法费**是真实金币流：
+            //   从城市仓库 takeResource + 从居民 DeductCoins（见下方）⇒ 帝盒在管经济时一律让位。
+            //   返回 true（= 视为已付）：法律/国策档位属于**扮演层**，用户口径「扮演能力保留」，
+            //   兼容模式下变法免费生效（不扣任何人的钱），也不会弹「AI 国库不足」的错误提示。
+            if (Compat.CompatMode.Active) return true;
             long got = 0;
             try
             {

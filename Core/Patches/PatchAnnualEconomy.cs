@@ -55,6 +55,13 @@ namespace EconomyMod.Core.Patches
             {
                 // 门槛：econ_rework_enabled（经济重构总开关）关闭 = 纯原版 —— R0 镜像纪律，第一行返回
                 if (!UnrestConfig.Instance.EconReworkEnabled) return;
+                // 【兼容模式 H · 2026-10-23】本次审计揪出的**最大漏洞**：管线里的 EconRework 阶段已被跳过，
+                //   但这条**原版年界**触发链（MapBox.updateObjectAge postfix）原先完全没闸 —— 它每年照样把
+                //   R1/R2/R5 全套经济结算跑一遍（进贡 / 城主工资 / 国王内帑 / 国债 / 皇庄 / 城际市场），
+                //   即帝盒在管经济时我们仍在真金白银地转账。用户口径「帝盒有的经济系统我们全部让位」
+                //   ⇒ 兼容模式下这条链路一行都不许进（管线那条链同理，见 AnnualPipeline.SkipInCompat）。
+                //   位置说明：必须排在 econ_rework 总开关门槛**之后**（Test-EconMirror 断言 try 块第一条就是它）。
+                if (Core.Compat.CompatMode.Active) return;
                 Treasury.AnnualEconomy.OnYear();
             }
             catch (System.Exception e)

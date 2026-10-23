@@ -1,0 +1,189 @@
+﻿param(
+    [string]$Root = (Split-Path -Parent $PSScriptRoot)
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 门禁：兼容让位收尾 —— G 富豪榜口径说明 + H 残留经济写入审计
+#
+# 独立于 tools/Test-CompatMode.ps1（那个文件由另一条线在改城市面板市场断言），
+# 本门禁只管本轮新增的两件事，**互不覆盖**：
+#
+#  G. 富豪榜（UI/RichListWindow.cs）在兼容模式下**只加一行口径说明**，不换数据源：
+#     · 文案走六语键 `richlist_compat_note`；
+#     · 闸读 `Core/DataCollector.cs` 的 `RichListCompatNoteVisible`（它内部读 `CompatMode.Active`，
+#       本文件已在 Test-CompatMode 的 $AllowedActiveReaders 白名单内 ⇒ UI 不必再进白名单）；
+#     · 说明行必须在副标题之后、分隔线之前（"榜单顶部"）；未开兼容时一行都不加。
+#
+#  H. 逐处锁住本轮新加的经济写入闸（每条一个断言，见下）。判定口径：
+#     帝盒有的经济系统全部让位，只保留显示层与事件层 —— 事件/叙事保留，**真金币与资源写入不许跑**。
+#
+#  R. 反向断言：`Core/Compat/CompatMode.cs` 之外不得出现对第三方程序集的硬引用
+#     （禁 `Assembly.Load`/`Assembly.LoadFrom`，禁 `Type.GetType("Empire…")` 这类第三方类型名）。
+#     注意：`PerfCounters.cs` 的 `Type.GetType("UnityEngine.Scripting.GarbageCollector, …")`
+#     是 Unity 自有类型，不算第三方 —— 所以本断言只认第三方 token，不做"凡 GetType 就红"。
+#
+# 教训：用编辑工具改过 .ps1 后**必须**让文件保持 UTF-8 BOM（本仓库由 tools/Fix-Ps1Bom.ps1 统一修），
+# 否则 PowerShell 5.1 按 ANSI 读中文注释 ⇒ 紧跟其后的断言被吞进注释、变异静默 no-op。
+# ─────────────────────────────────────────────────────────────────────────────
+
+$ErrorActionPreference = 'Stop'
+$utf8 = New-Object System.Text.UTF8Encoding($false, $true)
+
+function Read-T([string]$rel) {
+    $p = Join-Path $Root $rel
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
+    return [System.IO.File]::ReadAllText($p, $utf8)
+}
+
+function Strip-Comments([string]$s) {
+    if ([string]::IsNullOrEmpty($s)) { return '' }
+    $t = [regex]::Replace($s, '(?s)/\*.*?\*/', '')
+    $t = [regex]::Replace($t, '(?m)//.*$', '')
+    return $t
+}
+
+$rich = Read-T 'UI\RichListWindow.cs'
+$col = Read-T 'Core\DataCollector.cs'
+$patchAnnual = Read-T 'Core\Patches\PatchAnnualEconomy.cs'
+$ne = Read-T 'Core\NationEngine.cs'
+$lawai = Read-T 'Core\LawAi.cs'
+$era = Read-T 'Core\EraEngine.cs'
+$road = Read-T 'Core\Control\RoadBuilder.cs'
+$cyc = Read-T 'Core\EconomyCycleModulator.cs'
+$gh = Read-T 'Core\GameHelpers.cs'
+$soc = Read-T 'Core\SocialCrisisEngine.cs'
+
+foreach ($pair in @(@('UI\RichListWindow.cs', $rich), @('Core\DataCollector.cs', $col),
+                    @('Core\Patches\PatchAnnualEconomy.cs', $patchAnnual), @('Core\NationEngine.cs', $ne),
+                    @('Core\LawAi.cs', $lawai), @('Core\EraEngine.cs', $era),
+                    @('Core\Control\RoadBuilder.cs', $road), @('Core\EconomyCycleModulator.cs', $cyc),
+                    @('Core\GameHelpers.cs', $gh), @('Core\SocialCrisisEngine.cs', $soc))) {
+    if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "COMPAT_YIELD_RED: missing-file:$($pair[0])"; exit 1 }
+}
+
+$LangFiles = @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')
+$langs = @{}
+foreach ($lf in $LangFiles) { $langs[$lf] = Read-T ('Locales\' + $lf) }
+
+# 反向断言：扫描全仓 .cs（排除 evidence/bin/obj/tools），只放过 CompatMode.cs 自己
+function Find-ThirdPartyAssemblyRefs([string]$SrcRoot) {
+    $bad = @()
+    $files = Get-ChildItem -LiteralPath $SrcRoot -Recurse -Filter *.cs -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(evidence|bin|obj|tools)\\' }
+    foreach ($f in $files) {
+        $rel = $f.FullName.Substring($SrcRoot.Length).TrimStart('\')
+        if ($rel -eq 'Core\Compat\CompatMode.cs') { continue }
+        $txt = Strip-Comments ([System.IO.File]::ReadAllText($f.FullName, $utf8))
+        if ($txt -match 'Assembly\s*\.\s*Load') { $bad += ($rel + ': Assembly.Load') }
+        if ($txt -match 'Type\s*\.\s*GetType\(\s*"(?:[^"]*)(?:Empire|empire|EMPIRE|帝盒|DiplomacyOverhaul|EarlyModernWar|EarlyMordenWar)') { $bad += ($rel + ': Type.GetType(third-party)') }
+    }
+    return $bad
+}
+
+function Get-Violation {
+    param([string]$Rich, [string]$Col, [string]$PatchAnnual, [string]$Ne, [string]$Lawai,
+          [string]$Era, [string]$Road, [string]$Cyc, [string]$Gh, [string]$Soc,
+          [hashtable]$Langs, [string[]]$Illegal)
+
+    # ── G 富豪榜口径说明 ──
+    if ($Rich -notmatch 'if \(DataCollector\.RichListCompatNoteVisible\)') { return 'richlist-note-must-be-gated-by-compat-flag' }
+    if ($Rich -notmatch 'UIHelpers\.L\("richlist_compat_note"\)') { return 'richlist-note-must-use-locale-key' }
+    if ($Rich -match 'CompatMode\s*\.\s*Active') { return 'richlist-must-consume-flag-not-read-active-directly' }
+    if ($Rich -notmatch 'var entries = DataCollector\.TopRich;') { return 'richlist-must-keep-our-datasource (帝盒无等价个人财富榜，不许换源)' }
+    if ($Rich -notmatch '(?s)AddLine\(UIHelpers\.Lf\("rich_subtitle".*?if \(DataCollector\.RichListCompatNoteVisible\).*?richlist_compat_note.*?AddDivider\(DividerColor\);') { return 'richlist-note-must-sit-at-top (副标题之后、分隔线之前)' }
+    if ($Col -notmatch 'internal static bool RichListCompatNoteVisible \{ get \{ return CompatMode\.Active; \} \}') { return 'richlist-flag-must-read-compat-active' }
+    foreach ($lf in $LangFiles) {
+        $body = $Langs[$lf]
+        if ([string]::IsNullOrWhiteSpace($body)) { return ('locale-missing:' + $lf) }
+        if (([regex]::Matches($body, '"richlist_compat_note"\s*:\s*"[^"]+"')).Count -ne 1) { return ('locale-richlist-compat-note-bad:' + $lf) }
+    }
+
+    # ── H 逐处新加闸（每条一个断言；片段取自实际代码，改坏即红）──
+    if ($PatchAnnual -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+Treasury\.AnnualEconomy\.OnYear\(\);') { return 'gate-missing: PatchAnnualEconomy.Postfix（原版年界链会让 R1/R2/R5 全套真金白银照跑）' }
+    if ($Ne -notmatch 'if \(!Compat\.CompatMode\.Active\) c\.takeResource\("gold"') { return 'gate-missing: NationEngine.RunAnnual 城库扣金（金库税负）' }
+    if ($Ne -notmatch 'if \(!Compat\.CompatMode\.Active\) _treasury \+= income;') { return 'gate-missing: NationEngine.RunAnnual 金库入账（防凭空造钱）' }
+    if ($Ne -notmatch 'long skim = Compat\.CompatMode\.Active \? 0L : RulerEngine\.TreasurySkim') { return 'gate-missing: NationEngine.RunAnnual 国王内帑抽成' }
+    if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return 0L;\s+if \(target <= 0') { return 'gate-missing: NationEngine.CollectFromResidents（向国民真扣金币）' }
+    if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(amount <= 0') { return 'gate-missing: NationEngine.DistributeToPoor（给国民发真金币）' }
+    if ($Lawai -notmatch 'if \(Compat\.CompatMode\.Active\) return true;\s+long got = 0;') { return 'gate-missing: LawAi.CollectAIFunds（AI 变法费：城库 takeResource + 居民扣款）' }
+    if ($Era -notmatch 'if \(!Core\.Compat\.CompatMode\.Active\) \{ try \{ a\.addMoney') { return 'gate-missing: EraEngine 复兴期救济金发放' }
+    if ($Road -notmatch 'if \(!Core\.Compat\.CompatMode\.Active\)\s*\{\s*if \(type == 1\) city\.addResourcesToRandomStockpile\("wood", 1\);\s*else if \(type == 7\) city\.addResourcesToRandomStockpile\("stone", 1\);') { return 'gate-missing: RoadBuilder.FellTile 伐木/采矿入城库 wood/stone' }
+    if ($Cyc -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+try \{ ApplyPhasePolicies') { return 'gate-missing: EconomyCycleModulator.SetPhaseManual（侧栏手动切阶段会注币/蒸发）' }
+    if ($Gh -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return 0L;\s+if \(kingdom == null \|\| kingdom\.units == null') { return 'gate-missing: GameHelpers.RedistributeWithinKingdom（覆盖 Policy/Unrest 三处调用）' }
+    if ($Soc -notmatch 'NationEngine\.OnKingdomPlundered\(loserId\);\s*(?://[^\n]*\n\s*)*if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'gate-missing: SocialCrisisEngine.Plunder（战损蒸发 + 劫富济贫）' }
+
+    # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
+    if ($Illegal -and $Illegal.Count -gt 0) { return ('third-party-assembly-hard-ref:' + ($Illegal -join '; ')) }
+
+    return ''
+}
+
+$illegal = Find-ThirdPartyAssemblyRefs $Root
+$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal
+if ($v -ne '') { Write-Host "COMPAT_YIELD_RED: $v"; exit 1 }
+Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + CompatMode.cs 之外无第三方程序集硬引用'
+
+$script:MutationCount = 0
+$nl = if ($rich -match ([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
+
+function Test-Mutation {
+    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+    if ([string]::IsNullOrEmpty($Rich2)) { $Rich2 = $rich }
+    if ([string]::IsNullOrEmpty($Col2)) { $Col2 = $col }
+    if ([string]::IsNullOrEmpty($PatchAnnual2)) { $PatchAnnual2 = $patchAnnual }
+    if ([string]::IsNullOrEmpty($Ne2)) { $Ne2 = $ne }
+    if ([string]::IsNullOrEmpty($Lawai2)) { $Lawai2 = $lawai }
+    if ([string]::IsNullOrEmpty($Era2)) { $Era2 = $era }
+    if ([string]::IsNullOrEmpty($Road2)) { $Road2 = $road }
+    if ([string]::IsNullOrEmpty($Cyc2)) { $Cyc2 = $cyc }
+    if ([string]::IsNullOrEmpty($Gh2)) { $Gh2 = $gh }
+    if ([string]::IsNullOrEmpty($Soc2)) { $Soc2 = $soc }
+    if ($null -eq $Langs2) { $Langs2 = $langs }
+    if ($null -eq $Illegal2) { $Illegal2 = $illegal }
+    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2
+    if ($vv -eq '') {
+        Write-Host "COMPAT_YIELD_RED: mutation '$Name' did not turn RED (gate not sensitive)"
+        exit 1
+    }
+    $script:MutationCount++
+    Write-Host "MUTATION_RED_OK: $Name -> $vv"
+}
+
+# ── G 富豪榜 ──
+$noteLine = '            if (DataCollector.RichListCompatNoteVisible)' + $nl + '                AddLine(UIHelpers.L("richlist_compat_note"), new Color(0.82f, 0.76f, 0.55f), 11f);'
+$richNoNote = $rich.Replace($noteLine, '')
+if ($richNoNote -eq $rich) { Write-Host 'COMPAT_YIELD_RED: mutation setup failed (richlist note line not found)'; exit 1 }
+$richMovedDown = $richNoNote.Replace('AddDivider(DividerColor);', 'AddDivider(DividerColor);' + $nl + $noteLine)
+
+$langsNoNote = @{}
+foreach ($lf in $LangFiles) { $langsNoNote[$lf] = ($langs[$lf] -replace '"richlist_compat_note"\s*:[^\r\n]*', '') }
+
+Test-Mutation -Name 'richlist-note-dropped' -Rich2 $richNoNote
+Test-Mutation -Name 'richlist-note-not-at-top' -Rich2 $richMovedDown
+Test-Mutation -Name 'richlist-note-key-typo' -Rich2 ($rich.Replace('UIHelpers.L("richlist_compat_note")', 'UIHelpers.L("richlist_compat_note_typo")'))
+Test-Mutation -Name 'richlist-note-ungated' -Rich2 ($rich.Replace('if (DataCollector.RichListCompatNoteVisible)', 'if (true)'))
+Test-Mutation -Name 'richlist-reads-active-directly' -Rich2 ($rich.Replace('AddDivider(DividerColor);', 'if (Core.Compat.CompatMode.Active) { }' + $nl + '            AddDivider(DividerColor);'))
+Test-Mutation -Name 'richlist-datasource-swapped' -Rich2 ($rich.Replace('var entries = DataCollector.TopRich;', 'var entries = EconomyEngine.TopWealth;'))
+Test-Mutation -Name 'richlist-flag-ungated' -Col2 ($col.Replace('internal static bool RichListCompatNoteVisible { get { return CompatMode.Active; } }', 'internal static bool RichListCompatNoteVisible { get { return true; } }'))
+Test-Mutation -Name 'locale-richlist-note-missing' -Langs2 $langsNoNote
+
+# ── H 逐处闸（一条断言一个变异）──
+Test-Mutation -Name 'gate-patch-annual-dropped' -PatchAnnual2 ($patchAnnual.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
+Test-Mutation -Name 'gate-nation-city-gold-dropped' -Ne2 ($ne.Replace('if (!Compat.CompatMode.Active) c.takeResource("gold"', 'if (true) c.takeResource("gold"'))
+Test-Mutation -Name 'gate-nation-treasury-income-dropped' -Ne2 ($ne.Replace('if (!Compat.CompatMode.Active) _treasury += income;', 'if (true) _treasury += income;'))
+Test-Mutation -Name 'gate-nation-ruler-skim-dropped' -Ne2 ($ne.Replace('long skim = Compat.CompatMode.Active ? 0L : RulerEngine.TreasurySkim', 'long skim = RulerEngine.TreasurySkim'))
+Test-Mutation -Name 'gate-nation-resident-tax-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return 0L;', 'if (false) return 0L;'))
+Test-Mutation -Name 'gate-nation-poor-relief-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return;', 'if (false) return;'))
+Test-Mutation -Name 'gate-lawai-reform-fee-dropped' -Lawai2 ($lawai.Replace('if (Compat.CompatMode.Active) return true;', 'if (false) return true;'))
+Test-Mutation -Name 'gate-era-relief-dropped' -Era2 ($era.Replace('if (!Core.Compat.CompatMode.Active) { try { a.addMoney', 'if (true) { try { a.addMoney'))
+Test-Mutation -Name 'gate-roadbuilder-stockpile-dropped' -Road2 ($road.Replace('if (!Core.Compat.CompatMode.Active)', 'if (true)'))
+Test-Mutation -Name 'gate-cyclemod-phase-manual-dropped' -Cyc2 ($cyc.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
+Test-Mutation -Name 'gate-gamehelpers-redistribution-dropped' -Gh2 ($gh.Replace('if (Core.Compat.CompatMode.Active) return 0L;', 'if (false) return 0L;'))
+Test-Mutation -Name 'gate-socialcrisis-plunder-dropped' -Soc2 ($soc.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
+
+# ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
+Test-Mutation -Name 'third-party-assembly-load' -Illegal2 @('UI\RichListWindow.cs: Assembly.Load')
+Test-Mutation -Name 'third-party-type-gettype' -Illegal2 @('Core\LawAi.cs: Type.GetType(third-party)')
+
+Write-Host ("COMPAT_YIELD_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
+exit 0

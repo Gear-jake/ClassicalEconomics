@@ -135,6 +135,11 @@ namespace EconomyMod.Core
             // 中央银行家：本国（或参战方）被掠夺后，其世界建筑被摧毁（无赔偿，战争风险真实）
             NationEngine.OnKingdomPlundered(loserId);
 
+            // 【兼容模式 H · 2026-10-23】战争掠夺结算是**真金币流**：战损按比例蒸发 + 余额从败方
+            //   富人扣走分给两国穷人（DeductCoins / AddPositiveMoney）⇒ 帝盒在管经济时让位。
+            //   位置放在 OnKingdomPlundered **之后**：建筑摧毁是战争风险机制、不是经济写入，保留。
+            if (Core.Compat.CompatMode.Active) return;
+
             // 败方成员（复用缓冲），按财富降序 → 富人优先被扣（劫富）
             var loserUnits = SnapshotUnits(loserKingdom, _actorPool);
             loserUnits.Sort(_wealthDescCompare);
