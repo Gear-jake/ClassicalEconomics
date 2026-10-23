@@ -31,6 +31,7 @@ namespace EconomyMod.Core.Compat
         private const string EcPopulationType = "EmpireCraft.Scripts.GeneralSystems.CityPopulationSystem";
         private const string EcControlType = "EmpireCraft.Scripts.GeneralSystems.AdministrativeControlSystem";
         private const string EcKingdomExtType = "EmpireCraft.Scripts.GameClassExtensions.KingdomExtension";
+        private const string EcCityExtType = "EmpireCraft.Scripts.GameClassExtensions.CityExtension";
         private const string EcTreasuryType = "EmpireCraft.Scripts.GeneralSystems.TreasurySystem";
 
         private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
@@ -41,6 +42,7 @@ namespace EconomyMod.Core.Compat
         private static MethodInfo _mControlGet;     // Get(City) → float
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
         private static MethodInfo _mReport;         // TreasurySystem.Report(Kingdom) → TreasuryReport
+        private static MethodInfo _mCityTreasury;   // CityExtension.GetTreasuryBalance(City) → long
 
         /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
         internal static bool AnyAvailable
@@ -108,6 +110,12 @@ namespace EconomyMod.Core.Compat
                 if (ctl != null && _mControlGet == null)
                 {
                     try { _mControlGet = ctl.GetMethod("Get", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
+                    catch (Exception) { }
+                }
+                Type cext = FindType(EcCityExtType) ?? FindTypeBySimpleName("CityExtension");
+                if (cext != null && _mCityTreasury == null)
+                {
+                    try { _mCityTreasury = cext.GetMethod("GetTreasuryBalance", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
                     catch (Exception) { }
                 }
                 Type tsu = FindType(EcTreasuryType) ?? FindTypeBySimpleName("TreasurySystem");
@@ -192,6 +200,23 @@ namespace EconomyMod.Core.Compat
             }
             catch (Exception e) { _lastOverride += " ⇒ 异常:" + e.GetType().Name; }
         }
+        /// <summary>城的金库余额（帝盒 `CityExtraData.Money` 口径）。</summary>
+        internal static bool TryCityTreasury(City pCity, out long pValue)
+        {
+            pValue = 0L;
+            if (pCity == null) return false;
+            try
+            {
+                Resolve();
+                if (_mCityTreasury == null) return false;
+                object r = _mCityTreasury.Invoke(null, new object[] { pCity });
+                if (r == null) return false;
+                pValue = Convert.ToInt64(r);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
         /// <summary>国家总账：收入 / 支出 / 经营余额（帝盒 `TreasurySystem.Report(kingdom)`）。</summary>
         internal static bool TryKingdomFiscal(Kingdom pKingdom, out long pIncome, out long pExpense, out long pBalance)
         {

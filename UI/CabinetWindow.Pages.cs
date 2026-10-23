@@ -288,7 +288,19 @@ namespace EconomyMod.UI
             string rulerDesc = RulerEngine.DescribeRuler(NationEngine.NationKingdomId);
             if (rulerDesc != null)
                 AddLine(UIHelpers.Lf("cabinet_ruler", rulerDesc), Muted, 11f);
-            AddLine(UIHelpers.Lf("cabinet_treasury", NationEngine.FormatGold(NationEngine.Treasury)),
+            // 【兼容模式 2026-10-23】兼容模式下我们的国库让位（NationEngine.Treasury 恒 0）⇒ 显示帝盒自己的王国金库余额。
+            long _showTreasury = NationEngine.Treasury;
+            try
+            {
+                if (Core.Compat.CompatMode.Active)
+                {
+                    long _ecT;
+                    var _kRef = GameHelpers.FindKingdom(NationEngine.NationKingdomId);
+                    if (_kRef != null && Core.Compat.CompatMetrics.TryKingdomTreasury(_kRef, out _ecT)) _showTreasury = _ecT;
+                }
+            }
+            catch (System.Exception) { }
+            AddLine(UIHelpers.Lf("cabinet_treasury", NationEngine.FormatGold(_showTreasury)),
                 UIStyles.Gold, 14f);
             AddLine(UIHelpers.Lf("cabinet_flow", NationEngine.FormatGold(NationEngine.LastIncome),
                 NationEngine.FormatGold(NationEngine.LastExpense)), Muted, 12f);
