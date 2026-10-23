@@ -178,29 +178,39 @@ namespace EconomyMod.UI
             AddLine(UIHelpers.L("city_panel_auto_hint"), UIStyles.TextMuted, 10f);
             AddDivider(DividerColor);
 
-            // 本地行情
-            AddLine(UIHelpers.L("cabinet_city_local"), UIStyles.Gold, 13f);
+            // 本地行情（兼容模式下这块内容已换成帝盒四商品 ⇒ 标题不再写"本地行情"，避免误导）
+            if (!Core.Compat.CompatMode.Active) AddLine(UIHelpers.L("cabinet_city_local"), UIStyles.Gold, 13f);
             _panelText.Clear();
             CityPanelKit.BuildLocalQuote(city, kid, _panelText);
             EmitPanelText(_panelText, 11f);
 
             // 市场表（真表格：列宽分格 + 表头 + 数值右对齐；原来用「｜」拼一行会错位）
-            AddDivider(DividerColor);
-            AddLine(UIHelpers.L("cabinet_city_market"), UIStyles.Gold, 13f);
-            AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
-            _marketRows.Clear();
-            int marketCount = CityPanelKit.FillMarketRows(kid, _marketRows);
-            if (marketCount == 0)
+            // 【兼容模式 · 2026-10-23】用户原话「兼容模式无市场」：帝盒接管仓库与流通后，我们这张 24 行表
+            // 只剩引擎被禁用后的死数据（需求 1 / 供给 0 / 库存 0 / 满足 0%）。所以兼容模式下这一整块
+            // （标题 + 表头 + 表体 + 口径说明）**一行都不画**；帝盒四商品块在上面的「本地行情」段里由
+            // CityPanelKit.BuildEcMarket 输出（一块都取不到时那里只出一行 muted market_ec_unavailable）。
+            // 未开兼容 ⇒ 这段与改动前逐字相同（门禁 tools/Test-CompatMode.ps1 6f 断言 + 变异钉住）。
+            // ⚠️ 用 `if (!Active) { … }` 而不是 `if (Active) return;`：市场段后面还有控制力/阶层/震荡/驻军段，
+            //    早退会把它们一起跳过。
+            if (!Core.Compat.CompatMode.Active)
             {
-                AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+                AddDivider(DividerColor);
+                AddLine(UIHelpers.L("cabinet_city_market"), UIStyles.Gold, 13f);
+                AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
+                _marketRows.Clear();
+                int marketCount = CityPanelKit.FillMarketRows(kid, _marketRows);
+                if (marketCount == 0)
+                {
+                    AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+                }
+                else
+                {
+                    var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                        CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
+                    if (table != null) _lines.Add(table);
+                }
+                AddLine(UIHelpers.L("cabinet_market_note"), UIStyles.TextMuted, 10f);
             }
-            else
-            {
-                var table = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
-                    CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
-                if (table != null) _lines.Add(table);
-            }
-            AddLine(UIHelpers.L("cabinet_market_note"), UIStyles.TextMuted, 10f);
 
             // 控制力 / 税基 / 财富 / 阶层 / 震荡
             AddDivider(DividerColor);

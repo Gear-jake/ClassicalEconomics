@@ -209,21 +209,34 @@ namespace EconomyMod.UI
             EmitPanelText(_panelText, 11f);
 
             // 特产分布（真表格：与城市面板同一份数据源 + 同一套列）
-            AddDivider(DividerColor);
-            AddLine(UIHelpers.L("cabinet_kingdom_board"), UIStyles.Gold, 13f);
-            AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
-            _marketRows.Clear();
-            if (CityPanelKit.FillMarketRows(kid, _marketRows) == 0)
+            // 【兼容模式 · 2026-10-23】用户「兼容模式无市场」：帝盒接管仓库/流通后我们这张 24 行表是死数据
+            // （需求 1 / 供给 0 / 满足 0%）⇒ 兼容模式下整块隐藏，只留**一行** muted「市场由帝盒接管（暂无数据）」。
+            // 王国层面拿不到城级上下文 ⇒ **不硬造**帝盒四商品（那是每城一份的数，用某座城的数冒充王国数会误导）；
+            // 城级的四商品在「城市面板 → 本地行情」段里由 CityPanelKit.BuildEcMarket 提供。
+            // 未开兼容 ⇒ 这段与改动前逐字相同（门禁 tools/Test-CompatMode.ps1 6f 断言 + 变异钉住）。
+            if (!Core.Compat.CompatMode.Active)
             {
-                AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+                AddDivider(DividerColor);
+                AddLine(UIHelpers.L("cabinet_kingdom_board"), UIStyles.Gold, 13f);
+                AddLine(UIHelpers.Lf("cabinet_market_hdr", CityPanelKit.MarketMaxRows), UIStyles.Info, 11f);
+                _marketRows.Clear();
+                if (CityPanelKit.FillMarketRows(kid, _marketRows) == 0)
+                {
+                    AddLine(UIHelpers.L("cabinet_market_empty"), Muted, 11f);
+                }
+                else
+                {
+                    var marketTable = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
+                        CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
+                    if (marketTable != null) _lines.Add(marketTable);
+                }
+                AddLine(UIHelpers.L("cabinet_kingdom_note"), UIStyles.TextMuted, 10f);
             }
             else
             {
-                var marketTable = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
-                    CityPanelKit.MarketColumnsCache, _marketRows, CityPanelKit.MarketRowTint, null);
-                if (marketTable != null) _lines.Add(marketTable);
+                // 至少让玩家看到"这里为什么没有市场"，而不是以为面板坏了
+                AddLine(UIHelpers.L("market_ec_unavailable"), Muted, 11f);
             }
-            AddLine(UIHelpers.L("cabinet_kingdom_note"), UIStyles.TextMuted, 10f);
         }
 
         private void EmitPanelText(PanelText src, float size)

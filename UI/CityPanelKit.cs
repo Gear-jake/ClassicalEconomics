@@ -126,9 +126,9 @@ namespace EconomyMod.UI
                     into.Row(UIHelpers.Lf("market_ec_row", UIHelpers.L(EcGoodKeys[i]), stock, cap, price.ToString("F2")),
                         PanelLineTone.Info);
                 }
-
-                // 分界标注：下面这些（本地行情 / 24 行市场表）都是**本模组**的口径，帝盒没有对应。
-                into.Row(UIHelpers.Lf("market_ours_note_fmt", UIHelpers.L("market_ours_note")), PanelLineTone.Muted);
+                // 【2026-10-23 用户口径修正】原来这里还有一行 `market_ours_note`「本模组口径，帝盒无对应」——
+                // 兼容模式下我们那张 24 行表**整块不画**了（见 BuildLocalQuote / 两块侧面板的市场段），
+                // 所以不需要分界标注，那行字已删。键值仍留在六语文件里（旧存档/旧面板不受影响）。
             }
             catch (System.Exception) { }
         }
@@ -139,8 +139,20 @@ namespace EconomyMod.UI
             if (into == null || city == null) return;
 
             // 【兼容模式 · 2026-10-23】帝盒有的市场让位：先画**它的**四商品区块（拿不到整块不显示），
-            // 再画我们自己的行情（下方 market_ours_note 标注了这是我们口径）。未开兼容 ⇒ 本行不成立，行为不变。
+            // 再决定要不要画我们自己的行情。未开兼容 ⇒ 本行不成立，行为不变。
+            int ecBefore = into.Count;
             if (Core.Compat.CompatMode.Active) BuildEcMarket(city, into);
+
+            // 【2026-10-23 用户口径修正 ·「兼容模式无市场」】兼容模式下**我们这套行情整块不画**：
+            // 帝盒接管仓库与流通后，本地行情/特产/24 行表只剩引擎禁用后的死数据（需求 1 / 供给 0 / 满足 0%），
+            // 用户明确不要。这里只留帝盒那一块；一块都没取到 ⇒ 只留**一行** muted 说明（market_ec_unavailable），
+            // **绝不回退**去画我们那张死表。未开兼容时下面这段不执行 ⇒ 输出与改动前逐字相同
+            // （门禁 tools/Test-CompatMode.ps1 6f 逐条断言 + 变异钉住）。
+            if (Core.Compat.CompatMode.Active)
+            {
+                if (into.Count == ecBefore) into.Row(UIHelpers.L("market_ec_unavailable"), PanelLineTone.Muted);
+                return;
+            }
 
             var q = MarketBoard.CityMarket(city);
             if (q.Price <= 0f && q.Demand <= 0f)
@@ -206,6 +218,11 @@ namespace EconomyMod.UI
         internal static int FillMarketRows(long kingdomId, List<string[]> into)
         {
             if (into == null) return 0;
+
+            // 【兼容模式 · 2026-10-23】帝盒接管仓库/流通，我们这张 24 行表只剩死数据（需求 1 / 供给 0 / 满足 0%）。
+            // 这里**不产出行**（两块侧面板的市场段已各自整块隐藏，这里是第二道闸：任何别的调用方也拿不到死数据）。
+            // 未开兼容 ⇒ 本行不成立，输出与改动前逐字相同（门禁 tools/Test-CompatMode.ps1 6f 断言 + 变异钉住）。
+            if (Core.Compat.CompatMode.Active) { into.Clear(); return 0; }
             into.Clear();
             MarketBoard.KingdomBoard(kingdomId, _rows);
             for (int i = 0; i < _rows.Count; i++)
@@ -240,10 +257,39 @@ namespace EconomyMod.UI
         {
             if (into == null) return;
             var es = MarketBoard.CityEstates(city);
-            into.Row(UIHelpers.Lf("cabinet_city_control", (es.Control * 100f).ToString("F0")),
-                es.Control < 0.5f ? PanelLineTone.Warn : PanelLineTone.Primary);
-            into.Row(UIHelpers.Lf("cabinet_city_tax_wealth",
-                UIHelpers.FormatCompact(es.TaxBase), UIHelpers.FormatCompact(es.Wealth)), PanelLineTone.Info);
+
+            // 【兼容模式 · 2026-10-23】帝盒有等价物 ⇒ 这三个数换成**它自己的**（用户原话「这些数值换成帝盒自带的」）：
+            //   控制力 ← `AdministrativeControlSystem.Get(city)`（0~1，同一份它用来上色的值）；
+            //   税基   ← `CityPopulationData.last_income`（它的**年化收入**，不是我们那套人口×容量）；
+            //   财富   ← `CityExtension.GetTreasuryBalance(city)`（它的**城市金库**，不是原版 gold）。
+            // ⚠️ 闸门刻意写成短路式 `ec && Try…(…)`：`CompatMode.Active` 为假时**一次反射都不发起**，
+            //   未开兼容的输出与改动前逐字相同（门禁 tools/Test-CompatMode.ps1 6e 逐条断言这几个短路点）。
+            bool ec = Core.Compat.CompatMode.Active && city != null;
+            float ecControl = 0f;
+            bool hasEcControl = ec && Core.Compat.CompatMetrics.TryCityControl(city, out ecControl);
+            long ecIncome = 0L;
+            bool hasEcIncome = ec && Core.Compat.CompatMetrics.TryCityIncome(city, out ecIncome);
+            long ecTreasury = 0L;
+            bool hasEcTreasury = ec && Core.Compat.CompatMetrics.TryCityTreasury(city, out ecTreasury);
+
+            if (ec)
+            {
+                // 控制力拿不到 ⇒ **整行不出现**（绝不写 0%：0% 与「读不到」是两件事）
+                if (hasEcControl)
+                    into.Row(UIHelpers.Lf("cabinet_city_control", (ecControl * 100f).ToString("F0")),
+                        ecControl < 0.5f ? PanelLineTone.Warn : PanelLineTone.Primary);
+                // 税基/财富：任一拿不到 ⇒ 该值显示「—」（不写 0 冒充数据）
+                into.Row(UIHelpers.Lf("cabinet_city_tax_wealth_ec",
+                    hasEcIncome ? UIHelpers.FormatCompact(ecIncome) : UIHelpers.L("compat_value_na"),
+                    hasEcTreasury ? UIHelpers.FormatCompact(ecTreasury) : UIHelpers.L("compat_value_na")), PanelLineTone.Info);
+            }
+            else
+            {
+                into.Row(UIHelpers.Lf("cabinet_city_control", (es.Control * 100f).ToString("F0")),
+                    es.Control < 0.5f ? PanelLineTone.Warn : PanelLineTone.Primary);
+                into.Row(UIHelpers.Lf("cabinet_city_tax_wealth",
+                    UIHelpers.FormatCompact(es.TaxBase), UIHelpers.FormatCompact(es.Wealth)), PanelLineTone.Info);
+            }
 
             // 【道路连接 ③】通/不通 + **谁在负责铺路**（让玩家知道"为什么有路/为什么还没路"）。
             //   2.3.1 起检测结果**决定行为**：装了/启用 Frontiers ⇒ 由它铺（我们一条 tile 都不碰）；
@@ -265,6 +311,38 @@ namespace EconomyMod.UI
         internal static void BuildEstates(City city, PanelText into)
         {
             if (into == null) return;
+
+            // 【兼容模式 · 2026-10-23】帝盒把人口**虚拟化** ⇒ 我们的 4 阶层（只数实体小人）在无小人模式下全是 0。
+            // 换成它自己的 12 阶层聚合（并桶规则与理由写在 Core/Compat/CompatMetrics.TryCityClassBuckets 的注释里）：
+            //   合计 ← `CityPopulationSystem.GetTotal(city)`（**含虚拟人口**，就是帝盒界面上那个数）；
+            //   四行 ← `CityExtraData.population.groups` 的 `social_class`/`size` 聚合，
+            //          百分比按四桶之和算（不是按 GetTotal：虚拟人口里可能有我们没归桶的部分，分母要自洽）。
+            // ⚠️ 拿不到 `groups` ⇒ **整块落回今天的输出**（不报错、不写 0）；未开兼容时这段一次都不执行。
+            bool ec = Core.Compat.CompatMode.Active && city != null;
+            float ecNoble = 0f, ecSoldier = 0f, ecCitizen = 0f, ecCommon = 0f;
+            bool hasEcBuckets = ec && Core.Compat.CompatMetrics.TryCityClassBuckets(city, out ecNoble, out ecSoldier, out ecCitizen, out ecCommon);
+            float ecPop = 0f;
+            bool hasEcPop = ec && Core.Compat.CompatMetrics.TryCityPopulation(city, out ecPop);
+            if (hasEcBuckets)
+            {
+                float sum = ecNoble + ecSoldier + ecCitizen + ecCommon;
+                // `GetTotal` 本身 = Σ `groups.size`（同源，见 docs/分析-帝盒EmpireCraft经济系统.md §4.5）
+                // ⇒ 合计那次调用拿不到时用它自己的四桶之和，仍然是它的数，不写 0。
+                float total = hasEcPop && ecPop > 0f ? ecPop : sum;
+                into.Row(UIHelpers.Lf("cabinet_city_estates", (int)System.Math.Round(total)), PanelLineTone.Info);
+                string[] ecKeys = { "estate_name_noble", "estate_name_soldier", "estate_name_burgher", "estate_name_commoner" };
+                float[] ecVals = { ecNoble, ecSoldier, ecCitizen, ecCommon };
+                for (int i = 0; i < ecKeys.Length; i++)
+                {
+                    float v = ecVals[i] > 0f ? ecVals[i] : 0f;
+                    int n = (int)System.Math.Round(v);
+                    float share = total > 0f ? v / total : 0f;
+                    into.Row(UIHelpers.Lf("cabinet_city_estate_row", UIHelpers.L(ecKeys[i]), n, (share * 100f).ToString("F0")),
+                        n > 0 ? PanelLineTone.Primary : PanelLineTone.Muted);
+                }
+                return;
+            }
+
             var q = MarketBoard.CityEstates(city);
             into.Row(UIHelpers.Lf("cabinet_city_estates", q.TotalPop), PanelLineTone.Info);
             string[] keys = { "estate_name_noble", "estate_name_soldier", "estate_name_burgher", "estate_name_commoner" };

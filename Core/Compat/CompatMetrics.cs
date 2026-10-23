@@ -257,36 +257,47 @@ namespace EconomyMod.Core.Compat
         // 市场区只展示这四种（帝国级流通由帝盒 Settle 负责），我们自己的行情表隐藏。
         private static MethodInfo _mStock, _mCap, _mPrice;
         private static object[] _goodsEnum;
+        private static float _marketRetryAt;               // 失败重试节流（秒，基于 Time.unscaledTime）
+        private static string _marketDiag = "未探测";       // 诊断：市场反射解析到哪一步（Describe/探针一眼看清）
 
         private static void ResolveMarket()
         {
             if (_mPrice != null) return;
+            // 同主 Resolve：加载顺序不保证（我们的 OnModLoad 可能早于帝盒）⇒ 失败**允许重试**，但必须节流，
+            // 否则面板每次刷新都会把全部程序集的类型扫两遍（FindTypeBySimpleName 是 O(全部类型)，实机会卡）。
+            float now = Time.unscaledTime;
+            if (now < _marketRetryAt) return;
+            _marketRetryAt = now + 2f;
             try
             {
                 Type ms = FindType(EcMarketType) ?? FindTypeBySimpleName("MarketSystem");
-                if (ms == null) return;
+                if (ms == null) { _marketDiag = "缺：找不到 MarketSystem 类型"; return; }
                 Type goodT = null;
                 try
                 {
-                    var gf = ms.GetField("Goods", BindingFlags.Public | BindingFlags.Static);
-                    if (gf != null)
-                    {
-                        var arr = gf.GetValue(null) as Array;
-                        if (arr != null && arr.Length > 0)
-                        {
-                            goodT = arr.GetType().GetElementType();
-                            _goodsEnum = new object[arr.Length];
-                            for (int i = 0; i < arr.Length; i++) _goodsEnum[i] = arr.GetValue(i);
-                        }
-                    }
+                    FieldInfo gf = ms.GetField("Goods", BindingFlags.Public | BindingFlags.Static);
+                    if (gf == null) { _marketDiag = "缺：MarketSystem.Goods 字段没找到"; return; }
+                    Array arr = gf.GetValue(null) as Array;
+                    if (arr == null || arr.Length == 0) { _marketDiag = "缺：MarketSystem.Goods 为空"; return; }
+                    // ⚠️ `Good` 是 MarketSystem 的**嵌套枚举**（全名 `MarketSystem+Good`，已核对其源码
+                    //    MarketSystem.cs:24），所以商品类型只能从 `Goods` 的**元素类型**取，绝不能写 typeof(object)。
+                    goodT = arr.GetType().GetElementType();
+                    _goodsEnum = new object[arr.Length];
+                    for (int i = 0; i < arr.Length; i++) _goodsEnum[i] = arr.GetValue(i);
                 }
-                catch (Exception) { }
-                if (goodT == null) return;
+                catch (Exception e) { _marketDiag = "缺：读 Goods 异常 " + e.GetType().Name; return; }
+                if (goodT == null) { _marketDiag = "缺：Goods 元素类型读不出"; return; }
+                // 三个方法的签名（已核对其源码 MarketSystem.cs:54 / :83 / :204）：
+                //   Stock(City, Good) / Capacity(City) / Price(City, Good)
                 try { _mStock = ms.GetMethod("Stock", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), goodT }, null); } catch (Exception) { }
                 try { _mCap = ms.GetMethod("Capacity", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); } catch (Exception) { }
                 try { _mPrice = ms.GetMethod("Price", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), goodT }, null); } catch (Exception) { }
+                _marketDiag = _mPrice != null
+                    ? ("OK 商品=" + _goodsEnum.Length + " 方法[Stock=" + (_mStock != null ? "OK" : "缺")
+                       + " Capacity=" + (_mCap != null ? "OK" : "缺") + " Price=OK]")
+                    : ("缺：Price 方法没找到（参数 City," + goodT.Name + "）");
             }
-            catch (Exception) { }
+            catch (Exception e) { _marketDiag = "缺：探测异常 " + e.GetType().Name; }
         }
 
         /// <summary>帝盒四商品名（食物/木材/石头/金属），拿不到返回 0。</summary>
@@ -460,6 +471,109 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { return false; }
         }
 
+        // ── 帝盒 12 阶层 → 我们面板的 4 桶 ───────────────────────────────────────
+        // 枚举位置（**已核实其源码** `EC/Scripts/GeneralSystems/ClassSystem.cs:5-18`，声明顺序即值、0 起）：
+        //   Labour(0) Peasant(1) Merchant(2) Army(3) Officer(4) Noble(5)
+        //   Landlord(6) Citizen(7) Slave(8) SlaveOwner(9) Guoren(10) Yeren(11)
+        // 数据载体（已核实 `EC/Scripts/Data/CityPopulationData.cs:34` / `:13-26`、
+        // `GameClassExtensions/CityExtension.cs:217`）：
+        //   `CityExtraData.population`（字段）→ `CityPopulationData.groups`（`List<PopGroup>`）
+        //   → 每组 `social_class`（`SocialClass` 字段）+ `size`（float，**含虚拟人口**）+ `named`（实体数）
+        //
+        // ## 为什么这样并桶（用户裁定，不许自己发挥）
+        // 我们面板只有 4 桶（贵族/士兵/市民/平民），帝盒有 12 阶层。按**所有权与职能**归并：
+        //   贵族 ← Noble + Landlord + SlaveOwner —— 三者都是"有产食利"的一端（领主、地主、奴隶主），
+        //          在我们那套 4 阶层里对应 `estate_name_noble` 这一格；
+        //   士兵 ← Army + Officer                 —— 武装力量本体 + 其军官，对应 `estate_name_soldier`；
+        //   市民 ← Merchant + Citizen             —— 工商与城居者，对应 `estate_name_burgher`；
+        //   平民 ← Labour + Peasant + Guoren + Yeren + Slave —— 出力者（工人、农民、国人/野人、奴隶），
+        //          对应 `estate_name_commoner`；`Guoren`/`Yeren` 归平民与帝盒自己的 `IsPeasantry` 一致
+        //          （`ClassSystem.cs:28-29`：`Peasant | Guoren | Yeren`）。
+        // 12 桶全覆盖、无遗漏、不重不漏（5+2+2+5 = 12）。
+        //
+        // 映射先按**枚举名字**认（它若将来调整声明顺序也不会错档），名字认不出再按 0 起下标兜底。
+        // 返回 0=贵族 1=士兵 2=市民 3=平民；-1=不认识（该组跳过，不硬塞）。
+        private static int EcClassBucketOf(string pName, int pIndex)
+        {
+            if (!string.IsNullOrEmpty(pName))
+            {
+                switch (pName)
+                {
+                    case "Noble": case "Landlord": case "SlaveOwner": return 0;
+                    case "Army": case "Officer": return 1;
+                    case "Merchant": case "Citizen": return 2;
+                    case "Labour": case "Peasant": case "Guoren": case "Yeren": case "Slave": return 3;
+                }
+            }
+            switch (pIndex)
+            {
+                case 0: case 1: case 8: case 10: case 11: return 3;   // Labour Peasant Slave Guoren Yeren
+                case 2: case 7: return 2;                             // Merchant Citizen
+                case 3: case 4: return 1;                             // Army Officer
+                case 5: case 6: case 9: return 0;                     // Noble Landlord SlaveOwner
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// 城的 4 桶阶层人口（**帝盒口径，含虚拟人口**）。拿不到 ⇒ false（调用方保持今天的输出）。
+        ///
+        /// 路径：`CityExtension.GetOrCreate(city, true)` → 字段 `population` → 字段 `groups`（`IList`）
+        ///      → 每组 `social_class` / `size`。
+        /// ⚠️ `GetOrCreate` 的第二参数固定传 `true`（= 只查不建，查不到返回 null）：面板是**只读**的，
+        ///    绝不能因为"打开面板"就在帝盒那边把城市数据建出来。同 `TryCityIncome` 的现有写法。
+        /// ⚠️ 有 `groups` 但四桶合计为 0 ⇒ 当"没数据"返回 false（0 人与"读不到"是两件事）。
+        /// </summary>
+        internal static bool TryCityClassBuckets(City pCity, out float pNoble, out float pSoldier, out float pCitizen, out float pCommon)
+        {
+            pNoble = 0f; pSoldier = 0f; pCitizen = 0f; pCommon = 0f;
+            if (pCity == null) return false;
+            try
+            {
+                Resolve();
+                if (_mGetOrCreate == null) return false;
+                object ext = _mGetOrCreate.Invoke(null, new object[] { pCity, true });
+                if (ext == null) return false;
+                object pop = ReadObj(ext, "population");
+                if (pop == null) return false;
+                var groups = ReadObj(pop, "groups") as System.Collections.IList;
+                if (groups == null || groups.Count == 0) return false;
+
+                float noble = 0f, soldier = 0f, citizen = 0f, common = 0f;
+                for (int i = 0; i < groups.Count; i++)
+                {
+                    // 逐项 fail-soft：这一组读不动就跳过这一组，不让一组坏数据毁掉整块
+                    try
+                    {
+                        object g = groups[i];
+                        if (g == null) continue;
+                        object clsV = ReadObj(g, "social_class");
+                        object sizeV = ReadObj(g, "size");
+                        if (clsV == null || sizeV == null) continue;
+                        int idx = -1;
+                        string name = null;
+                        try { name = clsV.ToString(); } catch (Exception) { }
+                        try { idx = Convert.ToInt32(clsV); } catch (Exception) { idx = -1; }
+                        float size = Convert.ToSingle(sizeV);
+                        if (size <= 0f) continue;
+                        switch (EcClassBucketOf(name, idx))
+                        {
+                            case 0: noble += size; break;
+                            case 1: soldier += size; break;
+                            case 2: citizen += size; break;
+                            case 3: common += size; break;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+                float total = noble + soldier + citizen + common;
+                if (total <= 0f) return false;
+                pNoble = noble; pSoldier = soldier; pCitizen = citizen; pCommon = common;
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
         /// <summary>国家金库余额（帝盒自建的 long 账本，不是原版 gold）。</summary>
         internal static bool TryKingdomTreasury(Kingdom pKingdom, out long pValue)
         {
@@ -481,9 +595,13 @@ namespace EconomyMod.Core.Compat
         internal static string Describe()
         {
             Resolve();
+            ResolveMarket();
             return (_diag.Length > 0 ? (_diag + "；") : "") + (_lastOverride.Length > 0 ? (_lastOverride + "；") : "") + "人口=" + (_mCityTotal != null ? "OK" : "缺")
                  + " 控制力=" + (_mControlGet != null ? "OK" : "缺")
-                 + " 金库=" + (_mTreasury != null ? "OK" : "缺");
+                 + " 金库=" + (_mTreasury != null ? "OK" : "缺")
+                 // 【2026-10-23】市场单独报：实机「帝盒四商品块没出现」时，一行就能看出卡在哪一步
+                 //（找不到类型 / Goods 字段 / Price 方法），不用再靠猜。
+                 + " 市场=" + (_marketDiag.Length > 0 ? _marketDiag : "未探测");
         }
     }
 }
