@@ -35,7 +35,8 @@ namespace EconomyMod.Core.Compat
 
         private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
         private static float _nextRetryAt;  // 失败重试节流（秒，基于 Time.unscaledTime）
-        private static string _diag = "";   // 诊断：最后看到多少程序集/是否见到帝盒程序集
+        private static string _diag = "";
+        private static string _lastOverride = "";   // 诊断：最后看到多少程序集/是否见到帝盒程序集
         private static MethodInfo _mCityTotal;      // GetTotal(City) → float
         private static MethodInfo _mControlGet;     // Get(City) → float
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
@@ -154,31 +155,34 @@ namespace EconomyMod.Core.Compat
         {
             if (pStats == null || pStats.Count == 0) return;
             Resolve();
-            if (_mReport == null) return;
+            if (_mReport == null) { _lastOverride = "Report=缺（无法取总账）"; return; }
+            int ov = 0; long sumIn = 0L; string sample = ""; int seen = 0;
             try
             {
                 if (World.world == null || World.world.kingdoms == null) return;
                 foreach (var k in World.world.kingdoms)
                 {
                     if (k == null || k.data == null) continue;
+                    seen++;
                     KingdomStats st;
                     if (!pStats.TryGetValue(k.data.id, out st) || st == null) continue;
                     long income, expense, balance;
-                    if (TryKingdomFiscal(k, out income, out expense, out balance) && income > 0)
+                    if (!TryKingdomFiscal(k, out income, out expense, out balance)) continue;
+                    if (income <= 0) continue;
+                    st.GDP = income;                       // 面板「GDP」位 = 它的年收入（口径见 docs）
+                    ov++; sumIn += income;
+                    if (sample.Length < 90) sample += k.data.name + ":" + income + " ";
+                    float pop;
+                    if (TryKingdomPopulation(k, out pop) && pop > 0.5f)
                     {
-                        st.GDP = income;                       // 面板「GDP」位 = 它的年收入（口径见 docs）
-                        float pop;
-                        if (TryKingdomPopulation(k, out pop) && pop > 0.5f)
-                        {
-                            st.Population = (int)pop;
-                            st.AvgWealth = income / pop;       // 两个数都来自它
-                        }
+                        st.Population = (int)pop;
+                        st.AvgWealth = income / pop;       // 两个数都来自它
                     }
                 }
+                _lastOverride = "王國=" + seen + " 覆盖=" + ov + " 收入和=" + sumIn + " 样本=[" + sample.Trim() + "]";
             }
-            catch (Exception) { }
+            catch (Exception) { _lastOverride = "覆盖异常"; }
         }
-
         /// <summary>国家总账：收入 / 支出 / 经营余额（帝盒 `TreasurySystem.Report(kingdom)`）。</summary>
         internal static bool TryKingdomFiscal(Kingdom pKingdom, out long pIncome, out long pExpense, out long pBalance)
         {
@@ -294,7 +298,7 @@ namespace EconomyMod.Core.Compat
         internal static string Describe()
         {
             Resolve();
-            return (_diag.Length > 0 ? (_diag + "；") : "") + "人口=" + (_mCityTotal != null ? "OK" : "缺")
+            return (_diag.Length > 0 ? (_diag + "；") : "") + (_lastOverride.Length > 0 ? (_lastOverride + "；") : "") + "人口=" + (_mCityTotal != null ? "OK" : "缺")
                  + " 控制力=" + (_mControlGet != null ? "OK" : "缺")
                  + " 金库=" + (_mTreasury != null ? "OK" : "缺");
         }
