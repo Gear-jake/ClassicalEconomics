@@ -3895,6 +3895,7 @@
     "settings_anim":  "UI animations: {0}",
     "settings_armylabel":  "Army nameplates on map: {0}",
     "settings_compat":  "Compatibility mode: {0}",
+    "hud_label_fiscal":  "Fiscal",
     "compat_state_auto":  "Auto",
     "economy_settings_description":  "Open Classical Economics settings (UI scale / sidebar / animations)",
     "sidebar_rich":  "Rich list",

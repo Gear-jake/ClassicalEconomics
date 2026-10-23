@@ -31,7 +31,8 @@ namespace EconomyMod.UI
             // 不显示人口：配合人口倍数类模组时单位数会被放大，数字失真且出戏（v0.94 移除）
             var stats = new (string, string, Color)[]
             {
-                ("GDP", UIHelpers.FormatCompact((long)EconomyEngine.GlobalGDP), UIStyles.Gold),
+                // 【兼容模式 2026-10-23】兼容模式下这格装的是帝盒的财政数（金库/收入），不是我们的 GDP ⇒ 标签跟着换。
+                (Core.Compat.CompatMode.Active ? UIHelpers.L("hud_label_fiscal") : "GDP", UIHelpers.FormatCompact((long)EconomyEngine.GlobalGDP), UIStyles.Gold),
                 (UIHelpers.L("col_avg"), EconomyEngine.AvgWealth.ToString("F1"), UIStyles.Info),
                 (UIHelpers.L("col_gini"), EconomyEngine.GiniCoefficient.ToString("F3"), GiniColor(EconomyEngine.GiniCoefficient)),
                 (UIHelpers.L("stat_bubble"), UIHelpers.FormatCompact((long)EconomyCycleModulator.BubbleValue), UIStyles.Warning)

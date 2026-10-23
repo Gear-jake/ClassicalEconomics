@@ -3895,6 +3895,7 @@
     "settings_anim":  "界面动画：{0}",
     "settings_armylabel":  "地图军队名牌：{0}",
     "settings_compat":  "兼容模式：{0}",
+    "hud_label_fiscal":  "财政",
     "compat_state_auto":  "自动",
     "economy_settings_description":  "打开古典经济学设置（界面缩放 / 侧栏 / 动画）",
     "sidebar_rich":  "富豪榜",

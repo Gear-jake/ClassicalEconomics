@@ -3895,6 +3895,7 @@
     "settings_anim":  "Анимации: {0}",
     "settings_armylabel":  "Названия армий на карте: {0}",
     "settings_compat":  "Режим совместимости: {0}",
+    "hud_label_fiscal":  "Казна",
     "compat_state_auto":  "Авто",
     "economy_settings_description":  "Открыть настройки Classical Economics (масштаб / панель / анимации)",
     "sidebar_rich":  "Богачи",
