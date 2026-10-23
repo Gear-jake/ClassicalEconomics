@@ -47,6 +47,7 @@ $nd = Read-T 'Core\NationDiplomacy.cs'
 $met = Read-T 'Core\Compat\CompatMetrics.cs'
 $col = Read-T 'Core\DataCollector.cs'
 $eng = Read-T 'Core\EconomyEngine.cs'
+$cab = Read-T 'Core\Cabinet\CabinetEconomy.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -74,7 +75,8 @@ $AllowedActiveReaders = @(
     'Core\NationDiplomacy.cs',
     'Core\Compat\CompatMetrics.cs',
     'Core\DataCollector.cs',
-    'Core\EconomyEngine.cs'
+    'Core\EconomyEngine.cs',
+    'Core\Cabinet\CabinetEconomy.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -180,6 +182,8 @@ function Get-Violation {
     if ($Eng -notmatch 'if \(Core\.Compat\.CompatMode\.Active\)') { return 'engine-must-gate-on-compat' }
     if ($Eng -notmatch 'Core\.Compat\.CompatMetrics\.OverrideKingdoms\(KingdomStats\)') { return 'engine-must-override-kingdom-stats' }
     if ($Eng -notmatch 'GlobalGDP = gGdp;') { return 'globals-must-follow-overridden-stats' }
+    if ($Cab -notmatch 'Compat\.CompatMetrics\.TryKingdomTreasury\(k, out ecTreasury\)') { return 'kingdom-panel-must-read-ec-treasury' }
+    if ($Cab -notmatch 'if \(Compat\.CompatMode\.Active\)') { return 'kingdom-panel-override-must-be-gated' }
     if ($Met -notmatch 'OverrideKingdoms') { return 'metrics-must-provide-override' }
     if ($Met -notmatch 'TreasurySystem') { return 'metrics-must-read-ec-treasury' }
     if ($Met -notmatch 'income / pop') { return 'percapita-must-be-ec-income-over-ec-pop' }

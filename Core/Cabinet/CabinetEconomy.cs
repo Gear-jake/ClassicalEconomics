@@ -134,6 +134,17 @@ namespace EconomyMod.Core.Cabinet
             if (k == null || k.data == null) return row;
             row.KingdomId = k.data.id;
             row.Treasury = KingdomTreasury.Get(k);
+            // 【兼容模式 2026-10-23】帝盒启用时，我们的国库是让位状态 ⇒ 面板上的「王室金库」恒 0，
+            //   而帝盒自己的王国面板显示「国库资金」数百。用户口径：显示层读它们的数 ⇒ 改读它自己的王国金库余额。
+            try
+            {
+                if (Compat.CompatMode.Active)
+                {
+                    long ecTreasury;
+                    if (Compat.CompatMetrics.TryKingdomTreasury(k, out ecTreasury)) row.Treasury = ecTreasury;
+                }
+            }
+            catch (System.Exception) { }
 
             // 本期"需要用钱"：本年国库流出（内帑 + 工资等已在 R1 记进流水）+ 政策成本留待 R5.1 接入
             long periodUse = 0L;
