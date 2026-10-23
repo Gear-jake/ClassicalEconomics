@@ -84,8 +84,12 @@ namespace EconomyMod.Core
             //   兼容关闭时一行不执行；任一项读不到 ⇒ 保持原值（绝不写 0）。
             if (Core.Compat.CompatMode.Active)
             {
-                try { Core.Compat.CompatMetrics.OverrideKingdoms(KingdomStats); }
-                catch (System.Exception) { }
+                try
+                {
+                    Core.Compat.CompatMetrics.OverrideKingdoms(KingdomStats);
+                    UnityEngine.Debug.Log("[ClassicalEconomics] 兼容覆盖：" + Core.Compat.CompatMetrics.LastOverride());
+                }
+                catch (System.Exception e) { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 兼容覆盖异常：" + e.Message); }
             }
 
             // 【名牌 GDP】把本周期按城市聚合的财富和落到每城缓存（同一份 CycleResult，同一 Wealth 口径）。

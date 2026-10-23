@@ -151,15 +151,19 @@ namespace EconomyMod.Core.Compat
         /// 人口 ← `CityPopulationSystem.GetTotal(city)` 求和；人均 ← 两者相除。
         /// **不做派生产出**：不累加 `last_income`、不算 GDP 代理。任一项拿不到 ⇒ **保持原值**（绝不写 0 冒充）。
         /// </summary>
+        /// <summary>上一次兼容覆盖的中间结果（供日志/探针诊断）。</summary>
+        internal static string LastOverride() { return _lastOverride; }
+
         internal static void OverrideKingdoms(Dictionary<long, KingdomStats> pStats)
         {
-            if (pStats == null || pStats.Count == 0) return;
+            _lastOverride = "entry stats=" + (pStats != null ? pStats.Count.ToString() : "null") + " active=" + (Core.Compat.CompatMode.Active ? "1" : "0");
+            if (pStats == null || pStats.Count == 0) { _lastOverride += " ⇒ 早退：无王国统计"; return; }
             Resolve();
-            if (_mReport == null) { _lastOverride = "Report=缺（无法取总账）"; return; }
+            if (_mReport == null) { _lastOverride += " ⇒ Report=缺"; return; }
             int ov = 0; long sumIn = 0L; string sample = ""; int seen = 0;
             try
             {
-                if (World.world == null || World.world.kingdoms == null) return;
+                if (World.world == null || World.world.kingdoms == null) { _lastOverride += " ⇒ 世界/王国列表为空"; return; }
                 foreach (var k in World.world.kingdoms)
                 {
                     if (k == null || k.data == null) continue;
@@ -181,7 +185,7 @@ namespace EconomyMod.Core.Compat
                 }
                 _lastOverride = "王國=" + seen + " 覆盖=" + ov + " 收入和=" + sumIn + " 样本=[" + sample.Trim() + "]";
             }
-            catch (Exception) { _lastOverride = "覆盖异常"; }
+            catch (Exception e) { _lastOverride += " ⇒ 异常:" + e.GetType().Name; }
         }
         /// <summary>国家总账：收入 / 支出 / 经营余额（帝盒 `TreasurySystem.Report(kingdom)`）。</summary>
         internal static bool TryKingdomFiscal(Kingdom pKingdom, out long pIncome, out long pExpense, out long pBalance)
