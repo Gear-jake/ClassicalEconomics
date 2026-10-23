@@ -79,6 +79,15 @@ namespace EconomyMod.Core
                         KingdomStats[ks.KingdomId].GiniCoefficient + gshift, 0f, 1f);
             }
 
+            // 【兼容模式 P2 主体 · 2026-10-23】帝盒虚拟人口下我们的 GDP=Σ实体小人财富只覆盖极少数 actor
+            //   （实测 18924 人却只有 567 GDP）⇒ 按用户口径「读这些模组自己的」把 GDP/人均/人口整格换成帝盒总账。
+            //   兼容关闭时一行不执行；任一项读不到 ⇒ 保持原值（绝不写 0）。
+            if (Core.Compat.CompatMode.Active)
+            {
+                try { Core.Compat.CompatMetrics.OverrideKingdoms(KingdomStats); }
+                catch (System.Exception) { }
+            }
+
             // 【名牌 GDP】把本周期按城市聚合的财富和落到每城缓存（同一份 CycleResult，同一 Wealth 口径）。
             // 只在此处（主线程、纯数据已就绪、世界未在卸载）写入；失败只记日志，不影响统计发布。
             try { NameplateGdp.PublishCityGdp(res.Cities, res.CollectionComplete, res.CycleIndex); }

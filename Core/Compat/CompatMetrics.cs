@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using EconomyMod.Models;
 using UnityEngine;
 
 namespace EconomyMod.Core.Compat
@@ -29,6 +31,7 @@ namespace EconomyMod.Core.Compat
         private const string EcPopulationType = "EmpireCraft.Scripts.GeneralSystems.CityPopulationSystem";
         private const string EcControlType = "EmpireCraft.Scripts.GeneralSystems.AdministrativeControlSystem";
         private const string EcKingdomExtType = "EmpireCraft.Scripts.GameClassExtensions.KingdomExtension";
+        private const string EcTreasuryType = "EmpireCraft.Scripts.GeneralSystems.TreasurySystem";
 
         private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
         private static float _nextRetryAt;  // 失败重试节流（秒，基于 Time.unscaledTime）
@@ -36,6 +39,7 @@ namespace EconomyMod.Core.Compat
         private static MethodInfo _mCityTotal;      // GetTotal(City) → float
         private static MethodInfo _mControlGet;     // Get(City) → float
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
+        private static MethodInfo _mReport;         // TreasurySystem.Report(Kingdom) → TreasuryReport
 
         /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
         internal static bool AnyAvailable
@@ -105,6 +109,12 @@ namespace EconomyMod.Core.Compat
                     try { _mControlGet = ctl.GetMethod("Get", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
                     catch (Exception) { }
                 }
+                Type tsu = FindType(EcTreasuryType) ?? FindTypeBySimpleName("TreasurySystem");
+                if (tsu != null && _mReport == null)
+                {
+                    try { _mReport = tsu.GetMethod("Report", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
+                    catch (Exception) { }
+                }
                 Type kext = FindType(EcKingdomExtType) ?? FindTypeBySimpleName("KingdomExtension");
                 if (kext != null && _mTreasury == null)
                 {
@@ -129,6 +139,78 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { }
         }
 
+
+        /// <summary>
+        /// 【P2 主体 · 2026-10-23】**整格换口径**：兼容模式下把面板的 GDP / 人均 / 人口换成帝盒的数。
+        ///
+        /// 为什么必须整格换：我们的 `GDP = Σ 实体小人财富`，帝盒把人口虚拟化后实体只有几个人
+        /// （实测世界 18924 人、我们只算出 GDP 567）。补分母救不了分子 ⇒ 直接读它的总账。
+        ///
+        /// 口径（用户 Q1 = ①）：GDP ← 它的**年收入**（`TreasurySystem.Report(kingdom).income`）；
+        /// 人口 ← `CityPopulationSystem.GetTotal(city)` 求和；人均 ← 两者相除。
+        /// **不做派生产出**：不累加 `last_income`、不算 GDP 代理。任一项拿不到 ⇒ **保持原值**（绝不写 0 冒充）。
+        /// </summary>
+        internal static void OverrideKingdoms(Dictionary<long, KingdomStats> pStats)
+        {
+            if (pStats == null || pStats.Count == 0) return;
+            Resolve();
+            if (_mReport == null) return;
+            try
+            {
+                if (World.world == null || World.world.kingdoms == null) return;
+                foreach (var k in World.world.kingdoms)
+                {
+                    if (k == null || k.data == null) continue;
+                    KingdomStats st;
+                    if (!pStats.TryGetValue(k.data.id, out st) || st == null) continue;
+                    long income, expense, balance;
+                    if (TryKingdomFiscal(k, out income, out expense, out balance) && income > 0)
+                    {
+                        st.GDP = income;                       // 面板「GDP」位 = 它的年收入（口径见 docs）
+                        float pop;
+                        if (TryKingdomPopulation(k, out pop) && pop > 0.5f)
+                        {
+                            st.Population = (int)pop;
+                            st.AvgWealth = income / pop;       // 两个数都来自它
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>国家总账：收入 / 支出 / 经营余额（帝盒 `TreasurySystem.Report(kingdom)`）。</summary>
+        internal static bool TryKingdomFiscal(Kingdom pKingdom, out long pIncome, out long pExpense, out long pBalance)
+        {
+            pIncome = 0L; pExpense = 0L; pBalance = 0L;
+            if (pKingdom == null) return false;
+            try
+            {
+                Resolve();
+                if (_mReport == null) return false;
+                object r = _mReport.Invoke(null, new object[] { pKingdom });
+                if (r == null) return false;
+                pIncome = ReadLong(r, "income");
+                pExpense = ReadLong(r, "expense");
+                pBalance = ReadLong(r, "operating_balance");
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static long ReadLong(object pObj, string pField)
+        {
+            try
+            {
+                Type t = pObj.GetType();
+                FieldInfo f = t.GetField(pField, BindingFlags.Public | BindingFlags.Instance | BindingFlags.NonPublic);
+                if (f != null) return Convert.ToInt64(f.GetValue(pObj));
+                PropertyInfo pi = t.GetProperty(pField, BindingFlags.Public | BindingFlags.Instance | BindingFlags.NonPublic);
+                if (pi != null) return Convert.ToInt64(pi.GetValue(pObj, null));
+            }
+            catch (Exception) { }
+            return 0L;
+        }
         /// <summary>单城人口（**含帝盒的虚拟人口**）。拿不到 ⇒ false（调用方保持原值）。</summary>
         internal static bool TryCityPopulation(City pCity, out float pValue)
         {

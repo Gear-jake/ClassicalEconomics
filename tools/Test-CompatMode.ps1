@@ -46,6 +46,7 @@ $ctl = Read-T 'Core\Control\ControlEngine.cs'
 $nd = Read-T 'Core\NationDiplomacy.cs'
 $met = Read-T 'Core\Compat\CompatMetrics.cs'
 $col = Read-T 'Core\DataCollector.cs'
+$eng = Read-T 'Core\EconomyEngine.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -72,7 +73,8 @@ $AllowedActiveReaders = @(
     'Core\Control\ControlEngine.cs',
     'Core\NationDiplomacy.cs',
     'Core\Compat\CompatMetrics.cs',
-    'Core\DataCollector.cs'
+    'Core\DataCollector.cs',
+    'Core\EconomyEngine.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -102,7 +104,7 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
 
 function Get-Violation {
     param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
-          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [hashtable]$Langs, [string[]]$Illegal)
+          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [hashtable]$Langs, [string[]]$Illegal)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
@@ -175,6 +177,11 @@ function Get-Violation {
     if ($Met -notmatch 'FindTypeBySimpleName') { return 'metrics-must-fallback-to-simple-name' }
     if ($Compat -notmatch 'internal static void WriteProbe\(\)') { return 'probe-file-writer-missing' }
     if ($Set -notmatch 'CompatMode\.WriteProbe\(\)') { return 'settings-must-refresh-probe' }
+    if ($Eng -notmatch 'if \(Core\.Compat\.CompatMode\.Active\)') { return 'engine-must-gate-on-compat' }
+    if ($Eng -notmatch 'Core\.Compat\.CompatMetrics\.OverrideKingdoms\(KingdomStats\)') { return 'engine-must-override-kingdom-stats' }
+    if ($Met -notmatch 'OverrideKingdoms') { return 'metrics-must-provide-override' }
+    if ($Met -notmatch 'TreasurySystem') { return 'metrics-must-read-ec-treasury' }
+    if ($Met -notmatch 'income / pop') { return 'percapita-must-be-ec-income-over-ec-pop' }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -183,22 +190,23 @@ function Get-Violation {
 
 $illegal = Find-IllegalActiveReaders $Root
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
-    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) $langs $illegal
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) $langs $illegal
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
 Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ Active 仅白名单 9 文件可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
-          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
     if ([string]::IsNullOrEmpty($Ctl2)) { $Ctl2 = $ctl }
     if ([string]::IsNullOrEmpty($Nd2)) { $Nd2 = $nd }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
     if ([string]::IsNullOrEmpty($Col2)) { $Col2 = $col }
+    if ([string]::IsNullOrEmpty($Eng2)) { $Eng2 = $eng }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = @() }
     $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
-        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) $Langs2 $Illegal2
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) $Langs2 $Illegal2
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -253,6 +261,8 @@ Test-Mutation -Name 'collector-not-gated' -Prefs2 $prefs -Compat2 $compat -Main2
 Test-Mutation -Name 'population-zero-on-miss' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 ($col.Replace(' && ecPop > 0f) pop = (int)ecPop;', ') pop = 0;')) -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'metrics-cache-failure-forever' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 ($met.Replace('if (now < _nextRetryAt) return;', 'if (false) return;')) -Col2 $col -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'probe-writer-dropped' -Prefs2 $prefs -Compat2 ($compat.Replace('internal static void WriteProbe()', 'internal static void WriteProbeRemoved()')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'engine-override-ungated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Eng2 ($eng.Replace('if (Core.Compat.CompatMode.Active)', 'if (true)')) -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'percapita-uses-our-gdp' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 ($met.Replace('st.AvgWealth = income / pop;', 'st.AvgWealth = st.GDP / pop;')) -Col2 $col -Eng2 $eng -Langs2 $langs -Illegal2 $empty
 # ── 零越界 ──
 Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')
 
