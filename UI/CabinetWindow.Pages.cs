@@ -302,6 +302,18 @@ namespace EconomyMod.UI
             catch (System.Exception) { }
             AddLine(UIHelpers.Lf("cabinet_treasury", NationEngine.FormatGold(_showTreasury)),
                 UIStyles.Gold, 14f);
+            // 【兼容模式 · 2026-10-23】上期收入/支出改读帝盒该王国的总账（Report 的 income/expense），取不到就用原值。
+            long _inc = NationEngine.LastIncome, _exp = 0L;
+            try
+            {
+                if (Core.Compat.CompatMode.Active)
+                {
+                    var _kF = GameHelpers.FindKingdom(NationEngine.NationKingdomId);
+                    long _i2, _e2, _b2;
+                    if (_kF != null && Core.Compat.CompatMetrics.TryKingdomFiscal(_kF, out _i2, out _e2, out _b2)) { _inc = _i2; _exp = _e2; }
+                }
+            }
+            catch (System.Exception) { }
             AddLine(UIHelpers.Lf("cabinet_flow", NationEngine.FormatGold(NationEngine.LastIncome),
                 NationEngine.FormatGold(NationEngine.LastExpense)), Muted, 12f);
             int cooldown = NationEngine.LastSwitchYear + 10 - year;
