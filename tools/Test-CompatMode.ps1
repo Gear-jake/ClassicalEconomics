@@ -203,6 +203,7 @@ function Get-Violation {
     if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return;') { return 'nation-treasury-income-must-yield' }
     if ($Met -notmatch 'CurrentMoney') { return 'empire-ranking-must-read-ec-currentmoney' }
     if ($Met -notmatch 'TryKingdomEmpire') { return 'empire-reader-missing' }
+    if ($Met -notmatch '_mGetEmpire = ') { return 'empire-method-must-be-resolved' }
     if ($Prefs -notmatch 'internal static int RankMode;') { return 'pref-rankmode-missing' }
     if ($Prefs -notmatch 'RankMode = dto\.RankMode;') { return 'load-must-read-rankmode' }
     if ($Prefs -notmatch 'RankMode = RankMode,') { return 'save-must-write-rankmode' }

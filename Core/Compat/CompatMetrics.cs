@@ -119,6 +119,26 @@ namespace EconomyMod.Core.Compat
                     try { _mCityTreasury = cext.GetMethod("GetTreasuryBalance", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
                     catch (Exception) { }
                 }
+                Type kex2 = FindType(EcKingdomExtType) ?? FindTypeBySimpleName("KingdomExtension");
+                if (kex2 != null && _mGetEmpire == null)
+                {
+                    try { _mGetEmpire = kex2.GetMethod("GetEmpire", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
+                    catch (Exception) { }
+                }
+                if (_mGetEmpire == null)
+                {
+                    // 兜底：帝盒的 EmpireManager（按简单名扫，可能叫 GetEmpire/Of/EmpireOf）
+                    Type em = FindTypeBySimpleName("EmpireManager");
+                    if (em != null)
+                    {
+                        foreach (string cand in new[] { "GetEmpire", "Of", "EmpireOf", "GetEmpireOf" })
+                        {
+                            try { _mGetEmpire = em.GetMethod(cand, BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
+                            catch (Exception) { }
+                            if (_mGetEmpire != null) break;
+                        }
+                    }
+                }
                 Type tsu = FindType(EcTreasuryType) ?? FindTypeBySimpleName("TreasurySystem");
                 if (tsu != null && _mReport == null)
                 {
