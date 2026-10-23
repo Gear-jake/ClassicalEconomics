@@ -209,6 +209,7 @@ function Get-Violation {
     if ($Pg -notmatch 'if \(Core\.Compat\.CompatMode\.Active\)') { return 'cabinet-panel-override-must-be-gated' }
     if ($Ne -notmatch '(?s)public static bool TrySpend\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return false;') { return 'nation-treasury-spend-must-yield' }
     if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return;') { return 'nation-treasury-income-must-yield' }
+    if (([regex]::Matches($Ne, 'if \(!Compat\.CompatMode\.Active\) cities\[')).Count -lt 3) { return 'nation-direct-gold-writes-must-be-gated' }
     if ($Met -notmatch 'CurrentMoney') { return 'empire-ranking-must-read-ec-currentmoney' }
     if ($Met -notmatch 'TryKingdomEmpire') { return 'empire-reader-missing' }
     if ($Met -notmatch '_mGetEmpire = ') { return 'empire-method-must-be-resolved' }

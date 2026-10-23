@@ -386,7 +386,7 @@ namespace EconomyMod.Core
             {
                 long give = (toCities - deposited) / (cities.Count - i) + ((toCities - deposited) % (cities.Count - i) == 0 ? 0 : 1);
                 if (give <= 0) break;
-                try { cities[i].addResourcesToRandomStockpile("gold", (int)System.Math.Min(give, int.MaxValue)); deposited += give; }
+                try { if (!Compat.CompatMode.Active) cities[i].addResourcesToRandomStockpile("gold", (int)System.Math.Min(give, int.MaxValue)); deposited += give; }
                 catch (System.Exception) { }
             }
             long gifts = cost - deposited;
@@ -404,13 +404,13 @@ namespace EconomyMod.Core
                 {
                     // 未能发出部分回流城市仓库（守恒兜底）
                     if (cities.Count > 0)
-                        try { cities[0].addResourcesToRandomStockpile("gold", (int)System.Math.Min(gifts - given, int.MaxValue)); } catch (System.Exception) { }
+                        try { if (!Compat.CompatMode.Active) cities[0].addResourcesToRandomStockpile("gold", (int)System.Math.Min(gifts - given, int.MaxValue)); } catch (System.Exception) { }
                 }
             }
             else
             {
                 if (cities.Count > 0)
-                    try { cities[0].addResourcesToRandomStockpile("gold", (int)System.Math.Min(gifts, int.MaxValue)); } catch (System.Exception) { }
+                    try { if (!Compat.CompatMode.Active) cities[0].addResourcesToRandomStockpile("gold", (int)System.Math.Min(gifts, int.MaxValue)); } catch (System.Exception) { }
             }
 
             if (UnrestEngine.TryFestivalClear(kingdom))
