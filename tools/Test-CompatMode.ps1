@@ -203,6 +203,14 @@ function Get-Violation {
     if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return;') { return 'nation-treasury-income-must-yield' }
     if ($Met -notmatch 'CurrentMoney') { return 'empire-ranking-must-read-ec-currentmoney' }
     if ($Met -notmatch 'TryKingdomEmpire') { return 'empire-reader-missing' }
+    if ($Prefs -notmatch 'internal static int RankMode;') { return 'pref-rankmode-missing' }
+    if ($Prefs -notmatch 'RankMode = dto\.RankMode;') { return 'load-must-read-rankmode' }
+    if ($Prefs -notmatch 'RankMode = RankMode,') { return 'save-must-write-rankmode' }
+    if ($Hud -notmatch 'TryKingdomEmpire') { return 'hud-empire-ranking-must-read-ec' }
+    if ($Hud -notmatch 'overview_empires') { return 'hud-must-switch-empire-header' }
+    if ($Set -notmatch 'settings_rankmode') { return 'settings-must-expose-rankmode' }
+    if ($Set -notmatch 'UiPrefs\.RankMode') { return 'settings-rankmode-must-be-wired' }
+    foreach ($lf4 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { if ($Langs[$lf4] -notmatch '"settings_rankmode"\s*:') { return ('locale-rankmode-missing:' + $lf4) } if ($Langs[$lf4] -notmatch '"overview_empires"\s*:') { return ('locale-empires-missing:' + $lf4) } }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 

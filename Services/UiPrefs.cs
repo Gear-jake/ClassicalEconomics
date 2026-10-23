@@ -45,6 +45,9 @@ namespace EconomyMod.Services
         /// </summary>
         internal static int CompatMode;
 
+        /// <summary>【2026-10-23】排行榜口径：0=王国榜（默认）/ 1=帝国榜（仅兼容模式 + 检测到帝盒时可用）。</summary>
+        internal static int RankMode;
+
         private static bool _loaded;
         private static bool _hasStoredCollapsed;
 
@@ -82,7 +85,8 @@ namespace EconomyMod.Services
                 SideBarCollapsed = dto.Collapsed;
                 ControlMapOn = dto.ControlMapOn;   // 【2026-10-18 实机修】这一行原先漏了：文件里是 true、内存里永远 false
                 ArmyMapLabel = dto.ArmyMapLabel;   // 【2026-10-20】老文件缺这个键 ⇒ DTO 初值 true ⇒ 默认开（见 PrefsDto 注释）
-                CompatMode = dto.CompatMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
+                CompatMode = dto.CompatMode;
+                RankMode = dto.RankMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -107,7 +111,8 @@ namespace EconomyMod.Services
                     Collapsed = SideBarCollapsed,
                     ControlMapOn = ControlMapOn,   // 【2026-10-18 实机修】这一行原先也漏了：Save 不写 ⇒ 重启后偏好丢失
                     ArmyMapLabel = ArmyMapLabel,   // 【2026-10-20】同上：读写必须成对，否则"军队名牌"关一次重启又开了
-                    CompatMode = CompatMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
+                    CompatMode = CompatMode,
+                    RankMode = RankMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -137,6 +142,9 @@ namespace EconomyMod.Services
             /// 门禁 tools/Test-CompatMode.ps1 断言这个 0。
             /// </summary>
             public int CompatMode { get; set; }
+
+            /// <summary>排行榜口径 0=王国 / 1=帝国（初值 0 ⇒ 老文件缺键也是王国榜）。</summary>
+            public int RankMode { get; set; }
         }
     }
 }

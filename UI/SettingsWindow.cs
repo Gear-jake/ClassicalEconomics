@@ -155,6 +155,24 @@ namespace EconomyMod.UI
                 RefreshNow();   // 立刻重绘：模式与依据都要当场可见
             }, 120f);
 
+            // ⑦ 【2026-10-23】排行榜口径：王国榜 / 帝国榜（帝国榜用帝盒 Empire.CurrentMoney）
+            if (Core.Compat.CompatMode.Detected)
+            {
+                AddDivider(UIStyles.Divider);
+                Services.UiPrefs.Load();
+                bool empireRank = Services.UiPrefs.RankMode == 1;
+                AddLine(UIHelpers.Lf("settings_rankmode",
+                        UIHelpers.L(empireRank ? "overview_empires" : "overview_kingdoms")), UIStyles.TextPrimary, 12f);
+                var rowRank = NewRow();
+                AddRowButton(rowRank, UIHelpers.L("settings_toggle"), () =>
+                {
+                    Services.UiPrefs.Load();
+                    Services.UiPrefs.RankMode = Services.UiPrefs.RankMode == 1 ? 0 : 1;
+                    Services.UiPrefs.Save();
+                    RefreshNow();
+                    EconomyHUD.Instance?.RefreshAllTexts();
+                }, 120f);
+            }
             AddDivider(UIStyles.Divider);
             AddLine(UIHelpers.L("settings_hint_game"), Muted, 11f);
             AddLine(UIHelpers.L("settings_hint_keys"), Muted, 11f);

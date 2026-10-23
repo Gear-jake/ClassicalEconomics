@@ -63,11 +63,12 @@ namespace EconomyMod.UI
                 AddLine("");
             }
 
-            // 王国排行
+            // 王国排行 / 【兼容模式·帝国排行】2026-10-23：检测到帝盒且玩家选了帝国榜时，改用帝盒的帝国级数据（Empire.CurrentMoney）。
+            bool empireMode = Core.Compat.CompatMode.Active && Services.UiPrefs.RankMode == 1;
             _lines.Add(UIComponents.CreateSectionHeader(_content.transform,
-                UIHelpers.L("overview_kingdoms"), _gameFont, contentW, Fs(1f)));
+                UIHelpers.L(empireMode ? "overview_empires" : "overview_kingdoms"), _gameFont, contentW, Fs(1f)));
             _lines.Add(UIComponents.CreateKingdomHeader(_content.transform, _gameFont, contentW, Fs(1f)));
-            var top = EconomyEngine.TopKingdoms(8);
+            var top = empireMode ? new List<EconomyMod.Models.KingdomStats>() : EconomyEngine.TopKingdoms(8);
             if (top.Count == 0)
             {
                 AddLine(UIHelpers.L("overview_no_kingdom"), color: UIStyles.TextMuted);
@@ -76,11 +77,46 @@ namespace EconomyMod.UI
             foreach (var k in top)
             {
                 _lines.Add(UIComponents.CreateKingdomRow(_content.transform, rank, k.KingdomName,
-                    UIHelpers.FormatCompact(k.GDP), k.AvgWealth.ToString("F1"), k.GiniCoefficient.ToString("F2"),
+                    UIHelpers.FormatCompact(k.GDP), (Core.Compat.CompatMode.Active && k.AvgWealth < 0.05f) ? "—" : k.AvgWealth.ToString("F1"), k.GiniCoefficient.ToString("F2"),
                     _gameFont, contentW, rank == 1, Fs(1f)));
                 rank++;
             }
 
+            // 【兼容模式·帝国排行】按帝盒 Empire.CurrentMoney 排序（不做派生）；人均 = 帝国金库 ÷ 成员王国人口，取不到给「—」
+            if (empireMode)
+            {
+                var rows = new List<(string name, long money, float pop)>();
+                try
+                {
+                    if (World.world != null && World.world.kingdoms != null)
+                    {
+                        var seen = new HashSet<string>();
+                        foreach (var kk in World.world.kingdoms)
+                        {
+                            if (kk == null || kk.data == null) continue;
+                            string en; long em; int mem;
+                            if (!Core.Compat.CompatMetrics.TryKingdomEmpire(kk, out en, out em, out mem)) continue;
+                            if (string.IsNullOrEmpty(en)) en = "Empire";
+                            if (!seen.Add(en)) continue;
+                            float rp;
+                            Core.Compat.CompatMetrics.TryKingdomPopulation(kk, out rp);
+                            rows.Add((en, em, rp));
+                        }
+                    }
+                }
+                catch (System.Exception) { }
+                rows.Sort((a, b) => b.money.CompareTo(a.money));
+                int er = 1;
+                foreach (var r in rows)
+                {
+                    string pc = r.pop > 0.5f ? (r.money / r.pop).ToString("F1") : "—";
+                    _lines.Add(UIComponents.CreateKingdomRow(_content.transform, er, r.name,
+                        UIHelpers.FormatCompact(r.money), pc, "—",
+                        _gameFont, contentW, er == 1, Fs(1f)));
+                    er++;
+                    if (er > 8) break;
+                }
+            }
             // 社会动荡状态
             _lines.Add(UIComponents.CreateSectionHeader(_content.transform,
                 UIHelpers.L("unrest_state_title"), _gameFont, contentW, Fs(1f)));
