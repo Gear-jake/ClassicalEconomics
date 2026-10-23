@@ -73,6 +73,8 @@ namespace EconomyMod.Core
         /// <summary>每帧调用；按 3 秒节流开启扫描窗口，窗口内跨帧分摊全量扫描（每帧最多 2000 个存活单位）。</summary>
         public static void Tick(float deltaTime)
         {
+            // 【兼容模式 C · 2026-10-23】帝盒有钱包/税务体系 ⇒ 我们的遗产交接引擎让位（PatchInheritance 已不安装）。
+            if (Core.Compat.CompatMode.Active) return;
             _timer += deltaTime;
 
             // 无世界（主菜单/加载中）时清空记录，避免误判为全员死亡

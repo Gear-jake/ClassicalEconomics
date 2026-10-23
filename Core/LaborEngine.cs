@@ -76,6 +76,8 @@ namespace EconomyMod.Core
         /// </summary>
         public static void PayWage(Actor actor, byte code)
         {
+            // 【兼容模式 D · 2026-10-23】工资/劳动价值归帝盒人口经济 ⇒ 让位（不再给个体加钱）。
+            if (Core.Compat.CompatMode.Active) return;
             if (code == CodeNone) return;
             var cfg = UnrestConfig.Instance;
             if (cfg == null || !cfg.LaborEnabled) return;

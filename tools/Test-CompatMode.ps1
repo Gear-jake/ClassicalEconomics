@@ -51,6 +51,8 @@ $cab = Read-T 'Core\Cabinet\CabinetEconomy.cs'
 $hud = Read-T 'UI\EconomyHUD.Overview.cs'
 $pg = Read-T 'UI\CabinetWindow.Pages.cs'
 $ne = Read-T 'Core\NationEngine.cs'
+$inh = Read-T 'Core\InheritanceEngine.cs'
+$lab = Read-T 'Core\LaborEngine.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -82,7 +84,9 @@ $AllowedActiveReaders = @(
     'Core\Cabinet\CabinetEconomy.cs',
     'UI\EconomyHUD.Overview.cs',
     'UI\CabinetWindow.Pages.cs',
-    'Core\NationEngine.cs'
+    'Core\NationEngine.cs',
+    'Core\InheritanceEngine.cs',
+    'Core\LaborEngine.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -112,7 +116,7 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
 
 function Get-Violation {
     param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
-          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [string]$Hud, [string]$Pg, [string]$Ne, [hashtable]$Langs, [string[]]$Illegal)
+          [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [string]$Hud, [string]$Pg, [string]$Ne, [string]$Inh, [string]$Lab, [hashtable]$Langs, [string[]]$Illegal)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
@@ -212,6 +216,8 @@ function Get-Violation {
     if ($Set -notmatch 'settings_rankmode') { return 'settings-must-expose-rankmode' }
     if ($Set -notmatch 'UiPrefs\.RankMode') { return 'settings-rankmode-must-be-wired' }
     foreach ($lf4 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { if ($Langs[$lf4] -notmatch '"settings_rankmode"\s*:') { return ('locale-rankmode-missing:' + $lf4) } if ($Langs[$lf4] -notmatch '"overview_empires"\s*:') { return ('locale-empires-missing:' + $lf4) } }
+    if ($Inh -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'inheritance-must-yield-in-compat' }
+    if ($Lab -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'labor-must-yield-in-compat' }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -220,14 +226,14 @@ function Get-Violation {
 
 $illegal = Find-IllegalActiveReaders $Root
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
-    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) $langs $illegal
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) (Strip-Comments $inh) (Strip-Comments $lab) $langs $illegal
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
 Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ Active 仅白名单 9 文件可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
-          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [string]$Inh2 = $null, [string]$Lab2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
     if ([string]::IsNullOrEmpty($Ctl2)) { $Ctl2 = $ctl }
     if ([string]::IsNullOrEmpty($Nd2)) { $Nd2 = $nd }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
@@ -236,10 +242,12 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Hud2)) { $Hud2 = $hud }
     if ([string]::IsNullOrEmpty($Pg2)) { $Pg2 = $pg }
     if ([string]::IsNullOrEmpty($Ne2)) { $Ne2 = $ne }
+    if ([string]::IsNullOrEmpty($Inh2)) { $Inh2 = $inh }
+    if ([string]::IsNullOrEmpty($Lab2)) { $Lab2 = $lab }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = @() }
     $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
-        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) $Langs2 $Illegal2
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) (Strip-Comments $Inh2) (Strip-Comments $Lab2) $Langs2 $Illegal2
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
