@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Reflection;
 using System.Collections.Generic;
 using EconomyMod.Models;
@@ -220,6 +220,16 @@ namespace EconomyMod.Core
             {
                 if (pCity == null) return 0L;
                 long gdp = Data.CityEconomy.Of(pCity).CityGdp;
+            // 【兼容模式 F · 2026-10-23】帝盒虚拟人口下我们的城 GDP（Σ实体小人财富）无意义 ⇒ 改读它自己的城市收入。
+            try
+            {
+                if (Core.Compat.CompatMode.Active)
+                {
+                    long ecIncome;
+                    if (Core.Compat.CompatMetrics.TryCityIncome(pCity, out ecIncome)) return ecIncome;
+                }
+            }
+            catch (System.Exception) { }
                 return gdp > 0L ? gdp : 0L;
             }
             catch (Exception) { return 0L; }

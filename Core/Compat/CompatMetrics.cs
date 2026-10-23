@@ -44,6 +44,7 @@ namespace EconomyMod.Core.Compat
         private static MethodInfo _mReport;         // TreasurySystem.Report(Kingdom) → TreasuryReport
         private static MethodInfo _mCityTreasury;   // CityExtension.GetTreasuryBalance(City) → long
         private static MethodInfo _mGetEmpire;      // Kingdom.GetEmpire() → Empire（帝国榜用）
+        private static MethodInfo _mGetOrCreate;    // CityExtension.GetOrCreate(City,bool) → CityExtraData（城市收入用）
 
         /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
         internal static bool AnyAvailable
@@ -114,6 +115,11 @@ namespace EconomyMod.Core.Compat
                     catch (Exception) { }
                 }
                 Type cext = FindType(EcCityExtType) ?? FindTypeBySimpleName("CityExtension");
+                if (cext != null && _mGetOrCreate == null)
+                {
+                    try { _mGetOrCreate = cext.GetMethod("GetOrCreate", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), typeof(bool) }, null); }
+                    catch (Exception) { }
+                }
                 if (cext != null && _mCityTreasury == null)
                 {
                     try { _mCityTreasury = cext.GetMethod("GetTreasuryBalance", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
@@ -219,6 +225,30 @@ namespace EconomyMod.Core.Compat
             }
             catch (Exception) { }
             return null;
+        }
+        /// <summary>
+        /// 【F · 2026-10-23】城市收入 = 帝盒 `CityPopulationData.last_income`（它自己的年化收入）。
+        /// 路径：`CityExtension.GetOrCreate(city, true)` → 字段 `population` → 字段 `last_income`。
+        /// 拿不到 ⇒ false（调用方保持原值）。
+        /// </summary>
+        internal static bool TryCityIncome(City pCity, out long pValue)
+        {
+            pValue = 0L;
+            if (pCity == null) return false;
+            try
+            {
+                Resolve();
+                if (_mGetOrCreate == null) return false;
+                object ext = _mGetOrCreate.Invoke(null, new object[] { pCity, true });
+                if (ext == null) return false;
+                object pop = ReadObj(ext, "population");
+                if (pop == null) return false;
+                object inc = ReadObj(pop, "last_income");
+                if (inc == null) return false;
+                pValue = Convert.ToInt64(Convert.ToSingle(inc));
+                return pValue > 0L;
+            }
+            catch (Exception) { return false; }
         }
         /// <summary>上一次兼容覆盖的中间结果（供日志/探针诊断）。</summary>
         internal static string LastOverride() { return _lastOverride; }
