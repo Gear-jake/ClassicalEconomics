@@ -328,6 +328,13 @@ namespace EconomyMod.UI
                     var _k = GameHelpers.FindKingdom(kingdomId);
                     long _ec;
                     if (_k != null && Core.Compat.CompatMetrics.TryKingdomTreasury(_k, out _ec)) _tre = _ec;
+                    // 【2026-10-23 实测】帝国级国家的钱挂在帝国账本（Empire.CurrentMoney）而不是王国 extra data 上，
+                    //   王国金库读到 0 时回落到帝国金库，避免帝国面板永远显示 0。
+                    if (_tre <= 0L && _k != null)
+                    {
+                        string _en; long _em; int _mem;
+                        if (Core.Compat.CompatMetrics.TryKingdomEmpire(_k, out _en, out _em, out _mem) && _em > 0L) _tre = _em;
+                    }
                 }
             }
             catch (System.Exception) { }
