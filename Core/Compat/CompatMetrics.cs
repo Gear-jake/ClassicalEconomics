@@ -172,10 +172,15 @@ namespace EconomyMod.Core.Compat
                     if (!pStats.TryGetValue(k.data.id, out st) || st == null) continue;
                     long income, expense, balance;
                     if (!TryKingdomFiscal(k, out income, out expense, out balance)) continue;
+                    // 【实测 2026-10-23】帝盒 `TreasurySystem.Report` 在我们的调用时机返回**全 0**（它的 Enabled 闸），
+                    //   所以收入为 0 时回落到它的**金库余额**（KingdomExtension.GetTreasuryBalance，同样是它自己的数）。
+                    long treasury = 0L;
+                    bool hasTreasury = TryKingdomTreasury(k, out treasury);
+                    if (income <= 0 && hasTreasury && treasury > 0) income = treasury;
                     if (income <= 0) continue;
                     st.GDP = income;                       // 面板「GDP」位 = 它的年收入（口径见 docs）
                     ov++; sumIn += income;
-                    if (sample.Length < 90) sample += k.data.name + ":" + income + " ";
+                    if (sample.Length < 120) sample += k.data.name + ":" + income + "(t=" + (hasTreasury ? treasury.ToString() : "-") + ") ";
                     float pop;
                     if (TryKingdomPopulation(k, out pop) && pop > 0.5f)
                     {

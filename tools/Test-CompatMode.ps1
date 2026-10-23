@@ -182,6 +182,7 @@ function Get-Violation {
     if ($Met -notmatch 'OverrideKingdoms') { return 'metrics-must-provide-override' }
     if ($Met -notmatch 'TreasurySystem') { return 'metrics-must-read-ec-treasury' }
     if ($Met -notmatch 'income / pop') { return 'percapita-must-be-ec-income-over-ec-pop' }
+    if ($Met -notmatch 'hasTreasury && treasury > 0\) income = treasury;') { return 'metrics-must-fall-back-to-ec-treasury-balance' }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -263,6 +264,8 @@ Test-Mutation -Name 'metrics-cache-failure-forever' -Prefs2 $prefs -Compat2 $com
 Test-Mutation -Name 'probe-writer-dropped' -Prefs2 $prefs -Compat2 ($compat.Replace('internal static void WriteProbe()', 'internal static void WriteProbeRemoved()')) -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'engine-override-ungated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Eng2 ($eng.Replace('if (Core.Compat.CompatMode.Active)', 'if (true)')) -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'percapita-uses-our-gdp' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 ($met.Replace('st.AvgWealth = income / pop;', 'st.AvgWealth = st.GDP / pop;')) -Col2 $col -Eng2 $eng -Langs2 $langs -Illegal2 $empty
+Test-Mutation -Name 'treasury-fallback-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 ($met.Replace('if (income <= 0 && hasTreasury && treasury > 0) income = treasury;', 'if (false) { }')) -Col2 $col -Eng2 $eng -Langs2 $langs -Illegal2 $empty
+
 # ── 零越界 ──
 Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')
 
