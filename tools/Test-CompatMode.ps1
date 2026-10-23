@@ -226,6 +226,8 @@ function Get-Violation {
     if ($Lab -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'labor-must-yield-in-compat' }
     if ($Met -notmatch 'TryCityIncome') { return 'city-income-reader-missing' }
     if ($Met -notmatch 'GetOrCreate') { return 'city-income-must-use-ec-getorcreate' }
+    if ($Met -notmatch 'TryMarketSlot') { return 'market-reader-missing' }
+    if ($Met -notmatch 'MarketSystem') { return 'market-reader-must-use-ec-marketsystem' }
     if ($Np -notmatch 'CompatMetrics\.TryCityIncome') { return 'city-gdp-must-read-ec-income' }
     if ($Era -notmatch 'CompatMode\.Active\) \{ try \{ city\.addResourcesToRandomStockpile') { return 'era-gold-payout-must-be-gated' }
     # ── 7) 零越界：Active 只许白名单读 ──

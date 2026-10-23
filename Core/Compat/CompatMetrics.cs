@@ -32,6 +32,7 @@ namespace EconomyMod.Core.Compat
         private const string EcControlType = "EmpireCraft.Scripts.GeneralSystems.AdministrativeControlSystem";
         private const string EcKingdomExtType = "EmpireCraft.Scripts.GameClassExtensions.KingdomExtension";
         private const string EcCityExtType = "EmpireCraft.Scripts.GameClassExtensions.CityExtension";
+        private const string EcMarketType = "EmpireCraft.Scripts.GeneralSystems.MarketSystem";
         private const string EcTreasuryType = "EmpireCraft.Scripts.GeneralSystems.TreasurySystem";
 
         private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
@@ -247,6 +248,63 @@ namespace EconomyMod.Core.Compat
                 if (inc == null) return false;
                 pValue = Convert.ToInt64(Convert.ToSingle(inc));
                 return pValue > 0L;
+            }
+            catch (Exception) { return false; }
+        }
+        // ── 帝盒市场（帝国级四商品：食物/木材/石头/金属）────────────────────────
+        // 帝盒 `MarketSystem`：`Goods = {Food, Wood, Stone, Metal}`、`Stock(City,Good)`、
+        // `Capacity(City)`、`Price(City,Good)`。**它没有我们那 24 种商品**，所以兼容模式下
+        // 市场区只展示这四种（帝国级流通由帝盒 Settle 负责），我们自己的行情表隐藏。
+        private static MethodInfo _mStock, _mCap, _mPrice;
+        private static object[] _goodsEnum;
+
+        private static void ResolveMarket()
+        {
+            if (_mPrice != null) return;
+            try
+            {
+                Type ms = FindType(EcMarketType) ?? FindTypeBySimpleName("MarketSystem");
+                if (ms == null) return;
+                Type goodT = null;
+                try
+                {
+                    var gf = ms.GetField("Goods", BindingFlags.Public | BindingFlags.Static);
+                    if (gf != null)
+                    {
+                        var arr = gf.GetValue(null) as Array;
+                        if (arr != null && arr.Length > 0)
+                        {
+                            goodT = arr.GetType().GetElementType();
+                            _goodsEnum = new object[arr.Length];
+                            for (int i = 0; i < arr.Length; i++) _goodsEnum[i] = arr.GetValue(i);
+                        }
+                    }
+                }
+                catch (Exception) { }
+                if (goodT == null) return;
+                try { _mStock = ms.GetMethod("Stock", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), goodT }, null); } catch (Exception) { }
+                try { _mCap = ms.GetMethod("Capacity", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); } catch (Exception) { }
+                try { _mPrice = ms.GetMethod("Price", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), goodT }, null); } catch (Exception) { }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>帝盒四商品名（食物/木材/石头/金属），拿不到返回 0。</summary>
+        internal static int MarketGoodCount { get { ResolveMarket(); return _goodsEnum != null ? _goodsEnum.Length : 0; } }
+
+        /// <summary>某城某商品的{库存, 容量, 价格}（帝盒口径）。</summary>
+        internal static bool TryMarketSlot(City pCity, int pIndex, out int pStock, out int pCap, out float pPrice)
+        {
+            pStock = 0; pCap = 0; pPrice = 0f;
+            if (pCity == null) return false;
+            try
+            {
+                ResolveMarket();
+                if (_mPrice == null || _goodsEnum == null || pIndex < 0 || pIndex >= _goodsEnum.Length) return false;
+                pPrice = Convert.ToSingle(_mPrice.Invoke(null, new[] { (object)pCity, _goodsEnum[pIndex] }));
+                if (_mStock != null) pStock = Convert.ToInt32(_mStock.Invoke(null, new[] { (object)pCity, _goodsEnum[pIndex] }));
+                if (_mCap != null) pCap = Convert.ToInt32(_mCap.Invoke(null, new object[] { pCity }));
+                return true;
             }
             catch (Exception) { return false; }
         }
