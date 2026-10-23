@@ -88,6 +88,30 @@ namespace EconomyMod.Core
                 {
                     Core.Compat.CompatMetrics.OverrideKingdoms(KingdomStats);
                     UnityEngine.Debug.Log("[ClassicalEconomics] 兼容覆盖：" + Core.Compat.CompatMetrics.LastOverride());
+                    // 【2026-10-23 实机修】全局指标必须与王国级同口径：否则出现"全局 GDP 1994 / 最佳王国 22k"这种自相矛盾。
+                    //   全部由**已被帝盒数据覆盖**的 KingdomStats 汇总而来（不额外读原版、不做新的产出估计）。
+                    long gGdp = 0L; double gPop = 0d; int gN = 0; double gSum = 0d;
+                    foreach (var kv in KingdomStats)
+                    {
+                        var s = kv.Value;
+                        if (s == null || s.GDP <= 0) continue;
+                        gGdp += s.GDP; gPop += s.Population; gSum += s.GDP; gN++;
+                    }
+                    if (gN > 1 && gSum > 0d)
+                    {
+                        double mean = gSum / gN;
+                        double dev = 0d;
+                        foreach (var kv in KingdomStats)
+                        {
+                            var s = kv.Value;
+                            if (s == null || s.GDP <= 0) continue;
+                            dev += System.Math.Abs(s.GDP - mean);
+                        }
+                        GlobalGDP = gGdp;
+                        AliveActorCount = (int)gPop;
+                        if (gPop > 0.5d) AvgWealth = (float)(gGdp / gPop);
+                        GiniCoefficient = UnityEngine.Mathf.Clamp((float)(dev / (2d * gN * mean)), 0f, 1f);
+                    }
                 }
                 catch (System.Exception e) { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 兼容覆盖异常：" + e.Message); }
             }
