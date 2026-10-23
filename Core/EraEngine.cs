@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using EconomyMod.Models;
 using EconomyMod.Services;
@@ -102,7 +102,8 @@ namespace EconomyMod.Core
                         foreach (var city in cities)
                         {
                             if (city == null) continue;
-                            try { city.addResourcesToRandomStockpile("gold", (int)System.Math.Min(per, (long)int.MaxValue)); } catch { }
+                            // 【兼容模式 B · 2026-10-23】时代事件发金币 = 我们的机制在动钱 ⇒ 兼容模式下跳过（叙事/特质保留）。
+                if (!Core.Compat.CompatMode.Active) { try { city.addResourcesToRandomStockpile("gold", (int)System.Math.Min(per, (long)int.MaxValue)); } catch { } }
                         }
                     }
                 }
