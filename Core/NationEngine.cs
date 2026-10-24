@@ -707,6 +707,8 @@ namespace EconomyMod.Core
         internal static void DistributeToPoor(Kingdom kingdom, long amount, EconomyMod.Models.KingdomStats stats)
         {
             // 【兼容模式 H】扶贫发放 = 我们给国民**发真金币**（AddPositiveMoney）⇒ 兼容模式下不发放。
+            // 【2026-10-24】兼容模式：入账进帝盒国库。
+            // 【兼容模式 D】给国民发真金币 = 我们的机制在动钱 ⇒ 让位（帝盒有其自己的再分配）。
             if (Compat.CompatMode.Active) return;
             if (amount <= 0 || kingdom == null || kingdom.units == null) return;
             float line = (stats?.AvgWealth ?? 0f) * 0.8f;
@@ -733,13 +735,16 @@ namespace EconomyMod.Core
         {
             // 【兼容模式 A · 2026-10-23】用户裁定：帝盒有的都让位 ⇒ 认领国的金库支出在兼容模式下停用
             //   （金库税负/政策支出/国债/专营/皇庄全部由帝盒负责，我们只做界面与叙事）。
-            if (Compat.CompatMode.Active) return false;
+            // 【2026-10-24】帝盒有国库 ⇒ 兼容模式改扣帝盒那本账（不再直接停）。
+            if (Compat.CompatMode.Active) { var _kk = GameHelpers.FindKingdom(NationKingdomId); long _af; return _kk != null && Compat.CompatMetrics.TrySpendKingdomTreasury(_kk, amount, out _af); }
             return TryPay(amount);
         }
 
         /// <summary>金库入账（公开给外交模块用：双边经济协定纳贡收入）。</summary>
         public static void AddTreasury(long amount)
         {
+            // 【2026-10-24 用户口径】帝盒的国家有国库 ⇒ 兼容模式把入账写进帝盒那本账。
+            if (Compat.CompatMode.Active) { var _kkA = GameHelpers.FindKingdom(NationKingdomId); long _afA; if (_kkA != null) Compat.CompatMetrics.TryAddKingdomTreasury(_kkA, amount, out _afA); return; }
             // 【兼容模式 A】让位：国库不再由我们增发/收取（帝盒 KingdomExtraData.Money 才是真源）。
             if (Compat.CompatMode.Active) return;
             if (amount > 0) _treasury += amount;

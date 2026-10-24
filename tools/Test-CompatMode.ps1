@@ -227,8 +227,8 @@ function Get-Violation {
     foreach ($lf3 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { if ($Langs[$lf3] -notmatch '"hud_label_fiscal"\s*:\s*"[^"]+') { return ('locale-hud-label-missing:' + $lf3) } }
     if ($Pg -notmatch 'CompatMetrics\.TryKingdomTreasury') { return 'cabinet-panel-must-read-ec-treasury' }
     if ($Pg -notmatch 'if \(Core\.Compat\.CompatMode\.Active\)') { return 'cabinet-panel-override-must-be-gated' }
-    if ($Ne -notmatch '(?s)public static bool TrySpend\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return false;') { return 'nation-treasury-spend-must-yield' }
-    if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\)\s*\{[^}]*Compat\.CompatMode\.Active\) return;') { return 'nation-treasury-income-must-yield' }
+    if ($Ne -notmatch 'TrySpendKingdomTreasury') { return 'nation-treasury-spend-must-bridge-to-ec' }
+    if ($Ne -notmatch 'TryAddKingdomTreasury') { return 'nation-treasury-income-must-bridge-to-ec' }
     if (([regex]::Matches($Ne, 'if \(!Compat\.CompatMode\.Active\) cities\[')).Count -lt 3) { return 'nation-direct-gold-writes-must-be-gated' }
     if ($Met -notmatch 'CurrentMoney') { return 'empire-ranking-must-read-ec-currentmoney' }
     if ($Met -notmatch 'TryKingdomEmpire') { return 'empire-reader-missing' }

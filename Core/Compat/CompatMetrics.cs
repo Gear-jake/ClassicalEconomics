@@ -45,6 +45,8 @@ namespace EconomyMod.Core.Compat
         private static MethodInfo _mReport;         // TreasurySystem.Report(Kingdom) → TreasuryReport
         private static MethodInfo _mCityTreasury;   // CityExtension.GetTreasuryBalance(City) → long
         private static MethodInfo _mGetEmpire;      // Kingdom.GetEmpire() → Empire（帝国榜用）
+        private static MethodInfo _mSubMoney;       // KingdomExtension.SubMoney(Kingdom,int)
+        private static MethodInfo _mAddMoney;       // KingdomExtension.AddMoney(Kingdom,int)
         private static MethodInfo _mGetOrCreate;    // CityExtension.GetOrCreate(City,bool) → CityExtraData（城市收入用）
 
         /// <summary>是否已经成功解析到至少一项帝盒能力（供日志/诊断）。</summary>
@@ -127,6 +129,11 @@ namespace EconomyMod.Core.Compat
                     catch (Exception) { }
                 }
                 Type kex2 = FindType(EcKingdomExtType) ?? FindTypeBySimpleName("KingdomExtension");
+                if (kex2 != null)
+                {
+                    try { if (_mSubMoney == null) _mSubMoney = kex2.GetMethod("SubMoney", BindingFlags.Public | BindingFlags.Static); } catch (Exception) { }
+                    try { if (_mAddMoney == null) _mAddMoney = kex2.GetMethod("AddMoney", BindingFlags.Public | BindingFlags.Static); } catch (Exception) { }
+                }
                 if (kex2 != null && _mGetEmpire == null)
                 {
                     try { _mGetEmpire = kex2.GetMethod("GetEmpire", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Kingdom) }, null); }
@@ -315,6 +322,39 @@ namespace EconomyMod.Core.Compat
                 pPrice = Convert.ToSingle(_mPrice.Invoke(null, new[] { (object)pCity, _goodsEnum[pIndex] }));
                 if (_mStock != null) pStock = Convert.ToInt32(_mStock.Invoke(null, new[] { (object)pCity, _goodsEnum[pIndex] }));
                 if (_mCap != null) pCap = Convert.ToInt32(_mCap.Invoke(null, new object[] { pCity }));
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+        /// <summary>帝盒王国国库写入口：`KingdomExtension.SubMoney/AddMoney`（long，1:1 金币）。失败不半扣。</summary>
+        internal static bool TrySpendKingdomTreasury(Kingdom pKingdom, long pAmount, out long pAfter)
+        {
+            pAfter = 0L;
+            if (pKingdom == null || pAmount <= 0L) return false;
+            try
+            {
+                Resolve();
+                long now;
+                if (!TryKingdomTreasury(pKingdom, out now)) return false;
+                if (now < pAmount) return false;
+                if (_mSubMoney == null) return false;
+                _mSubMoney.Invoke(null, new object[] { pKingdom, (int)System.Math.Min(pAmount, int.MaxValue) });
+                TryKingdomTreasury(pKingdom, out pAfter);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        internal static bool TryAddKingdomTreasury(Kingdom pKingdom, long pAmount, out long pAfter)
+        {
+            pAfter = 0L;
+            if (pKingdom == null || pAmount <= 0L) return false;
+            try
+            {
+                Resolve();
+                if (_mAddMoney == null) return false;
+                _mAddMoney.Invoke(null, new object[] { pKingdom, (int)System.Math.Min(pAmount, int.MaxValue) });
+                TryKingdomTreasury(pKingdom, out pAfter);
                 return true;
             }
             catch (Exception) { return false; }

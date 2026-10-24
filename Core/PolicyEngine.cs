@@ -160,6 +160,8 @@ namespace EconomyMod.Core
         /// <summary>财政政策：繁荣期低税率刺激消费；萧条期高税率补充财政（对财富前5王国调整税率特质）。</summary>
         private static void ApplyFiscalPolicy(Kingdom kingdom, KingdomStats stats)
         {
+            // 【兼容模式 2026-10-24】帝盒有自己的税率体系 ⇒ 兼容模式下不再往原版挂/撤 tax_rate_local_*（政策本身仍可切换）。
+            if (Core.Compat.CompatMode.Active) return;
             string kName = GameHelpers.SafeKingdomName(kingdom);
             bool isBoom = EconomyCycleModulator.CurrentPhase == EconomyPhase.Boom;
             try
