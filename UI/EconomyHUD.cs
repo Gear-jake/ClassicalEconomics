@@ -20,6 +20,7 @@ namespace EconomyMod.UI
         private readonly List<GameObject> _textPool = new List<GameObject>(64);
 
         private Button _btnOverview, _btnChart;
+    private Button _btnRankToggle;   // 【2026-10-24】王国/帝国榜切换（仅检测到帝盒时创建）
         private Image _btnOverviewImg, _btnChartImg;
 
         // 图表网格内边距（UI 单位，与 ChartMeshGraphic.margin 及刻度 Text 对齐）
@@ -289,6 +290,18 @@ namespace EconomyMod.UI
 
             _btnOverview = CreateTabButton(UIHelpers.L("tab_overview"), tabBar.transform, out _btnOverviewImg);
             _btnChart = CreateTabButton(UIHelpers.L("tab_chart"), tabBar.transform, out _btnChartImg);
+        // 【2026-10-24 用户要求】王国榜/帝国榜切换放在页签栏最右；**未检测到帝盒时这个按钮不显示**。
+        if (Core.Compat.CompatMode.Detected)
+        {
+            Image rankImg;
+            _btnRankToggle = CreateTabButton(Core.Compat.CompatMode.RankLabel(), tabBar.transform, out rankImg);
+            _btnRankToggle.onClick.AddListener(() =>
+            {
+                Core.Compat.CompatMode.CycleRank();
+                RankLabelRefresh();
+                RefreshCurrentSection();
+            });
+        }
             _btnOverview.onClick.AddListener(() => SwitchSection(Section.Overview));
             _btnChart.onClick.AddListener(() => SwitchSection(Section.Chart));
 
@@ -478,7 +491,19 @@ namespace EconomyMod.UI
         /// 趋势页：GDP 多国折线图 + 贫富差距趋势图。
         /// </summary>
 
-        private Button CreateTabButton(string label, Transform parent, out Image img)
+        /// <summary>切换后刷新页签文字（王国榜 ⇄ 帝国榜）。</summary>
+    private void RankLabelRefresh()
+    {
+        try
+        {
+            if (_btnRankToggle == null) return;
+            var txt = _btnRankToggle.GetComponentInChildren<UnityEngine.UI.Text>();
+            if (txt != null) txt.text = Core.Compat.CompatMode.RankLabel();
+        }
+        catch (System.Exception) { }
+    }
+
+    private Button CreateTabButton(string label, Transform parent, out Image img)
         {
             var btn = UIHelpers.CreateButton(label, parent, -1, BtnHeight, _gameFont, BtnNormal, HeaderSize);
             img = btn.GetComponent<Image>();

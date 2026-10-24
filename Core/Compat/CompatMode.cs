@@ -212,6 +212,25 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { return new string[0]; }
         }
 
+        /// <summary>【2026-10-24】排行榜口径标签（王国榜 / 帝国榜）。</summary>
+        internal static string RankLabel()
+        {
+            try { Services.UiPrefs.Load(); return Services.UiPrefs.RankMode == 1 ? Services.LocalizationService.Get("overview_empires") : Services.LocalizationService.Get("overview_kingdoms"); }
+            catch (Exception) { return "Rank"; }
+        }
+
+        /// <summary>切换排行榜口径并落盘。</summary>
+        internal static void CycleRank()
+        {
+            try
+            {
+                Services.UiPrefs.Load();
+                Services.UiPrefs.RankMode = Services.UiPrefs.RankMode == 1 ? 0 : 1;
+                Services.UiPrefs.Save();
+            }
+            catch (Exception) { }
+        }
+
         /// <summary>一行自证文本：模式 + 检测依据 + 反射解析结果（日志、探针文件、设置窗口三处共用）。</summary>
         internal static string BuildLine()
         {
