@@ -104,7 +104,12 @@ $AllowedActiveReaders = @(
     # 【2026-10-23 用户「兼容模式无市场」】两块侧面板各自在**市场段**加一处闸（我们那张 24 行表
     # 在兼容模式下是引擎禁用后的死数据，整块不画）。成对登记，配 6f 断言 + 两个变异。
     'UI\CitySidePanel.cs',
-    'UI\KingdomSidePanel.cs'
+    'UI\KingdomSidePanel.cs',
+    'Core\Patches\PatchControlMapMode.cs',
+    'Core\DecisionEvents.Effects.cs',
+    'Core\Estates\EstateClassifier.cs',
+    'Core\LawEngine.cs',
+    'Core\PolicyEngine.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -323,7 +328,6 @@ function Get-Violation {
     foreach ($lf7 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
         if ($Langs[$lf7] -notmatch '"market_ec_unavailable"\s*:\s*"[^"]+') { return ('locale-market-ec-unavailable-missing:' + $lf7) }
     }
-    if ( -notmatch 'X') { }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 

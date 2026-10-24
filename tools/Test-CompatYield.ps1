@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -149,7 +149,7 @@ $script:MutationCount = 0
 $nl = if ($rich -match ([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null)
+    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$De2 = $null, [string]$Est2 = $null)
     if ([string]::IsNullOrEmpty($Rich2)) { $Rich2 = $rich }
     if ([string]::IsNullOrEmpty($Col2)) { $Col2 = $col }
     if ([string]::IsNullOrEmpty($PatchAnnual2)) { $PatchAnnual2 = $patchAnnual }
@@ -160,9 +160,11 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Cyc2)) { $Cyc2 = $cyc }
     if ([string]::IsNullOrEmpty($Gh2)) { $Gh2 = $gh }
     if ([string]::IsNullOrEmpty($Soc2)) { $Soc2 = $soc }
+    if ([string]::IsNullOrEmpty($De2)) { $De2 = $de }
+    if ([string]::IsNullOrEmpty($Est2)) { $Est2 = $est }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = $illegal }
-    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2
+    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2 (Strip-Comments $De2) (Strip-Comments $Est2)
     if ($vv -eq '') {
         Write-Host "COMPAT_YIELD_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -202,6 +204,16 @@ Test-Mutation -Name 'gate-roadbuilder-stockpile-dropped' -Road2 ($road.Replace('
 Test-Mutation -Name 'gate-cyclemod-phase-manual-dropped' -Cyc2 ($cyc.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
 Test-Mutation -Name 'gate-gamehelpers-redistribution-dropped' -Gh2 ($gh.Replace('if (Core.Compat.CompatMode.Active) return 0L;', 'if (false) return 0L;'))
 Test-Mutation -Name 'gate-socialcrisis-plunder-dropped' -Soc2 ($soc.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
+
+# ── I 三类让位（一条断言一个变异）──
+Test-Mutation -Name 'gate-decision-treasury-effect-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.treasuryGdpRatio != 0f && playerInvolved)', 'if (o.treasuryGdpRatio != 0f && playerInvolved)'))
+Test-Mutation -Name 'gate-decision-resident-tax-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.residentsTaxRatio > 0f && playerInvolved)', 'if (o.residentsTaxRatio > 0f && playerInvolved)'))
+Test-Mutation -Name 'gate-decision-poor-relief-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.poorReliefRatio > 0f && playerInvolved)', 'if (o.poorReliefRatio > 0f && playerInvolved)'))
+Test-Mutation -Name 'gate-decision-citizen-wealth-dropped' -De2 ($de.Replace('if (Compat.CompatMode.Active) return;', 'if (false) return;'))
+Test-Mutation -Name 'decision-narrative-dropped' -De2 ($de.Replace('_readyYear[d.id] = year + System.Math.Max(0, d.cooldownYears);', ''))
+Test-Mutation -Name 'gate-estate-classifier-dropped' -Est2 ($est.Replace('if (Compat.CompatMode.Active) return false;', 'if (false) return false;'))
+Test-Mutation -Name 'gate-policy-tax-trait-writer-dropped' -Ne2 ($ne.Replace('return !Compat.CompatMode.Active;', 'return true;'))
+Test-Mutation -Name 'gate-policy-tax-trait-callsite-dropped' -Ne2 ($ne.Replace('if (!TaxTraitsWritable()) return;', 'if (false) return;'))
 
 # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
 Test-Mutation -Name 'third-party-assembly-load' -Illegal2 @('UI\RichListWindow.cs: Assembly.Load')

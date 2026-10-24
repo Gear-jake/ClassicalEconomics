@@ -407,6 +407,8 @@ namespace EconomyMod.Core
 
         public static void RunAnnual(int year)
         {
+            // 【兼容模式 2026-10-23】帝盒有 Regime/Constitution/InstitutionTrees ⇒ 我们的法典/国策让位（界面保留，年度演变与效果停）。
+            if (Core.Compat.CompatMode.Active) return;
             PolicyEnforcement.ClearCache();   // 【R5.3】E 按王国×年缓存：年界先清，年内固定
             try
             {

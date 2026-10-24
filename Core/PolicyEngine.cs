@@ -49,6 +49,8 @@ namespace EconomyMod.Core
         /// </summary>
         public static void Evaluate()
         {
+            // 【兼容模式 2026-10-23】帝盒有 Regime/Constitution/InstitutionTrees ⇒ 我们的法典/国策让位（界面保留，年度演变与效果停）。
+            if (Core.Compat.CompatMode.Active) return;
             var cfg = UnrestConfig.Instance;
             // 【W1】政策隶属于社会动荡体系：动荡总开关关闭时整体停摆。
             // 修的是社区反馈「设置里能禁的都禁了，还是会莫名一直政权更替」；
