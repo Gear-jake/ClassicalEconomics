@@ -3911,6 +3911,7 @@
     "settings_anim":  "UI-Animationen: {0}",
     "settings_armylabel":  "Armee-Namensschilder auf der Karte: {0}",
     "settings_compat":  "Kompatibilitätsmodus: {0}",
+    "settings_compat_ecver":  "EmpireCraft {0} ist ungetestet: bei falschen Zahlen compat_probe.txt pruefen",
     "settings_rankmode":  "Rangliste nach: {0}",
     "hud_label_fiscal":  "Finanzen",
     "compat_state_auto":  "Auto",

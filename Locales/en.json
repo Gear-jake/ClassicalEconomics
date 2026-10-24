@@ -3911,6 +3911,7 @@
     "settings_anim":  "UI animations: {0}",
     "settings_armylabel":  "Army nameplates on map: {0}",
     "settings_compat":  "Compatibility mode: {0}",
+    "settings_compat_ecver":  "EmpireCraft {0} is untested: check compat_probe.txt if numbers look wrong",
     "settings_rankmode":  "Ranking scope: {0}",
     "hud_label_fiscal":  "Fiscal",
     "compat_state_auto":  "Auto",

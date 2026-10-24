@@ -57,6 +57,10 @@ namespace EconomyMod.Core.Compat
         private static bool _probed;
         private static bool _detected;
         private static string _evidence = "";
+        private static string _ecVersion = null;   // 【2026-10-24】探测到的帝盒版本（mod.json 的 version）
+        /// <summary>本模组**实测过**的帝盒版本；与之不同 ⇒ 探针/设置窗口提示"未验证"。</summary>
+        internal const string EcVerifiedVersion = "0.4.7Beta2";   // 本机实测并整夜长跑验证过的版本
+
         private static bool _logged;
 
         /// <summary>当前模式位（夹到 0..2；读不到偏好 ⇒ 自动）。</summary>
@@ -169,6 +173,16 @@ namespace EconomyMod.Core.Compat
                             string body = "";
                             try { body = File.ReadAllText(marker); } catch (Exception) { body = ""; }
                             string haystack = (dirName + "\n" + body).ToLowerInvariant();
+                            // 顺手抓帝盒版本（mod.json 里的 "version": "x.y.z"）
+                            try
+                            {
+                                if (body != null && body.IndexOf("empirecraft", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    var mv = System.Text.RegularExpressions.Regex.Match(body, @"""version""\s*:\s*""([^""]+)""");
+                                    if (mv.Success) _ecVersion = mv.Groups[1].Value;
+                                }
+                            }
+                            catch (Exception) { }
                             for (int k = 0; k < Known.Length; k++)
                             {
                                 Signature sig = Known[k];
@@ -241,6 +255,8 @@ namespace EconomyMod.Core.Compat
                 string stateText = s == State.Auto ? "自动" : (s == State.ForceOn ? "强制开" : "强制关");
                 return "兼容模式：" + (active ? "**开启**" : "关闭")
                     + "（模式=" + stateText + "；" + Evidence + "）"
+                    + "｜帝盒版本=" + (string.IsNullOrEmpty(_ecVersion) ? "未知" : _ecVersion)
+                    + (_ecVersion == EcVerifiedVersion ? "" : "（未验证版本）")
                     + "｜反射：" + CompatMetrics.Describe();
             }
             catch (Exception) { return "兼容模式：状态未知"; }
@@ -251,6 +267,12 @@ namespace EconomyMod.Core.Compat
         /// 为什么需要：本机拿不到 Player.log（owl 配置下 Player.log 可能是 0 字节），排障必须有个能直接读的文件。
         /// 启动时写一次；**设置窗口每次重建也会刷新一次** —— 那时帝盒程序集早已加载，反射结果才可信。
         /// </summary>
+        /// <summary>探测到的帝盒版本（未探测到返回 null）。</summary>
+        internal static string EcVersion { get { return _ecVersion; } }
+
+        /// <summary>帝盒版本是否为我们实测过的版本（未探测到也算 false）。</summary>
+        internal static bool EcVersionVerified { get { return _ecVersion == EcVerifiedVersion; } }
+
         internal static void WriteProbe()
         {
             try

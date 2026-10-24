@@ -3911,6 +3911,7 @@
     "settings_anim":  "UI アニメ：{0}",
     "settings_armylabel":  "マップ軍隊ラベル：{0}",
     "settings_compat":  "互換モード：{0}",
+    "settings_compat_ecver":  "EmpireCraft {0} は未検証：数値がおかしい場合は compat_probe.txt を確認",
     "settings_rankmode":  "ランキング基準：{0}",
     "hud_label_fiscal":  "財政",
     "compat_state_auto":  "自動",
