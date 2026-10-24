@@ -48,8 +48,10 @@ namespace EconomyMod.UI
 
                 string[] keys = { "controlmap_low", "controlmap_mid", "controlmap_high" };
                 // 【2026-10-24】每 2% 一档 ⇒ 图例给出 0/20/40/60/80/100% 六个锚点（颜色仍与地图同源 ColorFor）
-        float[] vals = { 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
-                for (int i = 0; i < keys.Length; i++)
+                float[] vals = { 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
+                // 【2026-10-24 修】原来按 keys.Length(3) 循环 ⇒ 新增的 6 个锚点只画出 3 行。
+                //   改为按 vals.Length 循环；行文案 = 百分比 + 分区词（0/20% 低、40/60% 中、80/100% 高）。
+                for (int i = 0; i < vals.Length; i++)
                 {
                     var chip = new GameObject("Chip" + i, typeof(RectTransform), typeof(Image));
                     var crt = chip.GetComponent<RectTransform>();
@@ -60,7 +62,10 @@ namespace EconomyMod.UI
                     crt.anchoredPosition = new Vector2(12f, -34f - i * 22f);
                     chip.GetComponent<Image>().color = ControlMapMode.ColorFor(vals[i]);
 
-                    var label = UIHelpers.CreateText(UIHelpers.L(keys[i]), panel, 12f,
+                    // 行文案：百分比 + 分区词（i<2 低 / i<4 中 / 其余 高），6 行都带具体百分比
+                    int zone = i < 2 ? 0 : (i < 4 ? 1 : 2);
+                    string rowText = (vals[i] * 100f).ToString("F0") + "%  " + UIHelpers.L(keys[zone]);
+                    var label = UIHelpers.CreateText(rowText, panel, 12f,
                         UIStyles.TextSecondary, font, 18f, "ChipLabel" + i);
                     if (label != null)
                     {

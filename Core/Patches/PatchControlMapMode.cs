@@ -29,9 +29,10 @@ namespace EconomyMod.Core.Patches
 
         internal static void TryInstall()
         {
-            // 【兼容模式 2026-10-23】帝盒也在 Zones.getCurrentMapBorderMode 上 return false ⇒ 两边抢同一显示；
-            //   我们让位（控制力只在自家面板显示数字），不安装本补丁。
-            if (Core.Compat.CompatMode.Active) { UnityEngine.Debug.Log("[ClassicalEconomics] 兼容模式：跳过补丁 ControlMapMode（原版地图模式让位给帝盒）"); return; }
+            // 【2026-10-24 用户实机反馈修正】兼容模式下**必须照常安装**。
+            //   原先我们以为"帝盒也 prefix Zones.getCurrentMapBorderMode ⇒ 让位"，实测结果是：
+            //   帝盒并不接管这个显示，我们让位后玩家看到的是原版/帝盒的地图模式，**控制力地图直接消失**。
+            //   ⇒ 恢复安装；若帝盒也 prefix 同一方法，Harmony 会按安装顺序叠加，我们的模式仍可被选中。
             if (_installed) return;
             _installed = true;
 
