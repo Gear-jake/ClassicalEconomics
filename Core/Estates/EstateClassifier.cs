@@ -41,10 +41,14 @@ namespace EconomyMod.Core.Estates
         /// <summary>
         /// 年度批处理：重新分类所有存活城市。<b>受 <c>estates_enabled</c> 门控</b>；
         /// 开关关闭或总开关关闭时返回 false，调用方据此跳过一切接管逻辑（镜像承诺）。
+        /// <para>【兼容模式 · 帝盒 · 阶层侧让位】面板/名册已改读帝盒的 12 阶层，我们这套 4 阶层在兼容模式下
+        /// <b>不再算</b>（双轨 = 白算，还多一份年度开销）。只关入口：不删代码、不动数据结构 ——
+        /// <c>CityEconomyData.EstatePop</c>/<c>BurgherLine</c> 保持上次的值，其它读取点照旧读得到。</para>
         /// </summary>
-        /// <returns>是否真的做了分类（false = 被开关挡下，调用方不要接管）。</returns>
+        /// <returns>是否真的做了分类（false = 被开关或兼容模式挡下，调用方不要接管）。</returns>
         internal static bool ClassifyAll()
         {
+            if (Compat.CompatMode.Active) return false;
             var cfg = UnrestConfig.Instance;
             if (!cfg.EconReworkEnabled || !cfg.EstatesEnabled) return false;
 

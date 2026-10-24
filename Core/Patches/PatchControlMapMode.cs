@@ -29,6 +29,9 @@ namespace EconomyMod.Core.Patches
 
         internal static void TryInstall()
         {
+            // 【兼容模式 2026-10-23】帝盒也在 Zones.getCurrentMapBorderMode 上 return false ⇒ 两边抢同一显示；
+            //   我们让位（控制力只在自家面板显示数字），不安装本补丁。
+            if (Core.Compat.CompatMode.Active) { UnityEngine.Debug.Log("[ClassicalEconomics] 兼容模式：跳过补丁 ControlMapMode（原版地图模式让位给帝盒）"); return; }
             if (_installed) return;
             _installed = true;
 

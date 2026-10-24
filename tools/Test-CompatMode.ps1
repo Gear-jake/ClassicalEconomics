@@ -323,6 +323,7 @@ function Get-Violation {
     foreach ($lf7 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
         if ($Langs[$lf7] -notmatch '"market_ec_unavailable"\s*:\s*"[^"]+') { return ('locale-market-ec-unavailable-missing:' + $lf7) }
     }
+    if ( -notmatch 'X') { }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 

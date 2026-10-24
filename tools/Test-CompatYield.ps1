@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -52,12 +52,15 @@ $road = Read-T 'Core\Control\RoadBuilder.cs'
 $cyc = Read-T 'Core\EconomyCycleModulator.cs'
 $gh = Read-T 'Core\GameHelpers.cs'
 $soc = Read-T 'Core\SocialCrisisEngine.cs'
+$de = Read-T 'Core\DecisionEvents.Effects.cs'
+$est = Read-T 'Core\Estates\EstateClassifier.cs'
 
 foreach ($pair in @(@('UI\RichListWindow.cs', $rich), @('Core\DataCollector.cs', $col),
                     @('Core\Patches\PatchAnnualEconomy.cs', $patchAnnual), @('Core\NationEngine.cs', $ne),
                     @('Core\LawAi.cs', $lawai), @('Core\EraEngine.cs', $era),
                     @('Core\Control\RoadBuilder.cs', $road), @('Core\EconomyCycleModulator.cs', $cyc),
-                    @('Core\GameHelpers.cs', $gh), @('Core\SocialCrisisEngine.cs', $soc))) {
+                    @('Core\GameHelpers.cs', $gh), @('Core\SocialCrisisEngine.cs', $soc),
+                    @('Core\DecisionEvents.Effects.cs', $de), @('Core\Estates\EstateClassifier.cs', $est))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "COMPAT_YIELD_RED: missing-file:$($pair[0])"; exit 1 }
 }
 
@@ -83,7 +86,8 @@ function Find-ThirdPartyAssemblyRefs([string]$SrcRoot) {
 function Get-Violation {
     param([string]$Rich, [string]$Col, [string]$PatchAnnual, [string]$Ne, [string]$Lawai,
           [string]$Era, [string]$Road, [string]$Cyc, [string]$Gh, [string]$Soc,
-          [hashtable]$Langs, [string[]]$Illegal)
+          [hashtable]$Langs, [string[]]$Illegal,
+          [string]$De = $null, [string]$Est = $null)
 
     # ── G 富豪榜口径说明 ──
     if ($Rich -notmatch 'if \(DataCollector\.RichListCompatNoteVisible\)') { return 'richlist-note-must-be-gated-by-compat-flag' }
@@ -112,6 +116,24 @@ function Get-Violation {
     if ($Gh -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return 0L;\s+if \(kingdom == null \|\| kingdom\.units == null') { return 'gate-missing: GameHelpers.RedistributeWithinKingdom（覆盖 Policy/Unrest 三处调用）' }
     if ($Soc -notmatch 'NationEngine\.OnKingdomPlundered\(loserId\);\s*(?://[^\n]*\n\s*)*if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'gate-missing: SocialCrisisEngine.Plunder（战损蒸发 + 劫富济贫）' }
 
+    # ── I 三类让位（2026-10-23：事件金钱效果 / 阶层引擎 / 原版税率特质）──
+    # I-a 抉择事件的金钱效果：四段「真金白银」的入口必须各自被 compatMoneyOff（CompatMode.Active 的会话值）闸住。
+    #     闸的是**逐段入口** —— 事件照抽、照弹窗、玩家照决断，只跳过动钱那几段。
+    if ($De -notmatch 'bool compatMoneyOff = Compat\.CompatMode\.Active;') { return 'gate-missing: DecisionEvents.Effects 需要 compatMoneyOff（CompatMode.Active 会话值）' }
+    if ($De -notmatch 'if \(!compatMoneyOff && o\.treasuryGdpRatio != 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·金库变动（AddTreasury 入账 / TrySpend 支出）' }
+    if ($De -notmatch 'if \(!compatMoneyOff && o\.residentsTaxRatio > 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·居民征税（向国民真扣金币 → 金库）' }
+    if ($De -notmatch 'if \(!compatMoneyOff && o\.poorReliefRatio > 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·济贫发放（金库 → 国民真金币）' }
+    if ($De -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(k == null \|\| k\.units == null \|\| ratio == 0f\) return;') { return 'gate-missing: 抉择事件·个体财富（逐人 AddPositiveMoney / addMoney）' }
+    #    反向保护：闸是逐段的，不许把「叙事 + 冷却 + 非钱效果」一起砍掉（事件层必须保留）
+    if ($De -notmatch '(?s)_readyYear\[d\.id\] = year \+ System\.Math\.Max\(0, d\.cooldownYears\);.*?EventStreamService\.Record\(TypeDecision') { return 'decision-narrative-must-survive（事件仍要进冷却 + 仍要记史书事件流）' }
+    # I-b 阶层引擎停跑：入口第一行直接返回（不删代码、不动数据结构，其它读取点仍读得到上次的值）
+    if ($Est -notmatch 'internal static bool ClassifyAll\(\)\s*\{\s*if \(Compat\.CompatMode\.Active\) return false;') { return 'gate-missing: EstateClassifier.ClassifyAll（兼容模式应直接返回，不再算我们那 4 阶层）' }
+    if ($Est -notmatch 'if \(!cfg\.EconReworkEnabled \|\| !cfg\.EstatesEnabled\) return false;') { return 'estate-classifier-mirror-guard-lost（原有 estates_enabled 门控不许被兼容闸顶掉）' }
+    # I-c 原版税率特质：兼容模式下不再由我们写 tax_rate_local_low/high（政策本身仍可切换）
+    if ($Ne -notmatch 'private static bool TaxTraitsWritable\(\)\s*\{\s*return !Compat\.CompatMode\.Active;') { return 'gate-missing: NationEngine.TaxTraitsWritable（兼容模式不写原版税率特质）' }
+    $taxGuard = ([regex]::Matches($Ne, 'if \(!TaxTraitsWritable\(\)\) return;')).Count
+    if ($taxGuard -ne 2) { return ('gate-missing: NationEngine 政策税率特质写入点（Apply/Remove 各须 1 处，实测 ' + $taxGuard + ' 处）') }
+
     # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('third-party-assembly-hard-ref:' + ($Illegal -join '; ')) }
 
@@ -119,9 +141,9 @@ function Get-Violation {
 }
 
 $illegal = Find-ThirdPartyAssemblyRefs $Root
-$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal
+$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal (Strip-Comments $de) (Strip-Comments $est)
 if ($v -ne '') { Write-Host "COMPAT_YIELD_RED: $v"; exit 1 }
-Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + CompatMode.cs 之外无第三方程序集硬引用'
+Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + I 三类让位加闸（抉择事件四段金钱效果逐段跳过但叙事/冷却保留 / 阶层引擎 ClassifyAll 入口直接返回 / 原版税率特质 tax_rate_local_* 两处写入停掉、政策仍可切换） + CompatMode.cs 之外无第三方程序集硬引用'
 
 $script:MutationCount = 0
 $nl = if ($rich -match ([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }

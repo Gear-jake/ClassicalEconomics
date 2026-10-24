@@ -294,6 +294,7 @@ namespace EconomyMod.Core
         /// <summary>政策的世界侧状态（王国税率特质）。启用时施加，取消/清空时移除。</summary>
         private static void ApplyPolicySideState(PolicyKind kind, int tier)
         {
+            if (!TaxTraitsWritable()) return;   // 兼容模式：政策照切，但不往原版王国挂税率特质
             var k = GameHelpers.FindKingdom(_nationKingdomId);
             if (k == null) return;
             if (kind == PolicyKind.TaxCut) SetTaxTrait(k, "tax_rate_local_low", true);
@@ -302,10 +303,22 @@ namespace EconomyMod.Core
 
         private static void RemovePolicySideState(PolicyKind kind)
         {
+            if (!TaxTraitsWritable()) return;   // 兼容模式：也不撤（别去动帝盒自己挂的那两个税率特质）
             var k = GameHelpers.FindKingdom(_nationKingdomId);
             if (k == null) return;
             if (kind == PolicyKind.TaxCut) SetTaxTrait(k, "tax_rate_local_low", false);
             else if (kind == PolicyKind.TaxUp) SetTaxTrait(k, "tax_rate_local_high", false);
+        }
+
+        /// <summary>
+        /// 【兼容模式 · 帝盒 · 政策侧让位】原版税率特质（<c>tax_rate_local_low</c> / <c>tax_rate_local_high</c>）
+        /// 在兼容模式下**不再由我们写** —— 帝盒用自己的税率体系，我们挂上去只会互相打架。
+        /// 政策本身仍可切换（扮演层保留，政策槽位/年费/记录照旧），只是不再往原版王国挂或撤这两个特质。
+        /// 撤销也要停：帝盒可能正靠这两个特质表达它自己的税率，我们去撤等于替他做决定。
+        /// </summary>
+        private static bool TaxTraitsWritable()
+        {
+            return !Compat.CompatMode.Active;
         }
 
         /// <summary>幂等开关王国税率特质（与经济周期调制器的特质通道一致）。</summary>
