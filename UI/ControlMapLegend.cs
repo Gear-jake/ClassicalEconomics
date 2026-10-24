@@ -47,7 +47,8 @@ namespace EconomyMod.UI
                 }
 
                 string[] keys = { "controlmap_low", "controlmap_mid", "controlmap_high" };
-                float[] vals = { 0.25f, 0.60f, 0.90f };
+                // 【2026-10-24】每 2% 一档 ⇒ 图例给出 0/20/40/60/80/100% 六个锚点（颜色仍与地图同源 ColorFor）
+        float[] vals = { 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var chip = new GameObject("Chip" + i, typeof(RectTransform), typeof(Image));

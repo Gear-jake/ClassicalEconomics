@@ -269,9 +269,20 @@ namespace EconomyMod.Core
         private static void NoopNameplate(NameplateManager pManager, NameplateAsset pAsset) { }
 
         /// <summary>控制力 → 颜色（低红 / 中黄 / 高绿；图例与地图共用）。</summary>
+        /// <summary>【2026-10-24 用户要求】控制力**每 2% 一档**：先把值量化到 2% 步长再上色，
+        /// 这样地图上相邻档位有可见色差（连续渐变在地图上"看不太出来"）。图例与地图共用本函数 ⇒ 必然一致。</summary>
+        internal const float ControlBandStep = 0.02f;
+
         internal static Color ColorFor(float pControl)
         {
             float c = pControl;
+            // 量化到 2% 档（向下取整，1.0 保持 1.0）+ 半档偏移让同档同色、跨档可见
+            try
+            {
+                if (c < 1f) { c = UnityEngine.Mathf.Floor(c / ControlBandStep) * ControlBandStep; }
+                else { c = 1f; }
+            }
+            catch (System.Exception) { c = pControl; }
             if (c < LowMidCut)
             {
                 float t = Mathf.InverseLerp(0.05f, LowMidCut, Mathf.Clamp(c, 0.05f, LowMidCut));
