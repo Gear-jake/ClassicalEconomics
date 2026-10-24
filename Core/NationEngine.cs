@@ -88,7 +88,24 @@ namespace EconomyMod.Core
 
         public static long NationKingdomId => _nationKingdomId;
         public static string NationName => _nationName;
-        public static long Treasury => _treasury;
+        // 【2026-10-24 用户口径】帝盒有国库 ⇒ 兼容模式下"我们的国库"就是帝盒那本账（事件花费/可负担判定都读它）。
+        public static long Treasury
+        {
+            get
+            {
+                try
+                {
+                    if (Compat.CompatMode.Active)
+                    {
+                        var _kT = GameHelpers.FindKingdom(NationKingdomId);
+                        long _bal;
+                        if (_kT != null && Compat.CompatMetrics.TryKingdomTreasury(_kT, out _bal)) return _bal;
+                    }
+                }
+                catch (System.Exception) { }
+                return _treasury;
+            }
+        }
         public static long LastIncome => _lastIncome;
         public static long LastExpense => _lastExpense;
         public static int LastSwitchYear => _lastSwitchYear;
