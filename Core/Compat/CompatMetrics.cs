@@ -38,7 +38,8 @@ namespace EconomyMod.Core.Compat
         private static bool _resolved;      // 只有**全部成功**才算 settled；失败允许重试
         private static float _nextRetryAt;  // 失败重试节流（秒，基于 Time.unscaledTime）
         private static string _diag = "";
-        private static string _lastOverride = "";   // 诊断：最后看到多少程序集/是否见到帝盒程序集
+        private static string _lastOverride = "";
+        private static bool _probeRefreshed;   // 首次成功覆盖后刷新探针一次   // 诊断：最后看到多少程序集/是否见到帝盒程序集
         private static MethodInfo _mCityTotal;      // GetTotal(City) → float
         private static MethodInfo _mControlGet;     // Get(City) → float
         private static MethodInfo _mTreasury;       // GetTreasuryBalance(Kingdom) → long
@@ -694,6 +695,13 @@ namespace EconomyMod.Core.Compat
                     }
                 }
                 _lastOverride = "王國=" + seen + " 覆盖=" + ov + " 收入和=" + sumIn + " 样本=[" + sample.Trim() + "]";
+                // 【2026-10-24】启动瞬间帝盒程序集还没加载 ⇒ 探针里"反射全缺"是假象。首次成功覆盖后刷新一次探针，
+                //   让 compat_probe.txt 反映**真实运行态**（含 市场=/民间账本= 的解析结果）。
+                if (ov > 0 && !_probeRefreshed)
+                {
+                    _probeRefreshed = true;
+                    try { Core.Compat.CompatMode.WriteProbe(); } catch (Exception) { }
+                }
             }
             catch (Exception e) { _lastOverride += " ⇒ 异常:" + e.GetType().Name; }
         }
