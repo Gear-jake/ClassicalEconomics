@@ -58,6 +58,8 @@ $era = Read-T 'Core\EraEngine.cs'
 $kpk = Read-T 'UI\CityPanelKit.cs'
 $csp = Read-T 'UI\CitySidePanel.cs'      # 城市侧面板（市场段整块隐藏的所在地）
 $ksp = Read-T 'UI\KingdomSidePanel.cs'   # 王国侧面板（12 行特产表同源，同样整块隐藏）
+$uic = Read-T 'UI\UIComponents.cs'       # 帝国榜列头（A1：按入参切标签，自己不读 Active）
+$cht = Read-T 'UI\EconomyHUD.Charts.cs'  # 趋势图口径标注（A4）
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
                     @('EconomyModMain.cs', $main), @('UI\SettingsWindow.cs', $set),
@@ -109,7 +111,9 @@ $AllowedActiveReaders = @(
     'Core\DecisionEvents.Effects.cs',
     'Core\Estates\EstateClassifier.cs',
     'Core\LawEngine.cs',
-    'Core\PolicyEngine.cs'
+    'Core\PolicyEngine.cs',
+    # 【2026-10-23 A4】趋势图标题下的口径标注要读 Active（只加一行文案，不动曲线/历史存储）。
+    'UI\EconomyHUD.Charts.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -140,7 +144,7 @@ function Find-IllegalActiveReaders([string]$SrcRoot) {
 function Get-Violation {
     param([string]$Prefs, [string]$Compat, [string]$Main, [string]$Set, [string]$Pipe,
           [string]$PTax, [string]$PFood, [string]$PInh, [string]$Ctl, [string]$Nd, [string]$Met, [string]$Col, [string]$Eng, [string]$Hud, [string]$Pg, [string]$Ne, [string]$Inh, [string]$Lab, [string]$Np, [string]$Era, [string]$Kp, [hashtable]$Langs, [string[]]$Illegal,
-          [string]$Csp = $null, [string]$Ksp = $null)
+          [string]$Csp = $null, [string]$Ksp = $null, [string]$Uic = $null, [string]$Cht = $null)
 
     # ── 1) 默认自动 ──
     if ($Prefs -notmatch 'internal static int CompatMode\s*;') { return 'pref-default-must-be-zero-init' }
@@ -328,6 +332,28 @@ function Get-Violation {
     foreach ($lf7 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
         if ($Langs[$lf7] -notmatch '"market_ec_unavailable"\s*:\s*"[^"]+') { return ('locale-market-ec-unavailable-missing:' + $lf7) }
     }
+    # ── 6g) 收尾三件：帝国榜列头换标签 / 历史曲线口径标注 / 特产死值说明 ──
+    # A1：帝国榜的「GDP」列装的是帝盒 Empire.CurrentMoney（财政），人均=金库÷人口，基尼在帝国层无意义
+    #     ⇒ 列头必须是「帝国 / 财政 / 人均 / —」。**闸在调用点**（Overview 的 empireMode），
+    #     `CreateKingdomHeader` 只按入参切标签、自己不读 CompatMode（这样默认路径逐字节不变）。
+    if ($Uic -notmatch 'bool pEmpireMode = false') { return 'empire-header-must-default-to-kingdom-labels' }
+    if ($Uic -notmatch 'pEmpireMode \? "col_empire" : "col_kingdom"') { return 'empire-header-name-column-must-switch' }
+    if ($Uic -notmatch 'pEmpireMode \? "hud_label_fiscal" : "col_gdp"') { return 'empire-header-gdp-column-must-become-fiscal' }
+    if ($Uic -notmatch 'pEmpireMode \? "compat_value_na" : "col_gini"') { return 'empire-header-gini-column-must-become-dash' }
+    if ($Uic -match 'CompatMode\s*\.\s*Active') { return 'empire-header-must-not-read-compatmode-directly' }
+    if ($Hud -notmatch 'CreateKingdomHeader\(_content\.transform, _gameFont, contentW, Fs\(1f\), empireMode\)') { return 'empire-header-call-site-must-pass-empire-mode' }
+    # A4：兼容模式下趋势图标题下加一行 muted 口径标注。**只加文案**：
+    #     不清历史（HistoryService）、不动曲线数据 —— 下面两条把它钉住。
+    if ($Cht -notmatch '(?s)if \(Core\.Compat\.CompatMode\.Active\)\s*\{\s*AddLine\(UIHelpers\.L\("history_compat_note"\)') { return 'history-chart-note-must-be-gated-in-compat' }
+    if ($Cht -match 'HistoryService\s*\.\s*ClearHistory\s*\(') { return 'history-chart-note-must-not-touch-history-storage' }
+    # A5：特产（库存/年产/王国价）在兼容模式下是死值（帝盒无特产概念）⇒ 只留一行 muted 说明。
+    if ($Kp -notmatch 'UIHelpers\.L\("specialty_compat_na"\)') { return 'city-panel-specialty-must-show-compat-note' }
+    if ($Kp -notmatch '(?s)if \(Core\.Compat\.CompatMode\.Active\)\s*\{[^}]*specialty_compat_na[^}]*return;') { return 'city-panel-specialty-note-must-be-gated' }
+    foreach ($lf8 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
+        if ($Langs[$lf8] -notmatch '"col_empire"\s*:\s*"[^"]+') { return ('locale-col-empire-missing:' + $lf8) }
+        if ($Langs[$lf8] -notmatch '"history_compat_note"\s*:\s*"[^"]+') { return ('locale-history-compat-note-missing:' + $lf8) }
+        if ($Langs[$lf8] -notmatch '"specialty_compat_na"\s*:\s*"[^"]+') { return ('locale-specialty-compat-na-missing:' + $lf8) }
+    }
     # ── 7) 零越界：Active 只许白名单读 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('active-read-outside-whitelist:' + ($Illegal -join ',')) }
 
@@ -336,14 +362,14 @@ function Get-Violation {
 
 $illegal = Find-IllegalActiveReaders $Root
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $compat) (Strip-Comments $main) (Strip-Comments $set) `
-    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) (Strip-Comments $inh) (Strip-Comments $lab) (Strip-Comments $np) (Strip-Comments $era) (Strip-Comments $kpk) $langs $illegal (Strip-Comments $csp) (Strip-Comments $ksp)
+    (Strip-Comments $pipe) (Strip-Comments $patchTax) (Strip-Comments $patchFood) (Strip-Comments $patchInh) (Strip-Comments $ctl) (Strip-Comments $nd) (Strip-Comments $met) (Strip-Comments $col) (Strip-Comments $eng) (Strip-Comments $hud) (Strip-Comments $pg) (Strip-Comments $ne) (Strip-Comments $inh) (Strip-Comments $lab) (Strip-Comments $np) (Strip-Comments $era) (Strip-Comments $kpk) $langs $illegal (Strip-Comments $csp) (Strip-Comments $ksp) (Strip-Comments $uic) (Strip-Comments $cht)
 if ($v -ne '') { Write-Host "COMPAT_RED: $v"; exit 1 }
-Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ 城市面板数值换源（控制力/税基/财富/阶层 ← 帝盒 TryCityControl/TryCityIncome/TryCityTreasury/TryCityClassBuckets，短路闸门）+ 兼容模式无市场（我们那张 24 行表在城/国两块侧面板整块隐藏，只留帝盒四商品或一行 market_ec_unavailable）+ 市场反射失败重试节流且 Describe 报 市场=OK/缺 + Active 仅白名单可读（零越界）'
+Write-Host 'COMPAT_MODE_GREEN: 模式位默认自动 + mod.json 判据扫两根 + 会话缓存/可重探 + 不碰第三方程序集 + 启动日志自证 + 设置窗口三态 + 六语 + P1-a/P1-c 让位（8 个阶段：6 个纯写钱 + CycleModulator + Population；3 个钱流补丁；控制力模型；外交 5 个入口）+ 城市面板数值换源（控制力/税基/财富/阶层 ← 帝盒 TryCityControl/TryCityIncome/TryCityTreasury/TryCityClassBuckets，短路闸门）+ 兼容模式无市场（我们那张 24 行表在城/国两块侧面板整块隐藏，只留帝盒四商品或一行 market_ec_unavailable）+ 市场反射失败重试节流且 Describe 报 市场=OK/缺 + 帝国榜列头换标签（帝国/财政/人均/—，闸在调用点、CreateKingdomHeader 不读 Active）+ 趋势图口径标注 history_compat_note（只加文案、不清历史）+ 特产死值改一行 specialty_compat_na + Active 仅白名单可读（零越界）'
 
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Main2, [string]$Set2, [string]$Pipe2,
-          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [string]$Inh2 = $null, [string]$Lab2 = $null, [string]$Np2 = $null, [string]$Era2 = $null, [string]$Kp2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$Csp2 = $null, [string]$Ksp2 = $null)
+          [string]$PTax2, [string]$PFood2, [string]$PInh2, [string]$Ctl2 = $null, [string]$Nd2 = $null, [string]$Met2 = $null, [string]$Col2 = $null, [string]$Eng2 = $null, [string]$Hud2 = $null, [string]$Pg2 = $null, [string]$Ne2 = $null, [string]$Inh2 = $null, [string]$Lab2 = $null, [string]$Np2 = $null, [string]$Era2 = $null, [string]$Kp2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$Csp2 = $null, [string]$Ksp2 = $null, [string]$Uic2 = $null, [string]$Cht2 = $null)
     if ([string]::IsNullOrEmpty($Ctl2)) { $Ctl2 = $ctl }
     if ([string]::IsNullOrEmpty($Nd2)) { $Nd2 = $nd }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
@@ -358,11 +384,13 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Era2)) { $Era2 = $era }
     if ([string]::IsNullOrEmpty($Kp2)) { $Kp2 = $kpk }
     if ([string]::IsNullOrEmpty($Csp2)) { $Csp2 = $csp }
+    if ([string]::IsNullOrEmpty($Uic2)) { $Uic2 = $uic }
+    if ([string]::IsNullOrEmpty($Cht2)) { $Cht2 = $cht }
     if ([string]::IsNullOrEmpty($Ksp2)) { $Ksp2 = $ksp }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = @() }
     $vv = Get-Violation (Strip-Comments $Prefs2) (Strip-Comments $Compat2) (Strip-Comments $Main2) (Strip-Comments $Set2) `
-        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) (Strip-Comments $Inh2) (Strip-Comments $Lab2) (Strip-Comments $Np2) (Strip-Comments $Era2) (Strip-Comments $Kp2) $Langs2 $Illegal2 (Strip-Comments $Csp2) (Strip-Comments $Ksp2)
+        (Strip-Comments $Pipe2) (Strip-Comments $PTax2) (Strip-Comments $PFood2) (Strip-Comments $PInh2) (Strip-Comments $Ctl2) (Strip-Comments $Nd2) (Strip-Comments $Met2) (Strip-Comments $Col2) (Strip-Comments $Eng2) (Strip-Comments $Hud2) (Strip-Comments $Pg2) (Strip-Comments $Ne2) (Strip-Comments $Inh2) (Strip-Comments $Lab2) (Strip-Comments $Np2) (Strip-Comments $Era2) (Strip-Comments $Kp2) $Langs2 $Illegal2 (Strip-Comments $Csp2) (Strip-Comments $Ksp2) (Strip-Comments $Uic2) (Strip-Comments $Cht2)
     if ($vv -eq '') {
         Write-Host "COMPAT_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -383,6 +411,12 @@ $langsNoNa = @{}
 foreach ($lf in $LangFiles) { $langsNoNa[$lf] = ($langs[$lf] -replace '"compat_value_na"\s*:[^\r\n]*', '') }
 $langsNoEcUnavail = @{}
 foreach ($lf in $LangFiles) { $langsNoEcUnavail[$lf] = ($langs[$lf] -replace '"market_ec_unavailable"\s*:[^\r\n]*', '') }
+$langsNoColEmpire = @{}
+foreach ($lf in $LangFiles) { $langsNoColEmpire[$lf] = ($langs[$lf] -replace '"col_empire"\s*:[^\r\n]*', '') }
+$langsNoHistoryNote = @{}
+foreach ($lf in $LangFiles) { $langsNoHistoryNote[$lf] = ($langs[$lf] -replace '"history_compat_note"\s*:[^\r\n]*', '') }
+$langsNoSpecNa = @{}
+foreach ($lf in $LangFiles) { $langsNoSpecNa[$lf] = ($langs[$lf] -replace '"specialty_compat_na"\s*:[^\r\n]*', '') }
 $empty = @()
 
 # ── 模式位 ──
@@ -463,6 +497,21 @@ Test-Mutation -Name 'city-panel-ec-note-restored' -Prefs2 $prefs -Compat2 $compa
 Test-Mutation -Name 'market-resolve-no-retry-throttle' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Met2 ($met.Replace('if (now < _marketRetryAt) return;', 'if (false) return;')) -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'metrics-describe-drops-market' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Met2 ($met.Replace('" 市场="', '" 市场X="')) -Langs2 $langs -Illegal2 $empty
 Test-Mutation -Name 'locale-market-ec-unavailable-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoEcUnavail -Illegal2 $empty
+
+# ── 收尾三件：帝国榜列头 / 历史曲线口径标注 / 特产死值说明 ──
+Test-Mutation -Name 'empire-header-name-restored' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Uic2 ($uic.Replace('UIHelpers.L(pEmpireMode ? "col_empire" : "col_kingdom")', 'UIHelpers.L("col_kingdom")'))
+Test-Mutation -Name 'empire-header-fiscal-restored' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Uic2 ($uic.Replace('UIHelpers.L(pEmpireMode ? "hud_label_fiscal" : "col_gdp")', 'UIHelpers.L("col_gdp")'))
+Test-Mutation -Name 'empire-header-gini-restored' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Uic2 ($uic.Replace('UIHelpers.L(pEmpireMode ? "compat_value_na" : "col_gini")', 'UIHelpers.L("col_gini")'))
+Test-Mutation -Name 'empire-header-default-not-false' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Uic2 ($uic.Replace('bool pEmpireMode = false', 'bool pEmpireMode = true'))
+Test-Mutation -Name 'empire-header-reads-active' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Uic2 ($uic.Replace('var row = new GameObject("KingdomHeader"', 'if (Core.Compat.CompatMode.Active) { } var row = new GameObject("KingdomHeader"'))
+Test-Mutation -Name 'empire-header-call-not-switched' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Hud2 ($hud.Replace('CreateKingdomHeader(_content.transform, _gameFont, contentW, Fs(1f), empireMode)', 'CreateKingdomHeader(_content.transform, _gameFont, contentW, Fs(1f))'))
+Test-Mutation -Name 'history-note-ungated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Cht2 ($cht.Replace('if (Core.Compat.CompatMode.Active)', 'if (false)'))
+Test-Mutation -Name 'history-note-key-swapped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Cht2 ($cht.Replace('UIHelpers.L("history_compat_note")', 'UIHelpers.L("chart_no_data")'))
+Test-Mutation -Name 'history-note-clears-curve' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Cht2 ($cht.Replace('UIHelpers.L("history_compat_note"), color: UIStyles.TextMuted);', 'UIHelpers.L("history_compat_note"), color: UIStyles.TextMuted); HistoryService.ClearHistory();'))
+Test-Mutation -Name 'specialty-note-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('UIHelpers.L("specialty_compat_na")', 'UIHelpers.L("cabinet_city_spec_none")'))
+Test-Mutation -Name 'locale-col-empire-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoColEmpire -Illegal2 $empty
+Test-Mutation -Name 'locale-history-compat-note-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoHistoryNote -Illegal2 $empty
+Test-Mutation -Name 'locale-specialty-compat-na-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoSpecNa -Illegal2 $empty
 
 # ── 零越界 ──
 Test-Mutation -Name 'active-read-in-engine' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 @('Core\EconomyEngine.cs')

@@ -1,7 +1,18 @@
-﻿# Test-NoVanillaWindowTouch.ps1 —— 【2026-10-15 新增红线】
+﻿# Test-NoVanillaWindowTouch.ps1 —— 【2026-10-15 新增红线；2026-10-23 锚点升级】
 # 血泪教训（掩码二分实证）：只要给原版窗口的显示/行列表方法打 Harmony 补丁，
 # 原版国家面板的城市列表就会点不动（装 bit1 或 bit8 即复现，两者都跳过即可点）。
 # 因此红线：所有"面向原版窗口"的补丁，必须在 TryInstall 第一行就返回 —— 连补丁都不打。
+#
+# 【2026-10-23 锚点升级（旧债 B4/B5）】原 `Core\Patches\PatchStatsRows.cs`（城市窗口统计行补丁）
+# 已**整体删除**（含 Registry 条目与 docs/patches.md 章节）：
+#   · 它自 2026-10-15 起 `TryInstall()` 首行就 `return;`（**从不安装**）⇒ 删前删后运行时行为一致；
+#   · 城市窗口的"特产 / 控制力"信息现在只由我们自己的「城市详情」面板（`UI\CityPanelKit.cs`）呈现。
+# 它当年承担的"不许给原版城市窗口打补丁"这条不变量，**不再依赖任何一个文件是否存在**，
+# 升级为下面三条**通用断言**（这才是不变量本来的形状）：
+#   A) 任何产品源码都不得出现原版窗口统计行方法名：`showStatRow` / `showStatsRows` / `updateStatsRows`；
+#   B) 任何产品源码都不得把 `CityWindow` / `KingdomWindow` / `StatsWindow` 当作 Harmony 目标类型；
+#   C) 不得出现特性式补丁 `[HarmonyPatch]`（会绕过 TryInstall 的停用开关）。
+# 末段带**变异自证**：A/B 各喂一个合成违规样例，必须全部报红 —— 否则新规则在空守。
 $root = Split-Path -Parent $PSScriptRoot
 $enc  = New-Object System.Text.UTF8Encoding($false)
 $bad  = New-Object System.Collections.Generic.List[string]
@@ -13,10 +24,39 @@ function Get-Body([string]$path) {
     $b = -1; for ($q = $i; $q -lt $ls.Count; $q++) { if ($ls[$q].Trim() -eq '{') { $b = $q; break } }
     return ($ls[($b + 1)..([Math]::Min($ls.Count - 1, $b + 8))] -join "`n")
 }
+# 注释先剥掉再判定，避免说明文字把门禁自己绊倒。
+function Get-Code([string]$path) {
+    $t = [System.IO.File]::ReadAllText($path, $enc)
+    $t = [regex]::Replace($t, '(?s)/\*.*?\*/', '')
+    return ($t -replace '(?m)//.*$', '')
+}
+
+# ===== 1) 仍然存在的那个"面向原版窗口"的入口必须首行 return =====
 $w1 = Get-Body (Join-Path $root 'Core\KingdomWindowIntegration.cs')
-$w2 = Get-Body (Join-Path $root 'Core\Patches\PatchStatsRows.cs')
 if ($w1 -eq $null) { $bad.Add('缺 KingdomWindowIntegration.cs') } elseif ($w1 -notmatch 'return;') { $bad.Add('KingdomWindowIntegration.TryInstall 必须第一行就 return（不得给原版窗口打补丁）') }
-if ($w2 -eq $null) { $bad.Add('缺 PatchStatsRows.cs') } elseif ($w2 -notmatch 'return;') { $bad.Add('PatchStatsRows.TryInstall 必须第一行就 return（不得给原版城市窗口打补丁）') }
+
+# ===== 2) 通用断言 A/B（不依赖任何具体文件存在）=====
+function Get-WindowTouchViolation([string]$rel, [string]$code) {
+    # 三个真实名字都要拦：`showStatRow`（单行 API）、`showStatsRows`（CityWindow 那个方法）、`updateStatsRows`（重入源）
+    if ($code -match 'showStatRow\b|showStatsRows\b|updateStatsRows\b') {
+        return ('禁止触碰原版窗口统计行方法（showStatRow/showStatsRows/updateStatsRows）：' + $rel)
+    }
+    if ($code -match 'AccessTools\s*\.\s*(?:Method|DeclaredMethod|Property)\s*\(\s*typeof\s*\(\s*(?:CityWindow|KingdomWindow|StatsWindow)\b') {
+        return ('禁止把原版窗口类型当作 Harmony 目标：' + $rel)
+    }
+    return ''
+}
+$productCs = @(Get-ChildItem -LiteralPath $root -Filter '*.cs' -File -Recurse -ErrorAction SilentlyContinue | Where-Object {
+    $_.FullName -notmatch '[\\/](bin|obj|evidence|tools|release)[\\/]'
+})
+if ($productCs.Count -eq 0) { $bad.Add('通用断言无法执行：没找到任何产品 C# 源文件') }
+foreach ($f in $productCs) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    $v = Get-WindowTouchViolation $rel (Get-Code $f.FullName)
+    if ($v -ne '') { $bad.Add($v) }
+}
+
+# ===== 3) 特性式补丁（会绕过 TryInstall 的停用开关）=====
 $attr = Get-ChildItem (Join-Path $root 'Core') -Recurse -File -Filter '*.cs' -ErrorAction SilentlyContinue | Select-String -Pattern '^\s*\[HarmonyPatch' -Encoding UTF8
 foreach ($a in $attr) { $bad.Add('禁止特性式补丁（会绕过 TryInstall 的停用开关）：' + (Split-Path $a.Path -Leaf) + ':' + $a.LineNumber) }
 
@@ -26,12 +66,6 @@ foreach ($a in $attr) { $bad.Add('禁止特性式补丁（会绕过 TryInstall �
 #   · 不得引用原版窗口类型（CityWindow / KingdomWindow / StatsWindow）；
 #   · 必须真的在读选中目标（否则"只读监听"是空话）；
 #   · 城市面板的显示条件必须绑"原版城市窗口是否在展示"。
-# 注释先剥掉再判定，避免说明文字把门禁自己绊倒。
-function Get-Code([string]$path) {
-    $t = [System.IO.File]::ReadAllText($path, $enc)
-    $t = [regex]::Replace($t, '(?s)/\*.*?\*/', '')
-    return ($t -replace '(?m)//.*$', '')
-}
 $sidePanels = @(
     @{ Name = '城市侧面板'; Path = 'UI\CitySidePanel.cs'; Need = 'SelectedMetas\.selected_city'; Trigger = 'IsCityWindowOpen' },
     @{ Name = '王国侧面板'; Path = 'UI\KingdomSidePanel.cs'; Need = 'SelectedMetas\.selected_kingdom'; Trigger = 'IsKingdomWindowOpen' },
@@ -63,4 +97,21 @@ foreach ($sp in $sidePanels) {
 }
 
 if ($bad.Count -gt 0) { foreach ($b in $bad) { Write-Host ('NO_VANILLA_WINDOW_FAIL: ' + $b) }; Write-Host ('NO_VANILLA_WINDOW_RED: ' + $bad.Count); exit 1 }
-Write-Host 'NO_VANILLA_WINDOW_GREEN: 两个窗口补丁均不打补丁 + 无特性式补丁 + 两个侧面板只读查询 ScrollWindow（不驱动原版窗口）⇒ 不触碰原版窗口'
+Write-Host 'NO_VANILLA_WINDOW_GREEN: 无任何源码触碰原版窗口（通用断言：禁统计行方法名 / 禁把原版窗口类型当 Harmony 目标 / 禁特性式补丁；KingdomWindowIntegration 首行 return）+ 两个侧面板只读查询 ScrollWindow（不驱动原版窗口）'
+
+# ── 变异自证：新规则必须能变红（否则等于空守）──
+$mutations = @(
+    @{ Name = 'stat-row-method-came-back'; Rel = 'Core\Patches\X.cs'; Code = 'string rowMethod = "showStatsRows";' },
+    @{ Name = 'stat-row-name-invoked';     Rel = 'Core\Patches\X.cs'; Code = 'window.updateStatsRows();' },
+    @{ Name = 'city-window-as-harmony-target'; Rel = 'Core\Patches\X.cs'; Code = 'var m = AccessTools.Method(typeof(CityWindow), "create");' },
+    @{ Name = 'kingdom-window-as-harmony-target'; Rel = 'Core\Patches\X.cs'; Code = 'var p = AccessTools.Property(typeof(KingdomWindow), "meta_object");' }
+)
+foreach ($mu in $mutations) {
+    if ((Get-WindowTouchViolation $mu.Rel $mu.Code) -eq '') {
+        Write-Host ('NO_VANILLA_WINDOW_RED: mutation ' + $mu.Name + ' did not turn RED (gate not sensitive)')
+        exit 1
+    }
+    Write-Host ('MUTATION_RED_OK: ' + $mu.Name + ' -> ' + (Get-WindowTouchViolation $mu.Rel $mu.Code))
+}
+Write-Host ("NO_VANILLA_WINDOW_OK: green anchors + {0} mutations RED" -f $mutations.Count)
+exit 0

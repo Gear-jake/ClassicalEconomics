@@ -134,7 +134,7 @@ function Get-Violation([string]$pMode, [string]$pPatch, [string]$pLegend, [strin
         return 'option-state-patch-must-only-touch-our-asset'
     }
     if ($pi -notmatch '\("PatchControlMapMode"') { return 'patch-must-be-registered-in-the-installer' }
-    if ($dc -notmatch '### 11\. PatchControlMapMode') { return 'patch-must-be-documented' }
+    if ($dc -notmatch '(?m)^### \d+\. PatchControlMapMode') { return 'patch-must-be-documented' }
 
     if ($lg -notmatch 'ControlMapMode\.ColorFor\(vals\[i\]\)') { return 'legend-must-share-the-map-colors' }
 
@@ -200,7 +200,7 @@ Test-Mutation 'forced-mode-not-taken-over'  $mode ($patch -replace 'typeof\(Zone
 Test-Mutation 'metatype-not-named'          $mode ($patch -replace 'typeof\(MetaTypeExtensions\), "AsString"', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-hijacks-other-assets' $mode ($patch -replace 'if \(__instance\.id != ControlMapMode\.AssetId\) return true;', '') $legend $side $ui $save $inst $doc $prefs
 Test-Mutation 'patch-not-registered'       $mode $patch $legend $side $ui $save ($inst -replace '\("PatchControlMapMode"', '("PatchControlMapModeX"') $doc $prefs
-Test-Mutation 'patch-not-documented'       $mode $patch $legend $side $ui $save $inst ($doc -replace '### 11\. PatchControlMapMode', '### 11. ControlMapPatch') $prefs
+Test-Mutation 'patch-not-documented'       $mode $patch $legend $side $ui $save $inst ($doc -replace '### \d+\. PatchControlMapMode', '### 99. ControlMapPatch') $prefs
 Test-Mutation 'legend-colors-diverge'      $mode $patch ($legend -replace 'ControlMapMode\.ColorFor\(vals\[i\]\)', 'Color.red') $side $ui $save $inst $doc $prefs
 Test-Mutation 'entry-not-a-switch'         $mode $patch $legend ($side -replace 'Fire = \(\) => ControlMapMode\.Toggle\(\), IsOn = \(\) => ControlMapMode\.IsOn', 'Fire = () => ControlMapMode.Toggle()') $ui $save $inst $doc $prefs
 Test-Mutation 'locale-key-dropped'         $mode $patch $legend ($side -replace 'DescKey = "sidebar_controlmap_desc"', 'DescKey = "sidebar_controlmap_desc_x"') $ui $save $inst $doc $prefs

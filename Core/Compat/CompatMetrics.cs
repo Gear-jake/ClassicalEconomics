@@ -359,6 +359,303 @@ namespace EconomyMod.Core.Compat
             }
             catch (Exception) { return false; }
         }
+        // ── 帝盒「民间账本」读写口（事件层：向国民征税 / 济贫发放）────────────────────
+        // 已核对其源码（**装在这台机器上的那一版**，逐行读过，不是猜的）：
+        //   · 民间**真钱**：`EnterpriseSystem.cs:66-91`
+        //       `Cash(CityPopulationData)`        → long（`civilian_wallet_reserve.cash`）
+        //       `CashIn(CityPopulationData,long)` → void（进民间现金）
+        //       `TakeCash(CityPopulationData,long)` → long（实扣，扣不到返回 0）
+        //       `TaxableCash(City, CityPopulationData)` → long（每户底线以上部分的一半 = 可征税现金）
+        //     ⚠️ 它自己的注释写死：「private_savings 仍是民间资产估值(含存货)，**不再收真钱，也不凭空兑成钱**」
+        //        ⇒ 我们**绝不**把 `Savings()` 的估值当现金搬进国库（那就是凭空造钱）。
+        //   · 民间**资产估值**（含存货，非现金）：`PopulationEconomySystem.cs:390-489`
+        //       `Savings(City, CityPopulationData)` → float（-1 = 未建账，调用即懒建账）
+        //       `AddSavings(City, CityPopulationData, float)` → void
+        //     只用于**只读诊断/上报**，不做任何金钱转移的载体。
+        //   · 取账本对象：`CityPopulationSystem.cs:458 Get(City)` → `CityPopulationData`
+        //   · 征税入账（它自己的税收管道，含控制力/流失/腐败/央地分成）：`TreasurySystem.cs:264 CollectResidentTax(City,int,TreasuryCategory)`
+        // 纪律同本文件：只反射、逐项 fail-soft、拿不到就返回 false（调用方保持跳过，绝不回退去动我们的钱）。
+        private const string EcEnterpriseType = "EmpireCraft.Scripts.GeneralSystems.EnterpriseSystem";
+        private const string EcPopEconomyType = "EmpireCraft.Scripts.GeneralSystems.PopulationEconomySystem";
+        private const string EcTreasuryCategoryType = "EmpireCraft.Scripts.GeneralSystems.TreasuryCategory";
+
+        private static MethodInfo _mPopData;         // CityPopulationSystem.Get(City) → CityPopulationData
+        private static MethodInfo _mEcCash;          // EnterpriseSystem.Cash(data) → long
+        private static MethodInfo _mEcCashIn;        // EnterpriseSystem.CashIn(data, long)
+        private static MethodInfo _mEcTakeCash;      // EnterpriseSystem.TakeCash(data, long) → long
+        private static MethodInfo _mEcTaxableCash;   // EnterpriseSystem.TaxableCash(City, data) → long
+        private static MethodInfo _mEcSavings;       // PopulationEconomySystem.Savings(City, data) → float
+        private static MethodInfo _mEcResidentTax;   // TreasurySystem.CollectResidentTax(City, int, TreasuryCategory)
+        private static object _ecResidentTaxCat;     // TreasuryCategory.ResidentTax（枚举值，反射来的）
+        private static bool _residentResolved;       // 民间账本这一组是否已齐（缺任何一项都算没齐）
+        private static float _residentRetryAt;       // 失败重试节流（秒，与 Resolve/ResolveMarket 同款）
+        private static string _residentDiag = "未探测";
+        // 分配用的复用缓冲（只在事件执行/面板刷新这种低频路径上用，不接年度热路径）
+        private static readonly List<City> _ecCityPool = new List<City>(32);
+        private static readonly List<long> _ecWeightPool = new List<long>(32);
+
+        private static void ResolveResident()
+        {
+            if (_residentResolved) return;
+            float now = Time.unscaledTime;
+            if (now < _residentRetryAt) return;
+            _residentRetryAt = now + 2f;
+            try
+            {
+                Type ps = FindType(EcPopulationType) ?? FindTypeBySimpleName("CityPopulationSystem");
+                if (ps != null && _mPopData == null)
+                {
+                    try { _mPopData = ps.GetMethod("Get", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City) }, null); }
+                    catch (Exception) { }
+                }
+                Type dataT = _mPopData != null ? _mPopData.ReturnType : FindTypeBySimpleName("CityPopulationData");
+                Type ent = FindType(EcEnterpriseType) ?? FindTypeBySimpleName("EnterpriseSystem");
+                if (ent != null && dataT != null)
+                {
+                    try { if (_mEcCash == null) _mEcCash = ent.GetMethod("Cash", BindingFlags.Public | BindingFlags.Static, null, new[] { dataT }, null); } catch (Exception) { }
+                    try { if (_mEcCashIn == null) _mEcCashIn = ent.GetMethod("CashIn", BindingFlags.Public | BindingFlags.Static, null, new[] { dataT, typeof(long) }, null); } catch (Exception) { }
+                    try { if (_mEcTakeCash == null) _mEcTakeCash = ent.GetMethod("TakeCash", BindingFlags.Public | BindingFlags.Static, null, new[] { dataT, typeof(long) }, null); } catch (Exception) { }
+                    try { if (_mEcTaxableCash == null) _mEcTaxableCash = ent.GetMethod("TaxableCash", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), dataT }, null); } catch (Exception) { }
+                }
+                Type pe = FindType(EcPopEconomyType) ?? FindTypeBySimpleName("PopulationEconomySystem");
+                if (pe != null && dataT != null && _mEcSavings == null)
+                {
+                    try { _mEcSavings = pe.GetMethod("Savings", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), dataT }, null); } catch (Exception) { }
+                }
+                Type tsu = FindType(EcTreasuryType) ?? FindTypeBySimpleName("TreasurySystem");
+                Type catT = FindType(EcTreasuryCategoryType) ?? FindTypeBySimpleName("TreasuryCategory");
+                if (tsu != null && catT != null)
+                {
+                    try { if (_mEcResidentTax == null) _mEcResidentTax = tsu.GetMethod("CollectResidentTax", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(City), typeof(int), catT }, null); } catch (Exception) { }
+                    try { if (_ecResidentTaxCat == null) _ecResidentTaxCat = Enum.Parse(catT, "ResidentTax"); } catch (Exception) { }
+                }
+                _residentResolved = _mPopData != null && _mEcCash != null && _mEcCashIn != null
+                    && _mEcTakeCash != null && _mEcTaxableCash != null && _mEcResidentTax != null && _ecResidentTaxCat != null;
+                _residentDiag = _residentResolved
+                    ? "OK[Cash/CashIn/TakeCash/TaxableCash/CollectResidentTax/Savings=" + (_mEcSavings != null ? "OK" : "缺") + "]"
+                    : ("缺[账本=" + (_mPopData != null ? "OK" : "缺") + " 现金=" + (_mEcCash != null ? "OK" : "缺")
+                       + " 可税=" + (_mEcTaxableCash != null ? "OK" : "缺") + " 扣现=" + (_mEcTakeCash != null ? "OK" : "缺")
+                       + " 补现=" + (_mEcCashIn != null ? "OK" : "缺") + " 征税=" + (_mEcResidentTax != null ? "OK" : "缺")
+                       + " 类目=" + (_ecResidentTaxCat != null ? "OK" : "缺") + "]");
+            }
+            catch (Exception e) { _residentDiag = "异常 " + e.GetType().Name; }
+        }
+
+        /// <summary>town 的帝盒账本对象（`CityPopulationSystem.Get`）；拿不到 ⇒ null。**会懒建空账**（帝盒自身语义）。</summary>
+        private static object EcDataOf(City pCity)
+        {
+            if (pCity == null || _mPopData == null) return null;
+            try { return _mPopData.Invoke(null, new object[] { pCity }); }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>单城**民间真钱现金**（帝盒 `EnterpriseSystem.Cash` = `civilian_wallet_reserve.cash`）。</summary>
+        internal static bool TryCityResidentCash(City pCity, out long pValue)
+        {
+            pValue = 0L;
+            if (pCity == null) return false;
+            try
+            {
+                ResolveResident();
+                if (_mEcCash == null) return false;
+                object data = EcDataOf(pCity);
+                if (data == null) return false;
+                pValue = Convert.ToInt64(_mEcCash.Invoke(null, new[] { data }));
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 单城**民间资产估值**（帝盒 `PopulationEconomySystem.Savings`，含存货、**不是现金**）。
+        /// 只给诊断/上报看 —— 它的注释禁止把它当现金搬动（见本段头注释）。
+        /// </summary>
+        internal static bool TryCityResidentSavings(City pCity, out long pValue)
+        {
+            pValue = 0L;
+            if (pCity == null) return false;
+            try
+            {
+                ResolveResident();
+                if (_mEcSavings == null) return false;
+                object data = EcDataOf(pCity);
+                if (data == null) return false;
+                pValue = (long)Convert.ToSingle(_mEcSavings.Invoke(null, new[] { (object)pCity, data }));
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>全国**民间真钱现金**合计（各城 `Cash` 求和；求和只是汇总，不改口径）。</summary>
+        internal static bool TryKingdomResidentCash(Kingdom pKingdom, out long pValue)
+        {
+            pValue = 0L;
+            if (pKingdom == null) return false;
+            try
+            {
+                ResolveResident();
+                if (_mEcCash == null) return false;
+                var cities = pKingdom.cities;
+                if (cities == null || cities.Count == 0) return false;
+                long sum = 0L;
+                bool any = false;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = null;
+                    try { c = cities[i]; } catch (Exception) { continue; }
+                    if (c == null) continue;
+                    object data = EcDataOf(c);
+                    if (data == null) continue;
+                    try { sum += Convert.ToInt64(_mEcCash.Invoke(null, new[] { data })); any = true; }
+                    catch (Exception) { }
+                }
+                if (!any) return false;
+                pValue = sum;
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 【事件层 A2 · 向国民征税】帝盒口径的**真钱**转移：民间现金 → 帝盒城市税收管道。
+        ///
+        /// 逐城：`taxable = TaxableCash(city)`（每户底线以上部分的一半）→ `take = taxable × ratio`
+        ///       → `TakeCash(data, take)`（实扣，扣不到返回 0）→ `CollectResidentTax(city, taken)`
+        ///       （它自己的征管：控制力打折 / 税基流失 / 腐败漏损 / 央地分成都在里面，照它的规矩走）。
+        /// 入账失败 ⇒ 把已扣的钱 `CashIn` 退回民间现金（**绝不凭空消失**）。
+        /// 拿不到账本 / 无可税现金 ⇒ 返回 false，调用方保持"跳过"（不回退我们的 CollectFromResidents）。
+        /// </summary>
+        internal static bool TryCollectResidentTax(Kingdom pKingdom, float pRatio, out long pCollected)
+        {
+            pCollected = 0L;
+            if (pKingdom == null || pRatio <= 0f) return false;
+            try
+            {
+                ResolveResident();
+                // 逐项判定本操作真正需要的成员（缺谁就跳过谁，不让一处缺失连带废掉另一件事）
+                if (_mPopData == null || _mEcTaxableCash == null || _mEcTakeCash == null
+                    || _mEcResidentTax == null || _ecResidentTaxCat == null) return false;
+                var cities = pKingdom.cities;
+                if (cities == null || cities.Count == 0) return false;
+                long total = 0L;
+                bool anyBase = false;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = null;
+                    try { c = cities[i]; } catch (Exception) { continue; }
+                    if (c == null || c.data == null) continue;
+                    try
+                    {
+                        object data = EcDataOf(c);
+                        if (data == null) continue;
+                        long taxable = Convert.ToInt64(_mEcTaxableCash.Invoke(null, new[] { (object)c, data }));
+                        if (taxable <= 0L) continue;
+                        anyBase = true;
+                        long want = (long)(taxable * (double)pRatio);
+                        if (want <= 0L) continue;
+                        if (want > taxable) want = taxable;
+                        long taken = Convert.ToInt64(_mEcTakeCash.Invoke(null, new[] { data, (object)want }));
+                        if (taken <= 0L) continue;
+                        try
+                        {
+                            _mEcResidentTax.Invoke(null, new object[] { c, (int)System.Math.Min(taken, int.MaxValue), _ecResidentTaxCat });
+                        }
+                        catch (Exception)
+                        {
+                            // 入账失败：钱已经从居民手里扣走 ⇒ 原额退回民间现金，绝不吞掉
+                            try { _mEcCashIn.Invoke(null, new[] { data, (object)taken }); } catch (Exception) { }
+                            continue;
+                        }
+                        total += taken;
+                    }
+                    catch (Exception) { }
+                }
+                pCollected = total;
+                return anyBase || total > 0L;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 【事件层 A2 · 济贫发放】帝盒口径的**真钱**转移：帝盒王国国库 → 各城民间现金。
+        ///
+        /// 顺序刻意是「先验余额 → 再从国库扣 → 再逐城进民间现金」：
+        ///   · 余额不足 / 写口缺失 ⇒ 返回 false，**一分不动**（不半扣）；
+        ///   · 逐城权重 = 该城**平民桶**人口（`TryCityClassBuckets` 的 common）；读不到平民桶就退化为总人口；
+        ///   · 某城补不进去（反射失败）⇒ 该份额留在手里，最后**退回国库**（`AddMoney`），不凭空消失。
+        /// 拿不到账本 ⇒ 返回 false，调用方保持"跳过"（不回退我们的 TrySpend/DistributeToPoor）。
+        /// </summary>
+        internal static bool TryRelieveResidents(Kingdom pKingdom, long pAmount, out long pGiven)
+        {
+            pGiven = 0L;
+            if (pKingdom == null || pAmount <= 0L) return false;
+            try
+            {
+                ResolveResident();
+                if (_mPopData == null || _mEcCashIn == null) return false;
+                Resolve();
+                if (_mSubMoney == null || _mAddMoney == null) return false;
+                long balance;
+                if (!TryKingdomTreasury(pKingdom, out balance) || balance < pAmount) return false;
+                var cities = pKingdom.cities;
+                if (cities == null || cities.Count == 0) return false;
+
+                // 1) 先收权重（平民桶优先，退化为总人口）；顺带算出总权重
+                _ecCityPool.Clear();
+                _ecWeightPool.Clear();
+                long weightSum = 0L;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = null;
+                    try { c = cities[i]; } catch (Exception) { continue; }
+                    if (c == null || c.data == null) continue;
+                    if (EcDataOf(c) == null) continue;      // 该城在帝盒那边没有账本 ⇒ 不参与分配（钱不发给没有账的人）
+                    long w = 0L;
+                    float common, noble, soldier, citizen;
+                    if (TryCityClassBuckets(c, out noble, out soldier, out citizen, out common) && common > 0f)
+                        w = (long)common;
+                    else
+                    {
+                        float pop;
+                        if (TryCityPopulation(c, out pop) && pop > 0f) w = (long)pop;
+                    }
+                    if (w <= 0L) continue;
+                    _ecCityPool.Add(c);
+                    _ecWeightPool.Add(w);
+                    weightSum += w;
+                }
+                if (_ecCityPool.Count == 0 || weightSum <= 0L) return false;
+
+                // 2) 从帝盒国库扣（扣之前已验过余额）
+                try { _mSubMoney.Invoke(null, new object[] { pKingdom, (int)System.Math.Min(pAmount, int.MaxValue) }); }
+                catch (Exception) { return false; }
+
+                // 3) 逐城进民间现金；余数给最后一个城，发不出去的退回国库
+                long left = pAmount;
+                for (int i = 0; i < _ecCityPool.Count && left > 0L; i++)
+                {
+                    long share = (i == _ecCityPool.Count - 1) ? left : (long)((double)pAmount * _ecWeightPool[i] / weightSum);
+                    if (share <= 0L) continue;
+                    if (share > left) share = left;
+                    try
+                    {
+                        object data = EcDataOf(_ecCityPool[i]);
+                        if (data == null) continue;
+                        _mEcCashIn.Invoke(null, new[] { data, (object)share });
+                        left -= share;
+                        pGiven += share;
+                    }
+                    catch (Exception) { }
+                }
+                if (left > 0L)
+                {
+                    try { _mAddMoney.Invoke(null, new object[] { pKingdom, (int)System.Math.Min(left, int.MaxValue) }); } catch (Exception) { }
+                }
+                return pGiven > 0L;
+            }
+            catch (Exception) { return false; }
+        }
+
         /// <summary>上一次兼容覆盖的中间结果（供日志/探针诊断）。</summary>
         internal static string LastOverride() { return _lastOverride; }
 
@@ -636,9 +933,12 @@ namespace EconomyMod.Core.Compat
         {
             Resolve();
             ResolveMarket();
+            ResolveResident();
             return (_diag.Length > 0 ? (_diag + "；") : "") + (_lastOverride.Length > 0 ? (_lastOverride + "；") : "") + "人口=" + (_mCityTotal != null ? "OK" : "缺")
                  + " 控制力=" + (_mControlGet != null ? "OK" : "缺")
                  + " 金库=" + (_mTreasury != null ? "OK" : "缺")
+                 // 【2026-10-24】民间账本单独报：事件层「征税 / 济贫」能不能走帝盒，全看这一项
+                 + " 民间账本=" + _residentDiag
                  // 【2026-10-23】市场单独报：实机「帝盒四商品块没出现」时，一行就能看出卡在哪一步
                  //（找不到类型 / Goods 字段 / Price 方法），不用再靠猜。
                  + " 市场=" + (_marketDiag.Length > 0 ? _marketDiag : "未探测");

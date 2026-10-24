@@ -6,6 +6,34 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $failures = New-Object System.Collections.Generic.List[string]
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 【2026-10-23 旧债 B3】"已接受基线"机制
+#
+# 为什么需要：本脚本里有 7 条断言长期是红的，但**它们不是缺陷**，而是"断言的前提已经变了"
+# （机制被删 / 配置面收窄 / 判据换实现）。以前只能靠人记，于是每次跑都是 7 条红 —— 红的噪音
+# 一多，真红就没人看了 ✗。
+#
+# 纪律（**不是**"把断言注释掉"）：
+#   · 每条基线必须写 Id + 为什么它不是缺陷（理由 + 证据行号）；
+#   · 每条基线必须带**失效守卫 StillValid**：一旦理由不再成立（机制被重新加回、配置项真的进了
+#     设置界面……）本脚本立刻变红，并打印"请移除该基线重评"——基线会自己过期，不会变成永久豁免；
+#   · 结尾输出会明确写"仅剩已接受基线 N 项"，跑的人一眼能分清"全绿"与"绿但有豁免"。
+# ─────────────────────────────────────────────────────────────────────────────
+$acceptedBaseline = New-Object System.Collections.Generic.List[object]
+function Add-AcceptedBaseline {
+    param(
+        [string]$Id,
+        [string]$Why,
+        [bool]$StillValid,
+        [string]$Remediation
+    )
+    if (-not $StillValid) {
+        $failures.Add("baseline-stale: 已接受基线 '$Id' 的前提不再成立（$Remediation）；请移除该基线并重评对应断言。")
+        return
+    }
+    $acceptedBaseline.Add([pscustomobject]@{ Id = $Id; Why = $Why })
+}
+
 function Assert-SourcePattern {
     param(
         [string]$RelativePath,
@@ -49,14 +77,24 @@ Assert-SourcePattern 'Core\DamageTracker.cs' 'MaxAttackersPerVictim\s*=\s*16' `
     'Damage history is missing its per-victim attacker bound.'
 Assert-SourcePattern 'Core\BankingEngine.cs' 'bool firstContagion = !_contagionLossByKingdom\.TryGetValue\(kvp\.Key, out accumulatedLoss\);.*if \(firstContagion\) LastContagions\+\+;' `
     'Banking contagion count still double-counts the same affected kingdom.'
-Assert-SourcePattern 'Core\SocialCrisisEngine.cs' 'if \(receiverKingdoms\.Count == 0\) return 0L;.*long actualExtract = GameHelpers\.DeductCoins\(units, extract\);.*if \(actualExtract <= 0\) return 0L;.*long perKingdom = actualExtract / receiverKingdoms\.Count;.*return actualExtract;' `
-    'Revolution redistribution still pays requested value instead of actual deductions.'
+# 【2026-10-23 旧债 B3】革命的两条断言 ⇒ **已接受基线**（不是注释掉断言，见下方守卫）
+# 革命路径已于 2026-10-17 整体删除（`Core\SocialCrisisEngine.cs` 类头注释写明"革命已删除"，
+# `tools\Test-SingleRebellionPath.ps1` 还在守"唯一暴乱路径 = UnrestEngine.TriggerUnrest"）⇒
+# 这两条断言锚定的 `actualExtract / perKingdom / receiverKingdoms` 代码**已经不存在**，
+# 留着就是永远的空守。守卫方向反过来：**一旦它们重新出现**，基线失效 ⇒ 本脚本变红要求重评。
+$socialCrisisSource = [System.IO.File]::ReadAllText((Join-Path $root 'Core\SocialCrisisEngine.cs'))
+Add-AcceptedBaseline -Id 'revolution-redistribution-actual-deductions' `
+    -Why '革命路径 2026-10-17 已删除（SocialCrisisEngine 类头 + Test-SingleRebellionPath 守唯一暴乱路径）；原断言锚定的 actualExtract/perKingdom 不存在' `
+    -StillValid (-not [regex]::IsMatch($socialCrisisSource, 'actualExtract|perKingdom')) `
+    -Remediation 'SocialCrisisEngine.cs 又出现 actualExtract/perKingdom（革命再分配被加回来了）'
+Add-AcceptedBaseline -Id 'revolution-receiver-distribution-remainders' `
+    -Why '同上：革命接收方分配（receiverKingdoms / kingdomRemainder / actorRemainder）随革命路径一起删除' `
+    -StillValid (-not [regex]::IsMatch($socialCrisisSource, 'receiverKingdoms|kingdomRemainder|actorRemainder')) `
+    -Remediation 'SocialCrisisEngine.cs 又出现 receiverKingdoms/kingdomRemainder/actorRemainder'
 Assert-SourcePattern 'Core\SocialCrisisEngine.cs' 'long per = amount / poorCount;.*long remain = amount - per \* poorCount;.*long give = per \+ \(first \? remain : 0L\);.*GameHelpers\.AddPositiveMoney\(a, give\);.*given \+= give;' `
     'War plunder relief can still lose small remainders or truncate large transfers.'
 Assert-SourcePattern 'Core\SocialCrisisEngine.cs' 'if \(transfer > 0 && HasPoorRecipients\(loserUnits, winnerUnits\)\).*actual = GameHelpers\.DeductCoins\(loserUnits, transfer\);' `
     'Transferable plunder can still be deducted when no poor recipient exists.'
-Assert-SourcePattern 'Core\SocialCrisisEngine.cs' 'var receiverKingdoms = _kingdomPool;.*receiverKingdoms\.Add\(target\);.*long kingdomGive = perKingdom \+ \(i == 0 \? kingdomRemainder : 0L\);.*long actorGive = perActor \+ \(first \? actorRemainder : 0L\);.*GameHelpers\.AddPositiveMoney\(a, actorGive\);' `
-    'Revolution receiver distribution can still lose invalid targets or integer remainders.'
 Assert-SourcePattern 'Core\GameHelpers.cs' '_kingdomById\.TryGetValue' `
     'Kingdom lookup is not using the O(1) index.'
 Assert-SourcePattern 'Core\GameHelpers.cs' 'wealth = a\.money \+ a\.loot;.*if \(float\.IsNaN\(wealth\) \|\| float\.IsInfinity\(wealth\)\).*wealth = 0f;.*return false;' `
@@ -82,8 +120,12 @@ Assert-SourcePattern 'EconomyModMain.cs' 'EventStreamService\.Clear\(\).*Economy
 # 【W1.6 契约换实现】原断言守护「国家选择列表」的按钮闭包用 long id 捕获、点击时 FindKingdom 重解析，
 # 目的是不让 UI 闭包长期持有世界 Kingdom 对象。选择列表已在 W1.5 被两个权能（KingdomPowers）取代，
 # 契约不变：权能的点击回调必须**在回调内**解析王国并立即消费，禁止缓存 Kingdom 引用。
-Assert-SourcePattern 'Core\KingdomPowers.cs' 'private static bool OnIncite\(WorldTile pTile, string pPowerID\).*var kingdom = KingdomAt\(pTile\);.*UnrestEngine\.Incite\(kingdom\);' `
-    'Incite power must resolve the kingdom inside the click callback (no retained world references).'
+# 【2026-10-23 旧债 B3 · 契约换实现】原锚点 `OnIncite(...) + UnrestEngine.Incite(kingdom)`：
+# 权能已改名 `OnAgitate` / `UnrestEngine.AgitateUnrest`（`Incite` 字样被 Test-SingleRebellionPath
+# 列为禁用词 —— 我们的权能只加动荡、不直接叛乱）；**契约不变**：权能回调必须在回调内解析王国
+# 并立即消费，禁止缓存 Kingdom 引用。
+Assert-SourcePattern 'Core\KingdomPowers.cs' 'private static bool OnAgitate\(WorldTile pTile, string pPowerID\).*var kingdom = KingdomAt\(pTile\);.*UnrestEngine\.AgitateUnrest\(kingdom\);' `
+    'Agitate power must resolve the kingdom inside the click callback (no retained world references).'
 Assert-SourcePattern 'Core\KingdomPowers.cs' 'private static bool OnSuppress\(WorldTile pTile, string pPowerID\).*var kingdom = KingdomAt\(pTile\);.*UnrestEngine\.Suppress\(kingdom\);' `
     'Suppress power must resolve the kingdom inside the click callback (no retained world references).'
 Assert-SourcePattern 'Core\DamageTracker.cs' 'MaxInactiveScans\s*=\s*10.*_damage\.Remove\(id\)' `
@@ -108,7 +150,10 @@ Assert-SourcePattern 'Core\TradeSimulationWorker.cs' 'int idx = advanceCycle \? 
     'Rejected worker submission still advances the cycle index.'
 Assert-SourcePattern 'Core\EconomyCycleModulator.cs' 'if \(!_initialized\).*MoneySupply = gdp;.*CurrentCPI = 1f;.*float actualStimulus = 0f;.*actualStimulus = \(float\)count \* perActor;.*MoneySupply \+= actualStimulus;.*BubbleValue \+= actualStimulus \* cfg\.BoomBubbleFactor' `
     'CPI and bubble state do not track baseline and actual injected coins.'
-Assert-SourcePattern 'Core\EconomyCycleModulator.cs' 'bool bubbleExceeded = bubbleThreshold > 0f && BubbleValue >= bubbleThreshold;.*_highGiniStreak >= cfg\.CycleGiniPeriods \|\|\s*bubbleExceeded' `
+# 【2026-10-23 旧债 B3 · 判据换实现】崩溃判据从"基尼连续越线 **或** 泡沫超阈"合写成一行，
+# 改成分两句（先算 bubbleExceeded 再进 if）。契约不变、且**更强**：`bubbleThreshold > 0f` 这道
+# 守卫是"GDP=0 时不许零阈值秒爆"的关键（阈值 ≤0 时 bubbleExceeded 恒 false）。
+Assert-SourcePattern 'Core\EconomyCycleModulator.cs' 'bool bubbleExceeded = bubbleThreshold > 0f && BubbleValue >= bubbleThreshold;.*?if \(bubbleExceeded \|\|.*?\(maySwitch && \(_highGiniStreak >= cfg\.CycleGiniPeriods' `
     'Zero GDP still triggers an immediate zero-threshold bubble burst.'
 Assert-SourcePattern 'Core\EconomyCycleModulator.cs' 'foreach \(var kingdom in GameHelpers\.KingdomSnapshot\(\)\).*if \(!localLow\) SetTrait\(kingdom, TaxLocalLow, false\);.*if \(!localLow\).*return;.*var top = EconomyEngine\.TopKingdoms\(ModulateKingdoms\);' `
     'Former top kingdoms can retain boom tax traits after leaving the top ranking.'
@@ -238,6 +283,11 @@ function Assert-NoCycleAllocation {
         $lineStart = $offset
         $offset = $lineStart + $line.Length + 1
         if ($line -notmatch 'new\s+(List|Dictionary)<') { continue }
+        # 【2026-10-23 旧债 B3 · 判据修正】`private static readonly Dictionary<…> _cache = new …(8);`
+        # 是**类级静态字段**（整个会话只分配一次），不是"每周期分配"。C# 不允许方法内 static 局部变量
+        # ⇒ `static readonly` 出现在这里必然是字段声明 ⇒ 跳过是安全的，不会削弱本闸真正要守的东西
+        # （方法体内 `new List/Dictionary` 仍照旧报红）。
+        if ($line -match '\bstatic\s+readonly\b') { continue }
         if ($lineStart -ge $startMatch.Index -and $lineStart -lt $regionEndIndex) {
             $failures.Add("Cycle allocation gate: per-cycle collection creation inside $Label at line $($i + 1): $($line.Trim())")
         }
@@ -257,9 +307,7 @@ if (Test-Path -LiteralPath $unrestConfigPath -PathType Leaf) {
     $failures.Add('Missing file: Models\UnrestConfig.cs')
 }
 $frameBudgetItem = $config.economy_general | Where-Object { $_.Id -eq 'frame_budget_ms' }
-if (-not $frameBudgetItem) {
-    $failures.Add('Frame budget gate: default_config.json lacks config key frame_budget_ms (default 4 ms/frame). Task 7 staged-pipeline budget config is not implemented.')
-} else {
+if ($frameBudgetItem) {
     if ($frameBudgetItem.Type -ne 'TEXT') {
         $failures.Add('Frame budget gate: frame_budget_ms must be a TEXT config entry.')
     }
@@ -270,6 +318,17 @@ if (-not $frameBudgetItem) {
         $failures.Add('Frame budget gate: frame_budget_ms must be wired to EconomyConfigCallbacks:OnFrameBudgetChanged.')
     }
 }
+# 【2026-10-23 旧债 B3】已接受基线：**没有**把 `frame_budget_ms` 放进 `default_config.json`
+# 是既定设计，不是漏做。2026-10-16 用户要求"设置界面只保留 10 项"（见 `Services\ConfigCallbacks.cs`
+# AllConfigIds 上方注释），其余约 140 个数值是内部调参：默认值即推荐值，由预设成组下发，
+# 但仍可手改 config.json（`Services\ConfigCallbacks.cs:356` 的 SyncFromModConfig 分支会读）。
+# ⇒ 放进 default_config.json 反而要同步 AllConfigIds 并让设置界面变 12 项，与用户要求冲突。
+# **性能不变量照旧断言**：UnrestConfig.FrameBudgetMs = 4（下方）+ 产品代码真的消费它（$frameBudgetConsumed）。
+# 守卫：一旦它真被加进设置界面，本基线自动失效 ⇒ 变红要求移除基线、保留正式断言。
+Add-AcceptedBaseline -Id 'frame-budget-not-in-settings-surface' `
+    -Why '设置界面 2026-10-16 精简为 10 项（用户要求）；frame_budget_ms 属内部调参，SyncFromModConfig 仍解析（ConfigCallbacks.cs:356），不变量由 UnrestConfig 字段 + AnnualPipeline 消费断言守' `
+    -StillValid (-not $frameBudgetItem) `
+    -Remediation 'default_config.json 已出现 frame_budget_ms（设置界面扩容了）'
 if (-not [Regex]::IsMatch($callbackSource, 'public\s+static\s+void\s+OnFrameBudgetChanged\s*\(\s*string\s+pValue\s*\)')) {
     $failures.Add('Frame budget gate: ConfigCallbacks.cs is missing OnFrameBudgetChanged(string pValue).')
 }
@@ -285,9 +344,7 @@ if (-not $frameBudgetConsumed) {
 
 # 10d. Per-cycle managed-allocation budget configuration contract.
 $cycleAllocItem = $config.economy_general | Where-Object { $_.Id -eq 'cycle_alloc_budget' }
-if (-not $cycleAllocItem) {
-    $failures.Add('Allocation budget gate: default_config.json lacks config key cycle_alloc_budget (per-cycle managed-allocation budget). Task 1 PerfDiagnostics config is not implemented.')
-} else {
+if ($cycleAllocItem) {
     if ($cycleAllocItem.Type -ne 'TEXT') {
         $failures.Add('Allocation budget gate: cycle_alloc_budget must be a TEXT config entry.')
     }
@@ -295,6 +352,12 @@ if (-not $cycleAllocItem) {
         $failures.Add('Allocation budget gate: cycle_alloc_budget must be wired to EconomyConfigCallbacks:OnCycleAllocBudgetChanged.')
     }
 }
+# 【2026-10-23 旧债 B3】同上：内部调参，不进设置界面（用户 2026-10-16 要求只留 10 项）。
+# 不变量照旧断言：UnrestConfig.CycleAllocBudget 字段 + PerfDiagnostics 真的用它判超预算（$cycleAllocConsumed）。
+Add-AcceptedBaseline -Id 'cycle-alloc-budget-not-in-settings-surface' `
+    -Why '设置界面 2026-10-16 精简为 10 项（用户要求）；cycle_alloc_budget 属内部调参，SyncFromModConfig 仍解析（ConfigCallbacks.cs:359），不变量由 UnrestConfig 字段 + PerfDiagnostics 消费断言守' `
+    -StillValid (-not $cycleAllocItem) `
+    -Remediation 'default_config.json 已出现 cycle_alloc_budget（设置界面扩容了）'
 if (-not [Regex]::IsMatch($callbackSource, 'public\s+static\s+void\s+OnCycleAllocBudgetChanged\s*\(\s*string\s+pValue\s*\)')) {
     $failures.Add('Allocation budget gate: ConfigCallbacks.cs is missing OnCycleAllocBudgetChanged(string pValue).')
 }
@@ -371,5 +434,13 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Host "PERFORMANCE_AUDIT_OK: $sourceCount source files, build and invariants passed"
+# 【2026-10-23 旧债 B3】结论必须让跑的人一眼分清"全绿"与"绿但有豁免"：
+#   有基线 ⇒ `PERFORMANCE_AUDIT_OK: ...; 仅剩已接受基线 N 项`，并逐条列出 Id + 理由；
+#   无基线 ⇒ 原样 ALL OK。
+if ($acceptedBaseline.Count -gt 0) {
+    Write-Host ("PERFORMANCE_AUDIT_OK: {0} source files, build and invariants passed; 仅剩已接受基线 {1} 项（不是缺陷，逐条见下）" -f $sourceCount, $acceptedBaseline.Count)
+    foreach ($b in $acceptedBaseline) { Write-Host ("  - [已接受基线] {0} :: {1}" -f $b.Id, $b.Why) }
+} else {
+    Write-Host "PERFORMANCE_AUDIT_OK: $sourceCount source files, build and invariants passed"
+}
 exit 0

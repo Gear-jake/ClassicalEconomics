@@ -104,6 +104,19 @@ namespace EconomyMod.UI
             AddLegendRows(seriesList);
             PlaceLegendRowsAfter(titleLine);
 
+            // 【兼容模式 · 2026-10-23】口径标注：**只加文案**，历史快照（HistoryService）与曲线一条不动。
+            // 兼容模式下 GDP 位装的是帝盒的财政数（Empire.CurrentMoney / TreasurySystem）⇒ 切换点之前
+            // 已经存下来的早期快照仍是本模组旧口径，同一条折线上两套口径，必须写明，否则玩家会把
+            // 曲线落差当成"经济崩溃"。未开兼容 ⇒ 这一行不出现，输出与改动前逐字相同。
+            // 位置：紧跟标题（图例之后再把它挪到标题下一行，读者第一眼就能看到）。
+            if (Core.Compat.CompatMode.Active)
+            {
+                AddLine(UIHelpers.L("history_compat_note"), color: UIStyles.TextMuted);
+                var noteLine = _lines[_lines.Count - 1];
+                if (noteLine != null && titleLine != null)
+                    noteLine.transform.SetSiblingIndex(titleLine.transform.GetSiblingIndex() + 1);
+            }
+
             // 宏观指标摘要（最新快照）
             var lastSnap = snaps[snaps.Count - 1];
             AddLine(UIHelpers.Lf("chart_macro",

@@ -293,7 +293,15 @@ namespace EconomyMod.UI
         }
 
         /// <summary>创建王国排行表头（列标题行：排名/王国/GDP/人均/基尼），弱色显示。</summary>
-        public static GameObject CreateKingdomHeader(Transform parent, Font font, float width, float fontScale = 1f)
+        /// <remarks>
+        /// 【兼容模式 · 2026-10-23】`pEmpireMode:true` ⇒ 帝国榜列头「帝国 / 财政 / 人均 / —」：
+        /// 帝国榜的「GDP」列装的是帝盒 `Empire.CurrentMoney`（它的财政/金库，不是我们的 GDP），
+        /// 人均 = 金库 ÷ 成员王国人口，而**基尼在帝国层没有意义**（我们只统计到王国级）
+        /// ⇒ 列头必须跟着换，否则玩家会拿「GDP / 基尼」去理解一堆财政数。
+        /// 默认 `pEmpireMode:false` ⇒ 列头与改动前逐字节一致（门禁 tools/Test-CompatMode.ps1 6g 断言 + 变异钉住）。
+        /// 闸门在调用点（`EconomyHUD.Overview` 已算好 empireMode），本方法只按入参切标签、不自己读 CompatMode。
+        /// </remarks>
+        public static GameObject CreateKingdomHeader(Transform parent, Font font, float width, float fontScale = 1f, bool pEmpireMode = false)
         {
             var row = new GameObject("KingdomHeader", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             row.transform.SetParent(parent, false);
@@ -313,8 +321,8 @@ namespace EconomyMod.UI
             var rel = rankGo.AddComponent<LayoutElement>();
             rel.preferredWidth = 22f * fontScale; rel.preferredHeight = h;
 
-            // 王国列
-            var nameGo = UIHelpers.CreateText(UIHelpers.L("col_kingdom"), row.transform, 10f * fontScale,
+            // 王国列（帝国模式下是「帝国」：榜单的每一行是一个帝国，不是王国）
+            var nameGo = UIHelpers.CreateText(UIHelpers.L(pEmpireMode ? "col_empire" : "col_kingdom"), row.transform, 10f * fontScale,
                 UIStyles.TextMuted, font, h, "Name");
             var nrt = nameGo.GetComponent<RectTransform>();
             float nameW = ColumnWidth(width, fontScale, 0.27f);
@@ -326,8 +334,8 @@ namespace EconomyMod.UI
             nameGo.GetComponent<Text>().verticalOverflow = VerticalWrapMode.Truncate;
             UIHelpers.FitRowHeightToText(row, nameGo.GetComponent<Text>(), h, width);
 
-            // GDP列
-            var gdpGo = UIHelpers.CreateText(UIHelpers.L("col_gdp"), row.transform, 10f * fontScale,
+            // GDP列（帝国模式下是「财政」：那一列装的是帝盒 Empire.CurrentMoney）
+            var gdpGo = UIHelpers.CreateText(UIHelpers.L(pEmpireMode ? "hud_label_fiscal" : "col_gdp"), row.transform, 10f * fontScale,
                 UIStyles.TextMuted, font, h, "Gdp");
             gdpGo.GetComponent<Text>().alignment = TextAnchor.MiddleRight;
             var grt = gdpGo.GetComponent<RectTransform>();
@@ -346,8 +354,8 @@ namespace EconomyMod.UI
             var ael = avgGo.AddComponent<LayoutElement>();
             ael.preferredWidth = avgW; ael.preferredHeight = h;
 
-            // 基尼列
-            var giniGo = UIHelpers.CreateText(UIHelpers.L("col_gini"), row.transform, 10f * fontScale,
+            // 基尼列（帝国模式下无意义：那里恒为「—」，列头也照实写「—」）
+            var giniGo = UIHelpers.CreateText(UIHelpers.L(pEmpireMode ? "compat_value_na" : "col_gini"), row.transform, 10f * fontScale,
                 UIStyles.TextMuted, font, h, "Gini");
             giniGo.GetComponent<Text>().alignment = TextAnchor.MiddleRight;
             var girt = giniGo.GetComponent<RectTransform>();

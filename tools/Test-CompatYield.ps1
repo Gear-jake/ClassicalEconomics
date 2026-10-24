@@ -54,13 +54,15 @@ $gh = Read-T 'Core\GameHelpers.cs'
 $soc = Read-T 'Core\SocialCrisisEngine.cs'
 $de = Read-T 'Core\DecisionEvents.Effects.cs'
 $est = Read-T 'Core\Estates\EstateClassifier.cs'
+$met = Read-T 'Core\Compat\CompatMetrics.cs'
 
 foreach ($pair in @(@('UI\RichListWindow.cs', $rich), @('Core\DataCollector.cs', $col),
                     @('Core\Patches\PatchAnnualEconomy.cs', $patchAnnual), @('Core\NationEngine.cs', $ne),
                     @('Core\LawAi.cs', $lawai), @('Core\EraEngine.cs', $era),
                     @('Core\Control\RoadBuilder.cs', $road), @('Core\EconomyCycleModulator.cs', $cyc),
                     @('Core\GameHelpers.cs', $gh), @('Core\SocialCrisisEngine.cs', $soc),
-                    @('Core\DecisionEvents.Effects.cs', $de), @('Core\Estates\EstateClassifier.cs', $est))) {
+                    @('Core\DecisionEvents.Effects.cs', $de), @('Core\Estates\EstateClassifier.cs', $est),
+                    @('Core\Compat\CompatMetrics.cs', $met))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "COMPAT_YIELD_RED: missing-file:$($pair[0])"; exit 1 }
 }
 
@@ -87,7 +89,7 @@ function Get-Violation {
     param([string]$Rich, [string]$Col, [string]$PatchAnnual, [string]$Ne, [string]$Lawai,
           [string]$Era, [string]$Road, [string]$Cyc, [string]$Gh, [string]$Soc,
           [hashtable]$Langs, [string[]]$Illegal,
-          [string]$De = $null, [string]$Est = $null)
+          [string]$De = $null, [string]$Est = $null, [string]$Met = $null)
 
     # ── G 富豪榜口径说明 ──
     if ($Rich -notmatch 'if \(DataCollector\.RichListCompatNoteVisible\)') { return 'richlist-note-must-be-gated-by-compat-flag' }
@@ -121,8 +123,14 @@ function Get-Violation {
     #     闸的是**逐段入口** —— 事件照抽、照弹窗、玩家照决断，只跳过动钱那几段。
     if ($De -notmatch 'bool compatMoneyOff = Compat\.CompatMode\.Active;') { return 'gate-missing: DecisionEvents.Effects 需要 compatMoneyOff（CompatMode.Active 会话值）' }
     if ($De -notmatch 'if \(!compatMoneyOff && o\.treasuryGdpRatio != 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·金库变动（AddTreasury 入账 / TrySpend 支出）' }
-    if ($De -notmatch 'if \(!compatMoneyOff && o\.residentsTaxRatio > 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·居民征税（向国民真扣金币 → 金库）' }
-    if ($De -notmatch 'if \(!compatMoneyOff && o\.poorReliefRatio > 0f && playerInvolved\)') { return 'gate-missing: 抉择事件·济贫发放（金库 → 国民真金币）' }
+    # I-a2【2026-10-24 A2】居民征税 / 济贫发放：兼容模式**不再整段跳过**，而是改走帝盒账本（民间真钱现金）。
+    #      两条分支都必须存在：兼容分支只调 CompatMetrics 的帝盒桥；else 分支一行未改（我们的老口径）。
+    #      「拿不到就跳过」= 兼容分支里**不许**出现任何我们自己的扣钱调用（先断言这条，再断言桥本身在）。
+    if ($De -match 'if \(compatMoneyOff\) \{ long ec(?:Tax|Given)[^\r\n]*NationEngine\.') { return 'compat-bridge-must-not-fall-back-to-our-money（帝盒账本拿不到就必须跳过，不许改扣我们的钱）' }
+    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecTax = 0L; if \(Compat\.CompatMetrics\.TryCollectResidentTax\(k, o\.residentsTaxRatio, out ecTax\)\) goldMoved \+= ecTax; \}') { return 'gate-missing: 抉择事件·居民征税的帝盒桥（TryCollectResidentTax）' }
+    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecGiven = 0L; if \(fund > 0L\) Compat\.CompatMetrics\.TryRelieveResidents\(k, fund, out ecGiven\); \}') { return 'gate-missing: 抉择事件·济贫发放的帝盒桥（TryRelieveResidents）' }
+    if ($De -notmatch '(?s)else\s*\{\s*long target = \(long\)\(\(stats\?\.ActorCount \?\? 0\) \* \(stats\?\.AvgWealth \?\? 0f\) \* o\.residentsTaxRatio\);\s*long collected = NationEngine\.CollectFromResidents\(k, target\);\s*NationEngine\.AddTreasury\(collected\);') { return 'decision-resident-tax-our-path-must-stay-in-else（未开兼容的老口径不许被兼容桥顶掉）' }
+    if ($De -notmatch '(?s)else if \(fund > 0 && NationEngine\.TrySpend\(fund\)\)\s*NationEngine\.DistributeToPoor\(k, fund, stats\);') { return 'decision-poor-relief-our-path-must-stay-in-else（未开兼容的老口径不许被兼容桥顶掉）' }
     if ($De -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(k == null \|\| k\.units == null \|\| ratio == 0f\) return;') { return 'gate-missing: 抉择事件·个体财富（逐人 AddPositiveMoney / addMoney）' }
     #    反向保护：闸是逐段的，不许把「叙事 + 冷却 + 非钱效果」一起砍掉（事件层必须保留）
     if ($De -notmatch '(?s)_readyYear\[d\.id\] = year \+ System\.Math\.Max\(0, d\.cooldownYears\);.*?EventStreamService\.Record\(TypeDecision') { return 'decision-narrative-must-survive（事件仍要进冷却 + 仍要记史书事件流）' }
@@ -133,6 +141,17 @@ function Get-Violation {
     if ($Ne -notmatch 'private static bool TaxTraitsWritable\(\)\s*\{\s*return !Compat\.CompatMode\.Active;') { return 'gate-missing: NationEngine.TaxTraitsWritable（兼容模式不写原版税率特质）' }
     $taxGuard = ([regex]::Matches($Ne, 'if \(!TaxTraitsWritable\(\)\) return;')).Count
     if ($taxGuard -ne 2) { return ('gate-missing: NationEngine 政策税率特质写入点（Apply/Remove 各须 1 处，实测 ' + $taxGuard + ' 处）') }
+    # I-d【2026-10-24 A2】帝盒「民间账本」读写口（CompatMetrics）：只反射、只用**真钱现金**、转移失败必退款。
+    #      ⚠️ 帝盒源码注释写死 `private_savings` 是「含存货估值、非现金、不凭空兑成钱」⇒ 征税的税基**必须**是
+    #      `TaxableCash`，绝不能拿 `Savings()` 的估值去搬钱（见下方 savings-valuation 变异）。
+    if ($Met -notmatch 'internal static bool TryCityResidentCash\(City pCity, out long pValue\)') { return 'compat-metrics-missing: 民间真钱读取口 TryCityResidentCash' }
+    if ($Met -notmatch 'internal static bool TryCollectResidentTax\(Kingdom pKingdom, float pRatio, out long pCollected\)') { return 'compat-metrics-missing: 向国民征税桥 TryCollectResidentTax' }
+    if ($Met -notmatch 'internal static bool TryRelieveResidents\(Kingdom pKingdom, long pAmount, out long pGiven\)') { return 'compat-metrics-missing: 济贫发放桥 TryRelieveResidents' }
+    if ($Met -notmatch 'EmpireCraft\.Scripts\.GeneralSystems\.EnterpriseSystem') { return 'compat-metrics-must-resolve-EnterpriseSystem（民间现金的真钱账本）' }
+    if ($Met -notmatch 'long taxable = Convert\.ToInt64\(_mEcTaxableCash\.Invoke') { return 'compat-tax-base-must-be-TaxableCash（税基必须是帝盒的可征税现金，不是估值）' }
+    if ($Met -notmatch 'GetMethod\("CollectResidentTax"') { return 'compat-tax-must-use-帝盒税收管道 CollectResidentTax' }
+    if ($Met -notmatch '_mAddMoney\.Invoke\(null, new object\[\] \{ pKingdom, \(int\)System\.Math\.Min\(left, int\.MaxValue\) \}\)') { return 'compat-relief-must-refund-unpaid-balance（发不出去的份额必须退回国库，不许凭空消失）' }
+    if (([regex]::Matches($Met, '_mEcSavings\.Invoke')).Count -ne 1) { return 'compat-must-not-move-savings-valuation-as-cash（private_savings 是估值，只许只读一处）' }
 
     # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
     if ($Illegal -and $Illegal.Count -gt 0) { return ('third-party-assembly-hard-ref:' + ($Illegal -join '; ')) }
@@ -141,15 +160,15 @@ function Get-Violation {
 }
 
 $illegal = Find-ThirdPartyAssemblyRefs $Root
-$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal (Strip-Comments $de) (Strip-Comments $est)
+$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal (Strip-Comments $de) (Strip-Comments $est) (Strip-Comments $met)
 if ($v -ne '') { Write-Host "COMPAT_YIELD_RED: $v"; exit 1 }
-Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + I 三类让位加闸（抉择事件四段金钱效果逐段跳过但叙事/冷却保留 / 阶层引擎 ClassifyAll 入口直接返回 / 原版税率特质 tax_rate_local_* 两处写入停掉、政策仍可切换） + CompatMode.cs 之外无第三方程序集硬引用'
+Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + I 三类让位加闸（抉择事件四段金钱效果逐段跳过但叙事/冷却保留 / 阶层引擎 ClassifyAll 入口直接返回 / 原版税率特质 tax_rate_local_* 两处写入停掉、政策仍可切换） + I-a2 事件「居民征税/济贫发放」改走帝盒民间账本（TaxableCash→CollectResidentTax、帝盒国库→民间真钱现金、拿不到就跳过且不许回退我们的钱、不许拿 private_savings 估值当现金） + CompatMode.cs 之外无第三方程序集硬引用'
 
 $script:MutationCount = 0
 $nl = if ($rich -match ([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$De2 = $null, [string]$Est2 = $null)
+    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$De2 = $null, [string]$Est2 = $null, [string]$Met2 = $null)
     if ([string]::IsNullOrEmpty($Rich2)) { $Rich2 = $rich }
     if ([string]::IsNullOrEmpty($Col2)) { $Col2 = $col }
     if ([string]::IsNullOrEmpty($PatchAnnual2)) { $PatchAnnual2 = $patchAnnual }
@@ -162,9 +181,10 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Soc2)) { $Soc2 = $soc }
     if ([string]::IsNullOrEmpty($De2)) { $De2 = $de }
     if ([string]::IsNullOrEmpty($Est2)) { $Est2 = $est }
+    if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = $illegal }
-    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2 (Strip-Comments $De2) (Strip-Comments $Est2)
+    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2 (Strip-Comments $De2) (Strip-Comments $Est2) (Strip-Comments $Met2)
     if ($vv -eq '') {
         Write-Host "COMPAT_YIELD_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -207,13 +227,21 @@ Test-Mutation -Name 'gate-socialcrisis-plunder-dropped' -Soc2 ($soc.Replace('if 
 
 # ── I 三类让位（一条断言一个变异）──
 Test-Mutation -Name 'gate-decision-treasury-effect-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.treasuryGdpRatio != 0f && playerInvolved)', 'if (o.treasuryGdpRatio != 0f && playerInvolved)'))
-Test-Mutation -Name 'gate-decision-resident-tax-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.residentsTaxRatio > 0f && playerInvolved)', 'if (o.residentsTaxRatio > 0f && playerInvolved)'))
-Test-Mutation -Name 'gate-decision-poor-relief-dropped' -De2 ($de.Replace('if (!compatMoneyOff && o.poorReliefRatio > 0f && playerInvolved)', 'if (o.poorReliefRatio > 0f && playerInvolved)'))
+Test-Mutation -Name 'gate-decision-resident-tax-bridge-dropped' -De2 ($de.Replace('if (compatMoneyOff) { long ecTax = 0L;', 'if (false) { long ecTax = 0L;'))
+Test-Mutation -Name 'gate-decision-poor-relief-bridge-dropped' -De2 ($de.Replace('if (compatMoneyOff) { long ecGiven = 0L;', 'if (false) { long ecGiven = 0L;'))
+Test-Mutation -Name 'gate-decision-resident-tax-falls-back-to-our-money' -De2 ($de.Replace('if (compatMoneyOff) { long ecTax = 0L;', 'if (compatMoneyOff) { long ecTax = 0L; ecTax += NationEngine.CollectFromResidents(k, 1L);'))
+Test-Mutation -Name 'gate-decision-our-resident-tax-path-ungated' -De2 ($de.Replace('else' + $nl + '                {' + $nl + '                    long target = (long)((stats?.ActorCount ?? 0) * (stats?.AvgWealth ?? 0f) * o.residentsTaxRatio);', '{' + $nl + '                    long target = (long)((stats?.ActorCount ?? 0) * (stats?.AvgWealth ?? 0f) * o.residentsTaxRatio);'))
+Test-Mutation -Name 'gate-decision-our-relief-path-ungated' -De2 ($de.Replace('else if (fund > 0 && NationEngine.TrySpend(fund))', 'if (fund > 0 && NationEngine.TrySpend(fund))'))
 Test-Mutation -Name 'gate-decision-citizen-wealth-dropped' -De2 ($de.Replace('if (Compat.CompatMode.Active) return;', 'if (false) return;'))
 Test-Mutation -Name 'decision-narrative-dropped' -De2 ($de.Replace('_readyYear[d.id] = year + System.Math.Max(0, d.cooldownYears);', ''))
 Test-Mutation -Name 'gate-estate-classifier-dropped' -Est2 ($est.Replace('if (Compat.CompatMode.Active) return false;', 'if (false) return false;'))
 Test-Mutation -Name 'gate-policy-tax-trait-writer-dropped' -Ne2 ($ne.Replace('return !Compat.CompatMode.Active;', 'return true;'))
 Test-Mutation -Name 'gate-policy-tax-trait-callsite-dropped' -Ne2 ($ne.Replace('if (!TaxTraitsWritable()) return;', 'if (false) return;'))
+# I-d 帝盒民间账本（A2）
+Test-Mutation -Name 'compat-metrics-cash-reader-dropped' -Met2 ($met.Replace('internal static bool TryCityResidentCash(City pCity, out long pValue)', 'internal static bool TryCityResidentCashX(City pCity, out long pValue)'))
+Test-Mutation -Name 'compat-tax-base-switched-to-savings-valuation' -Met2 ($met.Replace('long taxable = Convert.ToInt64(_mEcTaxableCash.Invoke', 'long taxable = Convert.ToInt64(_mEcSavings.Invoke'))
+Test-Mutation -Name 'compat-relief-refund-dropped' -Met2 ($met.Replace('_mAddMoney.Invoke(null, new object[] { pKingdom, (int)System.Math.Min(left, int.MaxValue) });', ''))
+Test-Mutation -Name 'compat-resident-cash-bypasses-帝盒-tax-pipeline' -Met2 ($met.Replace('GetMethod("CollectResidentTax"', 'GetMethod("CollectResidentTaxX"'))
 
 # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
 Test-Mutation -Name 'third-party-assembly-load' -Illegal2 @('UI\RichListWindow.cs: Assembly.Load')

@@ -129,20 +129,17 @@ PatchInstaller.InstallAll();
 3. 在**本文件**追加对应章节（含 HarmonyId / 目标 / 类型 / 用途 / 风险）；
 4. 运行 `tools/Test-PatchesManifest.ps1` 确认两处一致。
 
-
-### 9. PatchStatsRows
-
-| 项 | 说明 |
-|---|---|
-| 目标 | `CityWindow.showStatsRows`（**仅 Postfix**） |
-| 用途 | 【R4】城市窗口加两行：特产 / 控制力 |
-| 红线 | **禁止** `updateStatsRows()`／容器激活切换／`LayoutRebuilder` 调用：会重入 showStatsRows ⇒ 无限递归 ⇒ 栈溢出闪退（2026-10-13 实测，日志刷屏数千行） |
-| 参考 | 帝国盒子 CityWindowPatch：Prefix `return false` 自建全部行；其连续 showStatRow（含循环）证明加行本身安全 |
-| 本地化 | 标签经 `LM.Get` 取，缺键回退字面量并以 `pLocalize:false` 提交 |
+> 【2026-10-23 删除】**原第 9 条 `PatchStatsRows` 已整体删除**（文件 + Registry 条目 + 本文件章节）。
+> 它自 2026-10-15 起就 `TryInstall()` 首行 `return;`（**不装补丁**），删前删后运行时行为完全一致；
+> 城市窗口的"特产 / 控制力"信息现在只由我们自己的「城市详情」面板（`UI/CityPanelKit.cs`）呈现。
+> 它原先承担的安全锚点（"不许给原版城市窗口打补丁"）已升级为**通用断言**：
+> `tools/Test-NoVanillaWindowTouch.ps1` 直接禁止任何源码出现 `showStatRow` / `showStatsRows` 与
+> 对 `CityWindow|KingdomWindow|StatsWindow` 的 Harmony 目标；`tools/Test-StatsRows.ps1` 改为断言
+> "该补丁必须保持已删除状态"，见下方「红线」一节。
 
 ---
 
-### 10. PatchArmyLabel
+### 9. PatchArmyLabel
 
 | 项 | 说明 |
 |---|---|
@@ -159,9 +156,10 @@ PatchInstaller.InstallAll();
 
 ## 红线：原版窗口零接触（2026-10-16 细化 · 城市侧面板与王国面板）
 
-**背景**（2026-10-15 掩码二分实证）：只要给原版窗口的显示/行列表方法打补丁（bit1 `KingdomWindowIntegration`
-或 bit8 `PatchStatsRows`），原版国家面板的城市列表就点不动；两者都跳过则正常。因此上表第 2、9 条
-的 `TryInstall()` **第一行就 `return;`**（连 `Patch(...)` 都不调用）。
+**背景**（2026-10-15 掩码二分实证）：只要给原版窗口的显示/行列表方法打补丁（bit1 `KingdomWindowIntegration`，
+当时还有 bit8 的统计行补丁），原版国家面板的城市列表就点不动；两者都跳过则正常。因此上表第 2 条的
+`TryInstall()` **第一行就 `return;`**（连 `Patch(...)` 都不调用）；那个 bit8 统计行补丁已于 2026-10-23
+**整体删除**（见上文「新增补丁的步骤」后的删除说明）。
 
 本次新增「城市侧面板 / 王国面板」时把红线**细化为**：
 
@@ -184,7 +182,7 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 
 **本功能未新增任何 Harmony 补丁**，故上表补丁条数不变（仍为 9 条）。
 
-### 11. PatchControlMapMode
+### 10. PatchControlMapMode
 
 | 项 | 内容 |
 |---|---|
@@ -198,7 +196,7 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 
 ---
 
-### 12. PatchNameplateGdp
+### 11. PatchNameplateGdp
 
 | 项 | 说明 |
 |---|---|
@@ -219,7 +217,7 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 
 ---
 
-### 13. PatchLocalizedTextRefresh
+### 12. PatchLocalizedTextRefresh
 
 | 项 | 说明 |
 |---|---|
@@ -234,5 +232,5 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 覆盖键范围 | ① 所有挂了 `LocalizedText` 的键（`AttachLocalized` 自动登记）；② **第 1 批注入的时代/法典/富国强兵特质键**（`special_locale_id` / `special_locale_description`）与 `era_name` / `trait_group_classical_era` —— 否则切一次语言特质名会退回旧语言 |
 | 兜底 | 找不到 `setLanguage` ⇒ 补丁自废并记一条警告；`ConfigCallbacks.OnGameLanguageChanged()` 里的 `LocalizedTextBridge.RefreshAll()`（0.5s 轮询）仍能跟随，只是存在短暂窗口期 |
 | 风险 | **低**。Postfix 只做"覆盖式写表 + 刷新已注册文本"，不改原版任何逻辑；全程 try/catch，失败只记一次 |
-| 残留（诚实标注） | 【2026-10-19 第 2 件后】接上组件的**静态 key** 站点：**侧栏标签/折叠按钮**、**全部窗口标题**（`FloatingWindow` 一处覆盖 HUD / 内阁 / 事件流 / 富豪榜 / 城市面板 / 王国面板 / 设置窗 / 选国家 / 事件抉择）、**控制力地图图例**（标题 + 三档标签）。相应地把 `SideBar.Relocalize()`、`ControlMapLegend.Relocalize()`、以及 `FloatingWindow.RefreshAllTexts()` 里的手写标题**都删掉了**（避免两套并存漂移）。<br>仍留在手工路径上的只有**动态拼接文本**：名牌 `名字 + 数值`（每帧零分配要求，见 §12）、表格/面板里运行时算出的行字符串、tooltip 注入（`EconomyUI.ReapplyTooltips`）—— 这些 key 不是静态的，**本来就不该由组件拥有**，故 `OnGameLanguageChanged()` 里保留 `LocalizedTextBridge.RefreshAll()` + 各窗口 `RefreshAllTexts()`。 |
+| 残留（诚实标注） | 【2026-10-19 第 2 件后】接上组件的**静态 key** 站点：**侧栏标签/折叠按钮**、**全部窗口标题**（`FloatingWindow` 一处覆盖 HUD / 内阁 / 事件流 / 富豪榜 / 城市面板 / 王国面板 / 设置窗 / 选国家 / 事件抉择）、**控制力地图图例**（标题 + 三档标签）。相应地把 `SideBar.Relocalize()`、`ControlMapLegend.Relocalize()`、以及 `FloatingWindow.RefreshAllTexts()` 里的手写标题**都删掉了**（避免两套并存漂移）。<br>仍留在手工路径上的只有**动态拼接文本**：名牌 `名字 + 数值`（每帧零分配要求，见 §11）、表格/面板里运行时算出的行字符串、tooltip 注入（`EconomyUI.ReapplyTooltips`）—— 这些 key 不是静态的，**本来就不该由组件拥有**，故 `OnGameLanguageChanged()` 里保留 `LocalizedTextBridge.RefreshAll()` + 各窗口 `RefreshAllTexts()`。 |
 | 兜底 | 每个接组件的站点都写成 `if (!UIHelpers.AttachLocalized(text, key)) text.text = L(key);` —— 组件挂不上（异常/被禁用）时自动退回原手工写法，UI 不会因架构改造而空白。 |

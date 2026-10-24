@@ -67,7 +67,7 @@ namespace EconomyMod.UI
             bool empireMode = Core.Compat.CompatMode.Active && Services.UiPrefs.RankMode == 1;
             _lines.Add(UIComponents.CreateSectionHeader(_content.transform,
                 UIHelpers.L(empireMode ? "overview_empires" : "overview_kingdoms"), _gameFont, contentW, Fs(1f)));
-            _lines.Add(UIComponents.CreateKingdomHeader(_content.transform, _gameFont, contentW, Fs(1f)));
+            _lines.Add(UIComponents.CreateKingdomHeader(_content.transform, _gameFont, contentW, Fs(1f), empireMode));
             var top = empireMode ? new List<EconomyMod.Models.KingdomStats>() : EconomyEngine.TopKingdoms(8);
             if (top.Count == 0)
             {

@@ -151,6 +151,11 @@ namespace EconomyMod.UI
             if (Core.Compat.CompatMode.Active)
             {
                 if (into.Count == ecBefore) into.Row(UIHelpers.L("market_ec_unavailable"), PanelLineTone.Muted);
+                // 【A5 · 2026-10-23】特产同样是死值：帝盒**没有特产概念**（其 822 个 .cs 内 grep `特产` 0 命中，
+                // 见 docs/分析-帝盒EmpireCraft经济系统.md §4.4），我们的生产/流通已让位 ⇒ 库存/年产/王国价
+                // 会永远停在切换那一年的数。所以不画那三个数（更不写 0），只留一行说明，
+                // 免得玩家以为"特产被吞了"。（二选一里选了「给一行文案」：整块静默消失更难解释。）
+                into.Row(UIHelpers.L("specialty_compat_na"), PanelLineTone.Muted);
                 return;
             }
 

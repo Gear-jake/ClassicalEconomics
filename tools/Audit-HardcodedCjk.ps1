@@ -42,8 +42,6 @@ $rxId      = [regex]'(custom_data|SaveSchema\.|\.set\s*\(|data\.id\s*==|AssetId|
 # 【2026-10-19 人工裁定表】逐条查证后确认**不需要本地化**的行（避免门禁/清单永远挂着"待复核"）。
 # 每条都写了依据；匹配方式：文件名（子串）+ 该行的特征正则。
 $adjudicated = @(
-    @{ File = 'Core\Patches\PatchStatsRows.cs'; Rx = 'Localized\(';
-       Verdict = 'DEAD'; Why = '死代码：TryInstall 首行 return，整个 Postfix 不可达（已停用），且是"键+兜底"包装' },
     @{ File = 'UI\EconomyHUD.cs'; Rx = 'string state = ';
        Verdict = 'LOG'; Why = '只进 Debug.Log（HUD 位置/可见性诊断），不进界面' },
     @{ File = 'Core\PatchInstaller.cs'; Rx = 'sb\.Append\(';

@@ -24,12 +24,16 @@ namespace EconomyMod.Core
             bool playerInvolved = isPlayer || k.data.id == NationEngine.NationKingdomId;
 
             // 【兼容模式 · 帝盒 · 事件侧让位】用户口径「帝盒有的我们全让位，只留显示层与事件层」：
-            //   本文件里**动真金白银的四段效果**（金库增减 / 居民征税 / 济贫发放 / 逐人加钱扣钱）在兼容模式下一律跳过；
-            //   叙事（结果横幅 + 史书事件流 + 玩家通知）、特质、关系、稳定、事件权重等非钱效果**照旧** ——
-            //   所以事件仍然抽、仍然弹窗、玩家仍然能决断，只是不再真金白银地动钱。
+            //   **我们自己的钱**（我们的金库 / 实体小人的钱包）在兼容模式下一分不动；需要动钱的四段效果分两种处置：
+            //     · 金库变动（GDP 比例）、个体财富（逐人加/扣钱）⇒ **整段跳过**（帝盒已有对应机制）；
+            //     · 居民征税、济贫发放（A2，2026-10-24）⇒ **改走帝盒账本**：扣/补的是帝盒的「民间真钱现金」
+            //       (`civilian_wallet_reserve.cash`)，收上来的钱进帝盒自己的税收管道，发出去的钱从帝盒王国国库出；
+            //       帝盒那套账拿不到 ⇒ 仍然整段跳过（不回退去动我们的钱、不写 0 冒充）。
+            //   叙事（结果横幅 + 史书事件流 + 玩家通知）、特质、关系、稳定、事件权重等非钱效果**一律照旧** ——
+            //   所以事件仍然抽、仍然弹窗、玩家仍然能决断。
             // ⚠ 不重复闸：NationEngine.TrySpend / AddTreasury / CollectFromResidents / DistributeToPoor
-            //   内部各自已有 CompatMode.Active 闸（更早的 A 批次）；这里闸的是**本文件的效果出入口** ——
-            //   含 goldMoved 记账（否则会给玩家报一笔没发生的钱）与逐人 addMoney/AddPositiveMoney（别处无闸）。
+            //   内部各自已有 CompatMode.Active 闸；这里闸的是**本文件的效果出入口**（含 goldMoved 记账，
+            //   否则会给玩家报一笔没发生的钱）。
             bool compatMoneyOff = Compat.CompatMode.Active;
 
             // 1. 金库变动（GDP 比例；负 = 支出）—— 兼容模式跳过（金库真源在帝盒 KingdomExtraData.Money）
@@ -44,20 +48,32 @@ namespace EconomyMod.Core
                 }
             }
 
-            // 2. 居民征税（财富比例 → 金库；真实转移）—— 兼容模式跳过（我们对国民一分不扣）
-            if (!compatMoneyOff && o.residentsTaxRatio > 0f && playerInvolved)
+            // 2. 居民征税（财富比例 → 金库；真实转移）
+            //    · 未开兼容：一行未改 —— 我们自己的口径（实体国民 → 我们金库）。
+            //    · 兼容模式（A2）：改走**帝盒账本** —— 税率作用在帝盒自己的「可征税民间现金」(`TaxableCash`)上，
+            //      扣下来的真钱经帝盒的税收管道 `TreasurySystem.CollectResidentTax` 入城市/国库（含它的控制力打折、
+            //      税基流失、腐败漏损、央地分成）。它这套账拿不到 ⇒ **整段跳过**：不回退去扣我们的钱、不写 0。
+            if (o.residentsTaxRatio > 0f && playerInvolved)
             {
-                long target = (long)((stats?.ActorCount ?? 0) * (stats?.AvgWealth ?? 0f) * o.residentsTaxRatio);
-                long collected = NationEngine.CollectFromResidents(k, target);
-                NationEngine.AddTreasury(collected);
-                goldMoved += collected;
+                if (compatMoneyOff) { long ecTax = 0L; if (Compat.CompatMetrics.TryCollectResidentTax(k, o.residentsTaxRatio, out ecTax)) goldMoved += ecTax; }
+                else
+                {
+                    long target = (long)((stats?.ActorCount ?? 0) * (stats?.AvgWealth ?? 0f) * o.residentsTaxRatio);
+                    long collected = NationEngine.CollectFromResidents(k, target);
+                    NationEngine.AddTreasury(collected);
+                    goldMoved += collected;
+                }
             }
 
-            // 3. 济贫分发（金库 → 贫民；真实转移）—— 兼容模式跳过（我们不向国民发真金币）
-            if (!compatMoneyOff && o.poorReliefRatio > 0f && playerInvolved)
+            // 3. 济贫分发（金库 → 贫民；真实转移）
+            //    · 未开兼容：一行未改 —— `TrySpend` 出账 + `DistributeToPoor` 给国民发真金币。
+            //    · 兼容模式（A2）：帝盒王国国库 → 各城民间真钱现金（权重 = 平民桶人口，退化为总人口）；
+            //      它这套账拿不到 ⇒ **整段跳过**（不回退我们的 TrySpend/DistributeToPoor、不写 0）。
+            if (o.poorReliefRatio > 0f && playerInvolved)
             {
                 long fund = (long)(NationEngine.Treasury * o.poorReliefRatio);
-                if (fund > 0 && NationEngine.TrySpend(fund))
+                if (compatMoneyOff) { long ecGiven = 0L; if (fund > 0L) Compat.CompatMetrics.TryRelieveResidents(k, fund, out ecGiven); }
+                else if (fund > 0 && NationEngine.TrySpend(fund))
                     NationEngine.DistributeToPoor(k, fund, stats);
             }
 
