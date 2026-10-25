@@ -26,6 +26,10 @@ namespace EconomyMod.UI
             }
             long kid = kingdom.data.id;
             bool own = NationEngine.NationKingdomId == kid;
+            // 【2026-10-25 用户要求「法典按照外交大修的法律显示可调节的东西」】
+            //   S2（外交大修在场、帝盒不在）时整页换成它的 12 条政策；我们自己的 27 条法典
+            //   数据与存档保留，只是本分支不显示（见 UI/CabinetWindow.DujLaw.cs）。
+            if (Core.Compat.CompatMode.DujActive) { BuildDujLawPage(kingdom); return; }
             AddLine(UIHelpers.Lf("cabinet_law_nation", GameHelpers.SafeKingdomName(kingdom)), UIStyles.Gold, 13f);
             int style = LawEngine.GetStyle(kid);
             AddLine(UIHelpers.Lf("cabinet_law_style", UIHelpers.L(LawEngine.StyleKeys[style])), UIStyles.Info, 12f);
