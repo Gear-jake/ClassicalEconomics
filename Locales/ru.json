@@ -3923,6 +3923,8 @@
     "settings_anim":  "Анимации: {0}",
     "settings_armylabel":  "Названия армий на карте: {0}",
     "settings_compat":  "Режим совместимости: {0}",
+  "settings_duj":  "Diplomacy Overhaul: {0}",
+  "settings_duj_hint":  "Принудительно выкл = наш собственный налоговый поток и страница кодекса (со следующего входа в мир)",
     "settings_compat_ecver":  "EmpireCraft {0} ne proveren: pri strannykh chislakh smotrite compat_probe.txt",
     "settings_rankmode":  "Охват рейтинга: {0}",
     "hud_label_fiscal":  "Казна",

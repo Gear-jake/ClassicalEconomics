@@ -3923,6 +3923,8 @@
     "settings_anim":  "UI アニメ：{0}",
     "settings_armylabel":  "マップ軍隊ラベル：{0}",
     "settings_compat":  "互換モード：{0}",
+  "settings_duj":  "外交大修：{0}",
+  "settings_duj_hint":  "強制オフ ⇒ 税の流れと法典ページを自前で管理（次回ワールド入室時に反映）",
     "settings_compat_ecver":  "EmpireCraft {0} は未検証：数値がおかしい場合は compat_probe.txt を確認",
     "settings_rankmode":  "ランキング基準：{0}",
     "hud_label_fiscal":  "財政",

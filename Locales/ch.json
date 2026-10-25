@@ -3923,6 +3923,8 @@
     "settings_anim":  "界面动画：{0}",
     "settings_armylabel":  "地图军队名牌：{0}",
     "settings_compat":  "兼容模式：{0}",
+  "settings_duj":  "外交大修：{0}",
+  "settings_duj_hint":  "强制关 ⇒ 税链与法典页收回来自管（下次进世界生效）",
     "settings_compat_ecver":  "帝盒版本 {0} 未经验证：数字异常请先看 compat_probe.txt",
     "settings_rankmode":  "排行榜口径：{0}",
     "hud_label_fiscal":  "财政",

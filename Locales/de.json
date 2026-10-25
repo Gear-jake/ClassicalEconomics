@@ -3923,6 +3923,8 @@
     "settings_anim":  "UI-Animationen: {0}",
     "settings_armylabel":  "Armee-Namensschilder auf der Karte: {0}",
     "settings_compat":  "Kompatibilitätsmodus: {0}",
+  "settings_duj":  "Diplomacy Overhaul: {0}",
+  "settings_duj_hint":  "Immer aus = unser eigener Steuerfluss und unsere Kodex-Seite (ab dem nächsten Weltstart)",
     "settings_compat_ecver":  "EmpireCraft {0} ist ungetestet: bei falschen Zahlen compat_probe.txt pruefen",
     "settings_rankmode":  "Rangliste nach: {0}",
     "hud_label_fiscal":  "Finanzen",

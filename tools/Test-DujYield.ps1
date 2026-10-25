@@ -46,9 +46,10 @@ $djm    = Read-T 'Core\Compat\DujMetrics.cs'
 $areg   = Read-T 'Core\Military\ArmyRegistry.cs'
 $alab   = Read-T 'Core\Patches\PatchArmyLabel.cs'
 $mmain  = Read-T 'EconomyModMain.cs'
+$setw2  = Read-T 'UI\SettingsWindow.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm), @('Core\Military\ArmyRegistry.cs', $areg), @('Core\Patches\PatchArmyLabel.cs', $alab), @('EconomyModMain.cs', $mmain))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm), @('Core\Military\ArmyRegistry.cs', $areg), @('Core\Patches\PatchArmyLabel.cs', $alab), @('EconomyModMain.cs', $mmain), @('UI\SettingsWindow.cs', $setw2))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -86,7 +87,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm, [string]$Areg, [string]$Alab, [string]$MMain)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm, [string]$Areg, [string]$Alab, [string]$MMain, [string]$Setw2)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -212,11 +213,18 @@ function Get-Violation {
     if ($iProbe -lt $iInstall) { return 'late-probe-refresh-must-come-after-mods-loaded' }
     if ($iWrite -lt $iProbe) { return 'late-probe-refresh-must-rewrite-the-probe-file' }
 
+    # ── 16) 设置窗必须有外交大修的三态开关（唯一退路），且没装又没强制时不出现 ──
+    $sx = Strip-Comments $Setw2
+    if ([string]::IsNullOrEmpty($sx)) { return 'settings-window-missing' }
+    if ($sx -notmatch 'Core\.Compat\.CompatMode\.CycleDuj\(\)') { return 'settings-must-expose-the-duj-mode-toggle' }
+    if ($sx -notmatch 'settings_duj_hint') { return 'settings-must-explain-what-force-off-does' }
+    if ($sx -notmatch 'DujDetected\s*\|\|\s*Core\.Compat\.CompatMode\.DujState\s*!=\s*Core\.Compat\.CompatMode\.State\.Auto') { return 'duj-row-must-hide-when-not-detected-and-not-forced' }
+
     return ''
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm $areg $alab $mmain
+$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm $areg $alab $mmain $setw2
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -224,7 +232,7 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null, [string]$Areg2 = $null, [string]$Alab2 = $null, [string]$MMain2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null, [string]$Areg2 = $null, [string]$Alab2 = $null, [string]$MMain2 = $null, [string]$Setw3 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
@@ -237,7 +245,8 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Areg2)) { $Areg2 = $areg }
     if ([string]::IsNullOrEmpty($Alab2)) { $Alab2 = $alab }
     if ([string]::IsNullOrEmpty($MMain2)) { $MMain2 = $mmain }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2 $Areg2 $Alab2 $MMain2
+    if ([string]::IsNullOrEmpty($Setw3)) { $Setw3 = $setw2 }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2 $Areg2 $Alab2 $MMain2 $Setw3
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -325,6 +334,10 @@ Test-Mutation -Name 'late-probe-refresh-dropped' `
     -MMain2 ($mmain.Replace('Core.Compat.CompatMode.Probe(true);', ''))
 Test-Mutation -Name 'late-probe-refresh-before-install' `
     -MMain2 ($mmain.Replace('PatchInstaller.InstallAll();', 'Core.Compat.CompatMode.Probe(true); PatchInstaller.InstallAll();').Replace('                        Core.Compat.CompatMode.Probe(true);' + [string][char]10, ''))
+Test-Mutation -Name 'duj-mode-toggle-dropped' `
+    -Setw3 ($setw2.Replace('Core.Compat.CompatMode.CycleDuj();', ''))
+Test-Mutation -Name 'duj-row-always-shown' `
+    -Setw3 ($setw2.Replace('DujDetected' + [string][char]10 + '                    || Core.Compat.CompatMode.DujState != Core.Compat.CompatMode.State.Auto', 'true'))
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 

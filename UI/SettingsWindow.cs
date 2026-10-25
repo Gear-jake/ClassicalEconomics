@@ -170,6 +170,30 @@ namespace EconomyMod.UI
                 RefreshNow();   // 立刻重绘：模式与依据都要当场可见
             }, 120f);
 
+            // ⑥-b 【2026-10-25】外交大修模式位：自动 / 强制开 / 强制关。
+            //   用户口径「帝盒和外交大修冲突，只考虑有外交大修的情况」；这一行是**唯一退路**：
+            //   强制关 ⇒ 税链城主分支收回来（不平白让位），法典页回到我们自己的 27 条。
+            //   ⚠️ 与上面帝盒那一行互不影响（两个模式位分开）；没装外交大修且没被强制时整块不出现。
+            try
+            {
+                bool dujVisible = Core.Compat.CompatMode.DujDetected
+                    || Core.Compat.CompatMode.DujState != Core.Compat.CompatMode.State.Auto;
+                if (dujVisible)
+                {
+                    AddDivider(UIStyles.Divider);
+                    AddLine(UIHelpers.Lf("settings_duj", UIHelpers.L(Core.Compat.CompatMode.DujStateKey())),
+                        Core.Compat.CompatMode.DujActive ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
+                    AddLine(UIHelpers.L("settings_duj_hint"), UIStyles.TextMuted, 11f);
+                    var rowDuj = NewRow();
+                    AddRowButton(rowDuj, UIHelpers.L("settings_toggle"), () =>
+                    {
+                        Core.Compat.CompatMode.CycleDuj();
+                        RefreshNow();
+                    }, 120f);
+                }
+            }
+            catch (System.Exception) { }
+
             // ⑦ 【2026-10-23】排行榜口径：王国榜 / 帝国榜（帝国榜用帝盒 Empire.CurrentMoney）
             //   【2026-10-24】必须是**装了帝盒**才显示：只有外交大修在场时帝国榜没有数据源。
             if (Core.Compat.CompatMode.EcDetected)
