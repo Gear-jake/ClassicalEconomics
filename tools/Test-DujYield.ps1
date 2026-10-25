@@ -43,9 +43,11 @@ $ptax   = Read-T 'Core\Patches\PatchTaxFlow.cs'
 $setw   = Read-T 'UI\SettingsWindow.cs'
 $hud    = Read-T 'UI\EconomyHUD.cs'
 $djm    = Read-T 'Core\Compat\DujMetrics.cs'
+$areg   = Read-T 'Core\Military\ArmyRegistry.cs'
+$alab   = Read-T 'Core\Patches\PatchArmyLabel.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm), @('Core\Military\ArmyRegistry.cs', $areg), @('Core\Patches\PatchArmyLabel.cs', $alab))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -83,7 +85,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm, [string]$Areg, [string]$Alab)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -185,11 +187,25 @@ function Get-Violation {
     if ($blkDujLine -eq '') { return 'dujline-block-not-found' }
     if ($blkDujLine -notmatch 'DujMetrics\.Describe\(\)') { return 'dujline-must-report-duj-reflection' }
 
+    # ── 14) 军队：停止我方改名（用户 2026-10-25）+ 名字标签必须装到外交大修自己的绘制方法上 ──
+    if ([string]::IsNullOrEmpty($Areg)) { return 'army-registry-missing' }
+    if ($Areg -notmatch 'internal const bool RenameArmies = false;') { return 'army-renaming-must-be-off' }
+    if ($Areg -notmatch 'if \(!RenameArmies\) return 0;') { return 'runyear-must-bail-when-renaming-is-off' }
+    if ([string]::IsNullOrEmpty($Alab)) { return 'army-label-patch-missing' }
+    $ax = Strip-Comments $Alab
+    if ($ax -match 'Assembly\s*\.\s*Load\s*\(') { return 'army-label-must-not-load-assemblies' }
+    if ($ax -match 'Type\s*\.\s*GetType\s*\(\s*"') { return 'army-label-must-not-type-gettype' }
+    if ($ax -notmatch 'AppDomain\.CurrentDomain\.GetAssemblies\(\)') { return 'army-label-must-scan-loaded-assemblies' }
+    if ($ax -notmatch '"DiplomacyOverhaul\.Visuals"') { return 'army-label-must-target-duj-visuals' }
+    if ($ax -notmatch 'AccessTools\.Method\(t, "DrawArmyFlags"\)') { return 'army-label-must-patch-DrawArmyFlags' }
+    if ($ax -notmatch 'if \(!Compat\.CompatMode\.DujActive\) return;') { return 'duj-draw-patch-must-be-gated-on-DujActive' }
+    if ($ax -notmatch 'transpiler: new HarmonyMethod\(typeof\(PatchArmyLabel\), nameof\(Transpiler\)\)') { return 'duj-draw-patch-must-reuse-the-transpiler' }
+
     return ''
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm
+$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm $areg $alab
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -197,7 +213,7 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null, [string]$Areg2 = $null, [string]$Alab2 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
@@ -207,7 +223,9 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Setw2)) { $Setw2 = $setw }
     if ([string]::IsNullOrEmpty($Hud2)) { $Hud2 = $hud }
     if ([string]::IsNullOrEmpty($Djm2)) { $Djm2 = $djm }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2
+    if ([string]::IsNullOrEmpty($Areg2)) { $Areg2 = $areg }
+    if ([string]::IsNullOrEmpty($Alab2)) { $Alab2 = $alab }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2 $Areg2 $Alab2
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -285,6 +303,12 @@ Test-Mutation -Name 'duj-metrics-writes-kingdom-data' `
     -Djm2 ($djm.Replace('internal static void Reset()', 'internal static void Bad(Kingdom k) { k.data.set("x", 1); }' + [string][char]10 + '        internal static void Reset()'))
 Test-Mutation -Name 'dujline-drops-reflection' `
     -Compat2 ($compat.Replace('DujMetrics.Describe()', '""'))
+Test-Mutation -Name 'army-renaming-came-back' `
+    -Areg2 ($areg.Replace('internal const bool RenameArmies = false;', 'internal const bool RenameArmies = true;'))
+Test-Mutation -Name 'duj-draw-patch-ungated' `
+    -Alab2 ($alab.Replace('if (!Compat.CompatMode.DujActive) return;', ''))
+Test-Mutation -Name 'duj-draw-patch-hard-load' `
+    -Alab2 ($alab.Replace('private static void TryPatchDiplomacyOverhaul()', 'private static void Bad() { Assembly.Load("x"); }' + [string][char]10 + '        private static void TryPatchDiplomacyOverhaul()'))
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 

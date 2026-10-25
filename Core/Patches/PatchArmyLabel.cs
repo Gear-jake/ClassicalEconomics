@@ -76,10 +76,60 @@ namespace EconomyMod.Core.Patches
                 {
                     Debug.LogWarning("[ClassicalEconomics] 军队标签：QuantumSpriteLibrary.drawArmies 未找到，地图上只显示数量");
                 }
+
+                // ③【2026-10-25 用户反馈「现在不显示军队名称」】外交大修（S2）在它自己的
+                //   `Visuals.Init()` 里把原版 `armies` 资产的 `draw_call` 换成了它的
+                //   `Visuals.DrawArmyFlags`（**只写人数、不写名字**）⇒ 我们上面那个挂在
+                //   原版 `drawArmies` 上的 Transpiler **永不执行**，地图上就只剩数字。
+                //   它内部同样是 `army.countUnits().ToString()`，栈形状与我们替换的模式一致，
+                //   所以对它装**同一套 Transpiler**：显示「原版名 ↵ 数量」，同时保留它的军旗样式
+                //   （禁军金边旗、命令着色）。只在检测到外交大修时装，且全程 fail-soft。
+                TryPatchDiplomacyOverhaul();
             }
             catch (System.Exception e)
             {
                 Debug.LogWarning("[ClassicalEconomics] 军队标签安装失败（不影响其它功能）: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 给外交大修的 `DiplomacyOverhaul.Visuals.DrawArmyFlags`（内部私有静态）装同一套 Transpiler。
+        /// 反射只走 `AppDomain.CurrentDomain.GetAssemblies()` + `asm.GetType(全名,false)`：
+        /// 不 `Assembly.Load`、不 `Type.GetType("第三方")`（门禁 Test-CompatYield / Test-DujYield 锁死）。
+        /// </summary>
+        private static void TryPatchDiplomacyOverhaul()
+        {
+            if (!Compat.CompatMode.DujActive) return;
+            try
+            {
+                const string typeName = "DiplomacyOverhaul.Visuals";
+                System.Type t = null;
+                var asms = System.AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < asms.Length; i++)
+                {
+                    var asm = asms[i];
+                    if (asm == null || asm.IsDynamic) continue;
+                    try { t = asm.GetType(typeName, false); } catch (System.Exception) { t = null; }
+                    if (t != null) break;
+                }
+                if (t == null)
+                {
+                    Debug.LogWarning("[ClassicalEconomics] 军队标签：外交大修 Visuals 类型未找到，地图上只显示数字");
+                    return;
+                }
+                var m = AccessTools.Method(t, "DrawArmyFlags");
+                if (m == null)
+                {
+                    Debug.LogWarning("[ClassicalEconomics] 军队标签：外交大修 DrawArmyFlags 未找到，地图上只显示数字");
+                    return;
+                }
+                new Harmony(HarmonyId + ".duj").Patch(m,
+                    transpiler: new HarmonyMethod(typeof(PatchArmyLabel), nameof(Transpiler)));
+                Debug.Log("[ClassicalEconomics] 军队标签：外交大修 DrawArmyFlags 也已接管（原版名 + 数量，保留它的军旗样式）");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] 军队标签：接管外交大修绘制失败（保留纯数字）: " + e.Message);
             }
         }
 

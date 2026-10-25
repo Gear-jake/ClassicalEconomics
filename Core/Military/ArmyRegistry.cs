@@ -48,6 +48,15 @@ namespace EconomyMod.Core.Military
         }
 
         /// <summary>
+        /// 【2026-10-25 用户决定】「原版有军队命名规则，以后我们就不重新命名了，只显示数值和原版名称」。
+        ///
+        /// 关掉改名后：地图标签与面板一律显示**原版军队名**（王国名 + 罗马数字），
+        /// 本类退化为「取名字 + 兵力统计」（`LabelOf` 本来就优先取 `data.name`，会自动跟着变）。
+        /// 一行回退：把 `false` 改成 `true`。
+        /// </summary>
+        internal const bool RenameArmies = false;
+
+        /// <summary>
         /// 【2026-10-18 / 2026-10-20 改持久化】地图军队标签开关。
         /// **持久化到 `ui_prefs.json`（默认开）** —— 用户 2026-10-20 要求
         /// 「军队名称和数字显示改为可选，默认开启」。
@@ -83,6 +92,7 @@ namespace EconomyMod.Core.Military
         internal static int RunYear()
         {
             if (!Enabled()) return 0;
+            if (!RenameArmies) return 0;   // 【2026-10-25 用户决定】不再改名，地图/面板显示原版军队名
 
             var armies = Armies();
             if (armies == null || armies.Count == 0) return 0;
