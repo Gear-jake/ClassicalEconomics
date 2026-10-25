@@ -517,7 +517,8 @@ namespace EconomyMod.Core.Compat
                 return "外交大修=" + (on ? "**已启用**" : (DujPresent ? "已加载但未生效" : "未检测到"))
                     + "（模式=" + stateText
                     + (string.IsNullOrEmpty(_dujVersion) ? "" : "；版本=" + _dujVersion)
-                    + "）";
+                    + "）"
+                    + (on ? ("｜反射：" + DujMetrics.Describe()) : "");
             }
             catch (Exception) { return "外交大修=状态未知"; }
         }

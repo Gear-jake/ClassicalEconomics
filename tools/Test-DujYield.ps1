@@ -42,9 +42,10 @@ $met    = Read-T 'Core\Compat\CompatMetrics.cs'
 $ptax   = Read-T 'Core\Patches\PatchTaxFlow.cs'
 $setw   = Read-T 'UI\SettingsWindow.cs'
 $hud    = Read-T 'UI\EconomyHUD.cs'
+$djm    = Read-T 'Core\Compat\DujMetrics.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -82,7 +83,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -168,11 +169,27 @@ function Get-Violation {
     if ($Hud -match 'CompatMode\s*\.\s*Detected') { return 'economy-hud-must-not-use-Detected' }
     if ($Hud -notmatch 'CompatMode\.EcDetected') { return 'rank-toggle-must-gate-on-EcDetected' }
 
+    # ── 13) DujMetrics 反射层：fail-soft、不硬加载、有重试、写入只走官方 Enact ──
+    if ([string]::IsNullOrEmpty($Djm)) { return 'duj-metrics-missing' }
+    $dx = Strip-Comments $Djm
+    if ($dx -match 'Assembly\s*\.\s*Load\s*\(') { return 'duj-metrics-must-not-load-assemblies' }
+    if ($dx -match 'Type\s*\.\s*GetType\s*\(\s*"') { return 'duj-metrics-must-not-type-gettype' }
+    if ($dx -notmatch 'AppDomain\.CurrentDomain\.GetAssemblies\(\)') { return 'duj-metrics-must-scan-loaded-assemblies' }
+    if ($dx -notmatch '_nextRetryAt = Time\.realtimeSinceStartup \+ RetrySeconds;') { return 'duj-metrics-must-retry-when-unresolved' }
+    if (([regex]::Matches($dx, 'catch \(Exception\)')).Count -lt 20) { return 'duj-metrics-must-fail-soft-per-member' }
+    if ($dx -match '\bthrow\b') { return 'duj-metrics-must-not-throw' }
+    if ($dx -match '\.data\.set\(') { return 'duj-metrics-must-not-write-kingdom-data' }
+    if ($dx -notmatch '"policy"' -or $dx -notmatch '"option"' -or $dx -notmatch '"player"') { return 'duj-metrics-enact-must-build-a-player-bill' }
+    if ($dx -notmatch '_mEnact\.Invoke') { return 'duj-metrics-enact-must-call-Parliament.Enact' }
+    $blkDujLine = Slice $Compat 'internal static string DujLine' 'internal static string EcVersion'
+    if ($blkDujLine -eq '') { return 'dujline-block-not-found' }
+    if ($blkDujLine -notmatch 'DujMetrics\.Describe\(\)') { return 'dujline-must-report-duj-reflection' }
+
     return ''
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud
+$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -180,7 +197,7 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
@@ -189,7 +206,8 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($PTax2)) { $PTax2 = $ptax }
     if ([string]::IsNullOrEmpty($Setw2)) { $Setw2 = $setw }
     if ([string]::IsNullOrEmpty($Hud2)) { $Hud2 = $hud }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2
+    if ([string]::IsNullOrEmpty($Djm2)) { $Djm2 = $djm }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -259,6 +277,14 @@ Test-Mutation -Name 'settings-uses-bare-Detected' `
     -Setw2 ($setw.Replace('if (Core.Compat.CompatMode.EcDetected)', 'if (Core.Compat.CompatMode.Detected)'))
 Test-Mutation -Name 'rank-toggle-uses-bare-Detected' `
     -Hud2 ($hud.Replace('if (Core.Compat.CompatMode.EcDetected)', 'if (Core.Compat.CompatMode.Detected)'))
+Test-Mutation -Name 'duj-metrics-hard-load' `
+    -Djm2 ($djm.Replace('internal static class DujMetrics', 'internal static class DujMetrics' + [string][char]10 + '    { static void Bad() { Assembly.Load("x"); }' + [string][char]10 + '    }' + [string][char]10 + '    internal static class DujMetricsGone'))
+Test-Mutation -Name 'duj-metrics-no-retry' `
+    -Djm2 ($djm.Replace('_nextRetryAt = Time.realtimeSinceStartup + RetrySeconds;', ''))
+Test-Mutation -Name 'duj-metrics-writes-kingdom-data' `
+    -Djm2 ($djm.Replace('internal static void Reset()', 'internal static void Bad(Kingdom k) { k.data.set("x", 1); }' + [string][char]10 + '        internal static void Reset()'))
+Test-Mutation -Name 'dujline-drops-reflection' `
+    -Compat2 ($compat.Replace('DujMetrics.Describe()', '""'))
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 
