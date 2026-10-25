@@ -11,8 +11,15 @@ namespace EconomyMod.UI
     /// - 折叠：按游戏年分组，默认展开最近 3 年，更早年份按年收起、点击展开（再点收起）；
     /// - 性能（S4-1）：隐藏时零调用；打开时渲染一次；此后仅 每个游戏年（OnYearBoundary，快照尾调用）
     ///   或 用户主动操作（切过滤/折叠）重建——RefreshOverview 不再触发事件窗重建。
+    ///
+    /// 【2026-10-26 · 报纸版式】视觉层整块换成「一版报纸」：刊头 + 双横线 + 副标题、头条（插图 + 大标题 +
+    /// 正文）、简讯区（每条一个族别图标）。实现落在 <c>UI/EventNewspaper.cs</c>（本类是 partial）：
+    ///   · 本文件 = 窗口生命周期 + 纯逻辑（过滤分桶 / 事件描述 / 事件色彩）；
+    ///   · EventNewspaper.cs = 排版与素材（纸底、墨色、六族插图/图标）。
+    /// 功能口径一条都没丢：四个筛选 chip、按年折叠、事件色带、空状态文案、RefreshAllTexts、侧栏映射、
+    /// OnWorldUnavailable 释放，全部保留（门禁 tools/Test-EventNewspaper.ps1 逐条锁住）。
     /// </summary>
-    public class EventWindow : FloatingWindow
+    public partial class EventWindow : FloatingWindow
     {
         private static EventWindow _instance;
         private int _renderedVersion = int.MinValue;
@@ -21,12 +28,6 @@ namespace EconomyMod.UI
 
         private const float PanelWidth = UIStyles.ListWidth;
         private const float PanelHeight = UIStyles.ListHeight;
-
-        private static readonly Color Bg           = UIStyles.PanelBg;
-        private static readonly Color TextColor    = UIStyles.TextPrimary;
-        private static readonly Color HeaderColor  = UIStyles.Gold;
-        private static readonly Color SubColor     = UIStyles.TextSecondary;
-        private static readonly Color DividerColor = UIStyles.Divider;
 
         public static EventWindow Instance => _instance;
 
@@ -39,9 +40,15 @@ namespace EconomyMod.UI
         protected override Vector2 Pivot => new Vector2(0.5f, 0.5f);
         protected override Vector2 AnchoredPosition => new Vector2(-80f, 60f);
         protected override Vector2 Size => new Vector2(PanelWidth, PanelHeight);
-        protected override Color BgColor => Bg;
-        /// <summary>【W2】套用本体窗口皮肤（不注册为 ScrollWindow，游戏不暂停）。</summary>
-        protected override bool UseVanillaSkin => true;
+        /// <summary>【报纸版式】纸色底板（墨色常量见 EventNewspaper.cs 的 PaperLight）。</summary>
+        protected override Color BgColor => PaperLight;
+        /// <summary>【报纸版式】不再套本体深色窗口皮肤（那层深底会把纸感盖掉）。</summary>
+        protected override bool UseVanillaSkin => false;
+        /// <summary>【报纸版式】窗口底板 = 我们自己的纸质 9-slice（与 EventChoiceWindow 同一素材）。</summary>
+        protected override Sprite CustomPanelSprite => UIArt.Get("paper_9slice");
+        /// <summary>【报纸版式】标题用墨色，分隔线用淡墨。</summary>
+        protected override Color TitleColor => Ink;
+        protected override Color TitleRuleColor => FadedInk;
 
         public static void Create()
         {
@@ -110,157 +117,6 @@ namespace EconomyMod.UI
         }
 
         private static readonly string[] FilterKeys = { "events_filter_all", "events_filter_decision", "events_filter_politics", "events_filter_economy" };
-        private static readonly Color ChipOn = new Color(0.25f, 0.42f, 0.3f, 0.95f);
-        private static readonly Color ChipOff = new Color(0.28f, 0.29f, 0.34f, 0.9f);
-
-        private void BuildList()
-        {
-            int year = 0;
-            try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { }
-            int total = EventStreamService.TotalCount;
-
-            // 副标题：当前年份 + 事件总数
-            AddLine(UIHelpers.Lf("event_subtitle", year, total), SubColor, 12f);
-
-            // 过滤 chips（一行四个，均分）
-            var chipRow = new GameObject("FilterChips", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            chipRow.transform.SetParent(_content.transform, false);
-            var chipLe = chipRow.AddComponent<LayoutElement>();
-            chipLe.preferredHeight = Fs(26f);
-            chipLe.flexibleWidth = 1f;
-            var hlg = chipRow.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 4;
-            hlg.childForceExpandWidth = true;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            _lines.Add(chipRow);
-            for (int f = 0; f < FilterKeys.Length; f++)
-            {
-                int filter = f;
-                var chip = UIHelpers.CreateButton(UIHelpers.L(FilterKeys[f]), chipRow.transform, -1, Fs(26f),
-                    _gameFont, _filter == f ? ChipOn : ChipOff, Fs(11f));
-                chip.onClick.AddListener(() =>
-                {
-                    if (_filter == filter) return;
-                    _filter = filter;
-                    Rebuild();
-                });
-            }
-            AddDivider(DividerColor);
-
-            // 合并双缓冲 → 过滤 → 按年降序
-            var all = new List<EventStreamService.EventEntry>(EventStreamService.MajorCount + EventStreamService.Count);
-            var major = EventStreamService.GetMajorRecent(EventStreamService.MajorCapacity);
-            for (int i = 0; i < major.Count; i++) all.Add(major[i]);
-            var minor = EventStreamService.GetMinorRecent(EventStreamService.Capacity);
-            for (int i = 0; i < minor.Count; i++) all.Add(minor[i]);
-            if (_filter != 0)
-            {
-                for (int i = all.Count - 1; i >= 0; i--)
-                    if (FamilyOf(all[i].TypeKey) != _filter) all.RemoveAt(i);
-            }
-            if (all.Count == 0)
-            {
-                AddLine(UIHelpers.L("events_none"), new Color(0.7f, 0.7f, 0.7f), 12f);
-                return;
-            }
-            all.Sort((a, b) => b.GameYear.CompareTo(a.GameYear));
-
-            // 按年折叠：默认展开最近 3 年，更早的收起（点击年份行展开/收起）
-            const int DefaultExpandedYears = 3;
-            int yearCursor = 0;
-            int distinctYears = 0;
-            while (yearCursor < all.Count)
-            {
-                int y = all[yearCursor].GameYear;
-                int end = yearCursor;
-                while (end < all.Count && all[end].GameYear == y) end++;
-                int count = end - yearCursor;
-                bool expanded = distinctYears < DefaultExpandedYears || _expandedYears.Contains(y);
-                distinctYears++;
-
-                if (!expanded)
-                {
-                    var fold = UIHelpers.CreateButton(
-                        UIHelpers.Lf("events_fold_year", y, count),
-                        _content.transform, -1, Fs(24f), _gameFont, new Color(0.28f, 0.29f, 0.34f, 0.7f), Fs(11f));
-                    fold.onClick.AddListener(() =>
-                    {
-                        if (!_expandedYears.Add(y)) _expandedYears.Remove(y);
-                        Rebuild();
-                    });
-                    var foldLe = fold.gameObject.AddComponent<LayoutElement>();
-                    foldLe.flexibleWidth = 1f;
-                    _lines.Add(fold.gameObject);
-                    yearCursor = end;
-                    continue;
-                }
-
-                AddLine(UIHelpers.Lf("events_year_hdr", y), HeaderColor, 12f);
-                for (int i = yearCursor; i < end; i++)
-                    AddEventRow(all[i]);
-                AddDivider(DividerColor);
-                yearCursor = end;
-            }
-        }
-
-        private void AddEventRow(EventStreamService.EventEntry e)
-        {
-            string desc = string.IsNullOrEmpty(e.Detail)
-                ? EventDesc(e)
-                : UIHelpers.L(e.Detail); // 抉择事件：Detail=结果键（含选项后果文案）
-            string kingdomPart = string.IsNullOrEmpty(e.KingdomName) ? "" : " · " + e.KingdomName;
-            // 事件行：带族别色带的容器行（左侧 2px 竖条 + 正文）
-            var row = new GameObject("EventRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            row.transform.SetParent(_content.transform, false);
-            var rowLe = row.AddComponent<LayoutElement>();
-            rowLe.flexibleWidth = 1;
-            rowLe.minHeight = Fs(18f);
-            var rowHlg = row.GetComponent<HorizontalLayoutGroup>();
-            rowHlg.spacing = 4;
-            rowHlg.childControlWidth = true; rowHlg.childControlHeight = true;
-            rowHlg.childForceExpandWidth = false; rowHlg.childForceExpandHeight = true;
-            rowHlg.childAlignment = TextAnchor.MiddleLeft;
-            _lines.Add(row);
-            // 族别色带（固定宽，不参与弹性）
-            var strip = new GameObject("Strip", typeof(RectTransform), typeof(Image));
-            strip.transform.SetParent(row.transform, false);
-            var srt = strip.GetComponent<RectTransform>();
-            srt.sizeDelta = new Vector2(2, 0);
-            strip.GetComponent<Image>().color = EventColor(e.TypeKey);
-            strip.GetComponent<Image>().raycastTarget = false;
-            var sle = strip.AddComponent<LayoutElement>();
-            sle.preferredWidth = 2;
-            sle.preferredHeight = Fs(18f);
-            sle.flexibleWidth = 0;
-            sle.flexibleHeight = 0;
-            // 正文（唯一弹性项：占用剩余宽度，水平自动换行）
-            var txt = UIHelpers.CreateText(UIHelpers.Lf("events_row", e.GameYear, kingdomPart, desc),
-                row.transform, Fs(12f), EventColor(e.TypeKey), _gameFont, Fs(18f));
-            var tle = txt.AddComponent<LayoutElement>();
-            tle.flexibleWidth = 1;
-            tle.flexibleHeight = 0;
-            var tRt = txt.GetComponent<RectTransform>();
-            tRt.anchorMin = new Vector2(0, 0.5f); tRt.anchorMax = new Vector2(1, 0.5f);
-            tRt.pivot = new Vector2(0.5f, 0.5f);
-            tRt.anchoredPosition = Vector2.zero;
-            tRt.sizeDelta = new Vector2(0, Fs(18f));
-
-            // 【布局修复】行高按文本换行后的真实高度回写，否则长文案的第二行会压到下一条
-            // （实机反馈"这个面板还是错位"）。色带竖条同步拉满整行高度。
-            // 内容区可用宽度 = 面板宽 - 左右内边距（此处必须传，否则测量会虚高）
-            float rowWidth = Mathf.Max(80f, _panelRect.rect.width - Padding * 2f);
-            UIHelpers.FitRowHeightToText(row, txt.GetComponent<Text>(), Fs(18f), rowWidth);
-            var fitted = row.GetComponent<LayoutElement>();
-            if (fitted != null && fitted.preferredHeight > Fs(18f))
-            {
-                sle.preferredHeight = fitted.preferredHeight;
-            }
-            else if (sle != null)
-            {
-                sle.preferredHeight = Fs(18f);
-            }
-        }
 
         /// <summary>渲染关键类型统计行（仅发生过才显示，每行最多 3 项）。返回渲染行数。</summary>
         private int AddTypeStats()
@@ -292,7 +148,7 @@ namespace EconomyMod.UI
                     if (j > i) sb.Append("   ");
                     sb.Append(parts[j]);
                 }
-                AddLine(sb.ToString(), SubColor, 11f);
+                AddLine(sb.ToString(), FadedInk, 11f);
                 lines++;
             }
             return lines;
@@ -349,7 +205,7 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>事件类型对应的强调色（设计系统 token）。</summary>
+        /// <summary>事件类型对应的强调色（只用于左侧色带；正文墨色见 EventNewspaper.cs 的三个常量）。</summary>
         private static Color EventColor(string typeKey)
         {
             switch (typeKey)
@@ -375,7 +231,7 @@ namespace EconomyMod.UI
                 case EventStreamService.TypeBanking:      return UIStyles.EvBanking;
                 case EventStreamService.TypeBubbleBurst:  return UIStyles.EvBubble;
                 case EventStreamService.TypeDecision:     return UIStyles.Gold;
-                default:                                return TextColor;
+                default:                                return Ink;
             }
         }
     }
