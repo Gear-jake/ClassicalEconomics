@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using Newtonsoft.Json;
@@ -763,9 +763,58 @@ namespace EconomyMod.Core
             string king = null;
             try { if (k.king != null) king = GameHelpers.SafeName(k.king); } catch (System.Exception) { }
             if (string.IsNullOrEmpty(king)) king = kName;
+            // 【2026-10-26 实机修】中文文案里 ev_royal_visit_desc 用了 {kingdom_b}（"邻国{kingdom_b}王室宣布来访"），
+            // 但这里只替换 {king} / {kingdom} ⇒ 玩家直接在抉择窗看到占位符原文。
+            // 现在按"另一个活着的国家"代入：优先首都最近的那个，取不到才退回本国名。
+            if (text.IndexOf("{kingdom_b}", System.StringComparison.Ordinal) >= 0)
+            {
+                string other = OtherKingdomName(k, kingdomId);
+                if (string.IsNullOrEmpty(other)) other = kName;
+                text = text.Replace("{kingdom_b}", other);
+            }
             return text.Replace("{king}", king).Replace("{kingdom}", kName);
         }
 
+        /// <summary>【2026-10-26】{kingdom_b} 专用：另一个活着的国家名（首都最近者优先，同距取 id 小的）。
+        /// 确定性选择 —— 每次刷新都得到同一个名字，不会闪。找不到返回 null。</summary>
+        public static string OtherKingdomName(Kingdom pSelf, long pSelfId)
+        {
+            try
+            {
+                var list = GameHelpers.KingdomSnapshot();
+                if (list == null) return null;
+                Kingdom best = null;
+                int bestDist = int.MaxValue;
+                long bestId = long.MaxValue;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    Kingdom k = list[i];
+                    if (k == null || k.data == null) continue;
+                    if (k.data.id == pSelfId) continue;
+                    if (!k.isAlive()) continue;
+                    int dist = 0;
+                    try
+                    {
+                        if (pSelf != null && pSelf.capital != null && k.capital != null)
+                        {
+                            WorldTile a = pSelf.capital.getTile();
+                            WorldTile b = k.capital.getTile();
+                            if (a != null && b != null)
+                                dist = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+                        }
+                    }
+                    catch (System.Exception) { dist = 0; }
+                    if (dist < bestDist || (dist == bestDist && k.data.id < bestId))
+                    {
+                        best = k;
+                        bestDist = dist;
+                        bestId = k.data.id;
+                    }
+                }
+                return best != null ? GameHelpers.SafeKingdomName(best) : null;
+            }
+            catch (System.Exception) { return null; }
+        }
         private static EventDef FindDef(string id)
         {
             if (id == null) return null;

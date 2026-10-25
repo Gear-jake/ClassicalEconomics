@@ -45,6 +45,8 @@ function Strip-Comments([string]$s) {
 $win  = Read-T 'UI\EventWindow.cs'
 $news = Read-T 'UI\EventNewspaper.cs'
 $side = Read-T 'UI\SideBar.cs'
+$choice = Read-T 'UI\EventChoiceWindow.cs'
+$dec = Read-T 'Core\DecisionEvents.cs'
 $cb   = Read-T 'Services\ConfigCallbacks.cs'
 $langs = @{}
 foreach ($lf in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { $langs[$lf] = Read-T ('Locales\' + $lf) }
@@ -80,7 +82,7 @@ $ExpectedIcon = @{
 }
 
 function Get-Violation {
-    param([string]$Win, [string]$News, [string]$Side, [string]$Cb, [hashtable]$Langs)
+    param([string]$Win, [string]$News, [string]$Side, [string]$Cb, [hashtable]$Langs, [string]$Choice, [string]$Dec)
 
     $wx = Strip-Comments $Win
     $nx = Strip-Comments $News
@@ -164,10 +166,19 @@ function Get-Violation {
         }
     }
 
+    # 【2026-10-26 用户要求「在抉择事件里加图」】族别插图要与事件流同源，拿不到就不画
+    if ($News -notmatch 'internal static Sprite ArtSpriteForFamily\(string pFamily\)') { return 'art-entry-must-be-exposed-for-the-choice-window' }
+    if ($News -notmatch 'return TrySprite\(ArtOf\(pFamily\)\);') { return 'art-entry-must-reuse-the-single-family-table' }
+    if ($Choice -notmatch 'AddArtStrip\(def\.family, s\);') { return 'choice-window-must-add-the-art-strip' }
+    if ($Choice -notmatch 'EventWindow\.ArtSpriteForFamily\(pFamily\)') { return 'choice-art-must-come-from-the-shared-table' }
+    if ($Choice -notmatch 'if \(sp == null\) return;') { return 'choice-art-must-degrade-when-missing' }
+    # 【2026-10-26 实机修】中文文案用 {kingdom_b}，只替换 {king}/{kingdom} 会让玩家看到占位符原文
+    if ($Dec -notmatch '\{kingdom_b\}') { return 'placeholder-kingdom-b-must-be-substituted' }
+    if ($Dec -notmatch 'OtherKingdomName\(') { return 'placeholder-kingdom-b-needs-a-deterministic-picker' }
     return ''
 }
 
-$v = Get-Violation $win $news $side $cb $langs
+$v = Get-Violation $win $news $side $cb $langs $choice $dec
 if ($v -ne '') { Write-Host "EVENT_PAPER_RED: $v"; exit 1 }
 
 Write-Host 'EVENT_PAPER_GREEN: 刊头（居中 + 双横线）+ 副标题 + 头条（插图 150×60 + 大标题 + 淡墨正文）+ 简讯（24px 族图标）+ 六族映射齐全（military/disaster/court/diplomacy/civil/finance × 插图/图标/小标签）+ 只用游戏自带 ui/illustrations/art_* 与 ui/Icons/* + 取不到图 fail-soft（不 throw）+ 纸底 paper_9slice + 墨色只有 Ink/FadedInk/PaperLight 三个常量 + 既有功能全留（四 chips / 按年折叠 / 事件色带 / 空状态 / RefreshAllTexts / 侧栏映射 / 世界退出释放）+ 六语 10 键'
@@ -175,13 +186,15 @@ Write-Host 'EVENT_PAPER_GREEN: 刊头（居中 + 双横线）+ 副标题 + 头�
 # ───────────────────────────── 变异自证 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Win2, [string]$News2, [string]$Side2, [string]$Cb2, [hashtable]$Langs2 = $null)
+    param([string]$Name, [string]$Win2, [string]$News2, [string]$Side2, [string]$Cb2, [hashtable]$Langs2 = $null, [string]$Choice2 = $null, [string]$Dec2 = $null)
     if ([string]::IsNullOrEmpty($Win2)) { $Win2 = $win }
     if ([string]::IsNullOrEmpty($News2)) { $News2 = $news }
     if ([string]::IsNullOrEmpty($Side2)) { $Side2 = $side }
     if ([string]::IsNullOrEmpty($Cb2)) { $Cb2 = $cb }
     if ($null -eq $Langs2) { $Langs2 = $langs }
-    $vv = Get-Violation $Win2 $News2 $Side2 $Cb2 $Langs2
+    if ([string]::IsNullOrEmpty($Choice2)) { $Choice2 = $choice }
+    if ([string]::IsNullOrEmpty($Dec2)) { $Dec2 = $dec }
+    $vv = Get-Violation $Win2 $News2 $Side2 $Cb2 $Langs2 $Choice2 $Dec2
     if ($vv -eq '') {
         Write-Host "EVENT_PAPER_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -233,5 +246,17 @@ Test-Mutation -Name 'sidebar-mapping-dropped' -Side2 ($side.Replace('if (pWindow
 Test-Mutation -Name 'language-refresh-dropped' -Cb2 ($cb.Replace('EventWindow.Instance?.RefreshAllTexts()', ''))
 Test-Mutation -Name 'locale-key-dropped' -Langs2 $langsNoKey
 
+Test-Mutation -Name 'art-entry-dropped' -News2 ($news.Replace('internal static Sprite ArtSpriteForFamily(string pFamily)', 'internal static Sprite ArtSpriteForFamilyX(string pFamily)'))
+Test-Mutation -Name 'choice-art-dropped' -Choice2 ($choice.Replace('AddArtStrip(def.family, s);', 
+''
+))
+Test-Mutation -Name 'choice-art-bypasses-the-table' -Choice2 ($choice.Replace('EventWindow.ArtSpriteForFamily(pFamily)', 'null'))
+Test-Mutation -Name 'choice-art-not-fail-soft' -Choice2 ($choice.Replace('if (sp == null) return;', 
+''
+))
+Test-Mutation -Name 'placeholder-kingdom-b-dropped' -Dec2 ($dec.Replace('{kingdom_b}', 
+''
+))
+Test-Mutation -Name 'placeholder-picker-dropped' -Dec2 ($dec.Replace('OtherKingdomName(', 'OtherKingdomNameX('))
 Write-Host ("EVENT_PAPER_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

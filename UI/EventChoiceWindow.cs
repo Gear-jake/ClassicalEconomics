@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -40,6 +40,35 @@ namespace EconomyMod.UI
         /// <summary>【布局修复】模态卡片应完整显示所有选项。</summary>
         protected override bool AutoFitHeight => true;
         protected override bool UseVanillaSkin => false;
+        /// <summary>
+        /// 【2026-10-26 用户要求「我想让你在抉择事件里加图」】标题下方一条族别插图。
+        /// 与事件流头条用**同一张**图（`EventWindow.ArtSpriteForFamily`），拿不到就整条不画（fail-soft）。
+        /// </summary>
+        private void AddArtStrip(string pFamily, float pScale)
+        {
+            try
+            {
+                Sprite sp = EventWindow.ArtSpriteForFamily(pFamily);
+                if (sp == null) return;
+                var go = new GameObject("ChoiceArt", typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(_content.transform, false);
+                var img = go.GetComponent<Image>();
+                img.sprite = sp;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                img.color = Color.white;
+                var le = go.AddComponent<LayoutElement>();
+                float w = Mathf.Max(120f, ContentWidth);
+                float h = Mathf.Clamp(w * 0.34f, 44f * pScale, 96f * pScale);
+                le.preferredWidth = w;
+                le.preferredHeight = h;
+                le.minHeight = h;
+                le.flexibleWidth = 1f;
+                le.flexibleHeight = 0f;
+                _lines.Add(go);
+            }
+            catch (System.Exception) { }
+        }
         protected override Sprite CustomPanelSprite => UIArt.Get("paper_9slice");
         protected override Color TitleColor => Headline;   // 报头：暗红
         protected override Color TitleRuleColor => new Color(0.46f, 0.10f, 0.08f, 0.65f);   // 报头分隔线
@@ -144,6 +173,7 @@ namespace EconomyMod.UI
                 : UIHelpers.L("ev_" + def.id);
             header = Core.DecisionEvents.Contextualize(header, p.KingdomId);
             AddLine(header, Headline, 18f);   // 大标题：暗红，报纸头条
+            AddArtStrip(def.family, s);       // 【2026-10-26 用户要求】抉择事件也配图（与事件流同一张族别插图）
             AddLine(Core.DecisionEvents.Contextualize(
                 UIHelpers.Lf("event_choice_kingdom", p.KingdomName), p.KingdomId), Muted, 12f);
             try { AddLine(UIHelpers.Lf("event_choice_year", EconomyModMain.GetCurrentGameYear()), Muted, 11f); }

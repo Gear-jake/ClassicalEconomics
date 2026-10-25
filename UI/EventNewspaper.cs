@@ -161,6 +161,12 @@ namespace EconomyMod.UI
         }
 
         /// <summary>取图：游戏自带资源；大小写两种写法都试（本体源码里两种都出现过）。失败返回 null，不抛。</summary>
+        /// <summary>【2026-10-26 用户要求「在抉择事件里加图」】族别插图对外入口。
+        /// 单一真源仍是本文件里的 ArtOf 表（门禁 Test-EventNewspaper 锁着它），抉择窗只调这个入口。</summary>
+        internal static Sprite ArtSpriteForFamily(string pFamily)
+        {
+            return TrySprite(ArtOf(pFamily));
+        }
         private static Sprite TrySprite(string pPath)
         {
             if (string.IsNullOrEmpty(pPath)) return null;
