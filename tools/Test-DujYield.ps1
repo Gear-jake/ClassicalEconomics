@@ -39,9 +39,10 @@ function Read-T([string]$rel) {
 $prefs  = Read-T 'Services\UiPrefs.cs'
 $compat = Read-T 'Core\Compat\CompatMode.cs'
 $met    = Read-T 'Core\Compat\CompatMetrics.cs'
+$ptax   = Read-T 'Core\Patches\PatchTaxFlow.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -81,7 +82,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -122,6 +123,15 @@ function Get-Violation {
     if ($Compat -notmatch '"DiplomacyOverhaul\.Core"') { return 'duj-assembly-fallback-missing' }
     if ($Compat -notmatch '_dujAsmNextAt = Time\.realtimeSinceStartup \+ AsmRetrySeconds;') { return 'asm-fallback-must-retry-with-throttle' }
     if ($Compat -notmatch 'asm\.GetType\(pFullName, false\)') { return 'asm-scan-must-use-asm-GetType-false' }
+    # ── 11) S2 税链让位：城主分支必须让给外交大修，且**必须在城主分支之前** ──
+    if ([string]::IsNullOrEmpty($PTax)) { return 'patch-tax-flow-missing' }
+    $iGate = $PTax.IndexOf('if (Compat.CompatMode.DujActive)')
+    $iLeader = $PTax.IndexOf('if (pActor.isCityLeader())')
+    if ($iGate -lt 0) { return 'tax-yield-gate-missing' }
+    if ($iLeader -lt 0) { return 'tax-leader-branch-missing' }
+    if ($iGate -gt $iLeader) { return 'tax-yield-gate-must-come-before-the-city-leader-branch' }
+    if ($PTax.IndexOf('return true;', $iGate) -lt 0) { return 'tax-yield-gate-must-return-true' }
+    if ($PTax.IndexOf('return true;', $iGate) -gt ($iGate + 400)) { return 'tax-yield-gate-must-return-true' }
     $cx = Strip-Comments $Compat
     if ($cx -match 'Assembly\s*\.\s*Load\s*\(') { return 'must-not-load-assemblies' }
     if ($cx -match 'Type\s*\.\s*GetType\(\s*"(?:[^"]*)(?:DiplomacyOverhaul|EmpireCraft|Early_Modern)') { return 'must-not-type-gettype-third-party' }
@@ -143,7 +153,7 @@ function Get-Violation {
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal
+$v = Get-Violation $prefs $compat $met $illegal $ptax
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -151,13 +161,14 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
     if ($null -eq $Illegal2) { $Illegal2 = $illegal }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2
+    if ([string]::IsNullOrEmpty($PTax2)) { $PTax2 = $ptax }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -213,6 +224,12 @@ Test-Mutation -Name 'conflict-text-dropped' `
 Test-Mutation -Name 'metrics-present-dropped' `
     -Met2 ($met.Replace('internal static bool Present()', 'internal static bool PresentGone()'))
 
+Test-Mutation -Name 'tax-yield-dropped' `
+    -PTax2 ($ptax.Replace('if (Compat.CompatMode.DujActive)', 'if (false)'))
+Test-Mutation -Name 'tax-yield-return-false' `
+    -PTax2 ($ptax.Replace('LogDujYieldOnce();' + [string][char]10 + '                    return true;', 'LogDujYieldOnce();' + [string][char]10 + '                    return false;'))
+Test-Mutation -Name 'tax-yield-moved-after-leader-branch' `
+    -PTax2 ($ptax.Replace('if (Compat.CompatMode.DujActive)', 'if (false)') + [string][char]10 + 'if (Compat.CompatMode.DujActive) { return true; }')
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 

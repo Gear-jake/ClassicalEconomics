@@ -22,6 +22,9 @@ namespace EconomyMod.Core.Patches
     /// 守恒纪律：`toTreasury = tax - leaderCut`（**补数形式**），两边之和恒等于 `tax`；
     /// 城主不存在时提成也并入城库 —— 不造钱也不漏钱。
     ///
+    /// 【S2 · 2026-10-24】外交大修在场时**只有城主分支让位**（`return true` 走原版 → 它的 `payTributeToKing` 接管），
+    /// 市民分支不变。取舍理由与币流影响见 docs/计划-方案B-外交大修按语义分工.md §2。
+    ///
     /// 安全线：`!econ_rework_enabled || !treasury_enabled || 缺城市/缺王国` → `return true` 走原版（镜像）。
     /// </summary>
     internal static class PatchTaxFlow
@@ -74,6 +77,16 @@ namespace EconomyMod.Core.Patches
             return cut;
         }
 
+        private static bool _dujYieldLogged;
+
+        /// <summary>只记一次：实机日志要能看出「税链已切换到外交大修」，否则数值对不上时无从判断。</summary>
+        private static void LogDujYieldOnce()
+        {
+            if (_dujYieldLogged) return;
+            _dujYieldLogged = true;
+            Debug.Log("[ClassicalEconomics] 税链来源=外交大修：城主上缴交回原版链（它的 payTributeToKing 接管）；市民分支仍归我方"); 
+        }
+
         /// <summary>
         /// 完全接管 `execute`：返回 false 表示原版方法不再执行（`__result` 已显式给出）。
         /// 任何一个安全线命中都返回 true = 原版行为不变。
@@ -100,6 +113,17 @@ namespace EconomyMod.Core.Patches
                     pActor.takeAllOwnLoot();
                     __result = BehResult.Continue;
                     return false;
+                }
+                // 【2026-10-24 S2 · 外交大修】城主上缴交回原版链，由它的 `Patch_PayTribute` 接管。
+                //   它只 patch `BehActorGiveTax.payTributeToKing` —— 正好就是**这一条分支**；
+                //   市民分支**仍归我们**，所以城市金库 / F5 进贡 / 银行 / 流水都不会断粮。
+                //   不这么做的话，下面那句 `takeAllOwnLoot()` 会让原版永远调不到 `payTributeToKing`，
+                //   它的补丁就成了死代码 ⇒ 它的国库只剩「打赢战争的赔款」，
+                //   禁军征不上兵、发不出饷（每年解甲 1/4 + 伤害 −25%）、军械永远不升级。
+                if (Compat.CompatMode.DujActive)
+                {
+                    LogDujYieldOnce();
+                    return true;
                 }
                 // 城主：不再个人进贡（F5 改为年度从城库上缴）
                 if (pActor.isCityLeader())
