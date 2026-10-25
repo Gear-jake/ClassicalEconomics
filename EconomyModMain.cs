@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using EconomyMod.Services;
@@ -486,6 +486,8 @@ namespace EconomyMod
                         Core.Compat.CompatMode.Probe(true);
                         Core.Compat.CompatMode.WriteProbe();
                         Debug.Log("[ClassicalEconomics] " + Core.Compat.CompatMode.BuildLine());
+                        // 【2026-10-26】财政走势跟随外交大修的国库窗口：此刻所有模组已加载，挂一次即可
+                        try { Core.Compat.DujTreasuryHook.TryBind(); } catch (System.Exception) { }
                     }
                     catch (System.Exception) { }
                 }

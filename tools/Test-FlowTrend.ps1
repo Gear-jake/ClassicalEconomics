@@ -51,6 +51,7 @@ $schema = Read-T 'Core\SaveSchema.cs'
 $side   = Read-T 'UI\SideBar.cs'
 $ui     = Read-T 'UI\EconomyUI.cs'
 $main   = Read-T 'EconomyModMain.cs'
+$hook   = Read-T 'Core\Compat\DujTreasuryHook.cs'
 $cb     = Read-T 'Services\ConfigCallbacks.cs'
 $langs  = @{}
 foreach ($lf in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { $langs[$lf] = Read-T ('Locales\' + $lf) }
@@ -124,14 +125,14 @@ function Get-Violation {
     if ($Cb -notmatch 'FlowTrendWindow\.Instance\?\.RefreshAllTexts\(\)') { return 'language-change-must-refresh-the-window' }
 
     # ── 7) 侧栏四处（enum / Entry / IdOf / WindowOf）+ HideAll 覆盖 ──
-    if ($sd -notmatch 'FlowTrend = 7,') { return 'sidebar-enum-missing' }
-    if ($sd -notmatch 'Id = "flowtrend"') { return 'sidebar-entry-missing' }
-    if ($sd -notmatch 'LabelKey = "sidebar_flowtrend"') { return 'sidebar-entry-label-key-missing' }
-    if ($sd -notmatch 'DescKey = "sidebar_flowtrend_desc"') { return 'sidebar-entry-desc-key-missing' }
-    if ($sd -notmatch 'Panel = SideBarPanel\.FlowTrend') { return 'sidebar-entry-panel-missing' }
-    if ($sd -notmatch 'if \(pWindow is FlowTrendWindow\) return SideBarPanel\.FlowTrend;') { return 'sidebar-close-mapping-missing' }
-    if ($sd -notmatch 'case SideBarPanel\.FlowTrend: return FlowTrendWindow\.Instance;') { return 'sidebar-window-mapping-missing' }
-    if ($sd -notmatch 'for \(int p = 1; p <= 7; p\+\+\)') { return 'sidebar-hideall-must-cover-the-new-panel' }
+    # ── 【2026-10-26 用户要求】不做侧栏按钮：跟随外交大修的国库窗口 ──
+    if ($sd -match 'FlowTrend') { return 'sidebar-must-not-have-a-flowtrend-entry' }
+    if ($hook -notmatch '"DiplomacyOverhaul\.TreasuryWindow"') { return 'hook-must-target-the-treasury-window' }
+    if ($hook -notmatch 'AccessTools\.Method\(t, "Open"\)') { return 'hook-must-patch-the-treasury-Open' }
+    if ($hook -notmatch 'vd_treasury_window') { return 'hook-must-poll-the-treasury-scrollwindow' }
+    if ($wx -notmatch 'internal static void ShowFor\(Kingdom pKingdom\)') { return 'window-must-expose-ShowFor' }
+    if ($wx -notmatch 'if \(!Core\.Compat\.DujTreasuryHook\.IsOpen\(\)\) \{ Hide\(\); return; \}') { return 'window-must-hide-when-treasury-closes' }
+    if ($main -notmatch 'DujTreasuryHook\.TryBind\(\);') { return 'treasury-bind-must-be-called-at-first-frame' }
 
     # ── 8) 窗口形态：FloatingWindow + 四系列 + 本体配色 + 宿主只建一次 + fail-soft ──
     if ($wx -notmatch 'class FlowTrendWindow : FloatingWindow') { return 'window-must-derive-FloatingWindow' }
@@ -233,9 +234,6 @@ Test-Mutation -Name 'world-exit-cache-kept' -Main2 ($main.Replace('FlowTrendServ
 Test-Mutation -Name 'window-not-created' -Ui2 ($ui.Replace('FlowTrendWindow.Create();', ''))
 Test-Mutation -Name 'window-not-released' -Ui2 ($ui.Replace('FlowTrendWindow.Instance?.OnWorldUnavailable();', ''))
 Test-Mutation -Name 'language-refresh-dropped' -Cb2 ($cb.Replace('FlowTrendWindow.Instance?.RefreshAllTexts();', ''))
-Test-Mutation -Name 'sidebar-close-mapping-dropped' -Side2 ($side.Replace('if (pWindow is FlowTrendWindow) return SideBarPanel.FlowTrend;', ''))
-Test-Mutation -Name 'sidebar-window-mapping-dropped' -Side2 ($side.Replace('case SideBarPanel.FlowTrend: return FlowTrendWindow.Instance;', ''))
-Test-Mutation -Name 'sidebar-hideall-not-extended' -Side2 ($side.Replace('for (int p = 1; p <= 7; p++)', 'for (int p = 1; p <= 6; p++)'))
 
 # 窗口形态
 Test-Mutation -Name 'chart-single-series' -Win2 ($win.Replace(', _phases, 4, minVal,', ', _phases, 1, minVal,'))
@@ -250,5 +248,8 @@ Test-Mutation -Name 'follow-selection-dropped' -Win2 ($win.Replace('if (id == _s
 Test-Mutation -Name 'third-party-window-touched' -Win2 ($win + $nl + '        private static object bad = typeof(TreasuryWindow);')
 Test-Mutation -Name 'locale-key-dropped' -Langs2 $langsNoKey
 
+Test-Mutation -Name 'sidebar-entry-reintroduced' -Side2 ($side.Replace('        Settings = 6,', '        Settings = 6,' + [string][char]10 + '        FlowTrend = 7,'))
+Test-Mutation -Name 'treasury-bind-dropped' -Main2 ($main.Replace('Core.Compat.DujTreasuryHook.TryBind();', ''))
+Test-Mutation -Name 'treasury-lifecycle-poll-dropped' -Win2 ($win.Replace('if (!Core.Compat.DujTreasuryHook.IsOpen()) { Hide(); return; }', ''))
 Write-Host ("FLOWTREND_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

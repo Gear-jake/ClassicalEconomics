@@ -1,4 +1,4 @@
-using EconomyMod.Core;
+﻿using EconomyMod.Core;
 using EconomyMod.Core.Compat;
 using UnityEngine;
 using UnityEngine.UI;
@@ -56,6 +56,10 @@ namespace EconomyMod.UI
         private bool _built;
         // 跟随选中：上次画的是哪一国、哪一年（变了才重建数据）
         private long _shownKingdomId = -1L;
+        // 【2026-10-26 用户要求】不做侧栏按钮：本窗口跟随外交大修的「国库」窗口（打开即跟随、关闭即收起）
+        private static bool _pinned;
+        private static long _treasuryKingdomId = -1L;
+        private static float _nextTreasuryCheck;
         private int _shownYear = -1;
 
         // 图表数据缓冲（4 系列 × 最多 120 点；每次刷新由服务层给新数组）
@@ -110,6 +114,12 @@ namespace EconomyMod.UI
             if (!_visible || _panelRoot == null) return;
             try
             {
+                // 跟随外交大修的国库窗口：它一关，我们收起（0.25 秒查一次，读字典很轻）
+                if (_pinned && UnityEngine.Time.realtimeSinceStartup >= _nextTreasuryCheck)
+                {
+                    _nextTreasuryCheck = UnityEngine.Time.realtimeSinceStartup + 0.25f;
+                    if (!Core.Compat.DujTreasuryHook.IsOpen()) { Hide(); return; }
+                }
                 Kingdom k = ResolveTarget();
                 long id = (k != null && k.data != null) ? k.data.id : 0L;
                 int year = FlowTrendService.LastSampleYear;
@@ -234,11 +244,34 @@ namespace EconomyMod.UI
             if (_hintText != null) _hintText.text = UIHelpers.L("flowtrend_hint");
         }
 
+        /// <summary>
+        /// 【2026-10-26 用户要求】由 <see cref="Core.Compat.DujTreasuryHook"/> 在**外交大修的国库窗口打开时**调用：
+        /// 开起来并锁定到同一个国家（用户要的是「打开金库界面就看这个国家」）。
+        /// 本文件**不出现任何第三方类型名**（门禁 window-must-not-touch-third-party-types-or-windows）。
+        /// </summary>
+        internal static void ShowFor(Kingdom pKingdom)
+        {
+            try
+            {
+                if (_instance == null) return;
+                _treasuryKingdomId = (pKingdom != null && pKingdom.data != null) ? pKingdom.data.id : -1L;
+                _pinned = true;
+                if (!_instance.IsVisible) _instance.Show();
+                _instance.RefreshNow();
+            }
+            catch (System.Exception) { }
+        }
         /// <summary>跟随当前选中的国家；没选中就用玩家自己的国家。</summary>
         private static Kingdom ResolveTarget()
         {
             try
             {
+                // 从国库窗口进来时，锁定它在看的那一个国家（用户要的是「打开金库界面就看这个国家」）
+                if (_treasuryKingdomId > 0)
+                {
+                    Kingdom pin = GameHelpers.FindKingdom(_treasuryKingdomId);
+                    if (pin != null && pin.data != null) return pin;
+                }
                 Kingdom sel = SelectedMetas.selected_kingdom;
                 if (sel != null && sel.data != null) return sel;
             }
