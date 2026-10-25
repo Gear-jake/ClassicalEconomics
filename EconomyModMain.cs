@@ -472,6 +472,19 @@ namespace EconomyMod
                     OnSaveLoaded += AlignYearAfterLoad; // 读档恢复后对齐年份基线（防误判新地图清历史）
                     // 【W3】4 处补丁统一由 PatchInstaller 安装（一处登记/安装/报告，清单见 docs/patches.md）
                     PatchInstaller.InstallAll();
+
+                    // 【2026-10-25 实机修】启动那行探针写得太早 —— 我们的 `OnModLoad` 早于外交大修
+                    //   的程序集加载，于是 `DujMetrics` 首次解析全军覆没，探针/日志里永远停在
+                    //   「反射：政策=缺 入法=缺 …」这个**假**状态（实测已踩到，而同一帧稍后
+                    //   `PatchArmyLabel` 却能找到 `DiplomacyOverhaul.Visuals`，证明只是时机）。
+                    //   这里在**所有模组加载完毕的首帧**强制重探一次，覆盖探针文件并补一行日志。
+                    try
+                    {
+                        Core.Compat.CompatMode.Probe(true);
+                        Core.Compat.CompatMode.WriteProbe();
+                        Debug.Log("[ClassicalEconomics] " + Core.Compat.CompatMode.BuildLine());
+                    }
+                    catch (System.Exception) { }
                 }
 
                 // 【§6.6】进入世界后默认展开一次 HUD（此前建好即 SetActive(false) ⇒ 玩家"看不见左侧 HUD"）。

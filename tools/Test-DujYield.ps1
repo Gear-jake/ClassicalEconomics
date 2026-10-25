@@ -45,9 +45,10 @@ $hud    = Read-T 'UI\EconomyHUD.cs'
 $djm    = Read-T 'Core\Compat\DujMetrics.cs'
 $areg   = Read-T 'Core\Military\ArmyRegistry.cs'
 $alab   = Read-T 'Core\Patches\PatchArmyLabel.cs'
+$mmain  = Read-T 'EconomyModMain.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm), @('Core\Military\ArmyRegistry.cs', $areg), @('Core\Patches\PatchArmyLabel.cs', $alab))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud), @('Core\Compat\DujMetrics.cs', $djm), @('Core\Military\ArmyRegistry.cs', $areg), @('Core\Patches\PatchArmyLabel.cs', $alab), @('EconomyModMain.cs', $mmain))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -85,7 +86,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm, [string]$Areg, [string]$Alab)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud, [string]$Djm, [string]$Areg, [string]$Alab, [string]$MMain)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -201,11 +202,21 @@ function Get-Violation {
     if ($ax -notmatch 'if \(!Compat\.CompatMode\.DujActive\) return;') { return 'duj-draw-patch-must-be-gated-on-DujActive' }
     if ($ax -notmatch 'transpiler: new HarmonyMethod\(typeof\(PatchArmyLabel\), nameof\(Transpiler\)\)') { return 'duj-draw-patch-must-reuse-the-transpiler' }
 
+    # ── 15) 延迟复探：所有模组加载完的首帧必须重探一次，否则探针停在假的「全缺」──
+    if ([string]::IsNullOrEmpty($MMain)) { return 'economy-mod-main-missing' }
+    $iInstall = $MMain.IndexOf('PatchInstaller.InstallAll();')
+    $iProbe = $MMain.IndexOf('Core.Compat.CompatMode.Probe(true);')
+    $iWrite = $MMain.IndexOf('Core.Compat.CompatMode.WriteProbe();')
+    if ($iInstall -lt 0) { return 'patch-installer-call-missing' }
+    if ($iProbe -lt 0) { return 'late-probe-refresh-missing' }
+    if ($iProbe -lt $iInstall) { return 'late-probe-refresh-must-come-after-mods-loaded' }
+    if ($iWrite -lt $iProbe) { return 'late-probe-refresh-must-rewrite-the-probe-file' }
+
     return ''
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm $areg $alab
+$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud $djm $areg $alab $mmain
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -213,7 +224,7 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null, [string]$Areg2 = $null, [string]$Alab2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null, [string]$Djm2 = $null, [string]$Areg2 = $null, [string]$Alab2 = $null, [string]$MMain2 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
@@ -225,7 +236,8 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Djm2)) { $Djm2 = $djm }
     if ([string]::IsNullOrEmpty($Areg2)) { $Areg2 = $areg }
     if ([string]::IsNullOrEmpty($Alab2)) { $Alab2 = $alab }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2 $Areg2 $Alab2
+    if ([string]::IsNullOrEmpty($MMain2)) { $MMain2 = $mmain }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2 $Djm2 $Areg2 $Alab2 $MMain2
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -309,6 +321,10 @@ Test-Mutation -Name 'duj-draw-patch-ungated' `
     -Alab2 ($alab.Replace('if (!Compat.CompatMode.DujActive) return;', ''))
 Test-Mutation -Name 'duj-draw-patch-hard-load' `
     -Alab2 ($alab.Replace('private static void TryPatchDiplomacyOverhaul()', 'private static void Bad() { Assembly.Load("x"); }' + [string][char]10 + '        private static void TryPatchDiplomacyOverhaul()'))
+Test-Mutation -Name 'late-probe-refresh-dropped' `
+    -MMain2 ($mmain.Replace('Core.Compat.CompatMode.Probe(true);', ''))
+Test-Mutation -Name 'late-probe-refresh-before-install' `
+    -MMain2 ($mmain.Replace('PatchInstaller.InstallAll();', 'Core.Compat.CompatMode.Probe(true); PatchInstaller.InstallAll();').Replace('                        Core.Compat.CompatMode.Probe(true);' + [string][char]10, ''))
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 
