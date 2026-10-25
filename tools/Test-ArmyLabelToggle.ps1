@@ -40,6 +40,7 @@ function Read-T([string]$rel) {
 $prefs = Read-T 'Services\UiPrefs.cs'
 $reg   = Read-T 'Core\Military\ArmyRegistry.cs'
 $patch = Read-T 'Core\Patches\PatchArmyLabel.cs'
+$annual = Read-T 'Core\Treasury\AnnualEconomy.cs'
 $set   = Read-T 'UI\SettingsWindow.cs'
 $cfg   = Read-T 'default_config.json'
 
@@ -100,6 +101,12 @@ function Get-Violation {
     # ── 7) 不许新增 NML 配置项（铁律：≤10 项）──
     if ($Cfg -match 'army') { return 'must-not-add-an-11th-config-item' }
 
+    # 【2026-10-26】每帧每支军队都会调 ArmyLabel：必须按军队缓存，否则每帧两次字符串分配（大起义时军队多）
+    if ($Patch -notmatch '_labelCache\.TryGetValue\(key, out hit\)') { return 'label-must-be-cached-per-army' }
+    if ($Patch -notmatch 'hit\.Count == n && hit\.Name == name') { return 'label-cache-must-invalidate-on-count-or-name' }
+    if ($Patch -notmatch 'internal const int LabelCacheMax = 512;') { return 'label-cache-must-be-bounded' }
+    if ($Patch -notmatch 'internal static void ClearWorldReferences\(\)') { return 'label-cache-must-be-clearable' }
+    if ($Annual -notmatch 'PatchArmyLabel\.ClearWorldReferences\(\);') { return 'label-cache-must-be-cleared-on-world-exit' }
     return ''
 }
 
@@ -135,5 +142,9 @@ Test-Mutation -Name 'settings-row-missing' -Prefs2 $prefs -Reg2 $reg -Patch2 $pa
 Test-Mutation -Name 'locale-key-missing' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 $cfg -Langs2 $langsNoKey
 Test-Mutation -Name 'eleventh-config-item' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 ($cfg -replace '"log_worldlog"', '"army_map_label": true, "log_worldlog"') -Langs2 $langs
 
+Test-Mutation -Name 'label-cache-dropped' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('_labelCache.TryGetValue(key, out hit)', 'false')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
+Test-Mutation -Name 'label-cache-not-invalidated' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('hit.Count == n && hit.Name == name', 'hit.Count == n')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
+Test-Mutation -Name 'label-cache-unbounded' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('internal const int LabelCacheMax = 512;', 'internal const int LabelCacheMaxX = 512;')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
+Test-Mutation -Name 'label-cache-not-clearable' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('internal static void ClearWorldReferences()', 'internal static void ClearWorldReferencesX()')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
 Write-Host ("ARMY_LABEL_TOGGLE_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

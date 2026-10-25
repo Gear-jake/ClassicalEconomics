@@ -1,4 +1,4 @@
-using EconomyMod.Models;
+﻿using EconomyMod.Models;
 using UnityEngine;
 
 namespace EconomyMod.Core.Treasury
@@ -224,6 +224,7 @@ namespace EconomyMod.Core.Treasury
             Core.Cabinet.NationDebt.Reset();
             // 【2026-10-18】军队编号缓存随世界一起清（军队对象本身由原版回收）
             Core.Military.ArmyRegistry.ClearWorldReferences();
+            Core.Patches.PatchArmyLabel.ClearWorldReferences();   // 【2026-10-26】军队标签缓存随世界清
         }
     }
 }

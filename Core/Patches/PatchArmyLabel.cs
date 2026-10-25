@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -157,6 +157,15 @@ namespace EconomyMod.Core.Patches
         /// 名称优先取游戏里的军队名（已被 <see cref="Core.Military.ArmyRegistry"/> 改成"&lt;城市&gt;军"），
         /// 其次按规则算，最后退化为纯数字 —— 任何一步失败都不会让渲染崩。
         /// </summary>
+        // 【2026-10-26 用户反馈「大起义很卡」】这方法**每帧每支军队**都会被调一次（它的 DrawArmyFlags 循环），
+        // 原来每次都要 n.ToString() + 拼接，两次分配。大起义时军队多 ⇒ 每帧上百次小分配，GC 压力明显。
+        // 这里按军队缓存：只有兵力或名字变了才重建字符串，其余帧直接返回缓存引用（零分配）。
+        private struct LabelEntry { public int Count; public string Name; public string Text; }
+        private static readonly Dictionary<long, LabelEntry> _labelCache = new Dictionary<long, LabelEntry>(256);
+        /// <summary>缓存上限：超过就整体丢弃（军队少了以后不该一直占着）。</summary>
+        internal const int LabelCacheMax = 512;
+        /// <summary>世界卸载时清空（由 AnnualEconomy 的世界收尾调用）。</summary>
+        internal static void ClearWorldReferences() { try { _labelCache.Clear(); } catch (System.Exception) { } }
         internal static string ArmyLabel(Army pArmy)
         {
             try
@@ -180,7 +189,17 @@ namespace EconomyMod.Core.Patches
                 }
 
                 // 名称与数量换行显示（TextMesh 支持 \n，与参考实现一致）
+                // 【2026-10-26】先查缓存：兵力与名字都没变 ⇒ 直接复用（零分配）
+                long key = 0L;
+                try { key = pArmy.id; } catch (System.Exception) { }
+                LabelEntry hit;
+                if (key != 0L && _labelCache.TryGetValue(key, out hit) && hit.Count == n && hit.Name == name) return hit.Text;
                 string outText = name + "\n" + n;
+                if (key != 0L)
+                {
+                    if (_labelCache.Count >= LabelCacheMax) _labelCache.Clear();
+                    _labelCache[key] = new LabelEntry { Count = n, Name = name, Text = outText };
+                }
                 LogFirstCall("正常", name, outText);
                 return outText;
             }
