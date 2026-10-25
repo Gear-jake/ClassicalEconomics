@@ -96,6 +96,13 @@ namespace EconomyMod.Core
         /// </summary>
         public const string CitySpecialtyVersion = "rb_city_specialty_v";
 
+        /// <summary>
+        /// 【2026-10-26 · 财政走势】该国的四条钱流**年度采样**历史（`kingdom.data` 字符串，
+        /// 格式 `年:税,贡,饷,它;年:...`，环形保留最近 120 年）。
+        /// 为什么我们自己存：外交大修的账本只有「今年/去年」两格，没有跨年历史（见 FlowTrendService）。
+        /// </summary>
+        public const string FlowTrend = "rb_flow_trend";
+
         // ===== 参数化键构造（禁止在调用点自己拼字符串）=====
 
         /// <summary>政策槽键（下标 0..MaxSlotKeys-1；历史格式：满槽位写空串覆盖旧值）。</summary>
@@ -142,6 +149,7 @@ namespace EconomyMod.Core
             KingTreasury,
             CitySpecialty,
             CitySpecialtyVersion,
+            FlowTrend,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>

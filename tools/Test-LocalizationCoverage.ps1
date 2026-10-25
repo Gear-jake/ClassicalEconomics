@@ -122,6 +122,8 @@ $refreshExpect = @{
     'EconomyHUD'       = 'EconomyHUD.Instance?.RefreshAllTexts()'
     'EventWindow'      = 'EventWindow.Instance?.RefreshAllTexts()'
     'RichListWindow'   = 'RichListWindow.Instance?.RefreshAllTexts()'
+    # 【2026-10-26】财政走势窗：宿主常驻，切语言必须重写标题/首行/图例/脚注
+    'FlowTrendWindow'  = 'FlowTrendWindow.Instance?.RefreshAllTexts()'
     'CabinetWindow'    = 'CabinetWindow.Instance?.RefreshAllTexts()'
     'CitySidePanel'    = 'CitySidePanel.Instance?.RefreshAllTexts()'
     'KingdomSidePanel' = 'KingdomSidePanel.Instance?.RefreshAllTexts()'

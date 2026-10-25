@@ -19,6 +19,7 @@ namespace EconomyMod.UI
         Events = 4,
         NationPick = 5,
         Settings = 6,
+        FlowTrend = 7,
     }
 
     /// <summary>侧栏条目类型：面板（互斥+高亮）/ 动作（点一次就完）/ 开关（高亮=开）。</summary>
@@ -81,6 +82,9 @@ namespace EconomyMod.UI
                     DescKey = "sidebar_cabinet_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Cabinet },
                 new Entry { Id = "richlist", Icon = "vanilla:ui/Icons/iconCrown", LabelKey = "sidebar_rich",
                     DescKey = "sidebar_rich_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.RichList },
+                // 【2026-10-26】财政走势：我们自己的浮窗，跟随当前选中的国家（外交大修在场时才有线）
+                new Entry { Id = "flowtrend", Icon = "ledger", LabelKey = "sidebar_flowtrend",
+                    DescKey = "sidebar_flowtrend_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.FlowTrend },
                 new Entry { Id = "events", Icon = "vanilla:ui/Icons/iconPlotList", LabelKey = "sidebar_events",
                     DescKey = "sidebar_events_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Events },
                 // 【2026-10-18 用户要求】控制力地图：开关型（开=地图上按控制力着色 + 图例）
@@ -790,7 +794,7 @@ namespace EconomyMod.UI
 
         private static void HideAllInternal()
         {
-            for (int p = 1; p <= 6; p++)
+            for (int p = 1; p <= 7; p++)
             {
                 var w = WindowOf((SideBarPanel)p);
                 if (w != null && w.IsVisible) w.Hide();
@@ -825,6 +829,7 @@ namespace EconomyMod.UI
             if (pWindow is EconomyHUD) return SideBarPanel.Hud;
             if (pWindow is CabinetWindow) return SideBarPanel.Cabinet;
             if (pWindow is RichListWindow) return SideBarPanel.RichList;
+            if (pWindow is FlowTrendWindow) return SideBarPanel.FlowTrend;
             if (pWindow is EventWindow) return SideBarPanel.Events;
             if (pWindow is NationPickWindow) return SideBarPanel.NationPick;
             if (pWindow is SettingsWindow) return SideBarPanel.Settings;
@@ -838,6 +843,7 @@ namespace EconomyMod.UI
                 case SideBarPanel.Hud: return EconomyHUD.Instance;
                 case SideBarPanel.Cabinet: return CabinetWindow.Instance;
                 case SideBarPanel.RichList: return RichListWindow.Instance;
+                case SideBarPanel.FlowTrend: return FlowTrendWindow.Instance;
                 case SideBarPanel.Events: return EventWindow.Instance;
                 case SideBarPanel.NationPick: return NationPickWindow.Instance;
                 case SideBarPanel.Settings: return SettingsWindow.Instance;

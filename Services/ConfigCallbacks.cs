@@ -531,6 +531,8 @@ namespace EconomyMod.Services
             try { EconomyHUD.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { EventWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { RichListWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
+            // 【2026-10-26】财政走势窗：宿主常驻，切语言只重写标题/首行/图例/脚注
+            try { FlowTrendWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { CabinetWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { CitySidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
             try { KingdomSidePanel.Instance?.RefreshAllTexts(); } catch (System.Exception) { }

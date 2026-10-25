@@ -130,6 +130,8 @@ private static PowersTab _tab;
             EconomyHUD.Instance?.LogLayout("HUD 已创建");
             // 创建富豪榜"工具框"（点击皇冠按钮弹出的轻量弹窗）
             RichListWindow.Create();
+            // 【2026-10-26】财政走势浮窗（四条线，跟随当前选中的国家；数据来自 FlowTrendService 的年度采样）
+            FlowTrendWindow.Create();
 
             // 【§6.4 改版 2026-10-16】创建两个只读侧面板：
             //   城市面板 —— 打开**原版城市窗口**时自动出现；
@@ -252,6 +254,7 @@ private static PowersTab _tab;
         {
             EconomyHUD.Instance?.OnWorldUnavailable();
             RichListWindow.Instance?.OnWorldUnavailable();
+            FlowTrendWindow.Instance?.OnWorldUnavailable();
             EventWindow.Instance?.OnWorldUnavailable();
             SideBar.Clear();
             ControlMapMode.Clear();   // 【控制力地图】世界卸载：整层销毁，不留旧世界引用

@@ -116,6 +116,9 @@ namespace EconomyMod
             };
             snapshot.Kingdoms = new List<KingdomStats>(EconomyEngine.KingdomStats.Values);
             HistoryService.AppendSnapshot(snapshot);
+            // 【2026-10-26 · 财政走势】年度采样：把外交大修的十类钱流折叠成四条净值存进我们自己的历史。
+            // 幂等键是年份（服务层内部早退），所以这里重复进入也不会一年采两次；无外交大修时整段是 no-op。
+            try { FlowTrendService.SampleYear(year); } catch (System.Exception) { }
             EconomyUI.RefreshOverview(refreshCabinet: true);
             // 抉择事件：Events 阶段排队的弹窗延后到快照尾（管线中途不造 UI）
             if (DecisionEvents.PopupQueued)
@@ -652,6 +655,7 @@ if (World.world == null)
                         BankEngine.ClearWorldReferences();
                         Core.Market.NationalMarket.ClearWorldReferences();
                         Core.Market.MarketBoard.ClearWorldReferences(); // 【§6.1】面板行情池化缓冲
+                        FlowTrendService.ClearWorldReferences();        // 【财政走势】四条线的年度采样缓存
                         RulerEngine.Reset();
                         Core.Treasury.AnnualEconomy.Reset(); // 【R0】解除金库流水缓存与每城扩展表对旧世界对象的引用
                         EventStreamService.Clear();
