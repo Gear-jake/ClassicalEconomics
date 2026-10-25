@@ -78,6 +78,11 @@ namespace EconomyMod.UI
         protected override Vector2 Pivot => new Vector2(0f, 0.5f);
         protected override Vector2 AnchoredPosition => new Vector2(40f, 0f);
         protected override Vector2 Size => new Vector2(PanelWidth, PanelHeight);
+        // 【2026-10-26 实机修】固定 240 高会把图与图例压到框外（用户反馈「不会自动展开」）
+        //   改成按内容自适应高度，跟「富豪榜」同一条路（FitPanelToContent）。
+        protected override bool AutoFitHeight => true;
+        protected override float MinAutoHeight => 200f;
+        protected override float MaxAutoHeight => 520f;
         protected override Color BgColor => Bg;
         protected override bool UseVanillaSkin => true;
 
@@ -95,6 +100,7 @@ namespace EconomyMod.UI
             {
                 EnsureBuilt();
                 UpdateContent();
+                FitPanelToContent();   // 高度跟着内容走（AutoFitHeight）
             }
             catch (System.Exception) { }
         }

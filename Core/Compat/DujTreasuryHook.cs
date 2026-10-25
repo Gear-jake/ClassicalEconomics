@@ -27,6 +27,9 @@ namespace EconomyMod.Core.Compat
 
         private static bool _bound;
         private static FieldInfo _fAllWindows;
+        private static FieldInfo _fShell;          // TreasuryWindow._shell（KingdomTabWindow）
+        private static PropertyInfo _pIsOpen;      // KingdomTabWindow.IsOpen（它自己的开关真相）
+        private static bool _diagLogged;
 
         internal static bool Bound { get { return _bound; } }
 
@@ -68,25 +71,74 @@ namespace EconomyMod.Core.Compat
         }
 
         /// <summary>
-        /// 它那个国库窗口现在还开着吗。读不到 `ScrollWindow._all_windows` 时**当作还开着**
-        /// —— 宁可不收，也不要把玩家的窗口莫名关掉。
+        /// 它那个国库窗口现在还开着吗。
+        ///
+        /// 【2026-10-26 实机修】原来只读 `ScrollWindow._all_windows["vd_treasury_window"]` 的
+        /// `activeSelf` —— 实机反馈「关掉国库界面我们的窗口不消失」，因为那条路问错了地方：
+        /// 它自己的开关真相是 `TreasuryWindow._shell.IsOpen`，而 `IsOpen` 用的是
+        /// `window.gameObject.activeInHierarchy`（父节点停用时 activeSelf 仍是 true）。
+        ///
+        /// 现在的顺序：① 读 `_shell.IsOpen`（它的原话）→ ② 退回 `_all_windows` 的
+        /// `activeInHierarchy` → ③ 两条都拿不到才当"还开着"（宁可不收，也不要把窗口莫名关掉），
+        /// 并且**只记一次日志**，免得下次又看不出卡在哪。
         /// </summary>
         internal static bool IsOpen()
         {
+            // ① 它自己的开关真相
+            try
+            {
+                if (_pIsOpen == null || _fShell == null)
+                {
+                    Type t = FindType(TypeName);
+                    if (t != null)
+                    {
+                        _fShell = t.GetField("_shell", BindingFlags.NonPublic | BindingFlags.Static);
+                        if (_fShell != null)
+                        {
+                            Type shell = _fShell.FieldType;
+                            _pIsOpen = shell.GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Instance);
+                        }
+                    }
+                }
+                if (_fShell != null && _pIsOpen != null)
+                {
+                    object shell = _fShell.GetValue(null);
+                    if (shell != null)
+                    {
+                        object v = _pIsOpen.GetValue(shell, null);
+                        if (v is bool) return (bool)v;
+                    }
+                }
+            }
+            catch (Exception) { }
+
+            // ② 退回原版滚动窗口表（改成 activeInHierarchy：父节点停用也算关）
             try
             {
                 if (_fAllWindows == null)
                 {
                     _fAllWindows = typeof(ScrollWindow).GetField("_all_windows",
                         BindingFlags.Public | BindingFlags.Static);
-                    if (_fAllWindows == null) return true;
                 }
-                var dict = _fAllWindows.GetValue(null) as IDictionary;
-                if (dict == null) return true;
-                var comp = dict[WindowId] as Component;
-                return comp != null && comp.gameObject != null && comp.gameObject.activeSelf;
+                if (_fAllWindows != null)
+                {
+                    var dict = _fAllWindows.GetValue(null) as IDictionary;
+                    if (dict != null)
+                    {
+                        var comp = dict[WindowId] as Component;
+                        if (comp != null && comp.gameObject != null) return comp.gameObject.activeInHierarchy;
+                    }
+                }
             }
-            catch (Exception) { return true; }
+            catch (Exception) { }
+
+            // ③ 都拿不到：当作还开着，但只提醒一次
+            if (!_diagLogged)
+            {
+                _diagLogged = true;
+                Debug.LogWarning("[ClassicalEconomics] 财政走势：读不到国库窗口的开关状态，将不自动收起");
+            }
+            return true;
         }
 
         private static Type FindType(string pFullName)

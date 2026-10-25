@@ -71,10 +71,11 @@ $RequiredKeys = @(
 )
 
 function Get-Violation {
-    param([string]$Svc, [string]$Win, [string]$Schema, [string]$Side, [string]$Ui, [string]$Main, [string]$Cb, [hashtable]$Langs)
+    param([string]$Svc, [string]$Win, [string]$Schema, [string]$Side, [string]$Ui, [string]$Main, [string]$Cb, [hashtable]$Langs, [string]$Hook)
 
     $sx = Strip-Comments $Svc
     $wx = Strip-Comments $Win
+    $hx = Strip-Comments $Hook
     $sc = Strip-Comments $Schema
     $sd = Strip-Comments $Side
 
@@ -127,11 +128,18 @@ function Get-Violation {
     # ── 7) 侧栏四处（enum / Entry / IdOf / WindowOf）+ HideAll 覆盖 ──
     # ── 【2026-10-26 用户要求】不做侧栏按钮：跟随外交大修的国库窗口 ──
     if ($sd -match 'FlowTrend') { return 'sidebar-must-not-have-a-flowtrend-entry' }
-    if ($hook -notmatch '"DiplomacyOverhaul\.TreasuryWindow"') { return 'hook-must-target-the-treasury-window' }
-    if ($hook -notmatch 'AccessTools\.Method\(t, "Open"\)') { return 'hook-must-patch-the-treasury-Open' }
-    if ($hook -notmatch 'vd_treasury_window') { return 'hook-must-poll-the-treasury-scrollwindow' }
+    if ($hx -notmatch '"DiplomacyOverhaul\.TreasuryWindow"') { return 'hook-must-target-the-treasury-window' }
+    if ($hx -notmatch 'AccessTools\.Method\(t, "Open"\)') { return 'hook-must-patch-the-treasury-Open' }
+    if ($hx -notmatch 'vd_treasury_window') { return 'hook-must-poll-the-treasury-scrollwindow' }
     if ($wx -notmatch 'internal static void ShowFor\(Kingdom pKingdom\)') { return 'window-must-expose-ShowFor' }
     if ($wx -notmatch 'if \(!Core\.Compat\.DujTreasuryHook\.IsOpen\(\)\) \{ Hide\(\); return; \}') { return 'window-must-hide-when-treasury-closes' }
+    # 【2026-10-26 实机修】它的开关真相是 TreasuryWindow._shell.IsOpen（activeInHierarchy），
+    #   不是 ScrollWindow 表的 activeSelf —— 后者让窗口关不掉。
+    if ($hx -notmatch 'GetProperty\("IsOpen"') { return 'hook-must-read-the-shell-IsOpen' }
+    if ($hx -notmatch 'activeInHierarchy') { return 'hook-fallback-must-use-activeInHierarchy' }
+    # 固定高度会把图压出框（用户反馈「不会自动展开」）⇒ 必须按内容自适应
+    if ($wx -notmatch 'protected override bool AutoFitHeight => true;') { return 'window-must-auto-fit-its-height' }
+    if ($wx -notmatch 'FitPanelToContent\(\);') { return 'window-must-call-FitPanelToContent' }
     if ($main -notmatch 'DujTreasuryHook\.TryBind\(\);') { return 'treasury-bind-must-be-called-at-first-frame' }
 
     # ── 8) 窗口形态：FloatingWindow + 四系列 + 本体配色 + 宿主只建一次 + fail-soft ──
@@ -175,7 +183,7 @@ function Get-Violation {
     return ''
 }
 
-$v = Get-Violation $svc $win $schema $side $ui $main $cb $langs
+$v = Get-Violation $svc $win $schema $side $ui $main $cb $langs $hook
 if ($v -ne '') { Write-Host "FLOWTREND_RED: $v"; exit 1 }
 
 Write-Host 'FLOWTREND_GREEN: 四类净值映射 + 结过年账才采（HasLastYear）——（Tax−King / Tribute−Overlord+Rep−RepPaid / Guard+Arms / Plots+Works）+ Flow 十类序号钉死 + 只走 DujMetrics（不直连第三方 / 不 Load 程序集）+ 年份幂等采样（同年不覆盖、环形 120 年、世界退出清缓存）+ 存档键单一真源（rb_flow_trend 登记 FixedKeys、读写两侧、无字面量）+ 年度钩子 + 侧栏四处 + HideAll 覆盖 + FloatingWindow/ChartMeshGraphic 四系列/本体配色/宿主只建一次/失败降级一行 + 六语 10 键'
@@ -184,7 +192,7 @@ Write-Host 'FLOWTREND_GREEN: 四类净值映射 + 结过年账才采（HasLastYe
 $script:MutationCount = 0
 function Test-Mutation {
     param([string]$Name, [string]$Svc2, [string]$Win2, [string]$Schema2, [string]$Side2,
-          [string]$Ui2, [string]$Main2, [string]$Cb2, [hashtable]$Langs2 = $null)
+          [string]$Ui2, [string]$Main2, [string]$Cb2, [hashtable]$Langs2 = $null, [string]$Hook2 = $null)
     if ([string]::IsNullOrEmpty($Svc2)) { $Svc2 = $svc }
     if ([string]::IsNullOrEmpty($Win2)) { $Win2 = $win }
     if ([string]::IsNullOrEmpty($Schema2)) { $Schema2 = $schema }
@@ -193,7 +201,8 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Main2)) { $Main2 = $main }
     if ([string]::IsNullOrEmpty($Cb2)) { $Cb2 = $cb }
     if ($null -eq $Langs2) { $Langs2 = $langs }
-    $vv = Get-Violation $Svc2 $Win2 $Schema2 $Side2 $Ui2 $Main2 $Cb2 $Langs2
+    if ([string]::IsNullOrEmpty($Hook2)) { $Hook2 = $hook }
+    $vv = Get-Violation $Svc2 $Win2 $Schema2 $Side2 $Ui2 $Main2 $Cb2 $Langs2 $Hook2
     if ($vv -eq '') {
         Write-Host "FLOWTREND_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -250,6 +259,10 @@ Test-Mutation -Name 'locale-key-dropped' -Langs2 $langsNoKey
 
 Test-Mutation -Name 'sidebar-entry-reintroduced' -Side2 ($side.Replace('        Settings = 6,', '        Settings = 6,' + [string][char]10 + '        FlowTrend = 7,'))
 Test-Mutation -Name 'treasury-bind-dropped' -Main2 ($main.Replace('Core.Compat.DujTreasuryHook.TryBind();', ''))
+Test-Mutation -Name 'hook-reads-activeSelf-again' -Hook2 ($hook.Replace('return comp.gameObject.activeInHierarchy;', 'return comp.gameObject.activeSelf;'))
+Test-Mutation -Name 'hook-ignores-shell-IsOpen' -Hook2 ($hook.Replace('GetProperty("IsOpen"', 'GetProperty("IsOpenGone"'))
+Test-Mutation -Name 'autofit-dropped' -Win2 ($win.Replace('protected override bool AutoFitHeight => true;', 'protected override bool AutoFitHeight => false;'))
+Test-Mutation -Name 'fit-call-dropped' -Win2 ($win.Replace('FitPanelToContent();   //', '//'))
 Test-Mutation -Name 'treasury-lifecycle-poll-dropped' -Win2 ($win.Replace('if (!Core.Compat.DujTreasuryHook.IsOpen()) { Hide(); return; }', ''))
 Write-Host ("FLOWTREND_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0
