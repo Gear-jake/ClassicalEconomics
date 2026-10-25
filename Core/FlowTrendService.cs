@@ -25,6 +25,18 @@ namespace EconomyMod.Core
     /// </code>
     /// 减项不能省：King 与 Overlord 都是**同一笔钱**的另一侧，不减就是重复计。
     ///
+    /// ## 已核实的第三方源码事实（`第三方源码\外交大修\Code\`，2026-10-25 逐行读过）
+    /// · `Economy/Ledger.cs:10-22` —— `Flow` 就是上面这十项、就是这个顺序（我的常量和它逐项对齐）；
+    /// · `Economy/Ledger.cs:56-66` —— **`LastYear` 带 `Mathf.Max(0, v)` 钳制**，`ThisYear` 返回原值；
+    ///   而各类 `Record(...)` 在调用点几乎全是**正数金额**（`Treasury.cs:71-72/262`、`Guard.cs:394`、
+    ///   `Works.cs:330`、`PeaceTalks.cs:378/388`），唯一的负数来自 `Armory.cs:99` 的退械
+    ///   ⇒ 我们**减** King/Overlord/ReparationsPaid 这些"另一侧"，方向与它记账的方向一致；
+    /// · `Economy/Ledger.cs:50-60` —— 第一次 `CloseYear` 之前**没有去年那格**（`KeyClosed` 未置位），
+    ///   直接读 `LastYear` 会拿到一整年 0 ⇒ 采样前必须先问 `HasLastYear`（见 `SampleYear`）；
+    /// · `Core/Clock.cs:24-40` —— 它的年账在 `KingdomManager.update` postfix 按世界时间 60s/年跑，
+    ///   顺序是 …Tribute → Treasury → **Ledger.CloseYear** → Armory → Buildings → Works ⇒
+    ///   `LastYear` 是一本**完整**年账（含当年军饷），而 `Arms`/`Works` 落在下一年那格。
+    ///
     /// ## 纪律
     /// · **只走 <see cref="DujMetrics.TryLedger"/>**（反射层，不可直连第三方类型、不 `Assembly.Load`）；
     /// · **每月/每帧都不采**：只挂在年度收尾钩子上，且用**年份**做幂等键（`_lastSampleYear`）；
@@ -109,6 +121,10 @@ namespace EconomyMod.Core
                 {
                     Kingdom k = kingdoms[i];
                     if (k == null || k.data == null) continue;
+                    // 【2026-10-25 · 已核实第三方源码】`Ledger.LastYear` 在第一次 `CloseYear` 之前**全是 0**
+                    //   （`Code/Economy/Ledger.cs:50-60`：先看 `KeyClosed` 才写去年那格；`LastYear` 读不到时返回 0）。
+                    //   不先问 `HasLastYear` 就会把「还没结过年账」记成一整年 0 ⇒ 曲线上多一个假的零点。
+                    if (!DujMetrics.TryLedgerReady(k)) continue;
                     Sample s;
                     // 逐国 fail-soft：它的账本还没就绪（或没有外交大修）⇒ 这一国今年不记，不写 0 冒充
                     if (!TryMap(k, out s)) continue;

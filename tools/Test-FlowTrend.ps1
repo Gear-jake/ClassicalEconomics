@@ -101,6 +101,7 @@ function Get-Violation {
     if ($sx -match 'Assembly\.Load|Type\.GetType\(') { return 'service-must-not-load-assemblies' }
 
     # ── 4) 采样幂等 + 同年不覆盖 + 环形上限 ──
+    if ($sx -notmatch 'if \(!DujMetrics\.TryLedgerReady\(k\)\) continue;') { return 'sampling-must-wait-for-a-closed-year-book' }
     if ($sx -notmatch 'if \(year == _lastSampleYear\) return;') { return 'sampling-must-be-year-idempotent' }
     if ($sx -notmatch '_lastSampleYear = year;') { return 'sampling-must-record-the-year-key' }
     if ($sx -notmatch 'Year >= pSample\.Year\) return false;') { return 'same-year-must-not-be-overwritten' }
@@ -140,6 +141,9 @@ function Get-Violation {
     # 【2026-10-25 修】两条实机一眼可见的毛病，必须锁死：
     #   ① 净额必须**减**支出（它把支出也记成正数金额）
     if ($sx -notmatch 'public int Net \{ get \{ return Tax \+ Tribute - Army - Other; \} \}') { return 'net-must-subtract-spending' }
+    # 【2026-10-25】读的是 LastYear（一本完整年账）= 上一年 ⇒ 样本年份必须记 year-1，
+    #   否则整条曲线相对国库窗口「账簿」里的年份平移一年。
+    if ($sx -notmatch 's\.Year = year > 0 \? year - 1 : 0;') { return 'sample-year-must-be-the-closed-year' }
     #   ② phases 必须是全 -1 的数组（传 null 会被当成「繁荣」铺一层绿）
     if ($wx -notmatch '_phases\[i\] = -1;') { return 'chart-must-suppress-the-phase-band' }
     if ($wx -notmatch 'private int\[\] _phases;') { return 'chart-must-hold-a-phase-suppressor-array' }
@@ -173,7 +177,7 @@ function Get-Violation {
 $v = Get-Violation $svc $win $schema $side $ui $main $cb $langs
 if ($v -ne '') { Write-Host "FLOWTREND_RED: $v"; exit 1 }
 
-Write-Host 'FLOWTREND_GREEN: 四类净值映射（Tax−King / Tribute−Overlord+Rep−RepPaid / Guard+Arms / Plots+Works）+ Flow 十类序号钉死 + 只走 DujMetrics（不直连第三方 / 不 Load 程序集）+ 年份幂等采样（同年不覆盖、环形 120 年、世界退出清缓存）+ 存档键单一真源（rb_flow_trend 登记 FixedKeys、读写两侧、无字面量）+ 年度钩子 + 侧栏四处 + HideAll 覆盖 + FloatingWindow/ChartMeshGraphic 四系列/本体配色/宿主只建一次/失败降级一行 + 六语 10 键'
+Write-Host 'FLOWTREND_GREEN: 四类净值映射 + 结过年账才采（HasLastYear）——（Tax−King / Tribute−Overlord+Rep−RepPaid / Guard+Arms / Plots+Works）+ Flow 十类序号钉死 + 只走 DujMetrics（不直连第三方 / 不 Load 程序集）+ 年份幂等采样（同年不覆盖、环形 120 年、世界退出清缓存）+ 存档键单一真源（rb_flow_trend 登记 FixedKeys、读写两侧、无字面量）+ 年度钩子 + 侧栏四处 + HideAll 覆盖 + FloatingWindow/ChartMeshGraphic 四系列/本体配色/宿主只建一次/失败降级一行 + 六语 10 键'
 
 # ───────────────────────────── 变异自证 ─────────────────────────────
 $script:MutationCount = 0
@@ -215,6 +219,7 @@ Test-Mutation -Name 'service-loads-assembly' -Svc2 ($svc.Replace('private const 
 
 # 幂等 / 环形 / 键
 Test-Mutation -Name 'year-idempotency-dropped' -Svc2 ($svc.Replace('if (year == _lastSampleYear) return;', 'if (false) return;'))
+Test-Mutation -Name 'fake-zero-year-recorded' -Svc2 ($svc.Replace('if (!DujMetrics.TryLedgerReady(k)) continue;', 'if (false) continue;'))
 Test-Mutation -Name 'same-year-overwritten' -Svc2 ($svc.Replace('Year >= pSample.Year) return false;', 'Year < 0) return false;'))
 Test-Mutation -Name 'ring-cap-raised' -Svc2 ($svc.Replace('MaxYears = 120;', 'MaxYears = 1200;'))
 Test-Mutation -Name 'schema-key-dropped' -Schema2 ($schema.Replace('public const string FlowTrend = "rb_flow_trend";', ''))
@@ -234,6 +239,7 @@ Test-Mutation -Name 'sidebar-hideall-not-extended' -Side2 ($side.Replace('for (i
 
 # 窗口形态
 Test-Mutation -Name 'chart-single-series' -Win2 ($win.Replace(', _phases, 4, minVal,', ', _phases, 1, minVal,'))
+Test-Mutation -Name 'sample-year-shifted' -Svc2 ($svc.Replace('s.Year = year > 0 ? year - 1 : 0;', 's.Year = year;'))
 Test-Mutation -Name 'net-adds-spending' -Svc2 ($svc.Replace('return Tax + Tribute - Army - Other;', 'return Tax + Tribute + Army + Other;'))
 Test-Mutation -Name 'phase-band-restored' -Win2 ($win.Replace('_phases[i] = -1;', '_phases[i] = 0;'))
 Test-Mutation -Name 'negative-floor-dropped' -Win2 ($win.Replace('if (a < minVal) minVal = a;', ''))
