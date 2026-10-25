@@ -24,6 +24,50 @@
 
 ---
 
+## 0.1 实机证据（2026-10-24 21:11，实测，非推断）
+
+### (1) 现在的真实状态就是 S2，只是我们看不见
+
+`Player.log`：
+```
+016: Load Resources From Mod 古典经济学        = 0.0344
+017: Load Resources From Mod 外交大修 Diplomacy Overhaul = 0.0324
+...
+[NML]: [古典经济学]: OnLoad
+[ClassicalEconomics] 兼容模式：关闭（… 未检测到帝盒/外交大修/近代战争 …）
+[NML]: [古典经济学]: Loaded
+[NML]: [外交大修 Diplomacy Overhaul]: OnLoad
+[NML]: [外交大修 Diplomacy Overhaul]: 外交大修 loaded
+```
+`Mods\古典经济学\compat_probe.txt`（同一局）：
+```
+2026-10-24 21:11:28 兼容模式：关闭（模式=自动；未检测到帝盒/外交大修/近代战争）｜…｜程序集=190 帝盒程序集=0 …
+```
+
+⇒ **NML 从创意工坊目录加载了外交大修**（用户已指出，`Mods\` 里不需要副本），而我们的 `Probe()` 只扫 `Mods\` 与 `StreamingAssets\mods`，**扫不到工坊目录** ⇒ 我们一直以为自己是 S0，实际是 **S2**。
+
+⇒ 顺带解释了一件事：**我们 `PatchTaxFlow` 的城主分支正在把外交大修的国库饿死**，这局已经持续发生了。而 `getTaxRateTribute` 被它的政策接管、`new_conquest` 忠诚加成被它改成 0、禁军/军械/议会全套 AI 一直在跑 —— 只是我们没意识到。
+
+### (2) 帝盒确实是禁用状态（用户已指出）
+
+`Mods\EMPIRECRAFT(帝国盒子)\` 只有 `mod.json.close`；日志有 `[NML]: No mod.json file for folder … EMPIRECRAFT(帝国盒子)`。
+⇒ `EcDetected` 应为 false，S1 分支这次不会触发。
+
+### (3) 关键教训：**不能以 DLL 文件存在为启用判据**
+
+`StreamingAssets\mods\NML\CompiledMods\` 里同时存在：
+- `LAPIS0X0_DIPLOMACY_OVERHAUL.dll`（448,000 B）= 外交大修，**加载中**
+- `长明火_CHM_EMPIRECRAFT_帝国盒子_.dll`（5,414,912 B）= 帝盒，**已禁用但 DLL 仍留盘**
+- `JAKE_古典经济学.dll`（611,840 B）= 我们
+
+⇒ 判"谁在跑"只能用 **`AppDomain.CurrentDomain.GetAssemblies()`**（运行时真加载的才在里面），**绝不能用文件是否存在**。
+
+### (4) 时序已确定，检测可以立刻生效
+
+"Load Resources"（程序集加载）**早于**任何 `OnLoad`，且我们在 016、外交大修在 017 ⇒ 我们 `OnModLoad` 时它的程序集已在 AppDomain 里。仍保留 2 秒重试节流作为容错。
+
+---
+
 ## 1. 阶段 0（P0 缺陷：必须先修，否则 S2 会把我们经济关掉）
 
 ### 1.1 问题（已核实）
@@ -50,6 +94,9 @@
 | **`Active`（`:90-99`）** | **只认帝盒**：`ForceOn→true`；`ForceOff→false`；`Auto→EcDetected` |
 | 新增 `DujActive` | `ForceOn→true`；`ForceOff→false`；`Auto→ DujDetected && !EcDetected`（**冲突时帝盒优先**） |
 | 新增 `DujAssemblyPresent()` | `GetAssemblies()` 找 `DiplomacyOverhaul.Core` / `DiplomacyOverhaul.Treasury`；**禁止** `Type.GetType`（`Test-CompatYield.ps1:83` 已锁）；会话缓存 + 2 秒重试节流 |
+| 新增 `EcAssemblyPresent()` | 同上，找帝盒类型（`CompatMetrics` 已有解析逻辑，抽出来复用） |
+| **`EcDetected` / `DujDetected` 的判据** | **文件命中 OR 程序集命中**。程序集是**主判据**（工坊目录名是数字 ID；帝盒禁用后 DLL 仍留盘，见 §0.1(3)）；文件是补充（证明"用户启用"这一维度） |
+| `Roots()`（`:211-227`） | **必须加第三个根：Steam 创意工坊** `<steamapps>\workshop\content\1206560`（WorldBox appid = 1206560）。推导：`Application.dataPath` = `<game>\worldbox_Data` → `<game>` → `..\..` = `steamapps` → `workshop\content\1206560`。三个根各自 `try`，任一缺失就跳过 |
 | `BuildLine()`（`:249-263`） | 加 `｜外交大修=已启用(<版本>)/未检测到`；冲突时追加警告 |
 
 `Services/UiPrefs.cs`：加 `public int DujMode { get; set; }`（0 自动 / 1 强制开 / 2 强制关）。侧车 `ui_prefs.json`，**不占 NML ≤10 配额**。
@@ -237,8 +284,11 @@ $env:CLASSICALECONOMICS_LIBS = 'E:\code\new\工程\共用游戏源码\libs'
 ```
 整局重启，三信号：`CompiledMods` 时间戳 / `Player.log` 的 `[NML]` 行 + `兼容模式…外交大修=已启用` / `logs\error_*.log` 无 `error CS`。
 
-### 前置：装模组
-把外交大修从创意工坊目录 `...\content\1206560\3817246294` **复制进** `<游戏>\Mods\`（现在那里**没有**它，只有订阅目录）。**帝盒必须停用**（`mod.json` → `mod.json.close`），否则按 §0 冲突兜底会走帝盒口径。
+### 前置：装模组（**已核实，无需复制**）
+
+- **NML 会自动加载创意工坊模组**，`Mods\` 里不需要副本。实测：`Player.log` 有 `017: Load Resources From Mod 外交大修 Diplomacy Overhaul`，且编译产物在 `StreamingAssets\mods\NML\CompiledMods\LAPIS0X0_DIPLOMACY_OVERHAUL.dll`。
+- 帝盒**当前已是禁用状态**（`Mods\EMPIRECRAFT(帝国盒子)\mod.json.close`），无需再操作。
+- ⇒ **实机就是 S2，改完部署即可验证**。
 
 ### 对照实验（全部结论目前都是代码推断，**一条都没跑过游戏**）
 
