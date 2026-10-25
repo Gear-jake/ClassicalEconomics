@@ -1,0 +1,220 @@
+﻿param(
+    [string]$Root = (Split-Path -Parent $PSScriptRoot)
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 门禁：外交大修（S2 场景）—— 模式位拆分 + 检测判据 + 帝盒优先
+#
+# 用户口径（2026-10-24 定稿）：
+#   「帝盒和外交大修冲突，只考虑有外交大修的情况」
+#   「权能是权能，功能是功能」「我们的外交面板内的东西不要动」
+#   「法典按照外交大修的法律显示可调节的东西」「直接让渡给外交大修」
+#
+# 本门禁锁 5 件事（阶段 0）：
+#   1. **P0 修复**：`CompatMode.Active` 只认**帝盒**，块内不得出现任何 `Duj` 字样 ——
+#      否则「只装了外交大修」也会被判成帝盒兼容模式，`AnnualPipeline.SkipInCompat` 会停掉
+#      8 个年度阶段（财富税/消费/灾害/银行/银行信贷/周期/人口/经济重算），
+#      而外交大修根本没接管这些 ⇒ 等于我们把自己整套经济关掉、没人接手。
+#   2. `DujActive` 独立模式位（`UiPrefs.DujMode`，0 自动/1 开/2 关），读写成对、默认 0。
+#   3. `DujDetected` 必须**帝盒优先**：两家同时在场时外交大修不生效（两模组本身互不兼容）。
+#   4. 检测扫**三个根**：`Mods` / `StreamingAssets\mods` / **Steam 创意工坊 `content\1206560`** ——
+#      实测 NML 会自动加载创意工坊模组（`Player.log`：`017: Load Resources From Mod 外交大修`），
+#      而工坊目录名是数字 ID，不扫它就永远报「未检测到」。
+#   5. 程序集兜底存在但**绝不 `Assembly.Load` / `Type.GetType("第三方类型")`**；
+#      且 `CompatMode.Detected`（任一命中）不得被任何引擎/补丁读 —— 它只是日志/UI 用途。
+#
+# 教训：用编辑工具改过 .ps1 后**必须**跑 tools\Fix-Ps1Bom.ps1，否则 BOM 丢失 ⇒
+# PowerShell 5.1 按 ANSI 读中文注释 ⇒ 紧跟其后的断言被吞进注释，变异静默 no-op。
+# ─────────────────────────────────────────────────────────────────────────────
+
+$ErrorActionPreference = 'Stop'
+$utf8 = New-Object System.Text.UTF8Encoding($false, $true)
+
+function Read-T([string]$rel) {
+    $p = Join-Path $Root $rel
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $null }
+    return [System.IO.File]::ReadAllText($p, $utf8)
+}
+
+$prefs  = Read-T 'Services\UiPrefs.cs'
+$compat = Read-T 'Core\Compat\CompatMode.cs'
+$met    = Read-T 'Core\Compat\CompatMetrics.cs'
+
+foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
+                    @('Core\Compat\CompatMetrics.cs', $met))) {
+    if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
+}
+
+function Strip-Comments([string]$s) {
+    if ([string]::IsNullOrEmpty($s)) { return '' }
+    $t = [regex]::Replace($s, '(?s)/\*.*?\*/', '')
+    $t = [regex]::Replace($t, '(?m)//.*$', '')
+    return $t
+}
+
+# `CompatMode.Detected`（任一命中）只允许出现在「日志/探针/UI」三处；引擎与补丁读它就是 P0 回退。
+$AllowedDetectedReaders = @(
+    'Core\Compat\CompatMode.cs',
+    'UI\EconomyHUD.cs',
+    'UI\SettingsWindow.cs'
+)
+
+function Find-IllegalDetectedReaders([string]$SrcRoot) {
+    $bad = @()
+    $files = Get-ChildItem -LiteralPath $SrcRoot -Recurse -Filter *.cs -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(evidence|bin|obj)\\' }
+    foreach ($f in $files) {
+        $rel = $f.FullName.Substring($SrcRoot.Length).TrimStart('\')
+        if ($AllowedDetectedReaders -contains $rel) { continue }
+        $txt = Strip-Comments ([System.IO.File]::ReadAllText($f.FullName, $utf8))
+        if ($txt -match 'CompatMode\s*\.\s*Detected') { $bad += $rel }
+    }
+    return $bad
+}
+
+function Slice([string]$s, [string]$from, [string]$to) {
+    $i = $s.IndexOf($from)
+    if ($i -lt 0) { return '' }
+    $j = $s.IndexOf($to, $i + $from.Length)
+    if ($j -lt 0) { return $s.Substring($i) }
+    return $s.Substring($i, $j - $i)
+}
+
+function Get-Violation {
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal)
+
+    # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
+    if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
+    if ($Prefs -match 'internal static int DujMode\s*=\s*[1-9]') { return 'prefs-dujmode-default-must-be-zero' }
+    if ($Prefs -notmatch 'public int DujMode \{ get; set; \}') { return 'dto-dujmode-missing' }
+    if ($Prefs -match 'public int DujMode \{ get; set; \}\s*=\s*[1-9]') { return 'dto-dujmode-default-must-be-zero' }
+    if ($Prefs -notmatch 'DujMode = dto\.DujMode;') { return 'load-must-read-dujmode' }
+    if ($Prefs -notmatch 'DujMode = DujMode,') { return 'save-must-write-dujmode' }
+
+    # ── 2) P0：Active 只认帝盒 ──
+    $blkActive = Slice $Compat 'internal static bool Active' 'internal static bool DujActive'
+    if ($blkActive -eq '') { return 'active-block-not-found' }
+    if ($blkActive -notmatch 'return EcDetected;') { return 'active-must-return-ec-detected' }
+    if ($blkActive -match 'Duj') { return 'active-must-not-mention-duj' }
+
+    # ── 3) DujActive 用 DujDetected（不是 Detected、不是 Active） ──
+    $blkDujActive = Slice $Compat 'internal static bool DujActive' 'internal static string Evidence'
+    if ($blkDujActive -eq '') { return 'dujactive-block-not-found' }
+    if ($blkDujActive -notmatch 'return DujDetected;') { return 'dujactive-must-return-duj-detected' }
+
+    # ── 4) DujDetected 必须帝盒优先 ──
+    $blkDujDet = Slice $Compat 'internal static bool DujDetected' 'internal static bool EmwDetected'
+    if ($blkDujDet -eq '') { return 'dujdetected-block-not-found' }
+    if ($blkDujDet -notmatch 'DujPresent && !EcDetected') { return 'dujdetected-must-yield-to-ec' }
+
+    # ── 5) 近代战争独立判据（不再混进 Active/Detected 的闸门） ──
+    if ($Compat -notmatch 'internal static bool EmwDetected') { return 'emw-detected-missing' }
+
+    # ── 6) 三个根：必须包含创意工坊 ──
+    $blkRoots = Slice $Compat 'private static string[] Roots()' 'private static bool EcAssemblyPresent()'
+    if ($blkRoots -eq '') { return 'roots-block-not-found' }
+    if ($blkRoots -cnotmatch '"Mods"') { return 'roots-must-keep-the-Mods-root' }
+    if ($blkRoots -cnotmatch '"StreamingAssets"') { return 'roots-must-keep-the-StreamingAssets-root' }
+    if ($blkRoots -cnotmatch '"workshop"') { return 'roots-must-scan-the-workshop-root' }
+    if ($Compat -notmatch 'WorldBoxAppId\s*=\s*"1206560"') { return 'workshop-appid-must-be-1206560' }
+
+    # ── 7) 程序集兜底：存在、有重试节流、且绝不硬加载 ──
+    if ($Compat -notmatch '"DiplomacyOverhaul\.Core"') { return 'duj-assembly-fallback-missing' }
+    if ($Compat -notmatch '_dujAsmNextAt = Time\.realtimeSinceStartup \+ AsmRetrySeconds;') { return 'asm-fallback-must-retry-with-throttle' }
+    if ($Compat -notmatch 'asm\.GetType\(pFullName, false\)') { return 'asm-scan-must-use-asm-GetType-false' }
+    $cx = Strip-Comments $Compat
+    if ($cx -match 'Assembly\s*\.\s*Load\s*\(') { return 'must-not-load-assemblies' }
+    if ($cx -match 'Type\s*\.\s*GetType\(\s*"(?:[^"]*)(?:DiplomacyOverhaul|EmpireCraft|Early_Modern)') { return 'must-not-type-gettype-third-party' }
+
+    # ── 8) 探针/日志要自证外交大修一行 ──
+    $blkBuild = Slice $Compat 'internal static string BuildLine()' 'internal static string DujLine'
+    if ($blkBuild -eq '') { return 'buildline-block-not-found' }
+    if ($blkBuild -notmatch 'DujLine\(\)') { return 'dujline-must-be-called-from-buildline' }
+    if ($Compat -notmatch '按帝盒口径处理') { return 'dujline-must-report-the-ec-conflict' }
+    if ($Compat -notmatch 'internal static string DujLine') { return 'dujline-helper-missing' }
+
+    # ── 9) Detected 不得被引擎/补丁读（P0 回退防线） ──
+    if ($Illegal -and $Illegal.Count -gt 0) { return ('detected-read-outside-whitelist:' + ($Illegal -join ',')) }
+
+    # ── 10) CompatMetrics 必须提供轻量 Present() 供程序集判据复用 ──
+    if ($Met -notmatch 'internal static bool Present\(\)') { return 'metrics-present-missing' }
+
+    return ''
+}
+
+$illegal = @(Find-IllegalDetectedReaders $Root)
+$v = Get-Violation $prefs $compat $met $illegal
+if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
+
+Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
+
+# ───────────────────────────── 变异测试 ─────────────────────────────
+$script:MutationCount = 0
+function Test-Mutation {
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null)
+    # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
+    if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
+    if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
+    if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
+    if ($null -eq $Illegal2) { $Illegal2 = $illegal }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2
+    if ($vv -eq '') {
+        Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
+        exit 1
+    }
+    $script:MutationCount++
+    Write-Host "MUTATION_RED_OK: $Name -> $vv"
+}
+
+Test-Mutation -Name 'dujmode-field-dropped' `
+    -Prefs2 ($prefs.Replace('internal static int DujMode;', ''))
+Test-Mutation -Name 'dujmode-default-nonzero' `
+    -Prefs2 ($prefs.Replace('internal static int DujMode;', 'internal static int DujMode = 1;'))
+Test-Mutation -Name 'dujmode-dto-default-nonzero' `
+    -Prefs2 ($prefs.Replace('public int DujMode { get; set; }', 'public int DujMode { get; set; } = 1;'))
+Test-Mutation -Name 'dujmode-load-dropped' `
+    -Prefs2 ($prefs.Replace('DujMode = dto.DujMode;', ''))
+Test-Mutation -Name 'dujmode-save-dropped' `
+    -Prefs2 ($prefs.Replace('DujMode = DujMode,', ''))
+
+Test-Mutation -Name 'active-returns-duj-detected' `
+    -Compat2 ($compat.Replace('return EcDetected;', 'return DujDetected;'))
+Test-Mutation -Name 'active-aliased-to-dujactive' `
+    -Compat2 ($compat.Replace('                return EcDetected;', '                if (DujActive) return true;' + [string][char]10 + '                return EcDetected;'))
+Test-Mutation -Name 'dujactive-returns-false' `
+    -Compat2 ($compat.Replace('return DujDetected;', 'return false;'))
+Test-Mutation -Name 'dujdetected-ignores-ec-conflict' `
+    -Compat2 ($compat.Replace('return DujPresent && !EcDetected;', 'return DujPresent;'))
+Test-Mutation -Name 'emw-detected-dropped' `
+    -Compat2 ($compat.Replace('internal static bool EmwDetected', 'internal static bool EmwGone'))
+
+Test-Mutation -Name 'workshop-root-dropped' `
+    -Compat2 ($compat.Replace('list.Add(Path.Combine(Path.Combine(Path.Combine(steamapps, "workshop"), "content"), WorldBoxAppId));', ''))
+Test-Mutation -Name 'appid-wrong' `
+    -Compat2 ($compat.Replace('WorldBoxAppId = "1206560"', 'WorldBoxAppId = "120656"'))
+Test-Mutation -Name 'mods-root-dropped' `
+    -Compat2 ($compat.Replace('Path.Combine(game, "Mods"),', ''))
+Test-Mutation -Name 'streamingassets-root-dropped' `
+    -Compat2 ($compat.Replace('Path.Combine(Path.Combine(Path.Combine(game, "worldbox_Data"), "StreamingAssets"), "mods"),', ''))
+
+Test-Mutation -Name 'asm-fallback-dropped' `
+    -Compat2 ($compat.Replace('"DiplomacyOverhaul.Core"', '"Gone"'))
+Test-Mutation -Name 'asm-retry-dropped' `
+    -Compat2 ($compat.Replace('_dujAsmNextAt = Time.realtimeSinceStartup + AsmRetrySeconds;', ''))
+Test-Mutation -Name 'asm-hard-load-added' `
+    -Compat2 ($compat.Replace('private static bool ScanType(string pFullName)', 'private static bool ScanType(string pFullName)' + [string][char]10 + '        { Assembly.Load("x"); }' + [string][char]10 + '        private static bool ScanTypeGone(string pFullName)'))
+Test-Mutation -Name 'type-gettype-added' `
+    -Compat2 ($compat.Replace('private static bool ScanType(string pFullName)', 'private static Type Bad() { return Type.GetType("DiplomacyOverhaul.Core"); }' + [string][char]10 + '        private static bool ScanType(string pFullName)'))
+
+Test-Mutation -Name 'dujline-dropped' `
+    -Compat2 ($compat.Replace('+ "｜" + DujLine()', ''))
+Test-Mutation -Name 'conflict-text-dropped' `
+    -Compat2 ($compat.Replace('按帝盒口径处理', '按帝盒'))
+Test-Mutation -Name 'metrics-present-dropped' `
+    -Met2 ($met.Replace('internal static bool Present()', 'internal static bool PresentGone()'))
+
+Test-Mutation -Name 'detected-read-in-engine' `
+    -Illegal2 @('Core\AnnualPipeline.cs')
+
+Write-Host "DUJ_YIELD_OK: green anchors + $($script:MutationCount) mutations RED"
+exit 0

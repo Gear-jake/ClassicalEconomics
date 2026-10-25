@@ -48,6 +48,19 @@ namespace EconomyMod.Services
         /// <summary>【2026-10-23】排行榜口径：0=王国榜（默认）/ 1=帝国榜（仅兼容模式 + 检测到帝盒时可用）。</summary>
         internal static int RankMode;
 
+        /// <summary>
+        /// 【2026-10-24 外交大修模式位】0 = 自动（检测到外交大修、且没有帝盒就进入）、1 = 强制开、2 = 强制关。
+        /// **默认 0 自动**。
+        ///
+        /// ⚠️ 为什么必须与 <see cref="CompatMode"/> 分开（2026-10-24 实机定位到的 P0）：
+        /// 帝盒与外交大修**互不兼容**，而且接管的东西完全不同 ——
+        /// 帝盒接管税制重算/市场/人口/金库/控制力；外交大修只接管城主上缴那一条（`payTributeToKing`）。
+        /// 共用一个模式位会让「只装了外交大修」被判成帝盒兼容模式，
+        /// 于是 `AnnualPipeline.SkipInCompat` 把 8 个年度阶段全停 —— 而外交大修根本没接管它们
+        /// ⇒ 等于我们把自己整套经济关掉、没人接手（违背用户「不要因为兼容把我们本来的功能弄坏」）。
+        /// </summary>
+        internal static int DujMode;
+
         private static bool _loaded;
         private static bool _hasStoredCollapsed;
 
@@ -87,6 +100,7 @@ namespace EconomyMod.Services
                 ArmyMapLabel = dto.ArmyMapLabel;   // 【2026-10-20】老文件缺这个键 ⇒ DTO 初值 true ⇒ 默认开（见 PrefsDto 注释）
                 CompatMode = dto.CompatMode;
                 RankMode = dto.RankMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
+                DujMode = dto.DujMode;         // 【2026-10-24】老文件缺键 ⇒ DTO 初值 0 = 自动
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -113,6 +127,7 @@ namespace EconomyMod.Services
                     ArmyMapLabel = ArmyMapLabel,   // 【2026-10-20】同上：读写必须成对，否则"军队名牌"关一次重启又开了
                     CompatMode = CompatMode,
                     RankMode = RankMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
+                    DujMode = DujMode,         // 【2026-10-24】外交大修模式位：读写必须成对
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -145,6 +160,12 @@ namespace EconomyMod.Services
 
             /// <summary>排行榜口径 0=王国 / 1=帝国（初值 0 ⇒ 老文件缺键也是王国榜）。</summary>
             public int RankMode { get; set; }
+
+            /// <summary>
+            /// 【2026-10-24】外交大修模式位：0=自动 / 1=强制开 / 2=强制关。
+            /// ⚠️ 初值必须是 0：老玩家的 ui_prefs.json 没有这个键，Newtonsoft 不赋值 ⇒ 保持 0 = 自动。
+            /// </summary>
+            public int DujMode { get; set; }
         }
     }
 }

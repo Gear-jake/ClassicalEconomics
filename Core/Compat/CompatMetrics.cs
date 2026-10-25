@@ -96,6 +96,25 @@ namespace EconomyMod.Core.Compat
             return null;
         }
 
+        /// <summary>
+        /// 【2026-10-24】帝盒程序集是否**已在运行时加载**（供 `CompatMode` 的启用判据用）。
+        /// 为什么不用「DLL 文件存在」：`StreamingAssets\mods\NML\CompiledMods\` 里帝盒的 DLL
+        /// 在停用后**仍留盘**（实测 `长明火_CHM_EMPIRECRAFT_帝国盒子_.dll` 就在），文件判据会假阳。
+        /// ⚠️ 这里刻意**不调用 `Resolve()`**：判据要极轻，不能被完整反射解析拖慢（`Active` 在补丁里是热点读）。
+        /// 命中一次即由调用方缓存，故此处每次扫一遍可接受；失败一律当"不在"。
+        /// </summary>
+        internal static bool Present()
+        {
+            try
+            {
+                if (FindType(EcKingdomExtType) != null) return true;
+                if (FindType(EcCityExtType) != null) return true;
+                if (FindType(EcPopulationType) != null) return true;
+                return FindTypeBySimpleName("KingdomExtension") != null;
+            }
+            catch (Exception) { return false; }
+        }
+
         private static void Resolve()
         {
             if (_resolved) return;
