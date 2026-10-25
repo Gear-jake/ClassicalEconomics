@@ -1,5 +1,5 @@
 [h1]Klassische Ökonomie Classical Economics[/h1]
-[b]Makroökonomie- und Staatsführung-Simulationsmod für WorldBox ｜ Aktuelle Version 2.3.2[/b]
+[b]Makroökonomie- und Staatsführung-Simulationsmod für WorldBox ｜ Aktuelle Version 2.3.5[/b]
 [b]Kompatibel mit:[/b]WorldBox 0.51.2+ (erfordert NeoModLoader / NML)
 
 Bringt vollwertige Makroökonomie und **Staatsführung** in WorldBox. Alle zivilisationsfähigen Rassen (einschließlich Feuer-/Frostdämonen und Aliens) nehmen am Wirtschaftssystem teil — übernimm ein Land oder beobachte, wie KI-Königreiche selbst regieren.
@@ -24,10 +24,6 @@ Bringt vollwertige Makroökonomie und **Staatsführung** in WorldBox. Alle zivil
 [b]Installation:[/b]Zuerst NML installieren, dann den Ordner EconomyMod nach WorldBox/Mods/ kopieren und im Spiel aktivieren.
 [b]Bedienung:[/b]Hover ein Reich und drücke G zum Übernehmen/Öffnen des Kabinetts (änderbar); die Ledger-Schaltfläche oben rechts im Reichs-/Stadtfenster (per Drag verschiebbar); fünf Kabinett-Tabs.
 
-[b]Kompatibilität:[/b]Vollständig auf Vanilla-Mechaniken aufgebaut, keine externen Ressourcen; laufzeitkompatibel mit Optimierungs-Mods wie Optime; Mod-Daten liegen in Reichs-Speicherkeys (Gesetzbuch rb_law_*, Zentralbanker rb_nat_*) und werden mit dem Spielstand gespeichert — alte Spielstände (1.2.1fix und früher) lassen sich direkt laden, Gesetzbuchstufen verschieben sich nicht.
 
 Autor: Jake
 
-[b][Neu in 2.3.2] Kompatibilitaet mit EMPIRECRAFT[/b]
-Mit aktivem EMPIRECRAFT schaltet der Mod automatisch in den Kompatibilitaetsmodus (Einstellungen: Auto / immer an / immer aus): Wirtschaft und Diplomatie treten zurueck - keine Steuern, keine Schreibzugriffe auf Schatzkammer oder Stadtgold, kein Markt, kein Zyklus, keine Standes- oder Bevoelkerungs-Ueberschreibung; Panels und Kontrollfarben lesen EmpireCraft-Daten, Ereignis- und Spielerschicht bleiben. Ausserdem behoben: die Vanilla-Jahresketten-Logik bewegte nach dem Ruecktritt weiter Geld.
-[b][Neu in 2.3.5][/b] Anbindung an Diplomacy Overhaul 0.11: wird automatisch erkannt, die Steuerkette folgt seinen Regeln; [b]die Kodex-Seite zeigt seine 12 Politiken[/b] (Stufen wechseln, sperren); [b]ein Fenster zur Finanzentwicklung[/b], das der Schatzkammer eines Reiches folgt und vier jährliche Geldströme zeichnet (Steuern / Tribut & Reparationen / Sold / Sonstiges) — die Historie führen wir jährlich, da der Mod nur das Vorjahr speichert; [b]der Ereignisstrom erscheint als Zeitung[/b] (Titelkopf + Leitbild + Kurzmeldungs-Icons, Grafik aus dem Basisspiel); Armee-Namensschilder nutzen die Originalnamen und zeigen nur Name und Anzahl.
