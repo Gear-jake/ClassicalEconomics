@@ -1,4 +1,4 @@
-﻿using EconomyMod.Core;
+using EconomyMod.Core;
 using EconomyMod.Core.Compat;
 using UnityEngine;
 using UnityEngine.UI;
@@ -51,6 +51,11 @@ namespace EconomyMod.UI
         private Text _hintText;
         private RectTransform _chartCard;
         private ChartMeshGraphic _chart;
+        // 【2026-10-26 用户反馈「折线图没有数值」】ChartMeshGraphic 只画网格与折线，
+        //   刻度文字要自己建（HUD 的两张图也是这么做的）。3 档纵轴数值 + 3 个横轴年份。
+        private readonly Text[] _yTicks = new Text[3];
+        private readonly Text[] _xTicks = new Text[3];
+        private const float XAxisBand = 16f;
         private GameObject _legendRow;
         private readonly Text[] _legendLabels = new Text[4];
         private bool _built;
@@ -172,7 +177,7 @@ namespace EconomyMod.UI
                 mrt.anchorMin = Vector2.zero;
                 mrt.anchorMax = Vector2.one;
                 mrt.pivot = Vector2.zero;
-                mrt.offsetMin = new Vector2(10f, 8f);
+                mrt.offsetMin = new Vector2(10f, 8f + XAxisBand);   // 底部让给横轴年份刻度
                 mrt.offsetMax = new Vector2(-10f, -8f);
                 _chart = meshGo.GetComponent<ChartMeshGraphic>();
                 if (_chart != null)
@@ -183,6 +188,34 @@ namespace EconomyMod.UI
                 }
             }
 
+            // 刻度文字（常驻，只改文本/位置/颜色）——与 HUD 的纵轴 5 档、横轴 5 档同一个做法
+            if (_chartCard != null)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    // CreateText 返回 GameObject，要自己取 Text（HUD 的两张图也是这么写的）
+                    GameObject yGo = UIHelpers.CreateText("", _chartCard, Fs(9f), VanillaChartPalette.Grey, _gameFont, Fs(12f));
+                    Text y = yGo != null ? yGo.GetComponent<Text>() : null;
+                    if (y != null)
+                    {
+                        y.alignment = TextAnchor.MiddleRight;
+                        var rt = y.rectTransform;
+                        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero; rt.pivot = new Vector2(0f, 0f);
+                        rt.sizeDelta = new Vector2(40f, Fs(12f));
+                        _yTicks[i] = y;
+                    }
+                    GameObject xGo = UIHelpers.CreateText("", _chartCard, Fs(9f), VanillaChartPalette.Grey, _gameFont, Fs(12f));
+                    Text x = xGo != null ? xGo.GetComponent<Text>() : null;
+                    if (x != null)
+                    {
+                        x.alignment = TextAnchor.UpperCenter;
+                        var rt = x.rectTransform;
+                        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero; rt.pivot = new Vector2(0.5f, 0f);
+                        rt.sizeDelta = new Vector2(56f, Fs(12f));
+                        _xTicks[i] = x;
+                    }
+                }
+            }
             // 图例：四个带色 ■ + 名称（常驻，切语言只改文字）
             _legendRow = new GameObject("FlowTrendLegend", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             _legendRow.transform.SetParent(parent, false);
@@ -362,6 +395,41 @@ namespace EconomyMod.UI
                 if (_phases == null || _phases.Length != points) _phases = new int[points];
                 for (int i = 0; i < points; i++) _phases[i] = -1;   // -1 ⇒ 不画阶段色带
                 _chart.SetChartData(_series, SeriesColors, null, _phases, 4, minVal, maxAbs, false, false, 0f, 0f);
+
+                // 【2026-10-26 用户反馈「折线图没有数值」】纵轴 = 钱（下界到上界 3 档），横轴 = 年份（首/中/尾 3 档）。
+                //   坐标照 ChartMeshGraphic 的内部几何算：网格线在 mesh 内 y = margin + plotH*frac，
+                //   折线 x = (yAxisWidth + margin) + plotW*frac（见 EconomyHUD.Charts 的同款注释）。
+                try
+                {
+                    float meshH = ChartHeight - 8f - (8f + XAxisBand);
+                    float plotH = Mathf.Max(1f, meshH - 8f);            // 上下各 4 的 margin
+                    float meshW = Mathf.Max(1f, _chartCard != null ? _chartCard.rect.width - 20f : 300f);
+                    float plotX0 = 44f + 4f;
+                    float plotW = Mathf.Max(1f, meshW - plotX0);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float frac = i / 2f;
+                        if (_yTicks[i] != null)
+                        {
+                            int val = Mathf.RoundToInt(minVal + (maxAbs - minVal) * frac);
+                            _yTicks[i].text = UIHelpers.FormatCompact(val);
+                            _yTicks[i].rectTransform.anchoredPosition =
+                                new Vector2(2f, 8f + XAxisBand + 4f + plotH * frac - Fs(6f));
+                        }
+                        if (_xTicks[i] != null)
+                        {
+                            if (FlowTrendService.TryYearRange(k, out int y0, out int y1))
+                            {
+                                int yr = Mathf.RoundToInt(y0 + (y1 - y0) * frac);
+                                _xTicks[i].text = UIHelpers.Lf("flowtrend_year", yr);
+                            }
+                            else _xTicks[i].text = "";
+                            _xTicks[i].rectTransform.anchoredPosition =
+                                new Vector2(10f + plotX0 + plotW * frac, 4f);
+                        }
+                    }
+                }
+                catch (System.Exception) { }
             }
             catch (System.Exception) { }
         }

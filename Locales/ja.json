@@ -3932,6 +3932,7 @@
     "flowtrend_no_data":  "履歴なし：数年お待ちください（外交大修が未検出の可能性）",
     "flowtrend_header":  "{0}　国庫 {1}　昨年 {2}",
     "flowtrend_hint":  "曲線は本MODが毎年記録。外交大修自体は昨年分のみ保持",
+  "flowtrend_year":  "{0} 年",
     "economy_settings":  "MOD 設定",
     "settings_title":  "MOD 設定",
     "sidebar_settings":  "設定",

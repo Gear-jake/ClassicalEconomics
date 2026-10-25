@@ -3932,6 +3932,7 @@
     "flowtrend_no_data":  "尚無歷史：需再等幾年，或未偵測到外交大修",
     "flowtrend_header":  "{0}　國庫存金 {1}　去年 {2}",
     "flowtrend_hint":  "曲線由本模組每年記錄；外交大修本身只存去年",
+  "flowtrend_year":  "第 {0} 年",
     "economy_settings":  "模組設定",
     "settings_title":  "模組設定",
     "sidebar_settings":  "設定",

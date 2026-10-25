@@ -3932,6 +3932,7 @@
     "flowtrend_no_data":  "Noch kein Verlauf: ein paar Jahre warten oder Diplomacy Overhaul nicht gefunden",
     "flowtrend_header":  "{0}　Staatskasse {1}　Vorjahr {2}",
     "flowtrend_hint":  "Die Kurve wird jährlich von diesem Mod erfasst; Diplomacy Overhaul speichert nur das Vorjahr",
+  "flowtrend_year":  "Jahr {0}",
     "economy_settings":  "Mod-Einstellungen",
     "settings_title":  "Mod-Einstellungen",
     "sidebar_settings":  "Einstellungen",

@@ -3932,6 +3932,7 @@
     "flowtrend_no_data":  "Истории пока нет: подождите несколько лет или Diplomacy Overhaul не обнаружен",
     "flowtrend_header":  "{0}　казна {1}　за год {2}",
     "flowtrend_hint":  "Кривую мод записывает каждый год; Diplomacy Overhaul хранит только прошлый год",
+  "flowtrend_year":  "Год {0}",
     "economy_settings":  "Настройки мода",
     "settings_title":  "Настройки мода",
     "sidebar_settings":  "Настройки",

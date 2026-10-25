@@ -140,6 +140,13 @@ function Get-Violation {
     # 固定高度会把图压出框（用户反馈「不会自动展开」）⇒ 必须按内容自适应
     if ($wx -notmatch 'protected override bool AutoFitHeight => true;') { return 'window-must-auto-fit-its-height' }
     if ($wx -notmatch 'FitPanelToContent\(\);') { return 'window-must-call-FitPanelToContent' }
+    # 【2026-10-26 用户反馈「折线图没有数值」】ChartMeshGraphic 只画网格与折线，刻度文字要自己建。
+    if ($wx -notmatch 'private readonly Text\[\] _yTicks = new Text\[3\];') { return 'chart-must-have-y-axis-ticks' }
+    if ($wx -notmatch 'private readonly Text\[\] _xTicks = new Text\[3\];') { return 'chart-must-have-x-axis-ticks' }
+    if ($wx -notmatch 'FlowTrendService\.TryYearRange\(k, out int y0, out int y1\)') { return 'x-axis-must-show-real-years' }
+    if ($wx -notmatch '_yTicks\[i\]\.text = UIHelpers\.FormatCompact\(val\);') { return 'y-axis-must-print-numbers' }
+    if ($wx -notmatch '_xTicks\[i\]\.text = UIHelpers\.Lf\("flowtrend_year", yr\);') { return 'x-axis-must-print-the-year' }
+    if ($sx -notmatch 'internal static bool TryYearRange\(') { return 'service-must-expose-year-range' }
     if ($main -notmatch 'DujTreasuryHook\.TryBind\(\);') { return 'treasury-bind-must-be-called-at-first-frame' }
 
     # ── 8) 窗口形态：FloatingWindow + 四系列 + 本体配色 + 宿主只建一次 + fail-soft ──
@@ -262,6 +269,9 @@ Test-Mutation -Name 'treasury-bind-dropped' -Main2 ($main.Replace('Core.Compat.D
 Test-Mutation -Name 'hook-reads-activeSelf-again' -Hook2 ($hook.Replace('return comp.gameObject.activeInHierarchy;', 'return comp.gameObject.activeSelf;'))
 Test-Mutation -Name 'hook-ignores-shell-IsOpen' -Hook2 ($hook.Replace('GetProperty("IsOpen"', 'GetProperty("IsOpenGone"'))
 Test-Mutation -Name 'autofit-dropped' -Win2 ($win.Replace('protected override bool AutoFitHeight => true;', 'protected override bool AutoFitHeight => false;'))
+Test-Mutation -Name 'y-ticks-dropped' -Win2 ($win.Replace('_yTicks[i].text = UIHelpers.FormatCompact(val);', ''))
+Test-Mutation -Name 'x-ticks-dropped' -Win2 ($win.Replace('_xTicks[i].text = UIHelpers.Lf("flowtrend_year", yr);', ''))
+Test-Mutation -Name 'year-range-dropped' -Svc2 ($svc.Replace('internal static bool TryYearRange(', 'internal static bool TryYearRangeGone('))
 Test-Mutation -Name 'fit-call-dropped' -Win2 ($win.Replace('FitPanelToContent();   //', '//'))
 Test-Mutation -Name 'treasury-lifecycle-poll-dropped' -Win2 ($win.Replace('if (!Core.Compat.DujTreasuryHook.IsOpen()) { Hide(); return; }', ''))
 Write-Host ("FLOWTREND_OK: green anchors + {0} mutations RED" -f $script:MutationCount)

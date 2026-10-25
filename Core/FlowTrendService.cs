@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -276,6 +276,23 @@ namespace EconomyMod.Core
         /// `pLastNet` = 最后一年的四条净额之和（窗首行「去年 M」直接用它的数，不再另算一套）。
         /// 历史不足 2 年 ⇒ false（画不出线，调用方显示提示）。
         /// </summary>
+        /// <summary>【2026-10-26】X 轴刻度用：取该国历史的首尾年份（历史不足 2 条返回 false）。
+        /// 只回区间不回整条，避免给 UI 分配数组。</summary>
+        internal static bool TryYearRange(Kingdom pKingdom, out int pFirst, out int pLast)
+        {
+            pFirst = 0;
+            pLast = 0;
+            if (pKingdom == null) return false;
+            try
+            {
+                List<Sample> hist = History(pKingdom);
+                if (hist == null || hist.Count < 2) return false;
+                pFirst = hist[0].Year;
+                pLast = hist[hist.Count - 1].Year;
+                return pLast > pFirst;
+            }
+            catch (Exception) { return false; }
+        }
         internal static bool TrySeries(Kingdom pKingdom, float[][] into, out int pYears, out int pLastNet)
         {
             pYears = 0;

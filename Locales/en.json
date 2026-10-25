@@ -3932,6 +3932,7 @@
     "flowtrend_no_data":  "No history yet: wait a few years, or Diplomacy Overhaul is not detected",
     "flowtrend_header":  "{0}　treasury {1}　last year {2}",
     "flowtrend_hint":  "The curve is recorded yearly by this mod; Diplomacy Overhaul itself only keeps last year",
+  "flowtrend_year":  "Yr {0}",
     "economy_settings":  "Mod settings",
     "settings_title":  "Mod settings",
     "sidebar_settings":  "Settings",
