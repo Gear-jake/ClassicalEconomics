@@ -958,6 +958,10 @@ namespace EconomyMod.Core.Compat
         /// <summary>启动/年度日志用：一行说清解析到了哪几项（排障时不用猜）。</summary>
         internal static string Describe()
         {
+            // 【2026-10-24 用户要求「没有帝国盒子就不要检测和显示帝盒相关的东西」】
+            //   下面这些项**全是帝盒读取器**（人口/控制力/金库/民间账本/四商品市场）。
+            //   没装帝盒时一行都不报，免得玩家在探针/设置窗口里看到一堆与自己无关的「缺」。
+            if (!Core.Compat.CompatMode.EcDetected) return "";
             Resolve();
             ResolveMarket();
             ResolveResident();

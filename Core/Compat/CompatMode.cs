@@ -469,7 +469,13 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { }
         }
 
-        /// <summary>一行自证文本：模式 + 检测依据 + 反射解析结果（日志、探针文件、设置窗口三处共用）。</summary>
+        /// <summary>
+        /// 一行自证文本：模式 + 检测依据 + 反射解析结果（日志、探针文件、设置窗口三处共用）。
+        /// 【2026-10-24 用户要求「没有帝国盒子就不要检测和显示帝盒相关的东西」】
+        ///   ⇒ 帝盒那一段（版本 + 反射解析）**只在检测到帝盒、或玩家把帝盒模式位强制成开/关时才出现**；
+        ///   外交大修那一段同理（检测到、或模式位不是自动才出现）。
+        ///   两家都没有时这一行就只剩「模式 + 没检测到」。
+        /// </summary>
         internal static string BuildLine()
         {
             try
@@ -477,12 +483,23 @@ namespace EconomyMod.Core.Compat
                 State s = Current;
                 bool active = Active;
                 string stateText = s == State.Auto ? "自动" : (s == State.ForceOn ? "强制开" : "强制关");
-                return "兼容模式：" + (active ? "**开启**" : "关闭")
-                    + "（模式=" + stateText + "；" + Evidence + "）"
-                    + "｜帝盒版本=" + (string.IsNullOrEmpty(_ecVersion) ? "未知" : _ecVersion)
-                    + (_ecVersion == EcVerifiedVersion ? "" : "（未验证版本）")
-                    + "｜" + DujLine()
-                    + "｜反射：" + CompatMetrics.Describe();
+                var sb = new System.Text.StringBuilder(160);
+                sb.Append("兼容模式：").Append(active ? "**开启**" : "关闭")
+                  .Append("（模式=").Append(stateText).Append('；').Append(Evidence).Append('）');
+
+                // 帝盒段：没装且没被强制 ⇒ 一个字都不提
+                if (EcDetected || s != State.Auto)
+                {
+                    sb.Append("｜帝盒版本=").Append(string.IsNullOrEmpty(_ecVersion) ? "未知" : _ecVersion);
+                    if (_ecVersion != EcVerifiedVersion) sb.Append("（未验证版本）");
+                    string refl = CompatMetrics.Describe();
+                    if (!string.IsNullOrEmpty(refl)) sb.Append("｜反射：").Append(refl);
+                }
+
+                // 外交大修段：没装且没被强制 ⇒ 不提
+                if (DujPresent || DujState != State.Auto) sb.Append('｜').Append(DujLine());
+
+                return sb.ToString();
             }
             catch (Exception) { return "兼容模式：状态未知"; }
         }

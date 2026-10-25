@@ -290,8 +290,9 @@ namespace EconomyMod.UI
 
             _btnOverview = CreateTabButton(UIHelpers.L("tab_overview"), tabBar.transform, out _btnOverviewImg);
             _btnChart = CreateTabButton(UIHelpers.L("tab_chart"), tabBar.transform, out _btnChartImg);
-        // 【2026-10-24 用户要求】王国榜/帝国榜切换放在页签栏最右；**未检测到帝盒时这个按钮不显示**。
-        if (Core.Compat.CompatMode.Detected)
+        // 【2026-10-24 用户要求】王国榜/帝国榜切换放在页签栏最右；**未检测到帝盒时这个按钮不显示**
+        //   （帝国榜读帝盒 Empire.CurrentMoney，只有外交大修在场时没有数据源，不能出现）。
+        if (Core.Compat.CompatMode.EcDetected)
         {
             Image rankImg;
             _btnRankToggle = CreateTabButton(Core.Compat.CompatMode.RankLabel(), tabBar.transform, out rankImg);

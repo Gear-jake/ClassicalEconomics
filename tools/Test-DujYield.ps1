@@ -40,9 +40,11 @@ $prefs  = Read-T 'Services\UiPrefs.cs'
 $compat = Read-T 'Core\Compat\CompatMode.cs'
 $met    = Read-T 'Core\Compat\CompatMetrics.cs'
 $ptax   = Read-T 'Core\Patches\PatchTaxFlow.cs'
+$setw   = Read-T 'UI\SettingsWindow.cs'
+$hud    = Read-T 'UI\EconomyHUD.cs'
 
 foreach ($pair in @(@('Services\UiPrefs.cs', $prefs), @('Core\Compat\CompatMode.cs', $compat),
-                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax))) {
+                    @('Core\Compat\CompatMetrics.cs', $met), @('Core\Patches\PatchTaxFlow.cs', $ptax), @('UI\SettingsWindow.cs', $setw), @('UI\EconomyHUD.cs', $hud))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DUJ_RED: missing $($pair[0])"; exit 1 }
 }
 
@@ -55,10 +57,8 @@ function Strip-Comments([string]$s) {
 
 # `CompatMode.Detected`（任一命中）只允许出现在「日志/探针/UI」三处；引擎与补丁读它就是 P0 回退。
 $AllowedDetectedReaders = @(
-    'Core\Compat\CompatMode.cs',
-    'UI\EconomyHUD.cs',
-    'UI\SettingsWindow.cs'
-)
+    'Core\Compat\CompatMode.cs'
+)  # 【2026-10-24】UI 一律改用 EcDetected；Detected 只剩探针内部用
 
 function Find-IllegalDetectedReaders([string]$SrcRoot) {
     $bad = @()
@@ -82,7 +82,7 @@ function Slice([string]$s, [string]$from, [string]$to) {
 }
 
 function Get-Violation {
-    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax)
+    param([string]$Prefs, [string]$Compat, [string]$Met, [string[]]$Illegal, [string]$PTax, [string]$Setw, [string]$Hud)
 
     # ── 1) UiPrefs.DujMode：字段 + DTO + 读 + 写，默认必须是 0 ──
     if ($Prefs -notmatch 'internal static int DujMode\b') { return 'prefs-dujmode-missing' }
@@ -149,11 +149,30 @@ function Get-Violation {
     # ── 10) CompatMetrics 必须提供轻量 Present() 供程序集判据复用 ──
     if ($Met -notmatch 'internal static bool Present\(\)') { return 'metrics-present-missing' }
 
+    # ── 12) 没装帝盒就不许显示帝盒相关的东西（用户 2026-10-24） ──
+    $blkDescribe = Slice $Met 'internal static string Describe()' 'Resolve();'
+    if ($blkDescribe -eq '') { return 'describe-block-not-found' }
+    if ($blkDescribe -notmatch 'if \(!Core\.Compat\.CompatMode\.EcDetected\) return "";') { return 'describe-must-be-empty-without-ec' }
+    $blkBuild = Slice $Compat 'internal static string BuildLine()' 'internal static string DujLine'
+    if ($blkBuild -eq '') { return 'buildline-block-not-found' }
+    $iGuard = $blkBuild.IndexOf('if (EcDetected || s != State.Auto)')
+    $iEc = $blkBuild.IndexOf('帝盒版本=')
+    if ($iGuard -lt 0) { return 'buildline-must-guard-the-ec-segment' }
+    if ($iEc -lt 0) { return 'buildline-must-still-report-ec-when-present' }
+    if ($iGuard -gt $iEc) { return 'buildline-must-guard-the-ec-segment' }
+    if ($blkBuild -notmatch 'if \(DujPresent \|\| DujState != State\.Auto\)') { return 'buildline-must-guard-the-duj-segment' }
+    if ([string]::IsNullOrEmpty($Setw)) { return 'settings-window-missing' }
+    if ($Setw -match 'CompatMode\s*\.\s*Detected') { return 'settings-window-must-not-use-Detected' }
+    if (([regex]::Matches($Setw, 'CompatMode\.EcDetected')).Count -lt 2) { return 'settings-window-must-gate-ec-rows-on-EcDetected' }
+    if ([string]::IsNullOrEmpty($Hud)) { return 'economy-hud-missing' }
+    if ($Hud -match 'CompatMode\s*\.\s*Detected') { return 'economy-hud-must-not-use-Detected' }
+    if ($Hud -notmatch 'CompatMode\.EcDetected') { return 'rank-toggle-must-gate-on-EcDetected' }
+
     return ''
 }
 
 $illegal = @(Find-IllegalDetectedReaders $Root)
-$v = Get-Violation $prefs $compat $met $illegal $ptax
+$v = Get-Violation $prefs $compat $met $illegal $ptax $setw $hud
 if ($v -ne '') { Write-Host "DUJ_RED: $v"; exit 1 }
 
 Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认帝盒，修 P0 误让位）+ 独立 DujActive（UiPrefs.DujMode 三态、读写落盘、默认自动）+ DujDetected 帝盒优先 + 检测扫三根（Mods / StreamingAssets\mods / 创意工坊 content\1206560）+ 程序集兜底带 2 秒重试节流且不 Assembly.Load 不 Type.GetType + 探针自证外交大修一行（冲突时明说按帝盒口径）+ Detected 仅日志/UI 可读'
@@ -161,14 +180,16 @@ Write-Host 'DUJ_YIELD_GREEN: 帝盒/外交大修模式位拆分（Active 只认�
 # ───────────────────────────── 变异测试 ─────────────────────────────
 $script:MutationCount = 0
 function Test-Mutation {
-    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null)
+    param([string]$Name, [string]$Prefs2, [string]$Compat2, [string]$Met2, [string[]]$Illegal2 = $null, [string]$PTax2 = $null, [string]$Setw2 = $null, [string]$Hud2 = $null)
     # NOTE: [string] 形参缺省是空串、不是 $null —— 用 IsNullOrEmpty 兜，否则每个变异都会倒在第一条断言上。
     if ([string]::IsNullOrEmpty($Prefs2)) { $Prefs2 = $prefs }
     if ([string]::IsNullOrEmpty($Compat2)) { $Compat2 = $compat }
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
     if ($null -eq $Illegal2) { $Illegal2 = $illegal }
     if ([string]::IsNullOrEmpty($PTax2)) { $PTax2 = $ptax }
-    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2
+    if ([string]::IsNullOrEmpty($Setw2)) { $Setw2 = $setw }
+    if ([string]::IsNullOrEmpty($Hud2)) { $Hud2 = $hud }
+    $vv = Get-Violation $Prefs2 $Compat2 $Met2 $Illegal2 $PTax2 $Setw2 $Hud2
     if ($vv -eq '') {
         Write-Host "DUJ_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -218,7 +239,7 @@ Test-Mutation -Name 'type-gettype-added' `
     -Compat2 ($compat.Replace('private static bool ScanType(string pFullName)', 'private static Type Bad() { return Type.GetType("DiplomacyOverhaul.Core"); }' + [string][char]10 + '        private static bool ScanType(string pFullName)'))
 
 Test-Mutation -Name 'dujline-dropped' `
-    -Compat2 ($compat.Replace('+ "｜" + DujLine()', ''))
+    -Compat2 ($compat.Replace('.Append(DujLine())', '.Append("")'))
 Test-Mutation -Name 'conflict-text-dropped' `
     -Compat2 ($compat.Replace('按帝盒口径处理', '按帝盒'))
 Test-Mutation -Name 'metrics-present-dropped' `
@@ -230,6 +251,14 @@ Test-Mutation -Name 'tax-yield-return-false' `
     -PTax2 ($ptax.Replace('LogDujYieldOnce();' + [string][char]10 + '                    return true;', 'LogDujYieldOnce();' + [string][char]10 + '                    return false;'))
 Test-Mutation -Name 'tax-yield-moved-after-leader-branch' `
     -PTax2 ($ptax.Replace('if (Compat.CompatMode.DujActive)', 'if (false)') + [string][char]10 + 'if (Compat.CompatMode.DujActive) { return true; }')
+Test-Mutation -Name 'describe-reports-ec-without-ec' `
+    -Met2 ($met.Replace('if (!Core.Compat.CompatMode.EcDetected) return "";', ''))
+Test-Mutation -Name 'buildline-ec-segment-ungated' `
+    -Compat2 ($compat.Replace('if (EcDetected || s != State.Auto)', 'if (true)'))
+Test-Mutation -Name 'settings-uses-bare-Detected' `
+    -Setw2 ($setw.Replace('if (Core.Compat.CompatMode.EcDetected)', 'if (Core.Compat.CompatMode.Detected)'))
+Test-Mutation -Name 'rank-toggle-uses-bare-Detected' `
+    -Hud2 ($hud.Replace('if (Core.Compat.CompatMode.EcDetected)', 'if (Core.Compat.CompatMode.Detected)'))
 Test-Mutation -Name 'detected-read-in-engine' `
     -Illegal2 @('Core\AnnualPipeline.cs')
 

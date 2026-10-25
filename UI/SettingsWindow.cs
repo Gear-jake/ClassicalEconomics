@@ -145,7 +145,7 @@ namespace EconomyMod.UI
             // 【2026-10-24】帝盒版本未经验证时给一行黄字提醒（用户升级帝盒后一眼可见，不用等数字出错才发现）
             try
             {
-                if (Core.Compat.CompatMode.Detected && !Core.Compat.CompatMode.EcVersionVerified)
+                if (Core.Compat.CompatMode.EcDetected && !Core.Compat.CompatMode.EcVersionVerified)
                     AddLine(UIHelpers.Lf("settings_compat_ecver", Core.Compat.CompatMode.EcVersion ?? "?"), UIStyles.Warning, 11f);
             }
             catch (System.Exception) { }
@@ -153,8 +153,16 @@ namespace EconomyMod.UI
                 Core.Compat.CompatMode.Active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
             // 【诊断·2026-10-22】把"检测依据 + 反射解析结果"都摆出来：用户只要截这一行，
             //   就能分辨是①没检测到 ②检测到了但反射没命中 ③都正常只是数字口径还没换。
-            AddLine(UIHelpers.L(Core.Compat.CompatMode.Evidence
-                    + "｜" + Core.Compat.CompatMetrics.Describe()), UIStyles.TextMuted, 11f);
+            // 【2026-10-24 用户要求「没有帝国盒子就不要检测和显示帝盒相关的东西」】
+            //   反射解析是**帝盒专属**的，没装帝盒时 Describe() 返回空串 ⇒ 这里只显示检测依据。
+            try
+            {
+                string diag = Core.Compat.CompatMode.Evidence;
+                string refl = Core.Compat.CompatMetrics.Describe();
+                if (!string.IsNullOrEmpty(refl)) diag += "｜" + refl;
+                AddLine(UIHelpers.L(diag), UIStyles.TextMuted, 11f);
+            }
+            catch (System.Exception) { }
             var rowCompat = NewRow();
             AddRowButton(rowCompat, UIHelpers.L("settings_toggle"), () =>
             {
@@ -163,7 +171,8 @@ namespace EconomyMod.UI
             }, 120f);
 
             // ⑦ 【2026-10-23】排行榜口径：王国榜 / 帝国榜（帝国榜用帝盒 Empire.CurrentMoney）
-            if (Core.Compat.CompatMode.Detected)
+            //   【2026-10-24】必须是**装了帝盒**才显示：只有外交大修在场时帝国榜没有数据源。
+            if (Core.Compat.CompatMode.EcDetected)
             {
                 AddDivider(UIStyles.Divider);
                 Services.UiPrefs.Load();
