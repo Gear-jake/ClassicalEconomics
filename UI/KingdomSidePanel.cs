@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -171,6 +171,7 @@ namespace EconomyMod.UI
             _panelText.Clear();
             CityPanelKit.BuildKingdomSummary(kid, _panelText);
             CityPanelKit.BuildKingdomArmies(kid, _panelText);   // 【2026-10-18】军队 N 支：编号 + 军名
+            CityPanelKit.BuildDujPolitics(kid, _panelText);    // 【2026-10-26 B1】外交大修：政体/天命/宗主/国库
             EmitPanelText(_panelText, 11f);
             AddLine(UIHelpers.L("kingdom_panel_auto_hint"), UIStyles.TextMuted, 10f);
 

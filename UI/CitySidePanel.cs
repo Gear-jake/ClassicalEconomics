@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -215,6 +215,7 @@ namespace EconomyMod.UI
             // 控制力 / 税基 / 财富 / 阶层 / 震荡
             AddDivider(DividerColor);
             _panelText.Clear();
+            CityPanelKit.BuildDujCity(city, _panelText);          // 【2026-10-26 B1】外交大修：归心 + 去年上缴
             CityPanelKit.BuildControlWealth(city, _panelText);
             CityPanelKit.BuildEstates(city, _panelText);
             CityPanelKit.BuildUnrest(kid, _panelText);

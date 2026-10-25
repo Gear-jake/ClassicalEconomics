@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Core.Market;
 using EconomyMod.Services;
@@ -397,6 +397,70 @@ namespace EconomyMod.UI
         /// 【2026-10-18】驻军段落：本城军队的**编号 + 军队名（城市+军）+ 兵力构成 + 队长**。
         /// 只读：编号来自 <see cref="Core.Military.ArmyRegistry"/>（每年重算），本方法不写任何状态。
         /// </summary>
+        /// <summary>【2026-10-26 用户要求 B1】王国侧栏：外交大修的政治体检（政体 / 天命 / 宗主或附庸数 / 国库）。
+        /// 只在 S2（DujActive）出；每行独立 fail-soft，读不到就跳过那一行，不整块消失、不抛异常。</summary>
+        internal static void BuildDujPolitics(long pKingdomId, PanelText into)
+        {
+            if (into == null) return;
+            if (!Core.Compat.CompatMode.DujActive) return;
+            Kingdom k = null;
+            try { k = GameHelpers.FindKingdom(pKingdomId); } catch (System.Exception) { }
+            if (k == null || k.data == null) return;
+
+            into.Head(UIHelpers.L("duj_panel_hdr"));
+
+            int form;
+            bool republic;
+            if (Core.Compat.DujMetrics.TryGovernment(k, out form, out republic))
+            {
+                into.Row(UIHelpers.Lf("duj_gov", UIHelpers.L(republic ? "duj_gov_republic" : "duj_gov_monarchy")),
+                    PanelLineTone.Info);
+            }
+
+            int phase;
+            float mandate;
+            int damage;
+            if (Core.Compat.DujMetrics.TryCycle(k, out phase, out mandate, out damage))
+            {
+                into.Row(UIHelpers.Lf("duj_mandate", (int)mandate, damage),
+                    damage > 0 ? PanelLineTone.Positive : (damage < 0 ? PanelLineTone.Warn : PanelLineTone.Info));
+            }
+
+            Kingdom lord;
+            bool hasVassals;
+            Kingdom root;
+            if (Core.Compat.DujMetrics.TryVassalOf(k, out lord, out hasVassals, out root))
+            {
+                if (lord != null && lord.data != null)
+                    into.Row(UIHelpers.Lf("duj_overlord", GameHelpers.SafeKingdomName(lord)), PanelLineTone.Muted);
+                else if (hasVassals)
+                {
+                    int count;
+                    if (Core.Compat.DujMetrics.TryVassalCount(k, out count))
+                        into.Row(UIHelpers.Lf("duj_vassals", count), PanelLineTone.Muted);
+                }
+            }
+
+            int treasury;
+            if (Core.Compat.DujMetrics.TryTreasury(k, out treasury))
+                into.Row(UIHelpers.Lf("duj_treasury", treasury), PanelLineTone.Primary);
+        }
+
+        /// <summary>【2026-10-26 用户要求 B1】城市面板：城市归心 + 去年上缴（都来自外交大修）。</summary>
+        internal static void BuildDujCity(City pCity, PanelText into)
+        {
+            if (into == null || pCity == null) return;
+            if (!Core.Compat.CompatMode.DujActive) return;
+
+            int loyalty;
+            if (Core.Compat.DujMetrics.TryCityLoyalty(pCity, out loyalty))
+                into.Row(UIHelpers.Lf("duj_loyalty", loyalty),
+                    loyalty >= 85 ? PanelLineTone.Positive : PanelLineTone.Warn);
+
+            int lastTax;
+            if (Core.Compat.DujMetrics.TryCityLedgerLastYear(pCity, out lastTax))
+                into.Row(UIHelpers.Lf("duj_last_tax", lastTax), PanelLineTone.Muted);
+        }
         internal static void BuildArmies(City city, PanelText into)
         {
             if (into == null || city == null || city.data == null) return;
