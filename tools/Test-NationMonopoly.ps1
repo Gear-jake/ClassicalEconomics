@@ -127,7 +127,8 @@ Test-Mutation 'kingdom-reverse-lookup'    $nm ($mkt -replace 'bool monopolyOn = 
 Test-Mutation 'flow-kind-removed'         $nm $mkt ($flow -replace 'Monopoly,   //', 'Trade,   //') $schema $mirror
 Test-Mutation 'aggregate-field-removed'   $nm $mkt ($flow -replace 'internal long MonopolyIn;', '') $schema $mirror
 Test-Mutation 'mirror-stops-reading'      $nm $mkt $flow $schema ($mirror -replace 'row\.MonopolyId = NationMonopoly\.Of\(k\);', 'row.MonopolyId = null;')
-Test-Mutation 'mirror-starts-writing'     $nm $mkt $flow $schema ($mirror -replace 'row\.RoyalBudget = RoyalBudget\(row\.Treasury\);', 'row.RoyalBudget = RoyalBudget(row.Treasury); k.data.set(SaveSchema.NationMonopoly, 1L);')
+# 【Wave1 · 1-D】RoyalBudget 已随国债/皇店移除，镜像不再有该字段；改用仍存在的 MonopolyId 做"镜像越权写入"变异。
+Test-Mutation 'mirror-starts-writing'     $nm $mkt $flow $schema ($mirror -replace 'row\.MonopolyId = NationMonopoly\.Of\(k\);', 'row.MonopolyId = NationMonopoly.Of(k); k.data.set(SaveSchema.NationMonopoly, 1L);')
 
 Write-Host ("MONOPOLY_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

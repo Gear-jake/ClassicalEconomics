@@ -348,8 +348,15 @@ namespace EconomyMod.Models
         /// <summary>持续政策槽位上限（1~5，默认 3）。</summary>
         public int PolicySlots = 3;
 
-        /// <summary>打开内阁面板的快捷键（KeyCode 名，如 G；留空或无效则禁用，默认 G）。</summary>
-        public string NationClaimHotkey = "G";
+        /// <summary>
+        /// 打开内阁面板的快捷键（KeyCode 名，如 K；留空或无效则禁用）。
+        ///
+        /// 【1-C 默认值 G→K】719 原版把 <c>G</c> 绑给了 <c>control_unit</c>（进入"操控单位"）
+        /// ⇒ 按 G 会**同时**触发原版动作，玩家体感"快捷键失灵/行为诡异"。
+        /// 719 的原版空闲字母只有 B/I/J/K/L，其中 B 被 Supower、L 被 avbsConfigurations 占用 ⇒ 选 K。
+        /// 旧配置里存着 "G" 的，会被 <see cref="EconomyMod.Services.EconomyConfigCallbacks"/> 自动迁到 K 并提示一次。
+        /// </summary>
+        public string NationClaimHotkey = "K";
 
         /// <summary>【W2.8】打开本模组面板时是否暂停游戏（**默认关**）。
         /// 由 UI/UIPauseCoordinator 统一协调：只在"当前未被暂停"时接管，关闭最后一个可见窗口时恢复；
@@ -386,12 +393,6 @@ namespace EconomyMod.Models
         public float PrivyPurseRate = 0.10f;
 
         // ===== 【R5 内阁经济线】国债 / 专营令 / 政策执行度 / 王室专营（2026-10-16） =====
-        public bool NationDebtEnabled = true;
-        public float NationDebtRate = 0.06f;
-        public int NationDebtIssueMin = 50;
-        public float NationDebtCityCap = 0.30f;
-        public int NationDebtDefaultYears = 5;
-        public float NationDebtHaircut = 0.5f;
         public bool MonopolyEnabled = true;
         public float MonopolyRate = 0.15f;
         public float MonopolyPressure = 1.5f;
@@ -399,9 +400,6 @@ namespace EconomyMod.Models
         public float EnforceMin = 0.35f;
         public float EnforceControlW = 0.65f;
         public float EnforceStabilityW = 0.35f;
-        public bool RoyalVentureEnabled = true;
-        public float RoyalVentureShare = 0.25f;
-        public float RoyalVenturePressure = 2.0f;
         public float PressureDecay = 2f;
         public float PressureFull = 100f;
 

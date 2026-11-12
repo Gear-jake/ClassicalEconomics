@@ -36,9 +36,6 @@ namespace EconomyMod.Core.Market
         /// <summary>【R5.2】本年经专营令改道进国库的成交额（拆账额，非新钱）。</summary>
         internal static long LastYearMonopolyCut;
 
-        /// <summary>【R5.4】本年皇店售出总额（国库进款）。</summary>
-        internal static long LastYearRoyalSales;
-
         // 池化（零分配）
         private static readonly List<City> _supply = new List<City>(64);
         private static readonly List<City> _demand = new List<City>(64);
@@ -67,7 +64,6 @@ namespace EconomyMod.Core.Market
             LastYearTrades = 0;
             LastYearVolume = 0;
             LastYearMonopolyCut = 0;
-            LastYearRoyalSales = 0;
             try
             {
                 var world = World.world;
@@ -354,24 +350,8 @@ namespace EconomyMod.Core.Market
                 int price = SpecialtyCatalog.PriceOf(def, mult);
                 if (price <= 0) continue;
 
-                // ── 【R5.4 王室专营】皇店（国库的钱买的货）是**优先卖家**：先卖皇店的，再轮到城市卖家 ──
-                if (RoyalVenture.HasStockFor(kingdom, def.Id))
-                {
-                    for (int d = 0; d < _demand.Count; d++)
-                    {
-                        if (tradesLeft <= 0) return;
-                        var rBuyer = _demand[d];
-                        if (rBuyer == null) continue;
-                        float rControl = CityEconomy.Of(rBuyer).Control;
-                        long royalPaid = RoyalVenture.SellOnce(kingdom, def.Id, rBuyer, price, rControl);
-                        if (royalPaid <= 0L) continue;                      // 买方没钱 ⇒ 换下一买家
-                        LastYearRoyalSales += royalPaid;
-                        LastYearTrades++;
-                        LastYearVolume += royalPaid;
-                        tradesLeft--;
-                        break;                                              // 每城每年一单
-                    }
-                }
+                // 【D6 · 2026-11-12】原「R5.4 王室专营：皇店优先卖家」分支随 RoyalVenture 一起移除
+                //   （用户裁定古典时代无皇店）。城际成交只由城市卖家供给。
 
                 for (int s = 0; s < _supply.Count; s++)
                 {
@@ -459,7 +439,6 @@ namespace EconomyMod.Core.Market
             LastYearTrades = 0;
             LastYearVolume = 0;
             LastYearMonopolyCut = 0;
-            LastYearRoyalSales = 0;
         }
     }
 }

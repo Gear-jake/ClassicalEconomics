@@ -45,7 +45,7 @@
                             {
                                 "Id":  "nation_claim_hotkey",
                                 "Type":  "TEXT",
-                                "TextVal":  "G",
+                                "TextVal":  "K",
                                 "Callback":  "EconomyConfigCallbacks:OnNationClaimHotkeyChanged"
                             },
                             {

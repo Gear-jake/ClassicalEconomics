@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using UnityEngine;
@@ -191,6 +192,19 @@ namespace EconomyMod.UI
             if (AnnualPipeline.IsSettling)
             {
                 AddLine(UIHelpers.L("settling_marker"), UIStyles.Warning, 12f);
+            }
+
+            // 【0-E】统一命令回执：上一次治理动作的结果（成功 = 花了多少/得到什么；失败 = 原因）。
+            // 放在门控之前，保证"玩法已关闭"时玩家仍能看到刚才那次操作为什么没生效。
+            if (!string.IsNullOrEmpty(NationCommand.LastReceiptText))
+            {
+                string receipt = NationCommand.LastReceiptText;
+                if (NationCommand.LastReceiptCost > 0L)
+                {
+                    // "花了多少"：金币数直接跟在回执后（不新增 locale 键，FormatGold 已有千分位口径）
+                    receipt = receipt + " · " + NationEngine.FormatGold(NationCommand.LastReceiptCost);
+                }
+                AddLine(receipt, NationCommand.LastReceiptOk ? UIStyles.Positive : UIStyles.Warning, 11f);
             }
 
             if (!cfg.NationPlayEnabled)

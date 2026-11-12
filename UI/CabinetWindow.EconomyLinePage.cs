@@ -9,20 +9,21 @@ using UnityEngine;
 namespace EconomyMod.UI
 {
     /// <summary>
-    /// 【R5.5 显示 + 下令】内阁第 7 页「经济线」：把 R5.1–R5.4 四个机制的**真实状态**摆出来，
-    /// 并给出两个**下令**按钮（专营令 / 皇店收购比例）。
+    /// 【R5.5 显示 + 下令】内阁第 7 页「经济线」：把古典合法的两个机制（榷令 / 政策执行度）
+    /// 的**真实状态**摆出来，并给出一个**下令**按钮（专营令）。
+    ///
+    /// 【D6 · 2026-11-12 用户裁定】「国债」「皇店（王室专营）」古典时代没有这个概念 ⇒ 整体移除：
+    /// 第 ① 块（国债/欠息）与第 ④ 块（王室专营收购比例）连同 `NationDebt` / `RoyalVenture`
+    /// 两个引擎一起删除。剩下的**专营令**即古典的「榷令」，是合法的。
     ///
     /// 纪律：
     ///   · 这一页是**唯一**的写入口（下令），除此之外全是只读展示；
-    ///   · 所有数字都读引擎的真实接口（NationDebt / NationMonopoly / PolicyEnforcement / RoyalVenture），
+    ///   · 所有数字都读引擎的真实接口（NationMonopoly / PolicyEnforcement / CabinetPressure），
     ///     不复算、不估算 —— 展示与生效必须同源，否则玩家看到的和实际生效的会不一致；
     ///   · 未认领国家时整页只显示一行提示（不给任何可点按钮）。
     /// </summary>
     public partial class CabinetWindow
     {
-        /// <summary>皇店收购比例的可选档位（下令时循环）。</summary>
-        private static readonly float[] RoyalShareSteps = { 0.10f, 0.25f, 0.50f };
-
         private void BuildEconomyLinePage()
         {
             long kid = NationEngine.NationKingdomId;
@@ -37,20 +38,7 @@ namespace EconomyMod.UI
                 return;
             }
 
-            // ① 国债（R5.1）
-            AddLine(UIHelpers.L("cab_econ_debt_title"), UIStyles.Gold, 12f);
-            long debt = NationDebt.DebtOf(kingdom);
-            long interest = CabinetEconomy.InterestDue(debt);
-            long treasury = KingdomTreasury.Get(kingdom);
-            AddLine(UIHelpers.Lf("cab_econ_debt_line",
-                    NationEngine.FormatGold(debt), NationEngine.FormatGold(interest), NationEngine.FormatGold(treasury)),
-                debt > 0 ? UIStyles.Warning : UIStyles.Info, 12f);
-            int arrears = NationDebt.ArrearsOf(kingdom);
-            if (arrears > 0)
-                AddLine(UIHelpers.Lf("cab_econ_debt_arrears", arrears), UIStyles.Danger, 12f);
-            AddDivider(DividerColor);
-
-            // ② 专营令（R5.2，可下令）
+            // ① 专营令（R5.2，可下令）—— 古典的「榷令」
             AddLine(UIHelpers.L("cab_econ_monopoly_title"), UIStyles.Gold, 12f);
             string good = NationMonopoly.Of(kingdom);
             if (string.IsNullOrEmpty(good))
@@ -77,28 +65,7 @@ namespace EconomyMod.UI
                 e >= 0.95f ? UIStyles.Positive : UIStyles.Info, 12f);
             AddDivider(DividerColor);
 
-            // ④ 王室专营（R5.4，可下令收购比例）
-            AddLine(UIHelpers.L("cab_econ_royal_title"), UIStyles.Gold, 12f);
-            long stock = RoyalVenture.StockOf(kingdom);
-            string royalGood = RoyalVenture.GoodOf(kingdom);
-            float share = RoyalVenture.Share();
-            if (stock <= 0L || string.IsNullOrEmpty(royalGood))
-                AddLine(UIHelpers.L("cab_econ_royal_none"), Muted, 12f);
-            else
-                AddLine(UIHelpers.Lf("cab_econ_royal_line", SpecialtyName(royalGood), stock,
-                    (share * 100f).ToString("F0")), UIStyles.Info, 12f);
-            var rowR = NewRow(1, 28f, fill: true);
-            AddRowButton(rowR, UIHelpers.L("cab_econ_royal_btn"), BtnColor, () =>
-            {
-                CycleRoyalShare();
-                GameHelpers.NotifyLocalized("cab_econ_royal_toast",
-                    (UnrestConfig.Instance.RoyalVentureShare * 100f).ToString("F0"));
-                RefreshNow();
-            }, 220f);
-            AddLine(UIHelpers.L("cab_econ_royal_hint"), Muted, 11f);
-            AddDivider(DividerColor);
-
-            // ⑤ 地图军队名牌（2026-10-18，会话开关）
+            // ④ 地图军队名牌（2026-10-18，会话开关）
             //    做法照 0.22 DLC：拆掉开发者模式门槛 + 把原版军队旁数字换成"名称 + 数量"。
             AddLine(UIHelpers.L("cab_econ_armylabel_title"), UIStyles.Gold, 12f);
             AddLine(UIHelpers.Lf("cab_econ_armylabel_line",
@@ -144,19 +111,6 @@ namespace EconomyMod.UI
             string next = ids[(idx + 1) % ids.Length];
             NationMonopoly.Set(kingdom, next);
             return next;
-        }
-
-        /// <summary>皇店收购比例循环（10% → 25% → 50% → 10%）。</summary>
-        private static void CycleRoyalShare()
-        {
-            var cfg = UnrestConfig.Instance;
-            if (cfg == null) return;
-            int idx = -1;
-            for (int i = 0; i < RoyalShareSteps.Length; i++)
-            {
-                if (Mathf.Abs(cfg.RoyalVentureShare - RoyalShareSteps[i]) < 0.001f) { idx = i; break; }
-            }
-            cfg.RoyalVentureShare = RoyalShareSteps[(idx + 1) % RoyalShareSteps.Length];
         }
     }
 }

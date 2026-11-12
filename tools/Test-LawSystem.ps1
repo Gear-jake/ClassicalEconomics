@@ -81,8 +81,9 @@ Assert ($main -match 'PatchInstaller\.InstallAll\(\)') 'main must install all pa
 Assert ($ai -match 'TypeLawReform') 'AI must record codex reform events'
 Assert ($cabinet -match 'BuildLawPage') 'cabinet must render the codex page'
 Assert ($cabinet -match 'cabinet_tab_codex') 'cabinet must have the codex tab'
-Assert ($cabinet -match 'LawEngine\.SetLawLevel') 'cabinet must call SetLawLevel'
-Assert ($cabinet -match 'LawEngine\.SetPolicyLevel') 'cabinet must call SetPolicyLevel'
+# 【Wave1 · 0-E】法典升档改为经统一命令门 NationCommand（引擎直调已收口），断言跟着换锚。
+Assert ($cabinet -match 'NationAction\.LawLevel') 'cabinet must raise law level via NationCommand'
+Assert ($cabinet -match 'NationAction\.PolicyLevel') 'cabinet must raise policy level via NationCommand'
 
 if ($failures.Count -gt 0) {
     foreach ($f in $failures) { Write-Host "CODEX_RED: $f" }

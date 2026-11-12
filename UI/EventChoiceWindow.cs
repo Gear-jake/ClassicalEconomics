@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 using UnityEngine;
 using UnityEngine.UI;
@@ -226,10 +227,14 @@ namespace EconomyMod.UI
                 var pendingEvent = p;
                 btn.onClick.AddListener(() =>
                 {
-                    bool settled = Core.DecisionEvents.Choose(pendingEvent, idx);
+                    // 【0-E】定案也走统一命令门：结算期/挂起为空等情形给本地化原因，
+                    // 成功侧给"还剩几件待决"的回执（0-A 的引擎侧 toast 保留，不重复）。
+                    var _r = NationCommand.Try(NationAction.DecisionChoose,
+                        new NationCommandArgs { Pending = pendingEvent, Option = idx });
+                    bool settled = _r.Ok;
                     if (!settled)
                     {
-                        // 未结算（引擎已弹横幅说明原因）：只把面板刷新到真实状态，绝不当成成功
+                        // 未结算（引擎或命令门已弹横幅说明原因）：只把面板刷新到真实状态，绝不当成成功
                         _index = 0;
                         if (DecisionEvents.PendingCount > 0) RefreshNow();
                         else Hide();

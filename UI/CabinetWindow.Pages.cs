@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using EconomyMod.Core.Cabinet;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using UnityEngine;
@@ -108,9 +109,10 @@ namespace EconomyMod.UI
                     lv == level ? BtnGood : BtnColor,
                     () =>
                     {
-                        string msg; bool ok = LawEngine.SetLawLevel(kingdom, key, target, out msg);
-                        GameHelpers.NotifyLocalized(msg);
-                        if (ok) RefreshNow();
+                        // 【0-E】统一命令门：门控（玩法/认领/结算期/同档位）+ 失败原因 + 回执
+                        var _r = NationCommand.Try(NationAction.LawLevel, new NationCommandArgs
+                        { Kingdom = kingdom, LawKey = key, Level = target });
+                        if (_r.Ok) RefreshNow();
                     }, 86f);
             }
             // AI 建议（仅玩家国）：显示 当前→建议，点击采纳
@@ -123,9 +125,9 @@ namespace EconomyMod.UI
                     int stLv = suggest;
                     AddRowButton(row, UIHelpers.Lf("law_suggest_btn", suggest), BtnGood, () =>
                     {
-                        string msg; bool ok = LawEngine.SetLawLevel(kingdom, key, stLv, out msg);
-                        GameHelpers.NotifyLocalized(msg);
-                        if (ok) RefreshNow();
+                        var _r = NationCommand.Try(NationAction.LawLevel, new NationCommandArgs
+                        { Kingdom = kingdom, LawKey = key, Level = stLv });
+                        if (_r.Ok) RefreshNow();
                     }, 56f);
                 }
             }
@@ -145,9 +147,9 @@ namespace EconomyMod.UI
                     lv == level ? BtnGood : BtnColor,
                     () =>
                     {
-                        string msg; bool ok = LawEngine.SetPolicyLevel(kingdom, key, target, out msg);
-                        GameHelpers.NotifyLocalized(msg);
-                        if (ok) RefreshNow();
+                        var _r = NationCommand.Try(NationAction.PolicyLevel, new NationCommandArgs
+                        { Kingdom = kingdom, LawKey = key, Level = target });
+                        if (_r.Ok) RefreshNow();
                     });
             }
             AddRowSpacer(row);
@@ -189,8 +191,10 @@ namespace EconomyMod.UI
                 long kid = kingdom.data.id;
                 btn.onClick.AddListener(() =>
                 {
-                    int year = SafeYear();
-                    if (NationEngine.Claim(GameHelpers.FindKingdom(kid), year, out _)) RefreshNow();
+                    // 【0-E】认领/换国也走命令门：换国冷却、玩法开关、结算期都在门里判并给原因
+                    var _r = NationCommand.Try(NationAction.Claim, new NationCommandArgs
+                    { Kingdom = GameHelpers.FindKingdom(kid) });
+                    if (_r.Ok) RefreshNow();
                 });
                 CurLines.Add(btn.gameObject);
                 shown++;
@@ -217,29 +221,31 @@ namespace EconomyMod.UI
             AddDivider(DividerColor);
 
             // 三要素：利率 / 额度 / 准备金率
+            // 【0-E】三档都走命令门：银行开关关闭 / 兼容模式 / 结算期 / 未认领时给出本地化原因，
+            //        不再"改了字段却没有任何反馈"（旧实现直接写 BankEngine.*Tier）。
             BuildTierRow("bank_rate_label", BankEngine.RateTier,
                 new[] { "bank_rate_high", "bank_rate_mid", "bank_rate_low" },
-                i => { BankEngine.RateTier = i; RefreshNow(); });
+                i => { var _r = NationCommand.Try(NationAction.BankRateTier, new NationCommandArgs { Index = i }); RefreshNow(); });
             BuildTierRow("bank_quota_label", BankEngine.QuotaTier,
                 new[] { "bank_quota_tight", "bank_quota_mid", "bank_quota_loose" },
-                i => { BankEngine.QuotaTier = i; RefreshNow(); });
+                i => { var _r = NationCommand.Try(NationAction.BankQuotaTier, new NationCommandArgs { Index = i }); RefreshNow(); });
             BuildTierRow("bank_reserve_label", BankEngine.ReserveTier,
                 new[] { "bank_reserve_high", "bank_reserve_mid", "bank_reserve_low" },
-                i => { BankEngine.ReserveTier = i; RefreshNow(); });
+                i => { var _r = NationCommand.Try(NationAction.BankReserveTier, new NationCommandArgs { Index = i }); RefreshNow(); });
 
             // 预设通道
             var presetRow = NewRow(3, 30f, fill: true);
             AddRowButton(presetRow, UIHelpers.L("bank_preset_stimulus"), BtnGood, () =>
             {
-                BankEngine.ApplyChannel(0); GameHelpers.NotifyLocalized("bank_preset_applied"); RefreshNow();
+                NationCommand.Try(NationAction.BankPreset, new NationCommandArgs { Index = 0 }); RefreshNow();
             });
             AddRowButton(presetRow, UIHelpers.L("bank_preset_neutral"), BtnColor, () =>
             {
-                BankEngine.ApplyChannel(1); GameHelpers.NotifyLocalized("bank_preset_applied"); RefreshNow();
+                NationCommand.Try(NationAction.BankPreset, new NationCommandArgs { Index = 1 }); RefreshNow();
             });
             AddRowButton(presetRow, UIHelpers.L("bank_preset_suppress"), BtnBad, () =>
             {
-                BankEngine.ApplyChannel(2); GameHelpers.NotifyLocalized("bank_preset_applied"); RefreshNow();
+                NationCommand.Try(NationAction.BankPreset, new NationCommandArgs { Index = 2 }); RefreshNow();
             });
             AddDivider(DividerColor);
 
@@ -251,13 +257,13 @@ namespace EconomyMod.UI
                     BankEngine.FranchiseOn ? UIHelpers.L("bank_policy_on") : UIHelpers.L("bank_policy_off")),
                 BankEngine.FranchiseOn ? BtnGood : BtnColor, () =>
             {
-                BankEngine.SetFranchise(!BankEngine.FranchiseOn); RefreshNow();
+                NationCommand.Try(NationAction.BankFranchise); RefreshNow();
             });
             AddRowButton(policyRow, UIHelpers.Lf("bank_policy_fairprice",
                     BankEngine.FairPriceOn ? UIHelpers.L("bank_policy_on") : UIHelpers.L("bank_policy_off")),
                 BankEngine.FairPriceOn ? BtnGood : BtnColor, () =>
             {
-                BankEngine.SetFairPrice(!BankEngine.FairPriceOn); RefreshNow();
+                NationCommand.Try(NationAction.BankFairPrice); RefreshNow();
             });
             if (cfg != null && !cfg.BankEnabled)
             {
@@ -376,9 +382,9 @@ namespace EconomyMod.UI
             AddLine(UIHelpers.L("cabinet_decree_hint"), Muted, 11f);
             AddDivider(DividerColor);
             BuildDecreeRow("nation_decree_relief", UIHelpers.Lf("cabinet_decree_cost_relief"), year < NationEngine.ReliefReadyYear,
-                () => { if (NationEngine.TryEmergencyRelief(SafeYear())) RefreshNow(); });
+                () => { var _r = NationCommand.Try(NationAction.DecreeRelief); if (_r.Ok) RefreshNow(); });
             BuildDecreeRow("nation_decree_festival", UIHelpers.Lf("cabinet_decree_cost_festival"), year < NationEngine.FestivalReadyYear,
-                () => { if (NationEngine.TryFestival(SafeYear())) RefreshNow(); });
+                () => { var _r = NationCommand.Try(NationAction.DecreeFestival); if (_r.Ok) RefreshNow(); });
             AddLine("", Muted, 6f);
             BuildNativeBuildings();
         }
@@ -470,7 +476,10 @@ namespace EconomyMod.UI
                     string id = item.Id;
                     AddRowButton(row, label, BtnGood, () =>
                     {
-                        if (NationEngine.BeginNativePlacement(id, label)) RefreshNow();
+                        // 【0-E】放置模式也走命令门（资产存在性 / 结算期 / 未认领都在门里判）
+                        var _r = NationCommand.Try(NationAction.BeginNativePlacement,
+                            new NationCommandArgs { AssetId = id, DisplayName = label });
+                        if (_r.Ok) RefreshNow();
                     });
                 }
             }

@@ -24,8 +24,13 @@ namespace EconomyMod.Core
 
         /// <summary>存档结构版本：新增/改变键语义时递增。旧档缺该键 = 0（legacy）。
         /// v2（R0 经济重构）：新增 rb_king_treasury / rb_city_specialty —— 纯追加键，
-        /// 缺失 = 默认 0/空，旧档无损（读档侧无需迁移）。</summary>
-        public const int Version = 2;
+        /// 缺失 = 默认 0/空，旧档无损（读档侧无需迁移）。
+        /// <para>v3（1-B 国库并轨）：<b>W1 玩家国库（<see cref="NationTreasury"/>）退役</b>，
+        /// 余额在读档时一次性并入 W2 王国金库（<see cref="KingTreasury"/>）。
+        /// ⚠️ 版本的"读档迁移"**不靠这个数字**：它只在有认领国时才写（见 NationSave.SavePrefix），
+        /// 而且旧档读到的是 0/2，无法区分"迁移过没迁移过"。真正的一次性凭据是同宿主的显式标记键
+        /// <see cref="W1TreasuryMigrated"/>（缺失 = 未迁移）。version 只作为档龄诊断。</para></summary>
+        public const int Version = 3;
 
         /// <summary>版本键（v3.0 新增；写入是纯追加，旧版本读到时忽略，不影响旧档）。</summary>
         public const string SchemaVersion = "rb_schema_ver";
@@ -39,29 +44,41 @@ namespace EconomyMod.Core
 
         // ===== 认领国（中央银行家）=====
         public const string NationKingdom = "rb_nat_kingdom";
+
+        /// <summary>【已废弃 · 1-B 国库并轨】W1「玩家国库」余额（字符串存的 long）。
+        /// <para><b>键值禁止复用</b>：它被 <c>Test-SaveSchema</c> 逐字冻结；删除或改值 = 老玩家档里的钱读不到。</para>
+        /// <para>现状：**只读一次**——读档时若 <see cref="W1TreasuryMigrated"/> 未置位，把它并入 W2
+        /// （<see cref="KingTreasury"/>）后立刻清零，此后不再写入。
+        /// 新键位语义请另起名字（例如逐城税用 <see cref="CityTaxPrefix"/>），绝不改这个键的含义。</para></summary>
         public const string NationTreasury = "rb_nat_treasury";
+
         public const string NationSlotPrefix = "rb_nat_slot_";
         public const string NationBuildings = "rb_nat_buildings";
         public const string NationRecords = "rb_nat_records";
         public const string NationPacts = "rb_nat_pacts";
         public const string NationGoodwill = "rb_nat_goodwill";
         // ── 【R5.1 国债】内阁经济线：债务 / 单城持债 / 欠息年数 / 民怨压力 ──
-        /// <summary>王国债务余额。</summary>
+        /// <summary>【已废弃 · 1-B】王国债务余额（nation_debt_enabled 已由 1-D 下线）。
+        /// <b>键值禁止复用</b>；常量保留只为冻结键值与老档清理，见 <c>NationSave.CleanupRetiredKeys</c>。</summary>
         public const string NationDebt = "rb_nat_debt";
-        /// <summary>单城持债（前缀 + 城市 id）。</summary>
+
+        /// <summary>【已废弃 · 1-B】单城持债（前缀 + 城市 id）。<b>键值禁止复用</b>。
+        /// 这类参数化键在城市灭亡后会永久残留（城市 id 单调递增），读档后会由清理代码按前缀整批删除。</summary>
         public const string NationDebtCityPrefix = "rb_nat_debt_city_";
-        /// <summary>连续欠息年数（达到 nation_debt_default_years 即违约）。</summary>
+
+        /// <summary>【已废弃 · 1-B】连续欠息年数。<b>键值禁止复用</b>。</summary>
         public const string NationDebtArrears = "rb_nat_debt_arrears";
-        /// <summary>民怨压力（专营 / 皇店 / 国债违约的共同后果通道）。</summary>
+
+        /// <summary>民怨压力（专营 / 皇店 / 国债违约的共同后果通道）。**未废弃**：随专营/皇店下线后再评估。</summary>
         public const string NationPressure = "rb_nat_pressure";
 
         /// <summary>【R5.2】专营令：该国被专营的特产 id（空/缺省 = 未启用）。</summary>
         public const string NationMonopoly = "rb_nat_monopoly";
 
-        /// <summary>【R5.4】王室专营：皇店库存（单位数，非金币）。</summary>
+        /// <summary>【已废弃 · 1-B】王室专营：皇店库存（单位数，非金币）。<b>键值禁止复用</b>。</summary>
         public const string NationRoyalStock = "rb_nat_royal_stock";
 
-        /// <summary>【R5.4】王室专营：皇店经营的货种（特产序号 + 1；0 = 无）。</summary>
+        /// <summary>【已废弃 · 1-B】王室专营：皇店经营的货种（特产序号 + 1；0 = 无）。<b>键值禁止复用</b>。</summary>
         public const string NationRoyalGood = "rb_nat_royal_good";
 
         // ===== 抉择事件 =====
@@ -103,6 +120,46 @@ namespace EconomyMod.Core
         /// </summary>
         public const string FlowTrend = "rb_flow_trend";
 
+        // ===== 【1-B】旧档迁移 / 换国冷却（v3 新增键；纯追加，缺失即默认，老档无损）=====
+
+        /// <summary>
+        /// W1 玩家国库（<see cref="NationTreasury"/>）并入 W2 王国金库（<see cref="KingTreasury"/>）的
+        /// **一次性迁移标记**：写 1 = 已迁移，缺失/0 = 未迁移。
+        /// <para>为什么不用 <see cref="SchemaVersion"/> 判：版本号只在"有认领国"时才落盘，
+        /// 而迁移恰好发生在"有认领国"的分支里 —— 但老档读到的是 0/2、无法区分"迁移过/没迁移过"，
+        /// 用它判会在"迁移后未存档又重进"时重复加钱。显式标记与旧键**同宿主**（同一个王国 data），
+        /// 「并入 → 清旧键 → 写标记」在同一个方法里连续完成 ⇒ 天然幂等。</para>
+        /// </summary>
+        public const string W1TreasuryMigrated = "rb_mig_w1_treasury";
+
+        /// <summary>
+        /// 换国冷却基准年（0-B 的 `NationEngine._lastSwitchYear`）：存 int 值，用 long 容器保存。
+        /// 哨兵 <c>int.MinValue</c> = 从未认领，原样往返不丢语义。缺失 = <c>int.MinValue</c>（老档等价"从未换过国"）。
+        /// </summary>
+        public const string NationSwitchYear = "rb_nat_switch_year";
+
+        // ===== 第 2 波预留：逐城税制（2-C/2-D 实现读写；**本轮只有键位与常量，没有任何读写**）=====
+
+        /// <summary>
+        /// 【第 2 波预留】逐城四阶层税基/税率键前缀（`city.data`）。
+        /// 完整键 = <see cref="CityTaxPrefix"/> + 四个后缀之一，**必须**用
+        /// <see cref="CityTax(string)"/> 构造，不要在调用点自己拼字符串
+        /// （与 <see cref="NationSlot"/> / <see cref="LawLevel"/> 同纪律）。
+        /// </summary>
+        public const string CityTaxPrefix = "rb_city_tax_";
+
+        /// <summary>贵族（阶层下标 0，见 EstateProfile.Noble）。</summary>
+        public const string CityTaxNoble = "noble";
+
+        /// <summary>士兵（阶层下标 1，见 EstateProfile.Soldier）。</summary>
+        public const string CityTaxSoldier = "soldier";
+
+        /// <summary>市民（阶层下标 2，见 EstateProfile.Burgher）。</summary>
+        public const string CityTaxBurgher = "burgher";
+
+        /// <summary>平民（阶层下标 3，见 EstateProfile.Commoner）。</summary>
+        public const string CityTaxCommoner = "commoner";
+
         // ===== 参数化键构造（禁止在调用点自己拼字符串）=====
 
         /// <summary>政策槽键（下标 0..MaxSlotKeys-1；历史格式：满槽位写空串覆盖旧值）。</summary>
@@ -121,6 +178,18 @@ namespace EconomyMod.Core
         public static string LawPolicy(int index)
         {
             return LawPolicyPrefix + index.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// 【第 2 波预留】逐城税键：`rb_city_tax_` + 后缀。
+        /// 后缀只接受 <see cref="CityTaxNoble"/> / <see cref="CityTaxSoldier"/> /
+        /// <see cref="CityTaxBurgher"/> / <see cref="CityTaxCommoner"/> 四个常量
+        /// （拒绝空后缀，避免拼出裸前缀键）。**本轮无任何调用方**：读写由 2-C/2-D 接线。
+        /// </summary>
+        public static string CityTax(string suffix)
+        {
+            if (string.IsNullOrEmpty(suffix)) return CityTaxPrefix;
+            return CityTaxPrefix + suffix;
         }
 
         // ===== 键清单（供门禁/审计：新增键必须同时登记，否则门禁 RED）=====
@@ -150,6 +219,9 @@ namespace EconomyMod.Core
             CitySpecialty,
             CitySpecialtyVersion,
             FlowTrend,
+            // 【1-B】v3 新增：迁移标记 + 换国冷却基准年（纯追加键）
+            W1TreasuryMigrated,
+            NationSwitchYear,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>
@@ -158,6 +230,10 @@ namespace EconomyMod.Core
             NationSlotPrefix,
             LawLevelPrefix,
             LawPolicyPrefix,
+            // 【已废弃 · 1-B】仍在清单里：老档清理要按它整批删键，删清单项会让"清不干净"变成静默 bug
+            NationDebtCityPrefix,
+            // 【第 2 波预留】逐城税键前缀（rb_city_tax_ + 4 个后缀）
+            CityTaxPrefix,
         };
     }
 }

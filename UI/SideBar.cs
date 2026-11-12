@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 using EconomyMod.Services;
 
@@ -63,6 +64,10 @@ namespace EconomyMod.UI
             internal Action Fire;
             internal Func<bool> IsOn;
             internal Func<bool> Visible;   // 玩法关掉时隐藏该条目（不留死入口）
+            /// <summary>【0-E】不可用谓词：返回**原因 locale 键**（非空 = 该条目当前不可用，置灰且不响应点击）；
+            /// null = 可用。与 <see cref="Visible"/> 分工：Visible 是"这个入口该不该出现"，
+            /// BlockedReasonKey 是"出现了但现在点不了，为什么"（长按说明会把原因显示出来）。</summary>
+            internal Func<string> BlockedReasonKey;
         }
 
         // 分组用细分隔线表达（用户选定「分组 + 细分隔线」）；组名进长按说明，不占竖列空间。
@@ -86,7 +91,16 @@ namespace EconomyMod.UI
                 // 【2026-10-18 用户要求】控制力地图：开关型（开=地图上按控制力着色 + 图例）
                 new Entry { Id = "controlmap", Icon = "controlmap", LabelKey = "sidebar_controlmap",
                     DescKey = "sidebar_controlmap_desc", Group = 0, Kind = SideBarKind.Switch,
-                    Fire = () => ControlMapMode.Toggle(), IsOn = () => ControlMapMode.IsOn },
+                    Fire = () => ControlMapMode.Toggle(), IsOn = () => ControlMapMode.IsOn,
+                    // 【0-E / 0-C 交接】控制力未启用时本条目不只要 toast，还要**外观置灰且点不动**：
+                    // 谓词直接复用 ControlMapMode.IsAllowed（与 SetOn 内的门控同源，不会两套口径）。
+                    BlockedReasonKey = () =>
+                    {
+                        string r = null;
+                        return ControlMapMode.IsAllowed(out r)
+                            ? null
+                            : (string.IsNullOrEmpty(r) ? "controlmap_disabled" : r);
+                    } },
 
                 // ② 国家类
                 new Entry { Id = "nation", Icon = "vanilla:ui/Icons/iconKingdomList", LabelKey = "sidebar_nation",
@@ -100,16 +114,25 @@ namespace EconomyMod.UI
                     Fire = () => KingdomSidePanel.ToggleAuto(), IsOn = () => KingdomSidePanel.AutoMode },
 
                 // ③ 系统类（原 tab 上的按钮全部搬到这里 —— 用户：tab 只留权能和模组设置）
+                // 【0-E】四个系统动作全部改走 NationCommand（统一命令门 + 回执）；
+                //        结算期不再是"点了什么都不发生"，而是给一句本地化原因。
                 new Entry { Id = "collect", Icon = "vanilla:ui/Icons/iconTax", LabelKey = "sidebar_collect",
                     DescKey = "sidebar_collect_desc", Group = 2, Kind = SideBarKind.Action,
-                    Fire = () => EconomyModMain.ManualCollect() },
+                    Fire = () => NationCommand.Try(NationAction.ManualCollect),
+                    BlockedReasonKey = SettlingBlocked },
                 new Entry { Id = "phase", Icon = "vanilla:ui/Icons/iconPlay", LabelKey = "sidebar_phase",
-                    DescKey = "sidebar_phase_desc", Group = 2, Kind = SideBarKind.Action, Fire = CyclePhase },
+                    DescKey = "sidebar_phase_desc", Group = 2, Kind = SideBarKind.Action,
+                    Fire = () => { if (NationCommand.Try(NationAction.CyclePhase).Ok) EconomyUI.RefreshOverview(true); },
+                    BlockedReasonKey = SettlingBlocked },
                 new Entry { Id = "clear", Icon = "trash", LabelKey = "sidebar_clear",
                     DescKey = "sidebar_clear_desc", Group = 2, Kind = SideBarKind.Action,
-                    Fire = () => { HistoryService.ClearHistory(); EconomyUI.RefreshOverview(true); } },
+                    Fire = () =>
+                    {
+                        if (NationCommand.Try(NationAction.ClearHistory).Ok) EconomyUI.RefreshOverview(true);
+                    } },
                 new Entry { Id = "reset", Icon = "reset", LabelKey = "sidebar_reset",
                     DescKey = "sidebar_reset_desc", Group = 2, Kind = SideBarKind.Action,
+                    // 纯 UI 动作（无引擎状态、无失败模式）⇒ 有意**不**经过命令门（门只收口会改游戏状态的动作）
                     Fire = () => EconomyHUD.Instance?.ResetLayout() },
                 new Entry { Id = "settings", Icon = "settings", LabelKey = "sidebar_settings",
                     DescKey = "sidebar_settings_desc", Group = 2, Kind = SideBarKind.Panel, Panel = SideBarPanel.Settings },
@@ -117,18 +140,38 @@ namespace EconomyMod.UI
             return _entries;
         }
 
-        private static void CyclePhase()
+        /// <summary>【0-E】结算期不可用谓词（collect / phase 共用）：返回原因键或 null。
+        /// 与 <see cref="SetSettling"/> 的按钮禁用**同源**（都读 <see cref="_settling"/>），
+        /// 但这里让"为什么点不动"能通过长按说明显示出来。</summary>
+        private static string SettlingBlocked()
         {
-            EconomyPhase next;
-            switch (EconomyCycleModulator.CurrentPhase)
+            return _settling ? "settling_marker" : null;
+        }
+
+        /// <summary>【0-E】条目当前是否可用（不可用时按钮置灰且不响应点击）。</summary>
+        private static bool EntryAvailable(Entry pEntry)
+        {
+            if (pEntry == null || pEntry.BlockedReasonKey == null) return true;
+            try { return string.IsNullOrEmpty(pEntry.BlockedReasonKey()); } catch (System.Exception) { return true; }
+        }
+
+        /// <summary>【0-E】条目不可用的原因键（可用时 null）。</summary>
+        private static string BlockedReason(Entry pEntry)
+        {
+            if (pEntry == null || pEntry.BlockedReasonKey == null) return null;
+            try { return pEntry.BlockedReasonKey(); } catch (System.Exception) { return null; }
+        }
+
+        /// <summary>按 Id 找条目（长按说明需要据此判断"这条现在为什么点不动"）。</summary>
+        private static Entry EntryOf(string pId)
+        {
+            if (string.IsNullOrEmpty(pId)) return null;
+            var entries = Entries();
+            for (int i = 0; i < entries.Count; i++)
             {
-                case EconomyPhase.Boom: next = EconomyPhase.Recession; break;
-                case EconomyPhase.Recession: next = EconomyPhase.Depression; break;
-                case EconomyPhase.Depression: next = EconomyPhase.Recovery; break;
-                default: next = EconomyPhase.Boom; break;
+                if (string.Equals(entries[i].Id, pId, StringComparison.Ordinal)) return entries[i];
             }
-            EconomyCycleModulator.SetPhaseManual(next);
-            EconomyUI.RefreshOverview(true);
+            return null;
         }
 
         // ───────────────────────── 状态（唯一来源） ─────────────────────────
@@ -541,6 +584,8 @@ namespace EconomyMod.UI
             var fx = btn.gameObject.AddComponent<SideBarButtonFx>();
             fx.Bind(pEntry.Id, pEntry.DescKey);
             btn.onClick.AddListener(() => OnEntryClicked(pEntry));
+            // 【0-E】建好即应用一次"可用性"（不可用条目从一开始就是灰的，不用等下一次高亮刷新）
+            ApplyAvailability(pEntry, btn, _bg[pEntry.Id]);
         }
 
         /// <summary>
@@ -701,8 +746,15 @@ namespace EconomyMod.UI
             {
                 if (SideBarButtonFx.ConsumeLongPress(pEntry.Id)) return;   // 长按只看说明，不触发动作
                 if (SideBarButtonFx.ConsumeDrag(pEntry.Id)) return;        // 拖动滚动（触屏滑/滚轮）不误触条目
-                // 年度结算在途时禁用「立即采集/切换阶段」（与旧 tab 按钮同一条不变量）
-                if (_settling && (pEntry.Id == "collect" || pEntry.Id == "phase")) return;
+                // 【0-E】结算期的"collect/phase 特判"已删除：规则并入 NationCommand 统一命令门，
+                //   被拒时会给一句本地化原因（旧实现在这里静默 return，玩家以为按钮坏了）。
+                //   按钮本身也会因为 BlockedReasonKey 置灰而点不动，这里再兜一层。
+                if (!EntryAvailable(pEntry))
+                {
+                    string why = BlockedReason(pEntry);
+                    if (!string.IsNullOrEmpty(why)) GameHelpers.NotifyLocalized(why);
+                    return;
+                }
                 if (pEntry.Kind == SideBarKind.Panel) TogglePanel(pEntry.Panel);
                 else if (pEntry.Fire != null) pEntry.Fire();
                 StateButton.Refresh();
@@ -727,7 +779,18 @@ namespace EconomyMod.UI
             try
             {
                 if (_tip == null || _tipText == null) return;
-                _tipText.text = UIHelpers.L(pDescKey);
+                // 【0-E】条目不可用时，长按说明改为显示**原因**（玩家能问出"为什么这条是灰的"）。
+                // 说明键与条目一一对应：先按 DescKey 反查条目，再取 BlockedReasonKey。
+                string tipKey = pDescKey;
+                var entries = Entries();
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (!string.Equals(entries[i].DescKey, pDescKey, StringComparison.Ordinal)) continue;
+                    string why = BlockedReason(entries[i]);
+                    if (!string.IsNullOrEmpty(why)) tipKey = why;
+                    break;
+                }
+                _tipText.text = UIHelpers.L(tipKey);
                 float y = 0f;
                 if (pButton != null && _root != null)
                     y = _root.InverseTransformPoint(pButton.TransformPoint(pButton.rect.center)).y;
@@ -845,7 +908,7 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>高亮：面板 = 当前打开；开关 = 当前为开；动作 = 不高亮。</summary>
+        /// <summary>高亮：面板 = 当前打开；开关 = 当前为开；动作 = 不高亮。不可用条目在此一并置灰。</summary>
         internal static void RefreshHighlight()
         {
             var entries = Entries();
@@ -863,6 +926,24 @@ namespace EconomyMod.UI
                 Color c = on ? StateButton.OnColor : StateButton.OffColor;
                 c.a = on ? 0.95f : 0.85f;
                 img.color = c;
+                // 【0-E】可用性一并刷新（不可用 ⇒ 置灰 + interactable=false，点不动）
+                Button btn;
+                if (_btn.TryGetValue(e.Id, out btn)) ApplyAvailability(e, btn, img);
+            }
+        }
+
+        /// <summary>【0-E】把"可用性"落到按钮上：不可用 ⇒ 变暗 + 不接收点击。
+        /// 谓词与长按说明同源（<see cref="BlockedReason"/>），所以灰掉时玩家能问出原因。</summary>
+        private static void ApplyAvailability(Entry pEntry, Button pButton, Image pBackground)
+        {
+            if (pEntry == null || pButton == null) return;
+            bool available = EntryAvailable(pEntry);
+            pButton.interactable = available;
+            if (!available && pBackground != null)
+            {
+                // 暗灰：与高亮色同源（只降饱和与亮度），不引入新配色
+                var c = pBackground.color;
+                pBackground.color = new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.6f);
             }
         }
 
@@ -876,6 +957,8 @@ namespace EconomyMod.UI
                 Button b;
                 if (_btn.TryGetValue(ids[i], out b) && b != null) b.interactable = !pSettling;
             }
+            // 【0-E】同一状态也要反映到"可用性谓词"上：置灰 + 长按说明能说出原因（settling_marker）。
+            RefreshHighlight();
         }
 
         internal static void Clear()

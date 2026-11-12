@@ -38,7 +38,6 @@ $mirrorFiles = @(
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
     'Core\Patches\PatchInheritance.cs',
-    'Core\Cabinet\NationDebt.cs',
     'Core\Cabinet\CabinetPressure.cs'
 )
 
@@ -53,7 +52,6 @@ $writeExempt = @(
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
     'Core\Patches\PatchInheritance.cs',
-    'Core\Cabinet\NationDebt.cs',
     'Core\Cabinet\CabinetPressure.cs'
 )
 
@@ -64,8 +62,7 @@ $treasuryGatedFiles = @(
     'Core\Treasury\TreasuryEngine.cs',
     'Core\Patches\PatchTaxFlow.cs',
     'Core\Patches\PatchFoodPayment.cs',
-    'Core\Patches\PatchInheritance.cs',
-    'Core\Cabinet\NationDebt.cs'
+    'Core\Patches\PatchInheritance.cs'
 )
 
 # 只读路径：这些文件里出现任何写游戏状态的调用 = RED。

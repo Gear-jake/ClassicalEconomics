@@ -28,7 +28,8 @@
 - `UI/EconomyUI.cs`：HUD / 富豪榜 / 事件流 / 国家选择器的工具栏按钮 → `SideBar.TogglePanel(...)`；
   `StateButton.Mark(..., () => SideBar.IsOpen(...))`；`Initialize` 里 `SideBar.EnsureBuilt()`；世界卸载 `SideBar.Clear()`；
 - `UI/FloatingWindow.cs`：`Hide()` → `SideBar.NotifyClosed(this)`；
-- `Core/KingdomWindowIntegration.cs` + `UI/NationPickWindow.cs`：**内阁入口**（快捷键 B / 国家列表行 / 「打开内阁」按钮）全部改走 `SideBar.ShowPanel(SideBarPanel.Cabinet)`；
+- `Core/KingdomWindowIntegration.cs` + `UI/NationPickWindow.cs`：**内阁入口**（快捷键 K / 国家列表行 / 「打开内阁」按钮）全部改走 `SideBar.ShowPanel(SideBarPanel.Cabinet)`；
+  - 【1-C 更正】这里原先写的是"快捷键 B"——**B 从来没有实现过**（全仓键盘钩子只有 `EconomyModMain` 里那一个键）。默认键由 `G` 改为 `K`，原因是 719 原版把 `G` 绑给了 `control_unit`（进入"操控单位"），按 G 会同时触发原版动作；719 的空闲字母只剩 B/I/J/K/L，其中 B 被 Supower、L 被 avbsConfigurations 占用 ⇒ 取 K。
 - `Services/ConfigCallbacks.cs`：`ui_scale` 变化 → `SideBar.EnsureBuilt()` 重建。
 
 **不在范围**（用户 2026-10-16 拍板）：城市面板 / 王国面板 —— 跟随原版窗口自动出现，硬塞进侧栏会与这条契约冲突。

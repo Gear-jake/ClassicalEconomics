@@ -43,7 +43,9 @@ $SpecialKeys = @(
 )
 
 # 必须存在于生成段里的"哨兵键"（覆盖 bool/int/float 三类 + R5 新键）
-$SentinelKeys = @('econ_rework_enabled', 'labor_wage_base', 'nation_debt_rate', 'treasury_enabled', 'royal_venture_share')
+# 【Wave1 · 1-D】国债/皇店移除后 switch 少 9 条 case（含 royal_venture_* / nation_debt_*），阈值从 130 校准到 125。
+# 哨兵键同步去掉 nation_debt_rate / royal_venture_share（它们已随 D6 决策删除），改用仍在的 monopoly_rate 作替代哨兵。
+$SentinelKeys = @('econ_rework_enabled', 'labor_wage_base', 'monopoly_rate', 'treasury_enabled', 'specialty_enabled')
 
 function Get-Violation {
     param([string]$Cb, [string]$Unrest)
@@ -61,7 +63,8 @@ function Get-Violation {
 
     # case 数量与唯一性
     $cases = [regex]::Matches($Cb, '(?m)^\s*case "(?<k>[a-z0-9_]+)": u\.(?<f>[A-Za-z0-9_]+) =')
-    if ($cases.Count -lt 130) { return "scalar-case-count-too-low: $($cases.Count)" }
+    # 【Wave1 · 1-D】国债/皇店移除后 switch 少 9 条 case（含 royal_venture_* / nation_debt_*），阈值从 130 校准到 125。
+if ($cases.Count -lt 125) { return "scalar-case-count-too-low: $($cases.Count)" }
     $dup = $cases | ForEach-Object { $_.Groups['k'].Value } | Group-Object | Where-Object { $_.Count -gt 1 } | Select-Object -First 1
     if ($dup) { return "duplicate-case-key: $($dup.Name)" }
 
@@ -115,7 +118,8 @@ $mOrder = $cb -replace '(?m)^(\s*)public static void SyncFromModConfig\(\)', ('$
 Test-Mutation 'block-before-preset'    $mOrder $unrest
 $mHand = $cb -replace '(?m)^(\s*var u = UnrestConfig\.Instance;)', ('                if (group.TryGetValue("brand_new_key", out var bnk)) u.LaborWageBase = 1f;' + "`r`n" + '$1')
 Test-Mutation 'new-hand-written-key'   $mHand $unrest
-Test-Mutation 'case-field-undeclared'  ($cb -replace '(?m)^(\s*case "royal_venture_share": u\.)RoyalVentureShare', '${1}GhostField') $unrest
+# 【Wave1 · 1-D】royal_venture_share 已随皇店移除；改用仍存在的 monopoly_rate 做同一变异。
+Test-Mutation 'case-field-undeclared'  ($cb -replace '(?m)^(\s*case "monopoly_rate": u\.)MonopolyRate', '${1}GhostField') $unrest
 
 Write-Host ("CONFIG_SINGLE_SOURCE_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using UnityEngine;
@@ -155,24 +156,23 @@ namespace EconomyMod.UI
             AddDivider(DividerColor);
 
             AddLine(UIHelpers.L("cabinet_dip_actions"), UIStyles.Gold, 12f);
+            // 【0-E】外交五动作统一走命令门：兼容模式（引擎会先写"成功"键再 return false ⇒ 旧实现假成功）、
+            //        未认领、结算期都在门里拦下并给原因；成功横幅也由门发（引擎只回 msgKey）。
             var row1 = NewRow(3, 30f, fill: true);
             AddRowButton(row1, UIHelpers.L("cabinet_dip_war"), BtnBad, () =>
             {
-                string msg; bool ok = NationDiplomacy.DeclareWar(target, out msg);
-                GameHelpers.NotifyLocalized(msg, name);
-                if (ok) RefreshNow();
+                var _r = NationCommand.Try(NationAction.DipDeclareWar, new NationCommandArgs { Target = target });
+                if (_r.Ok) RefreshNow();
             }, 110f, fill: true);
             AddRowButton(row1, UIHelpers.L("cabinet_dip_peace"), BtnColor, () =>
             {
-                string msg; bool ok = NationDiplomacy.SueForPeace(target, out msg);
-                GameHelpers.NotifyLocalized(msg, name);
-                if (ok) RefreshNow();
+                var _r = NationCommand.Try(NationAction.DipSueForPeace, new NationCommandArgs { Target = target });
+                if (_r.Ok) RefreshNow();
             }, 110f, fill: true);
             AddRowButton(row1, UIHelpers.L("cabinet_dip_alliance"), BtnGood, () =>
             {
-                string msg; bool ok = NationDiplomacy.FormAlliance(target, out msg);
-                GameHelpers.NotifyLocalized(msg, name);
-                if (ok) RefreshNow();
+                var _r = NationCommand.Try(NationAction.DipFormAlliance, new NationCommandArgs { Target = target });
+                if (_r.Ok) RefreshNow();
             }, 110f, fill: true);
             var row2 = NewRow(3, 30f, fill: true);
             int pactTier = NationDiplomacy.PactTier(kid);
@@ -180,17 +180,14 @@ namespace EconomyMod.UI
                 ? UIHelpers.Lf("cabinet_dip_pact_on", pactTier + 1)
                 : UIHelpers.L("cabinet_dip_pact"), BtnGood, () =>
                 {
-                    string msg; bool ok;
-                    if (pactTier >= 0) ok = NationDiplomacy.SignPact(target, pactTier + 1, out msg);
-                    else ok = NationDiplomacy.SignPact(target, 0, out msg);
-                    GameHelpers.NotifyLocalized(msg, name);
-                    if (ok) RefreshNow();
+                    // 目标档位由命令门按"当前档 +1"自行推导，避免 UI 侧算错
+                    var _r = NationCommand.Try(NationAction.DipSignPact, new NationCommandArgs { Target = target });
+                    if (_r.Ok) RefreshNow();
                 }, 110f);
             AddRowButton(row2, UIHelpers.L("cabinet_dip_gift"), BtnGood, () =>
             {
-                string msg; bool ok = NationDiplomacy.GiveGift(target, out msg);
-                GameHelpers.NotifyLocalized(msg, name);
-                if (ok) RefreshNow();
+                var _r = NationCommand.Try(NationAction.DipGiveGift, new NationCommandArgs { Target = target });
+                if (_r.Ok) RefreshNow();
             }, 110f, fill: true);
         }
 
@@ -281,7 +278,10 @@ namespace EconomyMod.UI
             {
                 AddRowButton(btnRow, UIHelpers.L("cabinet_enable"), BtnGood, () =>
                 {
-                    if (NationEngine.EnablePolicy(kind, 0, SafeYear())) RefreshNow();
+                    // 【0-E】政策启用走命令门（槽位/金库/结算期/未认领都会给原因，旧实现=点了没反应）
+                    var _r = NationCommand.Try(NationAction.PolicyEnable,
+                        new NationCommandArgs { PolicyKind = kind, Tier = 0 });
+                    if (_r.Ok) RefreshNow();
                 }, 90f);
                 AddRowSpacer(btnRow);
             }
@@ -289,12 +289,19 @@ namespace EconomyMod.UI
             {
                 AddRowButton(btnRow, UIHelpers.L("cabinet_upgrade"), BtnGood, () =>
                 {
-                    if (NationEngine.EnablePolicy(kind, tier + 1, SafeYear())) RefreshNow();
+                    var _r = NationCommand.Try(NationAction.PolicyEnable,
+                        new NationCommandArgs { PolicyKind = kind, Tier = tier + 1 });
+                    if (_r.Ok) RefreshNow();
                 }, 90f);
                 AddRowSpacer(btnRow);
             }
             AddRowButton(btnRow, UIHelpers.L("cabinet_disable"), BtnBad,
-                () => { if (NationEngine.DisablePolicy(kind)) RefreshNow(); }, 90f);
+                () =>
+                {
+                    var _r = NationCommand.Try(NationAction.PolicyDisable,
+                        new NationCommandArgs { PolicyKind = kind });
+                    if (_r.Ok) RefreshNow();
+                }, 90f);
             if (btnRow.transform.childCount == 1) AddRowSpacer(btnRow);
         }
 
@@ -349,11 +356,14 @@ namespace EconomyMod.UI
                     var row = NewRow(2);
                     AddRowButton(row, UIHelpers.L("nation_build_market"), BtnGood, () =>
                     {
-                        if (NationEngine.TryBuild(GameHelpers.FindKingdom(NationEngine.NationKingdomId), city, NationEngine.BuildingKind.Market, SafeYear())) RefreshNow();
+                        // 【0-E】建造走命令门：已有建筑 / 本版无该资产 / 结算期 / 金库不足都给原因
+                        var _r = NationCommand.Try(NationAction.BuildMarket, new NationCommandArgs { City = city });
+                        if (_r.Ok) RefreshNow();
                     });
                     AddRowButton(row, UIHelpers.L("nation_build_granary"), BtnGood, () =>
                     {
-                        if (NationEngine.TryBuild(GameHelpers.FindKingdom(NationEngine.NationKingdomId), city, NationEngine.BuildingKind.Granary, SafeYear())) RefreshNow();
+                        var _r = NationCommand.Try(NationAction.BuildGranary, new NationCommandArgs { City = city });
+                        if (_r.Ok) RefreshNow();
                     });
                 }
                 shown++;

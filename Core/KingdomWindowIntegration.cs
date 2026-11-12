@@ -407,21 +407,9 @@ namespace EconomyMod.Core
                 sb.Append('\n');
                 sb.Append(string.Format(Services.LocalizationService.Get("kingdom_law_enforcement"),
                     (int)System.Math.Round(PolicyEnforcement.OfId(kid) * 100.0)));
-                // 【R5.5】经济线一行（只读）：国债 / 专营 / 皇店库存
-                try
-                {
-                    var econKingdom = GameHelpers.FindKingdom(kid);
-                    if (econKingdom != null)
-                    {
-                        string mono = NationMonopoly.Of(econKingdom);
-                        sb.Append('\n');
-                        sb.Append(string.Format(Services.LocalizationService.Get("kingdom_econ_line"),
-                            NationDebt.DebtOf(econKingdom),
-                            string.IsNullOrEmpty(mono) ? "-" : mono,
-                            RoyalVenture.StockOf(econKingdom)));
-                    }
-                }
-                catch (System.Exception) { }
+                // 【D6 · 2026-11-12】原「经济线一行」（国债 / 专营 / 皇店库存）随 NationDebt /
+                //   RoyalVenture 一起移除（用户裁定古典时代无国债与皇店）；榷令与执行度已在内阁
+                //   「经济线」页展示，这里不再重复。
                 _summaryText.text = sb.ToString();
                 _summaryText.gameObject.SetActive(true);
             }

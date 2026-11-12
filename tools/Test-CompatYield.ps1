@@ -107,7 +107,10 @@ function Get-Violation {
     # ── H 逐处新加闸（每条一个断言；片段取自实际代码，改坏即红）──
     if ($PatchAnnual -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+Treasury\.AnnualEconomy\.OnYear\(\);') { return 'gate-missing: PatchAnnualEconomy.Postfix（原版年界链会让 R1/R2/R5 全套真金白银照跑）' }
     if ($Ne -notmatch 'if \(!Compat\.CompatMode\.Active\) c\.takeResource\("gold"') { return 'gate-missing: NationEngine.RunAnnual 城库扣金（金库税负）' }
-    if ($Ne -notmatch 'if \(!Compat\.CompatMode\.Active\) _treasury \+= income;') { return 'gate-missing: NationEngine.RunAnnual 金库入账（防凭空造钱）' }
+    # 【Wave1 · 1-A】W1 已并入 W2：金库入账必须走唯一入口 AddTreasury（compat 闸在它内部），
+    # 原先的 `if (!CompatMode.Active) _treasury += income;` 已不存在。
+    if ($Ne -notmatch 'AddTreasury\(income\);') { return 'gate-missing: NationEngine.RunAnnual 金库入账必须走唯一入口 AddTreasury' }
+    if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\).*?if \(Compat\.CompatMode\.Active\)') { return 'gate-missing: AddTreasury 必须自带 compat 闸（防凭空造钱）' }
     if ($Ne -notmatch 'long skim = Compat\.CompatMode\.Active \? 0L : RulerEngine\.TreasurySkim') { return 'gate-missing: NationEngine.RunAnnual 国王内帑抽成' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return 0L;\s+if \(target <= 0') { return 'gate-missing: NationEngine.CollectFromResidents（向国民真扣金币）' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(amount <= 0') { return 'gate-missing: NationEngine.DistributeToPoor（给国民发真金币）' }
@@ -214,7 +217,7 @@ Test-Mutation -Name 'locale-richlist-note-missing' -Langs2 $langsNoNote
 # ── H 逐处闸（一条断言一个变异）──
 Test-Mutation -Name 'gate-patch-annual-dropped' -PatchAnnual2 ($patchAnnual.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
 Test-Mutation -Name 'gate-nation-city-gold-dropped' -Ne2 ($ne.Replace('if (!Compat.CompatMode.Active) c.takeResource("gold"', 'if (true) c.takeResource("gold"'))
-Test-Mutation -Name 'gate-nation-treasury-income-dropped' -Ne2 ($ne.Replace('if (!Compat.CompatMode.Active) _treasury += income;', 'if (true) _treasury += income;'))
+Test-Mutation -Name 'gate-nation-treasury-income-dropped' -Ne2 ($ne.Replace('AddTreasury(income);', 'LegacyTreasuryWrite(income);'))
 Test-Mutation -Name 'gate-nation-ruler-skim-dropped' -Ne2 ($ne.Replace('long skim = Compat.CompatMode.Active ? 0L : RulerEngine.TreasurySkim', 'long skim = RulerEngine.TreasurySkim'))
 Test-Mutation -Name 'gate-nation-resident-tax-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return 0L;', 'if (false) return 0L;'))
 Test-Mutation -Name 'gate-nation-poor-relief-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return;', 'if (false) return;'))

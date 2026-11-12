@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using EconomyMod.Services;
@@ -445,6 +445,8 @@ namespace EconomyMod
             private static string _cachedHotkeyName;
             private static UnityEngine.KeyCode _cachedHotkey;
             private static bool _cachedHotkeyValid;
+            /// <summary>【1-C】G→K 迁移提示只弹一次。</summary>
+            private static bool _hotkeyMigrationNotified;
 
             private void Update()
             {
@@ -500,21 +502,52 @@ namespace EconomyMod
                     try { EconomyHUD.Instance?.ShowDefaultExpanded(); } catch (System.Exception) { }
                 }
 
-                // 大地图快捷键（默认 G，可配置）：鼠标悬停国家 → 认领/打开内阁（RulerBox K 键同款）
+                // 大地图快捷键（默认 K，可配置）：鼠标悬停国家 → 认领/打开内阁
+                // 【1-C 两条修正】
+                //   ① 原先是 `if (hotkeyCfg == null) return;` —— 这个 return 在**每帧主流程**里，
+                //      一旦配置未就绪就跳出整个 Update，把后面的放置模式 / 继承 / 后台结果消费 /
+                //      结算推进 / 内存清理 / 实时刷新**全部跳过**。现在只在块内跳过。
+                //   ② 默认值 G→K：719 原版把 G 绑给 control_unit（进"操控单位"）。配置回调没跑到的
+                //      旧档在这里做第二道迁移（NML 只在设置窗关闭时回调，不能指望它一定跑过）。
                 try
                 {
                     var hotkeyCfg = UnrestConfig.Instance;
-                    if (hotkeyCfg == null) return;
-                    string keyName = hotkeyCfg.NationClaimHotkey;
-                    if (!string.IsNullOrWhiteSpace(keyName))
+                    if (hotkeyCfg != null)
                     {
-                        // 仅在配置值变化时重新解析，热路径只做一次 ordinal 字符串比较
-                        if (!string.Equals(keyName, _cachedHotkeyName, System.StringComparison.Ordinal))
+                        string keyName = hotkeyCfg.NationClaimHotkey;
+                        if (!string.IsNullOrWhiteSpace(keyName))
                         {
-                            _cachedHotkeyName = keyName;
-                            _cachedHotkeyValid = System.Enum.TryParse(keyName, true, out _cachedHotkey);
+                            // 仅在配置值变化时重新解析，热路径只做一次 ordinal 字符串比较
+                            if (!string.Equals(keyName, _cachedHotkeyName, System.StringComparison.Ordinal))
+                            {
+                                _cachedHotkeyName = keyName;
+                                _cachedHotkeyValid = System.Enum.TryParse(keyName, true, out _cachedHotkey)
+                                                     && System.Enum.IsDefined(typeof(UnityEngine.KeyCode), _cachedHotkey)
+                                                     && _cachedHotkey != UnityEngine.KeyCode.None;
+
+                                // 【1-C】第二道迁移：旧配置里的 G（= 原版 control_unit）就地换成默认 K
+                                if (_cachedHotkeyValid && _cachedHotkey == UnityEngine.KeyCode.G)
+                                {
+                                    _cachedHotkeyName = EconomyConfigCallbacks.DefaultNationClaimHotkey;
+                                    _cachedHotkey = UnityEngine.KeyCode.K;
+                                    hotkeyCfg.NationClaimHotkey = EconomyConfigCallbacks.DefaultNationClaimHotkey;
+                                    EconomyConfigCallbacks.HotkeyMigratedFromLegacy = true;
+                                    Debug.Log("[ClassicalEconomics] 快捷键 G 与原版 control_unit 冲突，运行时已迁到 " +
+                                              EconomyConfigCallbacks.DefaultNationClaimHotkey);
+                                }
+                            }
+
+                            // 迁移提示：只在"确实发生过迁移 + 已经进世界"时弹一次
+                            if (!_hotkeyMigrationNotified && EconomyConfigCallbacks.HotkeyMigratedFromLegacy
+                                && World.world != null)
+                            {
+                                _hotkeyMigrationNotified = true;
+                                try { GameHelpers.NotifyLocalized("toast_hotkey_migrated"); } catch (System.Exception) { }
+                            }
+
+                            if (_cachedHotkeyValid && UnityEngine.Input.GetKeyDown(_cachedHotkey))
+                                KingdomWindowIntegration.TryHotkeyOpen();
                         }
-                        if (_cachedHotkeyValid && UnityEngine.Input.GetKeyDown(_cachedHotkey)) KingdomWindowIntegration.TryHotkeyOpen();
                     }
                 }
                 catch (System.Exception) { }

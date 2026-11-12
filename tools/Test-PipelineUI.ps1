@@ -44,9 +44,10 @@ Test-Anchor $ui 'if \(_settling == settling\) return;' 'ApplySettlingState must 
 # 3) buttons are disabled during settlement and restored after
 Test-Anchor $ui 'SideBar\.SetSettling\(settling\);' 'ApplySettlingState must disable the collect button (via W6.2 sidebar)'
 $side = [System.IO.File]::ReadAllText((Join-Path $Root 'UI\SideBar.cs'), [System.Text.Encoding]::UTF8)
-Test-Anchor $side 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;' 'sidebar must block collect/phase while settling'
+# 【Wave1 · 0-E】结算期守卫从"按 id 硬编码两项"改为统一命令门的 BlockedReasonKey（规则并入 NationCommand.PassGate）。
+Test-Anchor $side 'BlockedReasonKey = SettlingBlocked' 'sidebar must block collect/phase while settling (via NationCommand gate)'
 Test-Anchor $side 'b\.interactable = !pSettling;' 'sidebar must disable collect/phase buttons while settling'
-Test-Anchor $side 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;' 'Settlement must disable the collect/phase entries'
+Test-Anchor $side 'private static string SettlingBlocked\(\)' 'Settlement must disable the collect/phase entries (single source for the reason key)'
 Test-Anchor $side '_settling = pSettling;' 'Settlement end must restore the collect/phase buttons (state must persist for the click guard)'
 
 # 4) the panel renders the settling marker + hint while settlement is in flight
@@ -79,7 +80,8 @@ function Test-PipelineContent([string]$cMain, [string]$cUi, [string]$cHud, [stri
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cMain, 'EconomyUI\.ApplySettlingState\(AnnualPipeline\.IsSettling\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'public static void ApplySettlingState\(bool settling\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'if \(_settling == settling\) return;', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, 'if \(_settling && \(pEntry\.Id == "collect" \|\| pEntry\.Id == "phase"\)\) return;', $singleline)) { return $false }
+    # 【Wave1 · 0-E】结算期守卫已收口到统一命令门（BlockedReasonKey = SettlingBlocked），旧的按 id 硬编码两项已删。
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, 'BlockedReasonKey = SettlingBlocked', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, 'b\.interactable = !pSettling;', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cSide, '_settling = pSettling;', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($cUi, 'SideBar\.SetSettling\(settling\);', $singleline)) { return $false }

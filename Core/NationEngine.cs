@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using EconomyMod.Core.Treasury;
 using EconomyMod.Models;
 using EconomyMod.Services;
 
@@ -48,6 +49,17 @@ namespace EconomyMod.Core
         internal static bool _hasEverClaimed;
 
         // ===== 金库 =====
+        /// <summary>【1-A · D1-C】原 W1（v0.95「中央银行家」的旁支钱包）—— **已降级，不再权威**。
+        ///
+        /// 权威钱包 = W2 <see cref="KingdomTreasury"/>（认领国那本账，随档走、与经济循环同一条流水）。
+        /// 本字段只在两种情形下仍被读写：
+        ///   ① <c>econ_rework_enabled == false</c>：王国金库层被镜像承诺冻结（<c>KingdomTreasury</c> 的
+        ///      Deposit/Withdraw 第一行就 return），此时沿用旧钱包 —— 否则"关掉经济重构 ⇒ 国家扮演整个残废"，
+        ///      等于把 nation_play_enabled 绑死在经济重构总开关上；
+        ///   ② <c>NationSave</c> 的存档兼容读写（<c>rb_nat_treasury</c> 键；把老档余额并进 W2 的迁移由 1-B 处理）。
+        ///
+        /// 经济重构开启时本字段**不参与任何权威判定**：读走 <see cref="Treasury"/> 属性（→ W2），
+        /// 写只可能来自 <c>NationSave.Restore</c>。判断入口唯一：<see cref="UseKingdomWallet"/>。</summary>
         internal static long _treasury;
         internal static long _lastIncome;   // 上一期金库总收入（税负+政策收入）
         internal static long _lastExpense;  // 上一期金库总支出
@@ -110,9 +122,24 @@ namespace EconomyMod.Core
                     }
                 }
                 catch (System.Exception) { }
-                return _treasury;
+                // 【1-A】非 compat：权威钱包 = W2 王国金库（认领国那本账）。
+                //   未认领 ⇒ 0（没有"大臣私库"这回事了）；总开关关闭 ⇒ W2 被冻结，退回旧钱包（见 _treasury 注释）。
+                if (_nationKingdomId == 0) return 0L;
+                if (!UseKingdomWallet()) return _treasury;
+                var k = GameHelpers.FindKingdom(_nationKingdomId);
+                return k != null ? KingdomTreasury.Get(k) : 0L;
             }
         }
+
+        /// <summary>【1-A】金库权威判定（**唯一入口**）：true = 玩家的钱在 W2 王国金库；
+        /// false = 总开关关闭（W2 按镜像承诺拒写），沿用旧 W1 钱包。
+        /// 依据只有 <c>econ_rework_enabled</c>：<c>KingdomTreasury</c> 的读写闸就是它（不看 treasury_enabled）。</summary>
+        private static bool UseKingdomWallet()
+        {
+            var cfg = UnrestConfig.Instance;
+            return cfg != null && cfg.EconReworkEnabled;
+        }
+
         public static long LastIncome => _lastIncome;
         public static long LastExpense => _lastExpense;
         public static int LastSwitchYear => _lastSwitchYear;
@@ -132,7 +159,10 @@ namespace EconomyMod.Core
             long newId = kingdom.data.id;
             if (newId == _nationKingdomId) return false;
 
-            // 旧国家解绑（保留金库余额——钱随大臣走，认领新国家时作为启动资金的一部分带入）
+            long oldId = _nationKingdomId;   // 【1-A】换国搬账需要旧国 id（下面立刻会被覆盖）
+            // 旧国家解绑（保留金库余额——钱随大臣走，认领新国家时作为启动资金的一部分带入）。
+            // 【1-A】W1 时代"钱随大臣走"靠一个全局字段就够了；W2 是**每国一本账**，
+            //   所以必须显式搬账（旧国 Withdraw 全额 → 新国 Deposit），否则换国就等于把国库丢在旧国。
             _nationKingdomId = newId;
             _nationName = GameHelpers.SafeKingdomName(kingdom);
             _lastSwitchYear = currentYear;
@@ -166,16 +196,40 @@ namespace EconomyMod.Core
             long grant = (long)(System.Math.Max(1, stats0?.ActorCount ?? 0) * System.Math.Max(0f, stats0?.AvgWealth ?? 0f) * 0.005f);
             start += CollectFromResidents(kingdom, grant);
 
-            _treasury += start;
+            // 【1-A】换国搬账：把旧国国库余额搬到新国（真转账，W2→W2，守恒）。
+            //   副作用（已知并接受）：旧国账上会多一笔 Outflow，可能让 AI 旧国当年
+            //   `NationDebt.RunKingdom` 的"本期用钱"变大而多发一点国债 —— 换国是低频玩家动作，可接受。
+            //   ⚠️ 兼容模式**不搬**：那时玩家的钱在帝盒国库（`AddTreasury` 会桥接过去），
+            //   而 W2 在 compat 下不参与年度结算（EconRework 阶段被 SkipInCompat 跳过），
+            //   去动 W2 只会搬一笔"本不该存在"的钱。
+            long carried = 0L;
+            if (UseKingdomWallet() && !Compat.CompatMode.Active && oldId != 0L && oldId != newId)
+            {
+                var oldKingdom = GameHelpers.FindKingdom(oldId);
+                if (oldKingdom != null)
+                {
+                    long oldBalance = KingdomTreasury.Get(oldKingdom);
+                    if (oldBalance > 0L)
+                        carried = KingdomTreasury.Withdraw(oldKingdom, oldBalance, FlowKind.Salary, "nation_switch_carry");
+                }
+            }
 
-            EventStreamService.Record(EventStreamService.TypeNationClaim, _nationName, _treasury > int.MaxValue ? int.MaxValue : (int)_treasury);
-            GameHelpers.NotifyLocalized("toast_nation_claim", _nationName, FormatGold(_treasury));
+            // 【1-A】唯一入账入口：经济重构开启 → 落 W2 新国金库（真入账，走 MoneyFlow）；关闭 → 旧钱包。
+            AddTreasury(start + carried);
+
+            long balanceAfterClaim = Treasury;   // 读权威钱包（不再直接读 _treasury）
+            EventStreamService.Record(EventStreamService.TypeNationClaim, _nationName, balanceAfterClaim > int.MaxValue ? int.MaxValue : (int)balanceAfterClaim);
+            GameHelpers.NotifyLocalized("toast_nation_claim", _nationName, FormatGold(balanceAfterClaim));
             AddRecord(currentYear, "nation_claim", start); // 记录实际转入的启动资金
             noteKey = "nation_claim";
             return true;
         }
 
-        /// <summary>国家灭亡/世界失效时自动解绑（金库随人而空——清零，防止跨局套利）。</summary>
+        /// <summary>国家灭亡/世界失效/退出扮演时自动解绑。
+        /// 【1-A】W2 是**国家那本账**：解绑**不动**它（钱留在该王国里，之后重新认领同一国会再看到），
+        /// 只清旧钱包 <see cref="_treasury"/>（防止老档遗留值在总开关被关掉后突然复活）。
+        /// 对玩家视角而言 `Treasury` 仍恒 0，所以 locale `cabinet_leave_hint`「退出后金库清零」不改也说得通；
+        /// 但"这笔钱被销毁"已不成立 —— 若文案想强调"钱留国中"，属 1-C/1-D 的范围。</summary>
         public static void Unbind(string reasonKey)
         {
             if (_nationKingdomId == 0) return;
@@ -379,7 +433,7 @@ namespace EconomyMod.Core
 
             // 最穷 20%（按财富升序取前 20%）
             var units = SnapshotActors(kingdom, _actorPool);
-            if (units.Count == 0) { _treasury += cost; return false; } // 无国民可领，退回金库
+            if (units.Count == 0) { AddTreasury(cost); return false; } // 无国民可领，退回金库（【1-A】唯一入口）
             var poor = _poorPool;
             poor.Clear();
             for (int i = 0; i < units.Count; i++)
@@ -396,7 +450,7 @@ namespace EconomyMod.Core
                 long share = per + (i == 0 ? cost - per * count : 0); // 余数补第一个，精确守恒
                 if (share > 0) { GameHelpers.AddPositiveMoney(poor[i], share); given += share; }
             }
-            if (given < cost) _treasury += cost - given; // 未能发出部分退回金库
+            if (given < cost) AddTreasury(cost - given); // 未能发出部分退回金库（【1-A】唯一入口）
 
             _reliefReadyYear = currentYear + ReliefCooldownYears;
             AddRecord(currentYear, "nation_decree_relief", given);
@@ -508,7 +562,7 @@ namespace EconomyMod.Core
             var building = PlaceBuilding(city, asset, kingdom);
             if (building == null)
             {
-                _treasury += cost; // 工程失败退回（资金不消失）
+                AddTreasury(cost); // 工程失败退回（资金不消失；【1-A】唯一入口）
                 GameHelpers.NotifyLocalized("toast_nation_build_failed");
                 return false;
             }
@@ -717,7 +771,9 @@ namespace EconomyMod.Core
             income += residentIncome;
             // 【兼容模式 H】金库余额也不许入账：否则上面「没真扣」的收入会变成我们自己的可用余额，
             //   玩家侧国家操作（扶贫/庆典/政策）一旦 TryPay 通过就会给国民**凭空造钱**。
-            if (!Compat.CompatMode.Active) _treasury += income;
+            // 【1-A】唯一入账入口：compat 桥接（→帝盒国库）/ W2 王国金库 / 总开关关闭时的旧钱包，都在 AddTreasury 里选，
+            //   调用点不再自己判断 CompatMode（这也是"W1 出账/入账只走一个入口"的落点）。
+            AddTreasury(income);
 
             // 3. 持续政策：扣费/收税 + 效果
             for (int i = _slots.Count - 1; i >= 0; i--)
@@ -730,7 +786,7 @@ namespace EconomyMod.Core
                     long target = (long)costF;
                     long collected = CollectFromResidents(kingdom, target);
                     income += collected;
-                    _treasury += collected;
+                    AddTreasury(collected);            // 【1-A】唯一入账入口（原 _treasury += collected）
                     slot.TotalSpent -= collected;
                     continue;
                 }
@@ -740,7 +796,7 @@ namespace EconomyMod.Core
                     long target = (long)costF;
                     long collected = CollectFromResidents(kingdom, target);
                     income += collected;
-                    _treasury += collected;
+                    AddTreasury(collected);            // 【1-A】唯一入账入口（原 _treasury += collected）
                     slot.TotalSpent -= collected;
                     continue;
                 }
@@ -790,11 +846,11 @@ namespace EconomyMod.Core
                     bool added = false;
                     try { king.addMoney(skimInt); added = true; } catch (System.Exception) { }
                     if (added) AddRecord(year, "ruler_skim", skim);
-                    else _treasury += skim;
+                    else AddTreasury(skim);      // 【1-A】抽成失败退款走唯一入口
                 }
                 else
                 {
-                    _treasury += skim; // 国王不在位，退回金库
+                    AddTreasury(skim); // 国王不在位，退回金库（【1-A】唯一入口）
                 }
             }
 
@@ -876,18 +932,44 @@ namespace EconomyMod.Core
             return TryPay(amount);
         }
 
-        /// <summary>金库入账（公开给外交模块用：双边经济协定纳贡收入）。</summary>
+        /// <summary>金库入账（**唯一入口**：公开给外交模块 / 政策 / 退款 / 启动资金用）。
+        /// 【1-A】三选一在此处完成，调用点不再各自判断：
+        ///   ① compat → 帝盒国库（reflect 桥）；
+        ///   ② 经济重构开启 → W2 王国金库（<c>KingdomTreasury.Deposit</c>，带 FlowKind，进 MoneyFlow 流水）；
+        ///   ③ 总开关关闭 / 未认领 / 国家已消失 → 旧 W1 钱包（饱和加法，不销毁钱）。</summary>
         public static void AddTreasury(long amount)
         {
+            if (amount <= 0L) return;   // 只进不出（退款由调用方传正数）
+
             // 【2026-10-24 用户口径】帝盒的国家有国库 ⇒ 兼容模式把入账写进帝盒那本账。
-            if (Compat.CompatMode.Active) { var _kkA = GameHelpers.FindKingdom(NationKingdomId); long _afA; if (_kkA != null) Compat.CompatMetrics.TryAddKingdomTreasury(_kkA, amount, out _afA); return; }
-            // 【兼容模式 A】让位：国库不再由我们增发/收取（帝盒 KingdomExtraData.Money 才是真源）。
-            if (Compat.CompatMode.Active) return;
-            if (amount > 0) _treasury += amount;
+            if (Compat.CompatMode.Active)
+            {
+                var _kkA = GameHelpers.FindKingdom(NationKingdomId);
+                long _afA;
+                if (_kkA != null) Compat.CompatMetrics.TryAddKingdomTreasury(_kkA, amount, out _afA);
+                return;
+            }
+
+            if (!UseKingdomWallet() || _nationKingdomId == 0L)
+            {
+                _treasury = SaturatedAdd(_treasury, amount);   // ③ 旧钱包兜底
+                return;
+            }
+            var kingdom = GameHelpers.FindKingdom(_nationKingdomId);
+            if (kingdom == null)
+            {
+                // 国家已消失但绑定还没被 RunAnnual 解掉：钱不能凭空消失 ⇒ 落旧钱包（与原 W1 行为一致）
+                _treasury = SaturatedAdd(_treasury, amount);
+                return;
+            }
+            // ② W2 真入账。FlowKind.Tax = "国库税收类流入"（KingdomTreasury 默认口径也是 Tax）；
+            //   不新增 FlowKind —— 新增要同步 MoneyFlow 的 3 处 switch（Record/Aggregate/AggregateWorld），留给后续。
+            KingdomTreasury.Deposit(kingdom, amount, FlowKind.Tax, "nation_income");
         }
 
-        /// <summary>金库扣款；不足返回 false（不部分扣款）。
-        /// <paramref name="amount"/> &lt; 0 = 退款（真入账，饱和加法防回绕）。</summary>
+        /// <summary>金库扣款（**唯一出口**）；不足返回 false（不部分扣款）。
+        /// <paramref name="amount"/> &lt; 0 = 退款（转 <see cref="AddTreasury"/> 真入账）。
+        /// 【1-A】经济重构开启 → 从 W2 王国金库 Withdraw（带 FlowKind）；关闭 → 旧 W1 钱包。</summary>
         private static bool TryPay(long amount)
         {
             if (amount == 0L) return true;
@@ -896,15 +978,40 @@ namespace EconomyMod.Core
                 // 【B2 修复】原实现是 `if (amount <= 0) return true;` —— 负数等于**静默空操作**，
                 //   而 NationDiplomacy 正是在赠礼发不出去时用 TrySpend(-GiftAmount) 退款
                 //   （NationDiplomacy.cs:355-356）。结果：扣款成功、退款被吞 ⇒ 金币凭空消失。
-                //   现在负数走真退款：饱和加法入账，绝不回绕成负余额。
+                //   现在负数走 AddTreasury（唯一入账入口）：W2 入账 / 旧钱包饱和加法，绝不回绕成负余额。
                 long refund = NegateAmountSafe(amount);
-                if (refund <= 0L) return true;
-                _treasury = _treasury > long.MaxValue - refund ? long.MaxValue : _treasury + refund;
+                if (refund > 0L) AddTreasury(refund);
                 return true;
             }
-            if (_treasury < amount) return false;
-            _treasury -= amount;
-            return true;
+
+            if (!UseKingdomWallet() || _nationKingdomId == 0L)
+            {
+                // ③ 旧钱包兜底（总开关关闭 / 未认领）：保持 v0.95 语义逐字不变 ——
+                //   这行同时是 tools\Test-NationPlay.ps1:51 的锚点（"不部分扣款"）。
+                if (_treasury < amount) return false;
+                _treasury -= amount;
+                return true;
+            }
+
+            var kingdom = GameHelpers.FindKingdom(_nationKingdomId);
+            if (kingdom == null) return false;
+            // 不部分扣款：先按总额判余额（KingdomTreasury.Withdraw 本身会"有多少付多少"，
+            // 那是给 F5 进贡这类"记 shortfall"的路径用的，玩家操作不允许半付）。
+            if (KingdomTreasury.Get(kingdom) < amount) return false;
+            // FlowKind.Salary = "国库流出"口径（与 F4 城主工资同桶；不新增 kind，原因见 AddTreasury）。
+            long paid = KingdomTreasury.Withdraw(kingdom, amount, FlowKind.Salary, "nation_spend");
+            if (paid >= amount) return true;
+            // 理论不可达（上面的余额判定与 Withdraw 之间没有其它写入）：真出现部分扣款就退回差额，
+            // 绝不让钱卡在中间；语义仍然是"不部分扣款"。
+            if (paid > 0L) AddTreasury(paid);
+            return false;
+        }
+
+        /// <summary>饱和加法：<c>a + b</c> 溢出时钳到 long.MaxValue（绝不回绕成负数）。</summary>
+        private static long SaturatedAdd(long a, long b)
+        {
+            if (b <= 0L) return a;
+            return a > long.MaxValue - b ? long.MaxValue : a + b;
         }
 
         /// <summary>安全取反：<c>-long.MinValue</c> 会溢出回 int64 最小值，钳到 long.MaxValue 兜底
@@ -1112,7 +1219,9 @@ namespace EconomyMod.Core
 
                 if (!NativeAddBuildingTried(asset, tile))
                 {
-                    _treasury += fee; // 放置失败退款（fail-closed）
+                    // 【1-A】退款走唯一入账入口：compat 下会退回帝盒那本账（原实现直写 _treasury =
+                    //   帝盒扣款、我们入账 ⇒ 净造一份钱，A 线报告 A-10），W2 下退回王国金库。
+                    AddTreasury(fee);
                     GameHelpers.NotifyLocalized("toast_nation_build_failed");
                     return;
                 }

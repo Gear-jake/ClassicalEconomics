@@ -160,7 +160,6 @@ namespace EconomyMod.Services
                 case 0:   // 宽松
                     u.GiniThreshold = 0.95f; u.MinUnrestStartYear = 12;
                     u.WealthTaxRatio = 0.20f;
-                    u.NationDebtRate = 0.04f; u.NationDebtDefaultYears = 6;
                     u.MonopolyRate = 0.10f; u.PressureDecay = 4f;
                     u.EnforceMin = 0.45f; u.PolicyAttemptChance = 0.22f; u.WarPlunderRatio = 0.15f;
                     u.RecessionShrinkPerYear = 0.002f; u.DepressionShrinkPerYear = 0.010f;
@@ -168,7 +167,6 @@ namespace EconomyMod.Services
                 case 2:   // 严苛
                     u.GiniThreshold = 0.85f; u.MinUnrestStartYear = 5;
                     u.WealthTaxRatio = 0.40f;
-                    u.NationDebtRate = 0.09f; u.NationDebtDefaultYears = 3;
                     u.MonopolyRate = 0.20f; u.PressureDecay = 1f;
                     u.EnforceMin = 0.25f; u.PolicyAttemptChance = 0.10f; u.WarPlunderRatio = 0.30f;
                     u.RecessionShrinkPerYear = 0.010f; u.DepressionShrinkPerYear = 0.035f;
@@ -176,7 +174,6 @@ namespace EconomyMod.Services
                 default:  // 标准
                     u.GiniThreshold = 0.90f; u.MinUnrestStartYear = 8;
                     u.WealthTaxRatio = 0.30f;
-                    u.NationDebtRate = 0.06f; u.NationDebtDefaultYears = 5;
                     u.MonopolyRate = 0.15f; u.PressureDecay = 2f;
                     u.EnforceMin = 0.35f; u.PolicyAttemptChance = 0.15f; u.WarPlunderRatio = 0.20f;
                     u.RecessionShrinkPerYear = 0.005f; u.DepressionShrinkPerYear = 0.020f;
@@ -382,12 +379,6 @@ namespace EconomyMod.Services
                     case "estates_enabled": u.EstatesEnabled = v.BoolVal; break;
                     case "leader_cut": u.LeaderCut = ParseFloat(v.TextVal, u.LeaderCut, 0f, 1f); break;
                     case "privy_purse_rate": u.PrivyPurseRate = ParseFloat(v.TextVal, u.PrivyPurseRate, 0f, 1f); break;
-                    case "nation_debt_enabled": u.NationDebtEnabled = v.BoolVal; break;
-                    case "nation_debt_rate": u.NationDebtRate = ParseFloat(v.TextVal, u.NationDebtRate, 0.0f, 0.5f); break;
-                    case "nation_debt_issue_min": u.NationDebtIssueMin = ParseInt(v.TextVal, u.NationDebtIssueMin, 0, 100000); break;
-                    case "nation_debt_city_cap": u.NationDebtCityCap = ParseFloat(v.TextVal, u.NationDebtCityCap, 0.0f, 1.0f); break;
-                    case "nation_debt_default_years": u.NationDebtDefaultYears = ParseInt(v.TextVal, u.NationDebtDefaultYears, 1, 20); break;
-                    case "nation_debt_haircut": u.NationDebtHaircut = ParseFloat(v.TextVal, u.NationDebtHaircut, 0.0f, 1.0f); break;
                     case "monopoly_enabled": u.MonopolyEnabled = v.BoolVal; break;
                     case "monopoly_rate": u.MonopolyRate = ParseFloat(v.TextVal, u.MonopolyRate, 0.0f, 0.5f); break;
                     case "monopoly_pressure": u.MonopolyPressure = ParseFloat(v.TextVal, u.MonopolyPressure, 0.0f, 20.0f); break;
@@ -395,9 +386,6 @@ namespace EconomyMod.Services
                     case "enforce_min": u.EnforceMin = ParseFloat(v.TextVal, u.EnforceMin, 0.0f, 1.0f); break;
                     case "enforce_control_w": u.EnforceControlW = ParseFloat(v.TextVal, u.EnforceControlW, 0.0f, 1.0f); break;
                     case "enforce_stability_w": u.EnforceStabilityW = ParseFloat(v.TextVal, u.EnforceStabilityW, 0.0f, 1.0f); break;
-                    case "royal_venture_enabled": u.RoyalVentureEnabled = v.BoolVal; break;
-                    case "royal_venture_share": u.RoyalVentureShare = ParseFloat(v.TextVal, u.RoyalVentureShare, 0.0f, 0.5f); break;
-                    case "royal_venture_pressure": u.RoyalVenturePressure = ParseFloat(v.TextVal, u.RoyalVenturePressure, 0.0f, 20.0f); break;
                     case "pressure_decay": u.PressureDecay = ParseFloat(v.TextVal, u.PressureDecay, 0.0f, 50.0f); break;
                     case "pressure_full": u.PressureFull = ParseFloat(v.TextVal, u.PressureFull, 1.0f, 1000.0f); break;
                     case "inherit_family_rate": u.InheritFamilyRate = ParseFloat(v.TextVal, u.InheritFamilyRate, 0f, 1f); break;
@@ -1003,10 +991,63 @@ namespace EconomyMod.Services
         }
 
 
+        /// <summary>【1-C】快捷键默认值（必须与 default_config.json 的 TextVal 一致）。</summary>
+        internal const string DefaultNationClaimHotkey = "K";
+
+        /// <summary>
+        /// 【1-C】本次启动是否发生过"旧配置 G → K"的迁移 —— 由 <see cref="EconomyModMain"/> 首帧读一次，
+        /// 给玩家弹一次 toast（配置回调可能在主菜单就跑到，那时不该弹横幅）。
+        /// </summary>
+        internal static bool HotkeyMigratedFromLegacy { get; set; }
+
+        /// <summary>
+        /// 【1-C】认领/内阁快捷键：**校验** KeyCode 名 + **挡掉与原版 control_unit 冲突的 G** + 迁移旧默认值。
+        ///
+        /// 旧实现只做 Trim + ToUpperInvariant ⇒ 玩家填 `"Space"`（合法）之外的任何胡写
+        /// （如 `"3D"`、`"123"`）都会被存进配置；随后 `Enum.TryParse` 失败 ⇒ 热键**静默消失**，
+        /// 界面上没有任何"你填的键无效"的反馈。
+        /// 现在：非法键名**保留旧值**并记日志；`G` 视为旧默认值，自动迁到 <see cref="DefaultNationClaimHotkey"/>。
+        /// </summary>
         public static void OnNationClaimHotkeyChanged(string pValue)
         {
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null) return;
+
             var v = (pValue ?? "").Trim();
-            UnrestConfig.Instance.NationClaimHotkey = string.IsNullOrEmpty(v) ? "" : v.ToUpperInvariant();
+
+            // 空 = 玩家主动禁用（保留原语义）
+            if (v.Length == 0) { cfg.NationClaimHotkey = ""; return; }
+
+            // 单字母统一大写（配置回显稳定）；F1 / Space / KeypadPlus / Mouse3 之类保持原样
+            string canon = v.Length == 1 ? v.ToUpperInvariant() : v;
+
+            var key = UnityEngine.KeyCode.None;
+            bool isNumeric = canon.Length > 0 && canon[0] >= '0' && canon[0] <= '9';
+            // Enum.TryParse 会把 "123" 解析成数值形（未定义的 KeyCode）⇒ 必须再 IsDefined 一次
+            bool ok = !isNumeric
+                      && System.Enum.TryParse<UnityEngine.KeyCode>(canon, true, out key)
+                      && System.Enum.IsDefined(typeof(UnityEngine.KeyCode), key)
+                      && key != UnityEngine.KeyCode.None;
+
+            if (!ok)
+            {
+                // 非法键名：**保留旧值**，不让玩家"一保存就把热键弄没"
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 快捷键 \"" + v +
+                    "\" 不是合法的 Unity KeyCode 名，已保留原值 \"" + cfg.NationClaimHotkey + "\"");
+                return;
+            }
+
+            // 【1-C】旧默认值 G 的迁移：719 原版 control_unit = G ⇒ 按 G 会顺带进"操控单位"
+            if (key == UnityEngine.KeyCode.G)
+            {
+                HotkeyMigratedFromLegacy = true;
+                cfg.NationClaimHotkey = DefaultNationClaimHotkey;
+                UnityEngine.Debug.Log("[ClassicalEconomics] 快捷键由旧值 G 自动迁到 " + DefaultNationClaimHotkey +
+                    "（G 与原版 control_unit 冲突）");
+                return;
+            }
+
+            cfg.NationClaimHotkey = canon;
         }
 
         public static void OnEventChancePlayerChanged(string pValue)
@@ -1304,36 +1345,6 @@ public static void OnPauseOnPanelOpenChanged(bool pValue)
         }
 
         // ===== 【R5 内阁经济线】回调（设置页改键立即生效） =====
-        public static void OnNationDebtEnabledChanged(bool pValue)
-        {
-            UnrestConfig.Instance.NationDebtEnabled = pValue;
-        }
-
-        public static void OnNationDebtRateChanged(string pValue)
-        {
-            UnrestConfig.Instance.NationDebtRate = ParseFloat(pValue, UnrestConfig.Instance.NationDebtRate, 0.0f, 0.5f);
-        }
-
-        public static void OnNationDebtIssueMinChanged(string pValue)
-        {
-            UnrestConfig.Instance.NationDebtIssueMin = ParseInt(pValue, UnrestConfig.Instance.NationDebtIssueMin, 0, 100000);
-        }
-
-        public static void OnNationDebtCityCapChanged(string pValue)
-        {
-            UnrestConfig.Instance.NationDebtCityCap = ParseFloat(pValue, UnrestConfig.Instance.NationDebtCityCap, 0.0f, 1.0f);
-        }
-
-        public static void OnNationDebtDefaultYearsChanged(string pValue)
-        {
-            UnrestConfig.Instance.NationDebtDefaultYears = ParseInt(pValue, UnrestConfig.Instance.NationDebtDefaultYears, 1, 20);
-        }
-
-        public static void OnNationDebtHaircutChanged(string pValue)
-        {
-            UnrestConfig.Instance.NationDebtHaircut = ParseFloat(pValue, UnrestConfig.Instance.NationDebtHaircut, 0.0f, 1.0f);
-        }
-
         public static void OnMonopolyEnabledChanged(bool pValue)
         {
             UnrestConfig.Instance.MonopolyEnabled = pValue;
@@ -1367,21 +1378,6 @@ public static void OnPauseOnPanelOpenChanged(bool pValue)
         public static void OnEnforceStabilityWChanged(string pValue)
         {
             UnrestConfig.Instance.EnforceStabilityW = ParseFloat(pValue, UnrestConfig.Instance.EnforceStabilityW, 0.0f, 1.0f);
-        }
-
-        public static void OnRoyalVentureEnabledChanged(bool pValue)
-        {
-            UnrestConfig.Instance.RoyalVentureEnabled = pValue;
-        }
-
-        public static void OnRoyalVentureShareChanged(string pValue)
-        {
-            UnrestConfig.Instance.RoyalVentureShare = ParseFloat(pValue, UnrestConfig.Instance.RoyalVentureShare, 0.0f, 0.5f);
-        }
-
-        public static void OnRoyalVenturePressureChanged(string pValue)
-        {
-            UnrestConfig.Instance.RoyalVenturePressure = ParseFloat(pValue, UnrestConfig.Instance.RoyalVenturePressure, 0.0f, 20.0f);
         }
 
         public static void OnPressureDecayChanged(string pValue)

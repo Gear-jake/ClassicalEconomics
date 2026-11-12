@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using EconomyMod.Core.Treasury;
 using EconomyMod.Services;
 using HarmonyLib;
 
@@ -93,11 +94,21 @@ namespace EconomyMod.Core
 
                 try { nation.data.set(SaveSchema.NationKingdom, nationId.ToString(CultureInfo.InvariantCulture)); }
                 catch (System.Exception) { }
+                // 【1-B 国库并轨】`rb_nat_treasury` 不再承载"玩家国库"的新语义（键已废弃，见 SaveSchema）。
+                //   保留写侧只为 **1-A 的 econ-off 旧钱包兜底**（NationEngine.AddTreasury 在总开关关闭时
+                //   仍写 `_treasury`）：已迁移的档这里写 0，未迁移的档写的是旧钱包余额（读档侧会再尝试迁移）。
                 try { nation.data.set(SaveSchema.NationTreasury, NationEngine._treasury.ToString(CultureInfo.InvariantCulture)); }
+                catch (System.Exception) { }
+                // 【1-B】换国冷却基准年：与认领国同宿主，读档还原（0-B 的冷却依赖它，此前从未持久化）
+                try { nation.data.set(SaveSchema.NationSwitchYear, (long)NationEngine._lastSwitchYear); }
                 catch (System.Exception) { }
                 // 【W3.2】存档结构版本：纯追加键，旧版本读到会忽略；读档侧缺键 = 0（legacy）
                 try { nation.data.set(SaveSchema.SchemaVersion, SaveSchema.Version.ToString(CultureInfo.InvariantCulture)); }
                 catch (System.Exception) { }
+                // 【1-B】退役键清扫：国债/皇店下线后残留的键（含按前缀堆积的单城持债键）在存盘时删掉。
+                //   顺带让这 4 个"废弃但仍冻结"的常量保持**有代码引用**（Test-SaveSchema 的 const-never-used 契约），
+                //   即使 1-D 把对应引擎文件删干净也不会变红。
+                CleanupRetiredKeys(nation);
 
                 // 政策槽：固定写满 MaxSlotKeys 个键——空槽写空串覆盖盘上旧值，
                 // 防止"删除槽位后再存档，读档时旧键复活已删槽位"
@@ -382,15 +393,25 @@ namespace EconomyMod.Core
             {
                 NationEngine._nationKingdomId = kid;
                 NationEngine._nationName = GameHelpers.SafeKingdomName(GameHelpers.FindKingdom(kid));
+                // 【1-B】档里存在认领国 ⇒ "曾经认领过"为真。0-B 的换国冷却判据是
+                // `_hasEverClaimed && (currentYear - _lastSwitchYear) < SwitchCooldownYears`，
+                // 而 _hasEverClaimed 只活在内存里（Unbind 不清、读档即丢）⇒ 不在这里补回，
+                // 光持久化 _lastSwitchYear 也拦不住"读档后立刻重置换国"。
+                NationEngine._hasEverClaimed = true;
             }
             else
             {
                 NationEngine._nationKingdomId = 0;
                 NationEngine._nationName = null;
             }
+            // W1 旧国库：**先按旧语义还原**（1-A 的 econ-off 旧钱包兜底路径要用它，不能回归），
+            // 再尝试一次性并入 W2；并入成功后旧键与旧钱包一起清零，钱只留在 W2 一处。
+            long legacyTreasury = 0L;
             try { data.get(SaveSchema.NationTreasury, out v); } catch (System.Exception) { }
-            long treasury = 0;
-            if (v != null && long.TryParse(v, out treasury)) NationEngine._treasury = treasury;
+            if (v != null && long.TryParse(v, out legacyTreasury)) NationEngine._treasury = legacyTreasury;
+            MigrateLegacyTreasury(nation, legacyTreasury);
+            // 【1-B】换国冷却基准年（此前从未持久化 ⇒ 读档即可重置换国冷却）
+            RestoreSwitchYear(nation);
 
             // 【W3.2】存档结构版本：缺键 = 旧档（0），当前无迁移动作，仅记录以便日后迁移
             int schemaVersion = 0;
@@ -520,7 +541,153 @@ namespace EconomyMod.Core
                 }
             }
 
-            UnityEngine.Debug.Log($"[ClassicalEconomics] 中央银行家存档已恢复：schema=v{schemaVersion} 金库={NationEngine._treasury} 政策={NationEngine._slots.Count} 建筑={NationEngine._cityBuildings.Count} 政绩={NationEngine._recordCount} 协定={NationDiplomacy._pacts.Count}");
+            UnityEngine.Debug.Log($"[ClassicalEconomics] 中央银行家存档已恢复：schema=v{schemaVersion} 金库(W2)={KingdomTreasury.Get(nation)} 旧钱包(W1)={NationEngine._treasury} 政策={NationEngine._slots.Count} 建筑={NationEngine._cityBuildings.Count} 政绩={NationEngine._recordCount} 协定={NationDiplomacy._pacts.Count}");
+        }
+
+        // ===== 【1-B】旧档迁移 / 退役键清扫 / 换国冷却 =====
+
+        /// <summary>
+        /// 【1-B 国库并轨】把 W1 旧国库（<see cref="SaveSchema.NationTreasury"/>，字符串存的 long）
+        /// **一次性并入** W2 王国金库（<see cref="SaveSchema.KingTreasury"/>，由 <see cref="KingdomTreasury"/> 托管）。
+        ///
+        /// <para><b>幂等三件套</b>（缺一不可）：</para>
+        /// <list type="number">
+        /// <item><b>显式标记</b> <see cref="SaveSchema.W1TreasuryMigrated"/>（与旧键同宿主）：== 1 直接返回，
+        ///   旧键即便还有残留值也一律忽略（绝不再加一次钱）。</item>
+        /// <item><b>写入后复核增量</b>：只观测 W2（<c>KingdomTreasury.Get</c>）的前后差。
+        ///   总开关关闭时 <c>KingdomTreasury.Deposit</c> 按镜像承诺冻结为只读 ⇒ 增量为 0 ⇒
+        ///   <b>不写标记、不清零</b>，旧键与旧钱包原封不动，下次读档再试（宁可晚迁，不可重复加钱）。</item>
+        /// <item><b>清零与标记紧挨着</b>：复核通过后依次「旧键写 0 → 写标记 → 旧钱包清零」，
+        ///   中间没有任何再入点；即使这里之后抛异常，最坏是"标记没写上、下次再迁一次"，
+        ///   而那时旧键已是 0 ⇒ 再迁金额为 0，仍然安全。</item>
+        /// </list>
+        ///
+        /// <para><b>口径</b>：并入走 <c>KingdomTreasury.Deposit(…, FlowKind.Tribute, …)</c> —— W2 的公开入口，
+        /// 不绕过模块边界直写 <c>custom_data_long</c>。副作用：<c>MoneyFlow</c> 会记一条
+        /// <c>FromId=0</c> 的流入（"外部注入"），这一次读档的"本年流入"因此包含迁移额
+        /// （内帑 F6 基数会多看一笔）。这是**一次性**代价，换取"钱不丢 + 不重复"。</para>
+        /// </summary>
+        private static void MigrateLegacyTreasury(Kingdom nation, long legacy)
+        {
+            if (nation == null || nation.data == null) return;
+            // 无认领国的档：键不存在（SavePrefix 只在认领时写）或为 0 ⇒ 直接跳过，不写标记
+            if (legacy <= 0L) return;
+            try
+            {
+                long migrated = 0L;
+                try { nation.data.get(SaveSchema.W1TreasuryMigrated, out migrated); } catch (System.Exception) { }
+                if (migrated == 1L) return;   // 已迁移：旧键残留值不再采信
+
+                // 入账目标 = **当前认领国**（键所在的宿主可能与认领国不同：换国后旧宿主仍留着
+                // rb_nat_kingdom/rb_nat_treasury 的残留键）。取不到认领国才退回宿主，保证钱不丢。
+                Kingdom dest = nation;
+                try
+                {
+                    var claimed = GameHelpers.FindKingdom(NationEngine._nationKingdomId);
+                    if (claimed != null) dest = claimed;
+                }
+                catch (System.Exception) { }
+
+                long before = KingdomTreasury.Get(dest);
+                long after = before;
+                try
+                {
+                    KingdomTreasury.Deposit(dest, legacy, FlowKind.Tribute, "旧档迁移:W1→W2");
+                }
+                catch (System.Exception) { }
+                after = KingdomTreasury.Get(dest);
+
+                if (after <= before)
+                {
+                    // 迁移被挡（总开关关闭 ⇒ W2 拒写；或写入被夹断）：不认账，保留旧键待下次读档重试
+                    UnityEngine.Debug.LogWarning("[ClassicalEconomics] 旧档国库迁移未生效（W2 冻结或未增加）：W1="
+                        + legacy + "，W2=" + before + "→" + after + "；保留旧键，下次读档重试");
+                    return;
+                }
+
+                long credited = after - before;
+                try { nation.data.set(SaveSchema.NationTreasury, 0L); } catch (System.Exception) { }
+                try { nation.data.set(SaveSchema.W1TreasuryMigrated, 1L); } catch (System.Exception) { }
+                // 旧钱包不再保留副本：钱只留在 W2 一处，避免"迁移后又关掉总开关"时出现两份
+                try { NationEngine._treasury = 0L; } catch (System.Exception) { }
+                UnityEngine.Debug.Log("[ClassicalEconomics] 旧档国库迁移完成：W1 " + legacy
+                    + " → W2（实并入 " + credited + "，迁移后 W2 余额 " + after + "），旧键已清零并退役");
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 旧档国库迁移异常（下次读档重试）: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 【1-B】还原换国冷却基准年（0-B 的 `_lastSwitchYear`）。哨兵 <c>int.MinValue</c> = 从未认领：
+        /// 键缺失时保持哨兵，与老档语义一致。坏档防御：超出 int 范围一律按哨兵处理。
+        /// </summary>
+        private static void RestoreSwitchYear(Kingdom nation)
+        {
+            if (nation == null || nation.data == null) return;
+            try
+            {
+                long raw = long.MinValue;
+                try { nation.data.get(SaveSchema.NationSwitchYear, out raw, long.MinValue); } catch (System.Exception) { }
+                if (raw < int.MinValue || raw > int.MaxValue) raw = int.MinValue;
+                NationEngine._lastSwitchYear = (int)raw;
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 换国冷却基准年恢复失败（按从未认领处理）: " + e.Message);
+                try { NationEngine._lastSwitchYear = int.MinValue; } catch (System.Exception) { }
+            }
+        }
+
+        /// <summary>退役键清扫的复用缓冲（每次存盘最多一批，不为此分配）。</summary>
+        private static readonly List<string> _retiredKeyScratch = new List<string>(16);
+
+        /// <summary>
+        /// 【1-B】删掉 1-D 下线的国债/皇店存档键（4 个固定键 + 1 个参数化前缀）。
+        /// <list type="bullet">
+        /// <item>只删**我们自己的**键，绝不碰原版数据；</item>
+        /// <item>每一步各自 try/catch —— 存盘绝不能因为清理失败而中断（宁可留垃圾键，不可丢档）；</item>
+        /// <item>参数化键 <c>rb_nat_debt_city_&lt;城市id&gt;</c> 会随"城市 id 单调递增"无限堆积
+        ///   （还债只写 0 不删键），这里按前缀**整批**清掉：先收集再删，避免边遍历边改集合。</item>
+        /// </list>
+        /// </summary>
+        private static void CleanupRetiredKeys(Kingdom nation)
+        {
+            if (nation == null || nation.data == null) return;
+
+            try { nation.data.removeLong(SaveSchema.NationDebt); } catch (System.Exception) { }
+            try { nation.data.removeLong(SaveSchema.NationDebtArrears); } catch (System.Exception) { }
+            try { nation.data.removeLong(SaveSchema.NationRoyalStock); } catch (System.Exception) { }
+            try { nation.data.removeLong(SaveSchema.NationRoyalGood); } catch (System.Exception) { }
+
+            try
+            {
+                var container = nation.data.custom_data_long;
+                if (container == null) return;
+                _retiredKeyScratch.Clear();
+                foreach (string key in container.Keys)
+                {
+                    if (string.IsNullOrEmpty(key)) continue;
+                    if (key.StartsWith(SaveSchema.NationDebtCityPrefix, System.StringComparison.Ordinal))
+                        _retiredKeyScratch.Add(key);
+                }
+                for (int i = 0; i < _retiredKeyScratch.Count; i++)
+                {
+                    try { nation.data.removeLong(_retiredKeyScratch[i]); } catch (System.Exception) { }
+                }
+                if (_retiredKeyScratch.Count > 0)
+                {
+                    try
+                    {
+                        UnityEngine.Debug.Log("[ClassicalEconomics] 退役键清扫：删除 " + _retiredKeyScratch.Count
+                            + " 个单城持债键（" + SaveSchema.NationDebtCityPrefix + "*）");
+                    }
+                    catch (System.Exception) { }
+                }
+                _retiredKeyScratch.Clear();
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>遍历王国 data 读取某键（用于挂载王国不确定的全局键）。</summary>

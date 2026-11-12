@@ -113,7 +113,9 @@ $AllowedActiveReaders = @(
     'Core\LawEngine.cs',
     'Core\PolicyEngine.cs',
     # 【2026-10-23 A4】趋势图标题下的口径标注要读 Active（只加一行文案，不动曲线/历史存储）。
-    'UI\EconomyHUD.Charts.cs'
+    'UI\EconomyHUD.Charts.cs',
+    # 【Wave1 · 0-E】统一命令门的让位/reasonKey 装配需要读 Active（纯否决与文案，不动钱）。
+    'Core\Nation\NationCommand.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）

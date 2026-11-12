@@ -14,11 +14,13 @@ namespace EconomyMod.Core.Cabinet
     ///   · 每个机制一个 <c>Mirror*</c> 方法，返回"如果接管会怎样"的数字，供 verbose 日志与后续步骤对齐；
     ///   · R5.1–R5.4 接管时，把这里的计算**原样搬进**真结算，避免"镜像一套、接管另一套"。
     ///
-    /// 四个机制（详见 docs/计划书/R5-内阁经济线.md）：
-    ///   R5.1 国债   —— 国库缺口 need / 应付利息 PreviewInterest
+    /// 两个机制（详见 docs/计划书/R5-内阁经济线.md）：
     ///   R5.2 专营令 —— 该特产成交额的拆账预览（卖方实收 / 国库抽成）
     ///   R5.3 执行度 —— E 公式（控制力 × 稳定度，钳 [min,1]）
-    ///   R5.4 皇店   —— 本年可投入预算 PreviewRoyalBudget
+    ///
+    /// 【D6 · 2026-11-12 用户裁定「古典时代国债/皇店没有这个概念」】R5.1 国债与 R5.4 皇店
+    /// （王室专营）已整体移除：`NationDebt.cs` / `RoyalVenture.cs` 删档，本镜像随之只保留
+    /// 「古典合法」的两项（榷令＝专营令、政策执行度）。
     /// </summary>
     internal static class CabinetEconomy
     {
@@ -27,29 +29,21 @@ namespace EconomyMod.Core.Cabinet
         {
             internal long KingdomId;
             internal long Treasury;
-            internal long DebtNeed;              // R5.1 国库缺口（正数 = 需要举债）
-            internal long DebtStock;             // R5.1 已有债务（接管后来自存档键）
-            internal long InterestDue;           // R5.1 本年应付利息
             internal string MonopolyId;          // R5.2 专营特产（空 = 未启用）
             internal long MonopolySplit;         // R5.2 该特产本年成交额中"会改道国库"的部分（预览）
             internal float Enforcement;          // R5.3 执行度 E ∈ [enforce_min, 1]
-            internal long RoyalBudget;           // R5.4 皇店本年可投入
             internal int Pressure;               // R5.x 民怨压力（接管后来自存档键）
         }
 
-        // ── 【R5.0b】参数一律走配置键（18 个新键五处同步：json / UnrestConfig / ConfigCallbacks / 6 语言 / 门禁表）──
+        // ── 【R5.0b】参数一律走配置键（五处同步：json / UnrestConfig / ConfigCallbacks / 6 语言 / 门禁表）──
         // 兜底常量只在配置实例取不到时用（值 = 配置键默认值），保证"配置没加载"也不会崩。
-        private const float FallbackDebtRate = 0.06f;        // nation_debt_rate
         private const float FallbackMonopolyRate = 0.15f;    // monopoly_rate
         private const float FallbackEnforceMin = 0.35f;      // enforce_min
         private const float FallbackEnforceControlW = 0.65f; // enforce_control_w
         private const float FallbackEnforceStabW = 0.35f;    // enforce_stability_w
         private const float FallbackPressureFull = 100f;     // pressure_full
-        private const float FallbackRoyalShare = 0.25f;      // royal_venture_share
 
-        private static float DebtRate() { var c = UnrestConfig.Instance; return c != null ? c.NationDebtRate : FallbackDebtRate; }
         private static float MonopolyRate() { var c = UnrestConfig.Instance; return c != null ? c.MonopolyRate : FallbackMonopolyRate; }
-        private static float RoyalShare() { var c = UnrestConfig.Instance; return c != null ? c.RoyalVentureShare : FallbackRoyalShare; }
         private static float PressureFull() { var c = UnrestConfig.Instance; float v = c != null ? c.PressureFull : FallbackPressureFull; return v > 1f ? v : FallbackPressureFull; }
 
         /// <summary>R5.3 执行度：E = clamp(min + w1·control + w2·stability, min, 1)（参数全走配置）。</summary>
@@ -67,27 +61,6 @@ namespace EconomyMod.Core.Cabinet
             if (cut < 0L) cut = 0L;
             if (cut > tradeAmount) cut = tradeAmount;
             return cut;
-        }
-
-        /// <summary>R5.1 缺口：本期需要用钱（内帑已付 + 政策成本）减去国库余额，负数归零。</summary>
-        internal static long DebtNeed(long treasury, long periodUse)
-        {
-            long need = periodUse - treasury;
-            return need > 0L ? need : 0L;
-        }
-
-        /// <summary>R5.1 本年应付利息。</summary>
-        internal static long InterestDue(long debtStock)
-        {
-            if (debtStock <= 0L) return 0L;
-            return (long)(debtStock * DebtRate());
-        }
-
-        /// <summary>R5.4 皇店预算：国库 × share。</summary>
-        internal static long RoyalBudget(long treasury)
-        {
-            if (treasury <= 0L) return 0L;
-            return (long)(treasury * RoyalShare());
         }
 
         private static float Clamp01(float v)
@@ -116,13 +89,9 @@ namespace EconomyMod.Core.Cabinet
                 // verbose：每个王国一行（只在 log_worldlog 打开时产生字符串）
                 UnityEngine.Debug.Log("[经济][R5] 内阁镜像 王国=" + k.data.id
                     + " 国库=" + row.Treasury
-                    + " 缺口=" + row.DebtNeed
-                    + " 债务=" + row.DebtStock
-                    + " 应付息=" + row.InterestDue
                     + " 专营=" + (string.IsNullOrEmpty(row.MonopolyId) ? "无" : row.MonopolyId)
                     + " 可改道=" + row.MonopolySplit
                     + " 执行度=" + row.Enforcement.ToString("F2")
-                    + " 皇店预算=" + row.RoyalBudget
                     + " 民怨=" + row.Pressure);
             }
         }
@@ -146,19 +115,8 @@ namespace EconomyMod.Core.Cabinet
             }
             catch (System.Exception) { }
 
-            // 本期"需要用钱"：本年国库流出（内帑 + 工资等已在 R1 记进流水）+ 政策成本留待 R5.1 接入
-            long periodUse = 0L;
-            try
-            {
-                var flow = MoneyFlow.Aggregate(k);
-                periodUse = flow.Outflow;
-            }
-            catch (System.Exception) { }
-            row.DebtNeed = DebtNeed(row.Treasury, periodUse);
-
-            // 债务/民怨在接管前没有存档来源 ⇒ 镜像恒 0（R5.1/R5.x 接管后从存档键读）
-            row.DebtStock = 0L;
-            row.InterestDue = InterestDue(row.DebtStock);
+            // 本期"需要用钱"曾是 R5.1 国债的输入；国债已移除 ⇒ 不再需要 periodUse 聚合。
+            // 民怨在接管前没有存档来源 ⇒ 镜像恒 0（接管后从存档键读）
             row.Pressure = 0;
 
             // 专营（R5.2）：镜像期从存档键读真实专营令（纯读）；"可改道额度"按本年贸易流水预估
@@ -175,7 +133,6 @@ namespace EconomyMod.Core.Cabinet
             float ctrl = AverageControl(k);
             row.Enforcement = Enforcement(ctrl, row.Pressure);
 
-            row.RoyalBudget = RoyalBudget(row.Treasury);
             return row;
         }
 

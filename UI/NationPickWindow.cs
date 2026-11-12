@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using EconomyMod.Core;
+using EconomyMod.Core.Nation;
 using EconomyMod.Models;
 
 namespace EconomyMod.UI
@@ -190,21 +191,21 @@ namespace EconomyMod.UI
                 int year;
                 try { year = EconomyModMain.GetCurrentGameYear(); } catch (System.Exception) { year = 0; }
 
-                string noteKey;
-                if (NationEngine.Claim(kingdom, year, out noteKey))
+                // 【0-E】认领统一走命令门：玩法开关 / 换国冷却 / 结算期 / 同国重复 都在门里判，
+                // 失败时门已经给出**对应原因**的本地化提示（含"换国冷却中（每 10 年一次）"）。
+                // 【修 bug（0-E 第 6 条）】旧实现用 `NationKingdomId != 0 && 冷却` 判冷却 ⇒
+                // 退出扮演（Unbind 后 NationKingdomId==0、但 _hasEverClaimed 仍为真）时，
+                // 冷却被误判成"其它原因"，玩家看到的是 picker_failed 而不是冷却提示。
+                var result = NationCommand.Try(NationAction.Claim, new NationCommandArgs { Kingdom = kingdom });
+                if (result.Ok)
                 {
                     // 成功提示由 NationEngine.Claim 内部发出（toast_nation_claim），此处不重复
                     RefreshNow();
                     SideBar.ShowPanel(SideBarPanel.Cabinet);   // 【W6】内阁入口统一走侧栏（状态单一来源）
                     return;
                 }
-
-                // 失败：区分换国冷却与其它原因（冷却时不静默，否则玩家会以为按钮坏了）
-                if (NationEngine.NationKingdomId != 0
-                    && year - NationEngine.LastSwitchYear < NationEngine.SwitchCooldownYears)
-                    GameHelpers.NotifyLocalized("nation_pick_cooldown", NationEngine.SwitchCooldownYears);
-                else
-                    GameHelpers.NotifyLocalized("picker_failed", GameHelpers.SafeKingdomName(kingdom));
+                // 失败：原因已由命令门提示；这里只把面板刷到真实状态（不改变提示文案）
+                RefreshNow();
             }
             catch (System.Exception e)
             {

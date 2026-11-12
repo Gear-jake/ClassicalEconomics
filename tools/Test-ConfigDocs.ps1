@@ -9,7 +9,9 @@
 #   1. **设置面 ≤ 10 项**：default_config.json / AllConfigIds 只许有这 10 个键，多一个即 RED；
 #   2. 这 10 个键必须**五处齐备**：json 项（类型/默认值/回调）+ UnrestConfig 字段 +
 #      AllConfigIds + 有界解析 + 回调方法 + 六语言（键与描述）+ 两个 README 提到该键；
-#   3. **内部调参不许被删**：UnrestConfig 字段总数仍然 ≥ 150（只是不再出现在设置界面）。
+#   3. **内部调参不许被删**：UnrestConfig 字段总数仍然 ≥ 142（只是不再出现在设置界面）。
+#      2026-11-12 Wave1：国债/皇店整块移除后，9 个专属字段（NationDebt*/RoyalVenture*）按 D6 决策
+#      一并删掉，阈值随之从 150 校准到 142 —— 这是**有意的功能性删除**，不是调参被误删。
 #
 # 含变异自证。
 # ─────────────────────────────────────────────────────────────────────────────
@@ -47,7 +49,9 @@ $Exposed = @(
     @{ Id = 'difficulty_preset';    Type = 'TEXT';   Val = '1';     Field = 'DifficultyPreset';   Callback = 'OnDifficultyPresetChanged' },
     @{ Id = 'perf_preset';          Type = 'TEXT';   Val = '1';     Field = 'PerfPreset';         Callback = 'OnPerfPresetChanged' },
     @{ Id = 'ui_scale';             Type = 'TEXT';   Val = '1.2';   Field = 'UiScale';            Callback = 'OnUiScaleChanged' },
-    @{ Id = 'nation_claim_hotkey';  Type = 'TEXT';   Val = 'G';     Field = 'NationClaimHotkey';  Callback = 'OnNationClaimHotkeyChanged' },
+    # 【Wave1 · 1-C】热键默认值 G -> K：G 被 719 原版 control_unit 占用（HotkeyLibrary.cs:617），
+    # 719 空闲字母仅 B/I/J/K/L，B 被 Supower、L 被 avbsConfigurations 占 ⇒ K。
+    @{ Id = 'nation_claim_hotkey';  Type = 'TEXT';   Val = 'K';     Field = 'NationClaimHotkey';  Callback = 'OnNationClaimHotkeyChanged' },
     @{ Id = 'pause_on_panel_open';  Type = 'SWITCH'; Val = 'false'; Field = 'PauseOnPanelOpen';   Callback = 'OnPauseOnPanelOpenChanged' },
     @{ Id = 'log_worldlog';         Type = 'SWITCH'; Val = 'false'; Field = 'LogToWorldLog';      Callback = 'OnLogChanged' }
 )
@@ -104,7 +108,7 @@ function Get-Violation {
 
     # ── 3) 内部调参不许被删（只是不再暴露）──
     $fieldCount = ([regex]::Matches($Unrest, '(?m)^\s+public\s+(bool|float|int|string)\s+[A-Za-z]')).Count
-    if ($fieldCount -lt 150) { return "internal-knobs-lost: UnrestConfig has only $fieldCount fields (want >= 150)" }
+    if ($fieldCount -lt 142) { return "internal-knobs-lost: UnrestConfig has only $fieldCount fields (want >= 142)" }
 
     # ── 4) 两个预设必须真的成组下发 ──
     if (-not $Cb.Contains('public static void ApplyPacePreset(')) { return 'pace-preset-apply-missing' }

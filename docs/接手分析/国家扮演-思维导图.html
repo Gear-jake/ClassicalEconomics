@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>国家扮演 · 结构思维导图 | 古典经济学 v2.3.5</title>
+<style>
+  :root{
+    --bg:#12100c; --bg2:#1a1710; --panel:#1f1b13; --panel2:#26211a;
+    --ink:#e8e1d2; --ink-dim:#a89e8a; --ink-faint:#6f6757;
+    --gold:#d4af37; --gold-dim:#8a7327;
+    --ok:#6fbf73; --warn:#e0a33a; --bad:#d9615e; --bug:#c3569f; --info:#5aa9d6;
+    --link:#4a4335;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:radial-gradient(1200px 700px at 12% -10%, #241f16 0%, var(--bg) 55%) fixed;
+    color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; line-height:1.55;
+    display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden;
+  }
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:12px 18px; border-bottom:1px solid #3a3327;
+    background:linear-gradient(180deg,rgba(38,33,26,.96),rgba(26,23,16,.92));
+    backdrop-filter:blur(6px); position:relative; z-index:5;
+    flex:0 0 auto;
+  }
+  h1{
+    font-size:16px; margin:0; font-weight:600; letter-spacing:.06em;
+    color:var(--gold); white-space:nowrap;
+  }
+  h1 small{color:var(--ink-faint); font-weight:400; letter-spacing:0; margin-left:8px; font-size:12px}
+  .spacer{flex:1}
+  input[type=search]{
+    background:#0e0c08; border:1px solid #423a2c; color:var(--ink);
+    padding:7px 11px; border-radius:6px; width:230px; font-size:13px; outline:none;
+    font-family:inherit;
+  }
+  input[type=search]:focus{border-color:var(--gold-dim); box-shadow:0 0 0 2px rgba(212,175,55,.13)}
+  button.tool{
+    background:#2a2419; border:1px solid #453c2c; color:var(--ink-dim);
+    padding:7px 12px; border-radius:6px; cursor:pointer; font-size:12.5px;
+    font-family:inherit; transition:.15s; white-space:nowrap;
+  }
+  button.tool:hover{background:#352d1f; color:var(--gold); border-color:var(--gold-dim)}
+  .legend{display:flex; gap:12px; font-size:12px; color:var(--ink-dim); flex-wrap:wrap}
+  .legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:1px}
+  /* ---------- layout ---------- */
+  #stage{flex:1 1 auto; position:relative; display:flex; min-height:0; overflow:hidden}
+  #canvaswrap{flex:1; position:relative; overflow:hidden; cursor:grab}
+  #canvaswrap.dragging{cursor:grabbing}
+  svg{width:100%; height:100%; display:block}
+  /* ---------- nodes ---------- */
+  .node{cursor:pointer}
+  .node rect.box{
+    fill:var(--panel); stroke:#453c2c; stroke-width:1; rx:8;
+    transition:fill .15s, stroke .15s;
+  }
+  .node:hover rect.box{fill:var(--panel2)}
+  .node.sel rect.box{stroke:var(--gold); stroke-width:2; fill:#2c2618}
+  .node.hit rect.box{stroke:var(--info); stroke-width:2}
+  .node text{ fill:var(--ink); font-size:13.5px; dominant-baseline:middle; pointer-events:none; }
+  .node text.tag{ font-size:10.5px; fill:var(--ink-faint); letter-spacing:.04em }
+  .node.d0 rect.box{fill:#2b2415; stroke:var(--gold-dim); stroke-width:1.5}
+  .node.d0 text{fill:var(--gold); font-size:14.5px; font-weight:600}
+  .node.d1 rect.box{fill:#221d14}
+  .node.d1 text{font-size:13px; font-weight:600}
+  /* status accents */
+  .node.s-ok rect.box{stroke:#3d6b41}
+  .node.s-warn rect.box{stroke:#7a5c22}
+  .node.s-bad rect.box{stroke:#7c3a38}
+  .node.s-bug rect.box{stroke:#7a3560}
+  .node.s-info rect.box{stroke:#2f5f7c}
+  .badge{font-size:9.5px; font-weight:600; letter-spacing:.03em}
+  .b-ok{fill:var(--ok)} .b-warn{fill:var(--warn)} .b-bad{fill:var(--bad)} .b-bug{fill:var(--bug)} .b-info{fill:var(--info)}
+  /* toggle circle */
+  .toggle circle{fill:#1a1710; stroke:var(--gold-dim); stroke-width:1.2}
+  .toggle text{fill:var(--gold); font-size:11px; font-weight:700}
+  .toggle:hover circle{fill:#2e2718}
+  /* links */
+  path.link{fill:none; stroke:var(--link); stroke-width:1.4}
+  path.link.hot{stroke:var(--gold-dim); stroke-width:1.8}
+  /* ---------- detail panel ---------- */
+  #detail{
+    width:390px; flex:0 0 390px; border-left:1px solid #3a3327;
+    background:linear-gradient(180deg,rgba(31,27,19,.98),rgba(20,17,12,.98));
+    overflow-y:auto; padding:18px 20px 40px; font-size:13px;
+  }
+  #detail.hidden{display:none}
+  #detail h2{
+    font-size:15px; margin:0 0 4px; color:var(--gold); font-weight:600; letter-spacing:.03em;
+  }
+  #detail .path{font-size:11px; color:var(--ink-faint); margin-bottom:14px; letter-spacing:.02em}
+  #detail .kv{margin:0 0 14px}
+  #detail .kv b{
+    display:block; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--ink-faint); font-weight:600; margin-bottom:4px;
+  }
+  #detail .kv div{color:var(--ink-dim)}
+  #detail ul{margin:6px 0 0; padding-left:18px}
+  #detail li{margin-bottom:6px; color:var(--ink-dim)}
+  #detail code{
+    background:#0e0c08; border:1px solid #352e22; border-radius:4px;
+    padding:1px 5px; font-size:11.5px; color:#c9bfa6;
+    font-family:"Cascadia Code",Consolas,monospace; word-break:break-all;
+  }
+  #detail .ping{
+    margin-top:16px; padding:10px 12px; border-left:2px solid var(--gold-dim);
+    background:rgba(212,175,55,.05); border-radius:0 5px 5px 0; color:var(--ink-dim); font-size:12.5px;
+  }
+  .d-ok{border-left-color:var(--ok)!important; background:rgba(111,191,115,.06)!important}
+  .d-warn{border-left-color:var(--warn)!important; background:rgba(224,163,58,.06)!important}
+  .d-bad{border-left-color:var(--bad)!important; background:rgba(217,97,94,.06)!important}
+  .d-bug{border-left-color:var(--bug)!important; background:rgba(195,86,159,.06)!important}
+  .d-info{border-left-color:var(--info)!important; background:rgba(90,169,214,.06)!important}
+  #hint{
+    position:absolute; left:16px; bottom:14px; font-size:11.5px; color:var(--ink-faint);
+    background:rgba(18,16,12,.85); padding:6px 10px; border-radius:5px; border:1px solid #2e2820;
+    pointer-events:none;
+  }
+  #stats{
+    position:absolute; right:16px; bottom:14px; font-size:11.5px; color:var(--ink-faint);
+    background:rgba(18,16,12,.85); padding:6px 10px; border-radius:5px; border:1px solid #2e2820;
+    pointer-events:none;
+  }
+  /* ---------- 窄屏 / 手机：画布在上、详情在下，画布不再被挤成 0 宽 ---------- */
+  @media (max-width: 860px){
+    header{padding:9px 12px; gap:8px}
+    h1{font-size:13.5px; white-space:normal}
+    h1 small{display:none}
+    .spacer{display:none}
+    input[type=search]{width:100%; order:9}
+    .legend{display:none}
+    #stage{flex-direction:column}
+    #canvaswrap{flex:1 1 auto; min-height:46vh}
+    #detail{
+      width:auto; flex:0 0 auto; max-height:46vh;
+      border-left:none; border-top:1px solid #3a3327;
+      padding:14px 15px 30px; font-size:12.5px;
+    }
+    #hint{left:10px; bottom:8px; font-size:10.5px; padding:4px 7px}
+    #stats{right:10px; bottom:8px; font-size:10.5px; padding:4px 7px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>国家扮演 · 结构思维导图<small>古典经济学 v2.3.5 ｜ build 719 ｜ NML 源码模组</small></h1>
+  <div class="spacer"></div>
+  <input type="search" id="q" placeholder="搜索节点（如 金库 / 政策 / 外交）" autocomplete="off">
+  <button class="tool" id="expandAll">全部展开</button>
+  <button class="tool" id="collapseAll">收起分支</button>
+  <button class="tool" id="fit">适应窗口</button>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>有效</span>
+    <span><i style="background:var(--warn)"></i>半坏</span>
+    <span><i style="background:var(--bad)"></i>已失效</span>
+    <span><i style="background:var(--bug)"></i>确证缺陷</span>
+    <span><i style="background:var(--info)"></i>事实/口径</span>
+  </div>
+</header>
+
+<div id="stage">
+  <div id="canvaswrap">
+    <svg id="svg"><g id="world"></g></svg>
+    <div id="hint">滚轮缩放 · 拖拽平移 · 点节点看详情 · 点 ⊖/⊕ 折叠</div>
+    <div id="stats"></div>
+  </div>
+  <aside id="detail" class="hidden"></aside>
+</div>
+
+<script>
+/* ============================================================
+   数据：节点树
+   s = 状态 ok|warn|bad|bug|info ；tag = 右侧小标签
+   ============================================================ */
+const DATA = {
+  label:"国家扮演（Nation Play）", s:"", tag:"nation_play_enabled",
+  detail:{
+    path:"根节点",
+    role:"玩家认领一个王国、以它的名义花钱与治理的整套叠加层。总闸是配置键 nation_play_enabled（UnrestConfig.cs:343，默认 true），全仓 26 处引用。",
+    keys:[
+      ["自称定位","代码注释自称「中央银行家」，并明确写「本国仍照常受 AI 引擎治理，玩家动作是叠加层不是接管」（NationEngine.cs:8-10）"],
+      ["真实规模","约 320KB / 26 个文件；核心 NationEngine.cs 1025 行 + 内阁 UI 7 页 + R5 内阁经济线 6 文件"],
+      ["钱包","玩家只管得到 5 本账里的 1 本（W1），详见「五本账」分支"]
+    ],
+    ping:"先记住这句：这是「叠加层」不是「接管」。后面所有缺陷几乎都能从这个定位推出来。",
+    pcls:""
+  },
+  children:[
+
+  /* ---------- 1. 定位 ---------- */
+  {
+    label:"① 定位与边界", s:"info", tag:"前提",
+    detail:{
+      path:"根 › ① 定位与边界",
+      role:"理解整套扮演设计的前提：它被刻意做成了「叠加层」。",
+      keys:[
+        ["代码自我描述","「本国仍照常受 AI 引擎治理，玩家动作是叠加层不是接管」（NationEngine.cs:10）"],
+        ["AI 仍然在动你的国","动荡引擎、政策引擎、时代引擎、法典 AI 都照常作用于认领国；玩家没有「主权」"],
+        ["后果","玩家能花钱买效果，但不能阻止 AI 掀翻自己的国家 —— 这是「扮演」与「统治」的分界线"]
+      ],
+      ping:"这是最根本的设计取舍。如果用户想要的是「当国王」，那要动的不是按钮，而是这条定位。",
+      pcls:"d-info"
+    },
+    children:[
+      { label:"AI 仍治理本国", s:"info", tag:"设计取舍",
+        detail:{ path:"根 › ① › AI 仍治理本国",
+          role:"认领国不会因为玩家认领而停止受 AI 引擎影响。",
+          keys:[["证据","AnnualPipeline 的 Unrest / Policy / EraEvaluate / LawEngine.RunAnnual 等阶段对全王国一视同仁，只按下标是否为认领国做加成的极少特例"],
+                ["玩家可影响的仅","政策 6 种（挂税率 trait）、一次性法令、建筑、外交、法典档位、银行参数"],
+                ["玩家无法影响的","谁当国王、是否开战（除主动宣战）、叛乱、时代事件、AI 法典自动演变"]],
+          ping:"玩家是「财政与外交的操作者」，不是「主权者」。", pcls:"d-info" } },
+      { label:"26 处总闸门控", s:"info", tag:"UnrestConfig.cs:343",
+        detail:{ path:"根 › ① › 26 处总闸门控",
+          role:"nation_play_enabled 在 26 处被引用，关掉后整块功能静默消失（不是隐藏按钮，是方法直接 return）。",
+          keys:[["覆盖范围","NationEngine 7 处 / NationDiplomacy / NationSave / NationPowerEngine / ArmyRegistry / BankEngine / DecisionEvents 2 处 / NationPickWindow 2 处 / CabinetWindow / EventChoiceWindow / SideBar"],
+                ["注意","BankEngine.cs:172 把「银行是否运行」也挂在 NationPlayEnabled 上 ⇒ 未认领国家时商业税恒为 0"]],
+          ping:"一个开关同时管「扮演」和「银行」，语义过载。", pcls:"d-warn" } }
+    ]
+  },
+
+  /* ---------- 2. 入口 ---------- */
+  {
+    label:"② 入口（4 条 → 实际 1 条）", s:"warn", tag:"KingdomWindowIntegration",
+    detail:{
+      path:"根 › ② 入口",
+      role:"玩家从哪进入扮演。名义 4 条，实际都汇入同一个 SideBar.ShowPanel(Cabinet)，且有 1 条已彻底失效。",
+      keys:[
+        ["有效","侧栏 cabinet 按钮（SideBar.cs:80）、国家选择窗点行（NationPickWindow）、快捷键 G（EconomyModMain.cs:517）"],
+        ["已失效","原版王国窗口注入按钮（KingdomWindowIntegration.cs:35 与 :45 双 return，2026-10-15 TOTAL_OFF）"],
+        ["关键","这一条失效不是因为懒 —— 是因为入口按钮层会挡住原版国家面板里城市列表的点击"]
+      ],
+      ping:"511 行的 KingdomWindowIntegration 现在是近乎全死的代码，却仍登记在 PatchInstaller 的补丁表里。",
+      pcls:"d-warn"
+    },
+    children:[
+      { label:"侧栏 cabinet 按钮", s:"ok", tag:"SideBar.cs:80",
+        detail:{ path:"根 › ② › 侧栏",
+          role:"右侧竖列的第一个有效入口。",
+          keys:[["可见性","Visible = () => NationPlayEnabled（SideBar.cs:94）⇒ 关掉总闸时按钮直接消失"],
+                ["行为","打开内阁面板；侧栏是互斥的，同一时刻只能开一个面板"]],
+          ping:"侧栏互斥 ⇒ 「看数据(HUD)」与「下命令(内阁)」不能并存，见缺陷节点。", pcls:"d-ok" } },
+      { label:"快捷键 G", s:"warn", tag:"文档写错",
+        detail:{ path:"根 › ② › 快捷键 G",
+          role:"唯一的键盘钩子，同时承担「认领」与「打开内阁」两件事。",
+          keys:[["实现","EconomyModMain.cs:517 → KingdomWindowIntegration.TryHotkeyOpen()，缓存 Enum.TryParse（:512-516）"],
+                ["文档漂移","6 个语言包都写「B 打开内阁、G 认领」（Locales/ch.json:3919），而全仓键盘钩子只有 1 处，且 G 二义，B 根本不存在"]],
+          ping:"玩家按 B 不会有任何反应，按 G 会「认领或打开」二选一 —— 文档与实现已经分叉。", pcls:"d-warn" } },
+      { label:"原版王国窗口入口", s:"bad", tag:"双 return 已废",
+        detail:{ path:"根 › ② › 原版窗口入口",
+          role:"曾经的主入口：给原版 StatsWindow 注入一个「内阁」按钮。现已彻底关闭。",
+          keys:[["证据","TryInstall() 首行 return（KingdomWindowIntegration.cs:35）；Postfix() 首行 return（:45）"],
+                ["原因","2026-10-15 实机反馈：入口按钮所在层会挡住原版国家面板城市列表的点击，把按钮拖走仍会挡（整层遮罩）"],
+                ["遗留","PatchInstaller.cs:28 仍登记「原版国家窗口注入内阁入口」；注释坦白「登记表条目保留（Test-NationPlay 契约不变）」"]],
+          ping:"这是「门禁绑架实现」的活标本：功能已废，因为门禁断言它存在，登记表就不能删。", pcls:"d-bad" } },
+      { label:"国家选择窗", s:"ok", tag:"NationPickWindow",
+        detail:{ path:"根 › ② › 国家选择窗",
+          role:"列出全部王国供认领；侧栏 nation 按钮打开。",
+          keys:[["显示","换国冷却（SwitchCooldownYears=10）由该窗负责提示给玩家"],
+                ["注意","这是唯一会主动告知冷却的入口 —— 因为 Claim() 自己不管提示"]], ping:"", pcls:"d-ok" } }
+    ]
+  },
+
+  /* ---------- 3. 认领与退出 ---------- */
+  {
+    label:"③ 认领 / 退出 / 换国", s:"bug", tag:"Claim · Unbind",
+    detail:{
+      path:"根 › ③ 认领与退出",
+      role:"扮演的生命周期：认领一个王国 → 治理 → 退出或换国。",
+      keys:[
+        ["认领注资","城市仓库金币 20% + 开国拨款（居民财富 0.5%），一次到位（NationEngine.cs:136-159）"],
+        ["换国冷却","10 年（SwitchCooldownYears）"],
+        ["退出","两步确认（_leaveArmed），Unbind 把金库清零 —— 防跨局套利"],
+        ["自动解绑","国家灭亡时 RunAnnual 检测不到王国 → Unbind"]
+      ],
+      ping:"这条链上有两个可套利的洞，见子节点。",
+      pcls:"d-bug"
+    },
+    children:[
+      { label:"认领注资 = 20% 城库 + 0.5% 居民", s:"info", tag:"NationEngine.cs:136",
+        detail:{ path:"根 › ③ › 认领注资",
+          role:"Claim 时一次性从城市仓库抽 20%、从居民财富抽 0.5% 注入金库。",
+          keys:[["为什么抽居民","城市仓库往往为空（金币主要在居民口袋里），只抽仓库会出现「金库 0，什么都动不了」"],
+                ["量级","≈ GDP×0.5% + 城库存量 20%；参照 W1 年收入只有 GDP×0.35%~0.6%，这笔启动资金约等于玩家一辈子的可支配收入"]],
+          ping:"这不只是注资 —— 它决定了整局扮演的预算尺度。", pcls:"d-info" } },
+      { label:"冷却可绕过：退出→再认领", s:"bug", tag:"NationEngine.cs:121",
+        detail:{ path:"根 › ③ › 冷却绕过",
+          role:"换国 10 年冷却的判断被短路，玩家可以无限反复认领来反复抽 20% 城库。",
+          keys:[["代码","if (_nationKingdomId != 0 && currentYear - _lastSwitchYear < SwitchCooldownYears) return false;"],
+                ["洞在哪","退出扮演后 _nationKingdomId == 0 ⇒ 条件左半边为假 ⇒ 冷却根本不检查"],
+                ["收益","每次认领抽该国城库 20% + 居民 0.5%，退出时金库清零但已注入居民/消耗的钱不会回来"],
+                ["性质","确证的路由问题；是否算「经济套利」取决于退出时金库清零的代价是否足够"]],
+          ping:"「退出再认领」是绕过冷却的通用姿势 —— 冷却应该按年份记，而不是按当前是否绑定判断。", pcls:"d-bug" } },
+      { label:"Claim 失败不给原因", s:"warn", tag:"noteKey = null",
+        detail:{ path:"根 › ③ › Claim 静默失败",
+          role:"Claim 有 4 个失败出口，但 noteKey 只在成功时赋值。",
+          keys:[["失败出口","kingdom 为空 / 未开启扮演 / 冷却未到 / 已是该国（NationEngine.cs:119-124）"],
+                ["后果","caller 拿到 false 但拿不到原因（noteKey 仍是 null）⇒ 只能自己再查一遍冷却"],
+                ["现状","只有 NationPickWindow 自己实现了冷却提示，其它入口一律无解释"]],
+          ping:"这就是「点了没反应」的一个具体来源。", pcls:"d-warn" } }
+    ]
+  },
+
+  /* ---------- 4. 内阁 7 页 ---------- */
+  {
+    label:"④ 内阁 7 页", s:"", tag:"CabinetPage 枚举",
+    detail:{
+      path:"根 › ④ 内阁",
+      role:"扮演的操作台。7 个页签，每页一套控件族。",
+      keys:[
+        ["枚举","CabinetPage { Finance, Policy, Decree, Diplomacy, Law, Bank, EconomyLine }（CabinetWindow.cs:41）"],
+        ["默认页","Finance（财政）"],
+        ["未认领时","认领列表会盖住全部 7 个页签（CabinetWindow.cs:202）—— 此时页签栏失去意义"]
+      ],
+      ping:"页签用了 switch，(int)_page 分派；Diplomacy 是 default 分支 —— 新增页忘记加 case 会静默落到外交页。",
+      pcls:""
+    },
+    children:[
+      { label:"财政 Finance", s:"ok", tag:"cabinet_tab_finance",
+        detail:{ path:"根 › ④ › 财政",
+          role:"金库收支总览 + 政绩记录。",
+          keys:[["显示","金库余额、上期收入/支出、最近 12 条财政记录（含节流前后基尼/人均对比）"],
+                ["注意","主面板「国库」行显示的是 W1，而「经济线」页的国债行显示的是 W2 —— 同一个窗口两个页面两本账"]],
+          ping:"这是「钱去哪了」解释不全的根：两个页各显示一本账。", pcls:"d-ok" } },
+      { label:"政策 Policy", s:"warn", tag:"6 种 × 3 档 × 5 槽",
+        detail:{ path:"根 › ④ › 政策",
+          role:"持续政策：占用槽位、每年扣费或收钱。",
+          keys:[["6 种","TaxCut 减税 / TaxUp 加税 / PoorRelief 济贫 / Propaganda 宣传 / TradePact 铸币 / Tariff 专卖"],
+                ["3 档","TierMult = ×1 / ×2 / ×4（NationEngine.cs:18-21）"],
+                ["5 槽","MaxSlots=5，可调（cfg.PolicySlots）"],
+                ["改档收费","按原档一档年费收「改制约」（:236-239）"]],
+          ping:"政策是唯一能改税率的手段，但它只挂两个原版 trait（tax_rate_local_low/high）—— 玩家改不了具体税率数字。", pcls:"d-warn" } },
+      { label:"法令·建设 Decree", s:"warn", tag:"一次性 + 建筑",
+        detail:{ path:"根 › ④ › 法令与建设",
+          role:"一次性法令（救济/庆典）+ 建筑两条路径。",
+          keys:[["紧急救济","花 GDP×2%，冷却 5 年，发给最穷 20%（精确守恒，余数补第一人）"],
+                ["国庆庆典","花 人口×0.5，冷却 3 年，50% 回流城库 + 50% 红包"],
+                ["自建市场/粮仓","TryBuild，10 年冷却，只 2 种，效果 = 税基 +10% / 灾害 ×0.7"],
+                ["原版建筑放置","任意原版建筑，鼠标点地图放置，可连续放置、右键退出（:891-988）"]],
+          ping:"两条建筑路径价格差 10~30 倍，且效果登记点不同 —— 见缺陷节点。", pcls:"d-warn" } },
+      { label:"外交 Diplomacy", s:"warn", tag:"5 动作",
+        detail:{ path:"根 › ④ › 外交",
+          role:"以本国名义对目标国执行 5 种动作，全部实时生效、不等年度结算。",
+          keys:[["5 动作","宣战 / 求和（军力劣势要付赎金）/ 结盟 / 外交赠礼 / 双边经济协定（2 槽）"],
+                ["好感","赠礼产生本模组的「外交好感」（原版无公开好感写入 API），与结盟门槛共同构成赠礼的意义"],
+                ["兼容模式","帝盒在场时 4 条外交动作会「假成功」（见缺陷节点）"]],
+          ping:"外交是本模组少数「真的在动原版世界状态」的手段。", pcls:"d-warn" } },
+      { label:"法典 Law", s:"ok", tag:"28 法律 × 5 档 + 16 国策 × 3 档",
+        detail:{ path:"根 › ④ › 法典",
+          role:"全王国法典：28 条法律各 5 档 + 16 条国策各 3 档，AI 自动演变，玩家可手动升档。",
+          keys:[["代价","升档花钱（GDP×0.005×档位），是 UI 上单价最贵、最常点的操作"],
+                ["效果","Aggregate 成 LawMods 乘数，挂接 9 个引擎 + 国民特质 4 个"],
+                ["兼容","帝盒/外交大修在场时整页换成对方的政策（BuildDujLawPage / BuildDujPanels）"]],
+          ping:"法典最贵的那一下（升档）既不显示价钱，也不进财政记录 —— 资金凭空少一截。", pcls:"d-ok" } },
+      { label:"银行·商务 Bank", s:"warn", tag:"三要素 + 商业政策",
+        detail:{ path:"根 › ④ › 银行",
+          role:"央行三要素操作台 + 城市存贷账本 + 商业税。",
+          keys:[["三要素","存款比例 / 利率 / 每城放贷上限（BuildTierRow 可调）"],
+                ["门控","BankEngine.cs:172 把银行整体挂在 NationPlayEnabled 上 ⇒ 未认领国家时商业税恒 0"],
+                ["风险","挤兑风险档 / 货币供给联动"]],
+          ping:"银行是本模组真实金币流最重的一块，但它同时是 NationPlay 的子功能 —— 语义耦合。", pcls:"d-warn" } },
+      { label:"经济线 EconomyLine", s:"bad", tag:"R5 · 与玩家无关",
+        detail:{ path:"根 › ④ › 经济线",
+          role:"R5 内阁经济线：国债 / 专营令 / 政策执行度 / 王室专营。",
+          keys:[["四机制","NationDebt / NationMonopoly / PolicyEnforcement / RoyalVenture"],
+                ["致命事实","这四条全部走 W2（KingdomTreasury），而 W1↔W2 之间**没有任何转账桥**"],
+                ["结果","玩家在页面上看到国债/皇店，收益却进不到自己国库；玩家唯一真实写入口是专营令的循环按钮"],
+                ["更糟","「皇店比例」按钮改的是**全局配置**，不随档保存"]],
+          ping:"这一页是「扮演」与「R5 经济层」的缝合线，也是当前最大的结构性断裂。", pcls:"d-bad" } }
+    ]
+  },
+
+  /* ---------- 5. 五本账 ---------- */
+  {
+    label:"⑤ 五本账（扮演的核心断裂）", s:"bad", tag:"5 wallets",
+    detail:{
+      path:"根 › ⑤ 五本账",
+      role:"模组内部有五本互不相通的钱包。玩家只看得见、也只动得了其中一本。",
+      keys:[
+        ["W1 玩家国库","NationEngine._treasury（静态 long，存档键 rb_nat_treasury 是字符串）。UI 主面板「国库」就是它"],
+        ["W2 王国金库","KingdomTreasury（kingdom.data.custom_data_long）。R0-R5 的进贡/内帑/国债/专营/皇店/国家市场全走它"],
+        ["W3 城市金库","原版 city.getResourcesAmount(\"gold\")"],
+        ["W4 银行储备","BankEngine._playerLedgers[cityId].Reserves，城灭即销毁"],
+        ["W5 居民钱包","原版 Actor.money / loot（钳制 0..99999）"]
+      ],
+      ping:"W1 与 W2 之间没有桥 —— 这不是 bug，是两套设计（v0.95 扮演层 / R0-R5 经济重构层）先后落地没缝合。",
+      pcls:"d-bad"
+    },
+    children:[
+      { label:"W1 ↔ W2 无转账桥", s:"bad", tag:"确证",
+        detail:{ path:"根 › ⑤ › 无桥",
+          role:"两本王国级账本之间没有任何转账路径。",
+          keys:[["W1 入账","只有 4 条：Claim 注资 / RunAnnual 税负 / AddTreasury（外交纳贡）/ 各种退款"],
+                ["W2 写入","只有 TreasuryEngine / NationDebt / RoyalVenture / NationalMarket 四家"],
+                ["合流点","只有兼容模式：Treasury 属性会改读帝盒国库（NationEngine.cs:98-103）"]],
+          ping:"所以「R5 内阁经济线」对玩家而言是旁观，不是工具。", pcls:"d-bad" } },
+      { label:"W1 年收入 ≈ GDP 的 0.35%~0.6%", s:"info", tag:"量级",
+        detail:{ path:"根 › ⑤ › 收入量级",
+          role:"玩家国库的年收入远比面板上的 GDP 数字看起来小。",
+          keys:[["构成","城市仓库存量 5%（不是流水）+ 居民税 GDP×0.1% + 商业税 GDP×0.4%"],
+                ["上限","cap = GDP×10%，且与城库是否囤钱强相关"],
+                ["含义","一次性项目（救济/庆典/建筑）的定价相当于 4~50 年收入 ⇒ 玩家实际上很少能连续使用"]],
+          ping:"这解释了为什么玩家「什么都买不起」—— 不是设计抠，是收入口径与定价口径没对齐。", pcls:"d-info" } },
+      { label:"二次抽税：同一口井被抽两次", s:"warn", tag:"W3/W5",
+        detail:{ path:"根 › ⑤ › 二次抽税",
+          role:"城市金库与居民钱包都被两条不同的年度路径各抽一次。",
+          keys:[["W3","Nation 阶段 NationEngine.RunAnnual 抽「存量 5%」，EconRework 阶段 TreasuryEngine.Settle 抽「流量进贡」"],
+                ["W5","居民税 + 加税政策 + 专卖政策各抽一次，三者各有独立 10% 上限"],
+                ["后果","前一步抽空则后一步静默 shortfall（只写进 note）"]],
+          ping:"没有人从总量上负责，因此「国库收入」不可预测。", pcls:"d-warn" } }
+    ]
+  },
+
+  /* ---------- 6. 手段清单 ---------- */
+  {
+    label:"⑥ 手段清单（约 47 项 / 11 领域）", s:"", tag:"可点击动作",
+    detail:{
+      path:"根 › ⑥ 手段",
+      role:"玩家到底能做什么。按领域分 11 组，共约 34 个控件族 + 8 个系统项 + 2 个权能 + 1 键盘 + 2 地图操作。",
+      keys:[
+        ["被动（不由玩家点）","金库税负、居民税、国王贪婪抽成、商业税 —— 每年自动发生的 4 条"],
+        ["主动（玩家点）","政策 6×3、法令 2、建筑 2 路径、外交 5、法典 44 档位、银行 3 要素 + 商业政策、R5 四机制、事件决断、系统 3 项"],
+        ["权重观察","数量的重心在「法典 44 个档位」与「政策 18 个组合」，而不是在「治理决策」上"]
+      ],
+      ping:"手段很多，但绝大多数是「花钱买一个数值」，缺少「定规则」的手段（见改进方向）。",
+      pcls:""
+    },
+    children:[
+      { label:"被动：每年自动发生的 4 条", s:"info", tag:"不需玩家操作",
+        detail:{ path:"根 › ⑥ › 被动",
+          role:"玩家什么都不做，这些也会发生。",
+          keys:[["金库税负","城市仓库存量 × ratio%（配置 TreasuryIncomeRatio，1~20，默认见配置）"],
+                ["居民税","GDP×0.1% ×（1 + 铸币档×8% + 市场座数×10%）"],
+                ["国王贪婪抽成","RulerEngine.TreasurySkim(国, 收入) —— 贪婪/欺诈王会侵蚀国库进私囊，诚实王分文不取"],
+                ["商业税","BankEngine.CollectCommerceTax"]],
+          ping:"「统治者性格侵蚀国库」是被动的，玩家无法阻止 —— 只能靠议会制衡（法典）。", pcls:"d-info" } },
+      { label:"主动：持续政策 18 组合", s:"warn", tag:"花 GDP 比例",
+        detail:{ path:"根 › ⑥ › 政策",
+          role:"6 种 × 3 档，占槽位，按 GDP/人口比例年费。",
+          keys:[["定价口径","TaxCut/TaxUp = GDP×0.5%；PoorRelief = pop×avg×0.1%；Propaganda = pop×0.02；TradePact = GDP×0.3%；Tariff = GDP×0.4%"],
+                ["收入型","TaxUp 与 Tariff 是收钱不是花钱（TotalSpent 记负值）"],
+                ["上限","价格无上限，只有槽位 5 个"]],
+          ping:"政策价格随 GDP 走，但玩家国库收入不随 GDP 线性增长 —— 富裕后政策相对变贵。", pcls:"d-warn" } },
+      { label:"主动：外交 5 动作", s:"warn", tag:"实时生效",
+        detail:{ path:"根 › ⑥ › 外交",
+          role:"本模组少有的「直接改原版世界状态」的手段。",
+          keys:[["宣战","startWar(whisper_of_war)，先解散共同联盟（背叛）"],
+                ["求和","军力 ≥ 对方免费，否则按军力差付赎金"],
+                ["结盟","需 好感≥0 且双方无联盟"],
+                ["赠礼","金库付固定额转给目标国国民 + 累计好感"],
+                ["协定","2 槽，年度收租/纳贡"]],
+          ping:"赠礼失败时 500 金会静默消失（TrySpend 对负数直接返回 true，见缺陷）。", pcls:"d-warn" } },
+      { label:"主动：原版建筑放置（最有扮演感）", s:"ok", tag:"TickNativePlacement",
+        detail:{ path:"根 › ⑥ › 建筑放置",
+          role:"鼠标点地图直接盖原版建筑 —— 这是整套扮演里操作感最强的一块。",
+          keys:[["流程","BeginNativePlacement(assetId) → 每帧 TickNativePlacement 检测左键 → 领地/水陆校验 → 扣费 → PlaceNativeBuilding → 可连续放置，右键退出"],
+                ["校验","陆地建筑不能放海上、水上建筑（港口/渔港）必须在海上；海上无 zone 时退化为找 8 邻格本国城市"],
+                ["限制","只能放原版建筑；自己那 2 种（市场/粮仓）走另一条路径"]],
+          ping:"问题是它的效果不登记（不写 _cityBuildings），所以放了建筑没有税基/粮仓加成。", pcls:"d-ok" } }
+    ]
+  },
+
+  /* ---------- 7. 反馈通道 ---------- */
+  {
+    label:"⑦ 反馈通道（4 条，都不完整）", s:"warn", tag:"回执",
+    detail:{
+      path:"根 › ⑦ 反馈",
+      role:"玩家的操作结果怎么回到他眼前。只有 4 条通道，每条都有盲区。",
+      keys:[
+        ["toast 横幅","GameHelpers.NotifyLocalized —— 单条，会被下一条顶掉"],
+        ["事件流","EventStreamService —— 法典/银行/外交赠礼不入流"],
+        ["财政记录","12 条环形（AddRecord）—— 法典升档不入记录"],
+        ["页面数字","金库余额、上期收支、基尼/人均"]
+      ],
+      ping:"没有「命令回执」这个概念：点了之后是否成功、花了多少、为什么失败，全靠玩家自己从 4 条通道里拼。",
+      pcls:"d-warn"
+    },
+    children:[
+      { label:"11 处「点了没反应」", s:"bug", tag:"静默 return false",
+        detail:{ path:"根 › ⑦ › 静默",
+          role:"点下去、没有任何反馈的路径。",
+          keys:[["清点","认领两个入口 / 快捷键 5 道 early-return / 结算期政策·法令·建筑·银行三要素·商业政策·立即采集·放置模式残留"],
+                ["根因","方法在 NationPlayEnabled、IsSettling、_nationKingdomId==0 时直接 return false，UI 不看返回值"],
+                ["对比","侧栏只对自己那两项做了禁用（SideBar.cs:704-705），内阁所有治理按钮不查 IsSettling"]],
+          ping:"这是「同一件事有两套规则」的典型：侧栏禁，内阁不禁。", pcls:"d-bug" } },
+      { label:"14 处「假成功」", s:"bug", tag:"提示了但没生效",
+        detail:{ path:"根 › ⑦ › 假成功",
+          role:"给了成功提示，但实际没有效果。",
+          keys:[["典型","兼容模式外交 4 条 / 法典已达档位 / 银行预设恒提示 / bank_enabled=false 仍可点"],
+                ["更糟","政策暂停只撤效果、永不恢复，但年费照扣、UI 仍显示「已启用」"]],
+          ping:"假成功比静默失败更伤信任 —— 玩家付了钱以为买到了。", pcls:"d-bug" } },
+      { label:"抉择事件：选第 2 件执行第 1 件", s:"bug", tag:"确证正确性 bug",
+        detail:{ path:"根 › ⑦ › 事件错位",
+          role:"抉择事件窗支持多件挂起、可翻页浏览，但结算永远取第一件。",
+          keys:[["UI 侧","EventChoiceWindow.cs:163 用 pending[_index] 渲染当前浏览的那一件；:260 可翻页"],
+                ["调用","EventChoiceWindow.cs:226 → DecisionEvents.Choose(idx) —— **只传选项下标，不传事件下标**"],
+                ["结算侧","DecisionEvents.cs:743 取 FirstPending、:746 _pending.RemoveAt(0) —— 恒为第一件"],
+                ["后果","玩家翻到第 2 件、点「接受」，实际执行的是第 1 件的效果；无日志、无回执"]],
+          ping:"这是本轮挖到的唯一「正确性」级缺陷：不是体验问题，是算错了对象。修法极简（Choose 加一个事件 id 参数）。", pcls:"d-bug" } }
+    ]
+  },
+
+  /* ---------- 8. 已知断点 ---------- */
+  {
+    label:"⑧ 已确证断点（按修法成本排）", s:"bug", tag:"8 条",
+    detail:{
+      path:"根 › ⑧ 断点",
+      role:"把上面各分支暴露的问题按「改动量 / 收益」排一次序。",
+      keys:[
+        ["极低成本极高收益","抉择事件错位（加一个参数）、Claim 冷却可绕（按年份记冷却）、TrySpend 负数空操作"],
+        ["低成本高收益","统一命令门（一处 if）+ 回执（返回原因码）、政策暂停自动恢复"],
+        ["中等成本","建筑两条路径统一、W2→W1 受控桥、民怨压力接通"],
+        ["结构性","把「叠加层」升级为「主权层」（要动定位，见改进方向）"]
+      ],
+      ping:"前两条都是 10~30 行的改动，但直接影响玩家信任。",
+      pcls:"d-bug"
+    },
+    children:[
+      { label:"TrySpend(负数) 是空操作", s:"bug", tag:"NationEngine.cs:773",
+        detail:{ path:"根 › ⑧ › 退款空操作",
+          role:"金额 ≤0 时直接返回 true，不退钱。",
+          keys:[["代码","if (amount <= 0) return true;（TryPay，:773）"],
+                ["后果","外交赠礼失败时 500 金静默消失；注释写着「金额为负数时按退款处理」与实现相反"]],
+          ping:"注释与实现相反 —— 这类地方接手时最容易被误导。", pcls:"d-bug" } },
+      { label:"政策暂停不恢复", s:"bug", tag:"NationEngine.cs:650-657",
+        detail:{ path:"根 › ⑧ › 政策暂停",
+          role:"金库不足时政策「暂停」，但恢复路径不存在。",
+          keys:[["暂停","RemovePolicySideState 撤掉税率 trait，槽位保留，注释称「余额够时下年自动恢复」"],
+                ["缺失","把 trait 挂回的 ApplyPolicySideState 只在 EnablePolicy 里调，RunAnnual 里没有"],
+                ["后果","金库恢复后玩家继续交年费，但效果永久失效，且 UI 仍显示已启用"]],
+          ping:"「付钱不生效」是最伤信任的一类 bug。", pcls:"d-bug" } },
+      { label:"民怨压力是死通道", s:"bug", tag:"CabinetPressure.Intensity 零调用",
+        detail:{ path:"根 › ⑧ › 民怨死通道",
+          role:"R5 设计的「国家压力」没有接到任何后果上。",
+          keys:[["现状","CabinetPressure.Intensity() 全仓零调用者"],
+                ["后果","专营/违约不产生任何动荡，只压低法典执行度 E"],
+                ["含义","玩家可以放心违约、放心专营，没有政治代价 —— 扮演缺少「做坏事要付代价」的一面"]],
+          ping:"这是「扮演缺少后果」的最大一处：没有反抗，就没有统治。", pcls:"d-bug" } },
+      { label:"建筑两条路径价差 10~30 倍", s:"warn", tag:"两套定价",
+        detail:{ path:"根 › ⑧ › 建筑定价",
+          role:"同样在自家城里盖东西，两条路径的价格与效果完全不同。",
+          keys:[["自建市场/粮仓","TryBuild：pop×avg×1.5 / 1.2，10 年冷却，效果真实登记（_cityBuildings）"],
+                ["原版建筑放置","NativeFee：cost.gold + 材料/2，保底 100；便宜 10~30 倍，但**不写 _cityBuildings**"],
+                ["后果","便宜的那条没效果（无税基/粮仓加成），有效的那条要 37 年回本"]],
+          ping:"「便宜无效 / 有效太贵」= 两条路都不通。", pcls:"d-warn" } },
+      { label:"城内市场/粮仓 UI 是死动作", s:"bad", tag:"BuildBuildingRows 零调用",
+        detail:{ path:"根 › ⑧ › 死 UI",
+          role:"写好了建筑行 UI 但没有任何调用点。",
+          keys:[["证据","BuildBuildingRows 全仓无调用"],
+                ["结果","玩家看不到自己盖的市场/粮仓在哪、还有没有冷却"]],
+          ping:"功能存在但不可见 = 玩家认为它不存在。", pcls:"d-bad" } },
+      { label:"侧栏互斥：看数据与下命令不能并存", s:"warn", tag:"交互",
+        detail:{ path:"根 › ⑧ › 侧栏互斥",
+          role:"侧栏同一时刻只能开一个面板。",
+          keys:[["现状","HUD（看数据）与内阁（下命令）互斥，开一个必然关另一个"],
+                ["不一致","三个只读侧面板（城市/王国/控制力图例）不在互斥集合里，可能与内阁重叠"]],
+          ping:"扮演需要「一边看数据一边下命令」，互斥设计直接掐掉了这个工作流。", pcls:"d-warn" } }
+    ]
+  }
+
+  ]
+};
+
+/* ============================================================
+   布局与渲染
+   ============================================================ */
+const NW = 268, NH = 42, COLGAP = 82, ROWGAP = 14;
+const svg = document.getElementById('svg');
+const world = document.getElementById('world');
+const wrap = document.getElementById('canvaswrap');
+const detailBox = document.getElementById('detail');
+const statsBox = document.getElementById('stats');
+
+let uid = 0;
+function prep(n, depth, parent){
+  n._id = ++uid; n._depth = depth; n._parent = parent;
+  n._collapsed = depth >= 1 && n.children && n.children.length > 0;
+  n._x = depth * (NW + COLGAP);
+  if(n.children) n.children.forEach(c => prep(c, depth+1, n));
+}
+prep(DATA, 0, null);
+
+function visibleRoot(n, out){
+  out.push(n);
+  if(!n._collapsed && n.children) n.children.forEach(c => visibleRoot(c, out));
+  return out;
+}
+
+function layout(){
+  const nodes = visibleRoot(DATA, []);
+  // 叶子顺序赋 y，非叶子取子节点均值
+  let leaf = 0;
+  function assign(n){
+    if(n._collapsed || !n.children || !n.children.length){
+      n._y = leaf * (NH + ROWGAP); leaf++;
+    } else {
+      n.children.forEach(assign);
+      const first = n.children[0]._y, last = n.children[n.children.length-1]._y;
+      n._y = (first + last) / 2;
+    }
+  }
+  assign(DATA);
+  return nodes;
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function render(){
+  const nodes = layout();
+  let html = '';
+
+  // links
+  nodes.forEach(n => {
+    if(!n._collapsed && n.children){
+      n.children.forEach(c => {
+        const x1 = n._x + NW, y1 = n._y + NH/2, x2 = c._x, y2 = c._y + NH/2;
+        const mx = (x1 + x2) / 2;
+        html += `<path class="link" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+      });
+    }
+  });
+
+  // nodes
+  nodes.forEach(n => {
+    const cls = ['node','d'+Math.min(n._depth,2)];
+    if(n.s) cls.push('s-'+n.s);
+    if(n === selected) cls.push('sel');
+    if(hits.has(n)) cls.push('hit');
+    const hasKids = n.children && n.children.length;
+    const label = n.label;
+    const tagW = n.tag ? Math.max(0, n.tag.length * 6.0) : 0;
+    const toggleW = hasKids ? 16 : 0;
+
+    html += `<g class="${cls.join(' ')}" data-id="${n._id}" transform="translate(${n._x},${n._y})">`;
+    html += `<rect class="box" width="${NW}" height="${NH}"/>`;
+    // 状态条
+    if(n.s){
+      const col = {ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)',bug:'var(--bug)',info:'var(--info)'}[n.s];
+      html += `<rect x="0" y="4" width="3" height="${NH-8}" fill="${col}" rx="1.5"/>`;
+    }
+    const maxLabel = NW - 20 - toggleW - (n.tag ? Math.min(tagW,88)+12 : 0);
+    html += `<text x="${12 + toggleW}" y="${n.tag ? NH/2 - 6 : NH/2}" style="max-width:${maxLabel}px">${esc(label)}</text>`;
+    if(n.tag){
+      html += `<text class="tag" x="${12 + toggleW}" y="${NH/2 + 9}">${esc(n.tag)}</text>`;
+    }
+    if(hasKids){
+      const sign = n._collapsed ? '+' : '−';
+      html += `<g class="toggle" data-toggle="${n._id}"><circle cx="${NW-13}" cy="${NH/2}" r="7"/>`;
+      html += `<text x="${NW-13}" y="${NH/2+0.5}" text-anchor="middle">${sign}</text></g>`;
+    }
+    html += `</g>`;
+  });
+
+  world.innerHTML = html;
+  statsBox.textContent = `${nodes.length} 个可见节点 · 共 ${uid} 个`;
+  applyTransform();
+}
+
+/* ---------- 折叠交互 ---------- */
+const byId = new Map();
+(function index(n){ byId.set(n._id, n); if(n.children) n.children.forEach(index); })(DATA);
+
+world.addEventListener('click', e => {
+  const tg = e.target.closest('[data-toggle]');
+  if(tg){
+    const n = byId.get(+tg.getAttribute('data-toggle'));
+    n._collapsed = !n._collapsed;
+    render(); return;
+  }
+  const g = e.target.closest('.node');
+  if(g){ select(byId.get(+g.getAttribute('data-id'))); }
+});
+
+/* ---------- 详情面板 ---------- */
+let selected = null;
+function select(n){
+  selected = n;
+  const d = n.detail || {};
+  let h = `<h2>${esc(n.label)}</h2>`;
+  h += `<div class="path">${esc(d.path || '')}</div>`;
+  if(d.role) h += `<div class="kv"><b>做什么</b><div>${esc(d.role)}</div></div>`;
+  if(d.keys && d.keys.length){
+    h += `<div class="kv"><b>关键点</b><ul>`;
+    d.keys.forEach(([k,v]) => { h += `<li><b style="display:inline;color:var(--ink);letter-spacing:0;text-transform:none;font-size:12.5px">${esc(k)}</b> —— ${esc(v)}</li>`; });
+    h += `</ul></div>`;
+  }
+  if(d.ping) h += `<div class="ping ${d.pcls||''}">${esc(d.ping)}</div>`;
+  detailBox.innerHTML = h;
+  detailBox.classList.remove('hidden');
+  detailBox.scrollTop = 0;
+  render();
+}
+
+/* ---------- 缩放平移 ---------- */
+let tx = 40, ty = 40, k = 1;
+function applyTransform(){ world.setAttribute('transform', `translate(${tx},${ty}) scale(${k})`); }
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const nk = Math.min(2.2, Math.max(0.28, k * (e.deltaY < 0 ? 1.11 : 1/1.11)));
+  tx = mx - (mx - tx) * (nk / k);
+  ty = my - (my - ty) * (nk / k);
+  k = nk; applyTransform();
+}, {passive:false});
+
+let drag = null;
+wrap.addEventListener('mousedown', e => {
+  if(e.target.closest('.node')) return;
+  drag = {x:e.clientX, y:e.clientY, tx, ty};
+  wrap.classList.add('dragging');
+});
+window.addEventListener('mousemove', e => {
+  if(!drag) return;
+  tx = drag.tx + (e.clientX - drag.x);
+  ty = drag.ty + (e.clientY - drag.y);
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { drag = null; wrap.classList.remove('dragging'); });
+
+function fit(){
+  const nodes = layout();
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  nodes.forEach(n => {
+    minX = Math.min(minX, n._x); maxX = Math.max(maxX, n._x + NW);
+    minY = Math.min(minY, n._y); maxY = Math.max(maxY, n._y + NH);
+  });
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const pad = (w < 520 ? 18 : 44);
+  const fitH = (h - pad*2) / (maxY - minY);
+  const fitW = (w - pad*2) / (maxX - minX);
+  k = Math.min(fitH, fitW, 1.25);
+  if(k < 0.42) k = 0.42;
+  if(k > fitW) k = fitW;   // 宽度优先：绝不让树横向被裁切
+  tx = pad - minX * k;
+  ty = Math.max(pad, (h - (maxY - minY) * k) / 2) - minY * k;
+  applyTransform();
+}
+
+/* ---------- 全展开 / 收起 ---------- */
+function setCollapsed(n, depth){
+  n._collapsed = n.children && n.children.length ? (depth >= 1) : false;
+  if(n.children) n.children.forEach(c => setCollapsed(c, depth+1));
+}
+document.getElementById('expandAll').onclick = () => {
+  (function all(n){ n._collapsed = false; if(n.children) n.children.forEach(all); })(DATA);
+  render(); fit();
+};
+document.getElementById('collapseAll').onclick = () => { setCollapsed(DATA, 0); render(); fit(); };
+document.getElementById('fit').onclick = fit;
+
+/* ---------- 搜索 ---------- */
+let hits = new Set();
+const q = document.getElementById('q');
+q.addEventListener('input', () => {
+  const term = q.value.trim().toLowerCase();
+  hits = new Set();
+  if(!term){ render(); return; }
+  (function walk(n, anc){
+    const self = (n.label + ' ' + (n.tag||'') + ' ' + (n.detail?.role||'') + ' '
+      + (n.detail?.keys||[]).map(x=>x.join(' ')).join(' ')).toLowerCase();
+    let found = self.includes(term);
+    let childFound = false;
+    if(n.children) n.children.forEach(c => { if(walk(c, anc.concat(n))) childFound = true; });
+    if(found || childFound){
+      hits.add(n);
+      // 展开祖先，让命中可见
+      anc.forEach(a => a._collapsed = false);
+      if(n._collapsed && childFound) n._collapsed = false;
+      return true;
+    }
+    return false;
+  })(DATA, []);
+  render();
+  // 命中后重新适配视野，保证命中节点不被右侧裁掉
+  if(hits.size) fit();
+});
+
+/* ---------- 启动 ---------- */
+const isNarrow = window.innerWidth <= 860;
+render();
+requestAnimationFrame(() => {
+  fit();
+  if(isNarrow){
+    // 窄屏：先把画布让出来，详情等玩家点节点再开
+    detailBox.classList.add('hidden');
+  } else {
+    select(DATA);
+  }
+});
+window.addEventListener('resize', () => { fit(); });
+</script>
+</body>
+</html>
