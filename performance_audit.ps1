@@ -75,8 +75,7 @@ Assert-SourcePattern 'build_local.ps1' '\$mutexScope\s*=\s*\[System\.IO\.Path\]:
     'Build mutex is not scoped to the repository that owns the shared diagnostics files.'
 Assert-SourcePattern 'Core\DamageTracker.cs' 'MaxAttackersPerVictim\s*=\s*16' `
     'Damage history is missing its per-victim attacker bound.'
-Assert-SourcePattern 'Core\BankingEngine.cs' 'bool firstContagion = !_contagionLossByKingdom\.TryGetValue\(kvp\.Key, out accumulatedLoss\);.*if \(firstContagion\) LastContagions\+\+;' `
-    'Banking contagion count still double-counts the same affected kingdom.'
+# 【W3-A 2026-11-12】BankingEngine.cs 随银行系统整体删除：传染计数不重复的断言已无对象。
 # 【2026-10-23 旧债 B3】革命的两条断言 ⇒ **已接受基线**（不是注释掉断言，见下方守卫）
 # 革命路径已于 2026-10-17 整体删除（`Core\SocialCrisisEngine.cs` 类头注释写明"革命已删除"，
 # `tools\Test-SingleRebellionPath.ps1` 还在守"唯一暴乱路径 = UnrestEngine.TriggerUnrest"）⇒
@@ -296,7 +295,7 @@ function Assert-NoCycleAllocation {
 
 Assert-NoCycleAllocation 'Core\DataCollector.cs' 'public static void ApplyWealthTax(' 'private static void UpdateTopRich(' 'DataCollector.ApplyWealthTax'
 Assert-NoCycleAllocation 'Core\SpendingEngine.cs' 'public static void RunOncePerYear(' 'public static void ClearWorldReferences(' 'SpendingEngine.RunOncePerYear'
-Assert-NoCycleAllocation 'Core\BankingEngine.cs' 'public static void Evaluate(' '' 'BankingEngine.Evaluate'
+# 【W3-A 2026-11-12】BankingEngine.Evaluate 的零分配断言随银行系统删除。
 
 # 10c. Frame budget (4 ms/frame) configuration contract.
 $unrestConfigPath = Join-Path $root 'Models\UnrestConfig.cs'
@@ -371,7 +370,7 @@ if (-not $cycleAllocConsumed) {
     $failures.Add('Allocation budget gate: no product source consumes CycleAllocBudget; the annual pipeline must measure per-cycle allocations against it.')
 }
 
-# 10e. Over-budget fallback reduction order: consumption -> banking -> other,
+# 10e. Over-budget fallback reduction order: consumption -> other（W3-A：原 banking 一步已随银行系统删除），
 # with the tax-conservation path (wealth tax / redistribution) never reduced.
 $mainPath = Join-Path $root 'EconomyModMain.cs'
 $mainSource = ''
@@ -380,9 +379,9 @@ if (Test-Path -LiteralPath $mainPath -PathType Leaf) {
 } else {
     $failures.Add('Missing file: EconomyModMain.cs')
 }
-$fallbackOrderPattern = '(?is)(?:fallback|reduc|over.?budget).{0,120}(?:spending|consum).{0,250}(?:banking|bank).{0,250}(?:other|remaining)'
+$fallbackOrderPattern = '(?is)(?:fallback|reduc|over.?budget).{0,120}(?:spending|consum).{0,250}(?:other|remaining)'
 if ($mainSource.Length -gt 0 -and -not [Regex]::IsMatch($mainSource, $fallbackOrderPattern)) {
-    $failures.Add('Fallback reduction gate: annual pipeline has no consumption->banking->other over-budget fallback order. Task 4 operation caps / task 7 over-budget fallback not implemented.')
+    $failures.Add('Fallback reduction gate: annual pipeline has no consumption->other over-budget fallback order. Task 4 operation caps / task 7 over-budget fallback not implemented.')
 }
 $taxExclusionPattern = '(?is)(?:fallback|reduc|over.?budget).{0,300}(?:tax|wealthtax).{0,120}(?:never|exclude|skip|conserv)'
 if ($mainSource.Length -gt 0 -and -not [Regex]::IsMatch($mainSource, $taxExclusionPattern)) {
