@@ -116,6 +116,11 @@ namespace EconomyMod
             // 【2026-10-26 · 财政走势】年度采样：把外交大修的十类钱流折叠成四条净值存进我们自己的历史。
             // 幂等键是年份（服务层内部早退），所以这里重复进入也不会一年采两次；无外交大修时整段是 no-op。
             try { FlowTrendService.SampleYear(year); } catch (System.Exception) { }
+            // 【W4·instrumentation】UI 年度重建单独计时。理由：SubStagesMs 原先只覆盖 AnnualEconomy
+            //   的子阶段，`Snapshot` 阶段里的这一整段（面板 + 事件窗 + 抉择窗重建，会新建/销毁 GameObject）
+            //   一直**没有名字**，而它恰恰是最可能造成单帧几十~几百 ms 的部分。
+            //   只在诊断开关打开时计时（关闭时 BeginSub 返回 0、EndSub 立刻返回）。
+            long subUi = PerfCounters.BeginSub();
             EconomyUI.RefreshOverview(refreshCabinet: true);
             // 抉择事件：Events 阶段排队的弹窗延后到快照尾（管线中途不造 UI）
             if (DecisionEvents.PopupQueued)
@@ -127,6 +132,7 @@ namespace EconomyMod
             UI.EventWindow.Instance?.OnYearBoundary();
             // 抉择小窗年度倒计时刷新：挂起事件"剩余 X 年"逐年递减（可见且有待决才重建）
             UI.EventChoiceWindow.Instance?.OnYearBoundary();
+            PerfCounters.EndSub("UI.Snapshot", subUi);
         }
 
         // ===== 时代事件国民特质注册（EraEngine 国民加成用，替换原 cultural_awakening）=====
@@ -731,7 +737,11 @@ private bool RunOneCycle(int year)
                 // Collect 内部完成采集 + 提交后台统计（主线程零计算），返回提交是否成功。
                 // 提交失败（在途周期残留等）则下个检查点重试，避免 _cyclePending 被置位后
                 // 永远等不到结果（周期永久卡死）。
+                // 【W4·instrumentation】主线程全量采集单独计时（6569 单位 × 每人 try/catch 读取）。
+                //   它跑在 `RunOneCycle` 里、不在年度管线的任何子阶段内，原先在报表里是隐形的。
+                long subCollect = PerfCounters.BeginSub();
                 _cyclePending = DataCollector.Collect();
+                PerfCounters.EndSub("Collect", subCollect);
                 if (_cyclePending) _pendingYear = year;
                 if (!_cyclePending)
                 {

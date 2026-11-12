@@ -83,6 +83,12 @@ namespace EconomyMod.Core
             _uiGoDestroyed = 0L;
             _finishCycleCalls = 0L;
             _overBudgetStages = 0;
+            // 【W4·仪器修复】子阶段耗时**必须按年清零**（这个清零点原先漏了）：
+            //   `_subMs` 只增不清 ⇒ 报表里的 SubStagesMs 是**整会话累计值**，
+            //   实测 `Year=259` 的 "CabinetMirror 55ms / Market 66ms / Spending.Apply 82ms"
+            //   其实摊到每年只有 0.2~0.3ms，会把人骗去优化根本不热的地方。
+            //   清零点放在 `_pendingWrite` 写盘**之后**：写盘用的正是刚结束那年的数据。
+            _subMs.Clear();
         }
 
         /// <summary>年度采集结束：写入 perf-capture.json 与 perf-parity.json（各一次/年）。</summary>

@@ -79,11 +79,20 @@ namespace EconomyMod.Core
             }
         }
 
-        /// <summary>本年度消费批次的起始预算（毫秒）：起手多做一点，避免整年摊不完。</summary>
-        private const int ApplyStartBudgetMs = 8;
+        /// <summary>本年度消费批次的起始预算（毫秒）：**只做"点火"**。
+        /// 【W4②】原值 8ms —— 年度阶段里一次性烧 8ms 是"年度尖峰"的一部分；改成 2ms 后
+        /// 年度阶段几乎不花时间，剩余工作全部交给 <see cref="TickFrame"/>（每帧 3ms）消化。
+        /// 总量与分配比例一分不变（只是"什么时候做"变了）。</summary>
+        private const int ApplyStartBudgetMs = 2;
 
         /// <summary>每帧续做的预算（毫秒）：3ms 远低于一帧 33ms，肉眼不可见。</summary>
         private const int ApplyFrameBudgetMs = 3;
+
+        /// <summary>【W4②】单次切片的**硬上限**（无论预算是否用尽）。
+        /// 昂贵消费类（买武器/造军械/批发武器）单个可达数 ms，光靠毫秒预算挡不住"这一帧做了 1 个很贵的"；
+        /// 有这条硬上限，单帧最坏开销 ≈ 预算 + 1 个昂贵 actor，不会出现 80ms 的切片。
+        /// 48 个/切片 × 5000 富人 ≈ 105 帧消化完（约 3.5 秒 @30fps，与改造前的跨帧批次同量级）。</summary>
+        private const int ApplyMaxActorsPerSlice = 48;
 
         // ===== 跨帧摊派的批次状态（每年重建一次）=====
         private static List<Actor> _applyActors;
@@ -114,11 +123,17 @@ namespace EconomyMod.Core
             int[] kindCounts = _applyKindCounts ?? new int[8];
             int fallbackCount = _applyFallback;
             _applySlices++;
+            int sliceStart = _applyIndex;
             while (_applyIndex < _applyActors.Count)
             {
                 if (++processed > cap) break;
-                // 每 16 个查一次预算（Stopwatch 读取本身也有成本）
-                if ((_applyIndex & 15) == 0 && watch.ElapsedMilliseconds >= pBudgetMs) break;
+                // 【W4②】预算**每个 actor 查一次**（原先是 `(_applyIndex & 15) == 0` 每 16 个查一次）：
+                //   Stopwatch.GetTimestamp ≈ 25ns，全年 5000 人 ≈ 0.1ms，可以忽略；
+                //   而"每 16 个查一次"意味着一次切片最多**超调 16 个昂贵消费**
+                //   —— 8ms 预算实测跑出 82ms，尖峰就是这么来的。
+                if (watch.ElapsedMilliseconds >= pBudgetMs) break;
+                // 【W4②】硬上限：即使预算没到，单次切片也不超过 N 个（见 ApplyMaxActorsPerSlice）
+                if (_applyIndex - sliceStart >= ApplyMaxActorsPerSlice) break;
                 var actor = _applyActors[_applyIndex];
                 _applyIndex++;
                 if (actor == null) continue;

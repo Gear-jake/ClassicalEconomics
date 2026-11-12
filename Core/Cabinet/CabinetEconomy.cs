@@ -71,11 +71,27 @@ namespace EconomyMod.Core.Cabinet
         }
 
         /// <summary>
+        /// 【W4①·按需镜像】默认 <c>false</c> ⇒ <see cref="MirrorAll"/> **零成本早退**。
+        ///
+        /// 为什么默认关：年度链里那次调用实测吃掉 <b>55ms/年</b>，而**没有任何消费者**——
+        /// 内阁「经济线」页（`UI/CabinetWindow.EconomyLinePage.cs`）是直接读
+        /// `NationMonopoly.Of` / `PolicyEnforcement.OfId` / `CabinetPressure.Get` 的，
+        /// 全仓除了 `MirrorAll` 自己没有任何地方读 `MirrorRow`。
+        /// 为一行 verbose 日志每年算一遍全王国镜像，是纯浪费。
+        ///
+        /// 需要诊断/将来做"镜像页"时：把它置 true（或直接调用 <see cref="MirrorOne"/> 算单国）。
+        /// 年度调用点保留（<c>Test-CabinetEconomy</c> 钉住接线），只是变一次布尔判断。
+        /// </summary>
+        internal static bool MirrorOnDemand { get; set; }   // 默认 false（auto-property，不触发 CS0649）
+
+        /// <summary>
         /// 对每个王国算一遍镜像行（**纯读**）。
-        /// 调用方：<see cref="Core.Treasury.AnnualEconomy.RunYear"/> 的 CabinetMirror 阶段。
+        /// 调用方：<see cref="Core.Treasury.AnnualEconomy.RunYear"/> 的 CabinetMirror 阶段
+        /// （受 <see cref="MirrorOnDemand"/> 门控，默认不跑）。
         /// </summary>
         internal static void MirrorAll(bool log)
         {
+            if (!MirrorOnDemand) return;      // 【W4①】默认零成本早退（见 MirrorOnDemand 注释）
             var worlds = World.world;
             if (worlds == null || worlds.kingdoms == null) return;
             var kingdoms = GameHelpers.KingdomSnapshot();

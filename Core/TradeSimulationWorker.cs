@@ -245,7 +245,11 @@ namespace EconomyMod.Core
             }
             if (res == null)
             {
+                // 【W4·instrumentation】主线程同步兜底重算单独计时：这是"后台失败 → 全量统计在主线程重跑"
+                //   的路径（6569 actor + 基尼排序），是最可能造成单帧上百 ms 的隐形热点之一。
+                long subFallback = PerfCounters.BeginSub();
                 res = Compute(_computeActors, _computeKingdoms, _cycleIndex); // 兜底：同步重算
+                PerfCounters.EndSub("ComputeFallback", subFallback);
             }
             Publish(res);
             return true;
