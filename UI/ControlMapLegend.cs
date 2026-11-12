@@ -47,10 +47,9 @@ namespace EconomyMod.UI
                 }
 
                 string[] keys = { "controlmap_low", "controlmap_mid", "controlmap_high" };
-                // 【2026-10-24】每 2% 一档 ⇒ 图例给出 0/20/40/60/80/100% 六个锚点（颜色仍与地图同源 ColorFor）
-                float[] vals = { 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
-                // 【2026-10-24 修】原来按 keys.Length(3) 循环 ⇒ 新增的 6 个锚点只画出 3 行。
-                //   改为按 vals.Length 循环；行文案 = 百分比 + 分区词（0/20% 低、40/60% 中、80/100% 高）。
+                // 【B8】锚点从 ControlMapMode 取（**只此一份**）；分区词由 ZoneOf 按真实阈值（0.45 / 0.75）判定。
+                //   旧实现把分区词按 20/40/60/80 均分硬编码 ⇒ 40% 标成「中」、画的却是「低」色，图例与地图对不上。
+                float[] vals = ControlMapMode.LegendSteps;
                 for (int i = 0; i < vals.Length; i++)
                 {
                     var chip = new GameObject("Chip" + i, typeof(RectTransform), typeof(Image));
@@ -62,8 +61,10 @@ namespace EconomyMod.UI
                     crt.anchoredPosition = new Vector2(12f, -34f - i * 22f);
                     chip.GetComponent<Image>().color = ControlMapMode.ColorFor(vals[i]);
 
-                    // 行文案：百分比 + 分区词（i<2 低 / i<4 中 / 其余 高），6 行都带具体百分比
-                    int zone = i < 2 ? 0 : (i < 4 ? 1 : 2);
+                    // 行文案：百分比 + 分区词。分区词与本行的色块颜色**同源**（都来自 ControlMapMode）。
+                    int zone = ControlMapMode.ZoneOf(vals[i]);
+                    if (zone < 0) zone = 0;
+                    if (zone > 2) zone = 2;
                     string rowText = (vals[i] * 100f).ToString("F0") + "%  " + UIHelpers.L(keys[zone]);
                     var label = UIHelpers.CreateText(rowText, panel, 12f,
                         UIStyles.TextSecondary, font, 18f, "ChipLabel" + i);

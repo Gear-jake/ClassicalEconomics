@@ -738,13 +738,85 @@ namespace EconomyMod.Core
             return NationEngine.Treasury >= (long)(gdp * cost);
         }
 
-        public static void Choose(int optIndex)
+        /// <summary>
+        /// 【0-A 修正】玩家选择入口：**按目标挂起事件结算**，不再恒取第一件。
+        ///
+        /// 历史 bug（已修）：旧签名 <c>Choose(int)</c> 内部恒用 <see cref="FirstPending"/> 并
+        /// <c>_pending.RemoveAt(0)</c>（恒移除第一件），而抉择小窗支持翻页、且用 <c>pending[_index]</c>
+        /// 渲染（<c>UI/EventChoiceWindow.cs:163</c> 渲染、<c>:260</c> 翻页）⇒ 玩家翻到第 2 件点「接受」，
+        /// 实际结算的是第 1 件，且无任何日志与回执。
+        ///
+        /// 定位方式（**不依赖下标**——下标会因并发移除（如 <see cref="EvaluateYear"/> 的超时结算
+        /// <c>_pending.RemoveAt(i)</c>）而错位）：
+        ///   1. 先按引用相等找（UI 持有 <see cref="Pending"/> 里的同一实例，正常路径必中）；
+        ///   2. 引用不同则按 <c>Def.id + KingdomId</c> 唯一匹配兜底；**匹配到多件时拒绝猜测**。
+        /// 找不到目标 ⇒ 返回 false + 顶部横幅 + 开发日志，**不静默**，也**绝不错结算别的条目**。
+        /// </summary>
+        /// <returns>true = 已按该条目结算并移除；false = 未结算（原因已提示）。</returns>
+        public static bool Choose(PendingEvent target, int optIndex)
         {
-            var p = FirstPending;
-            if (p == null || optIndex < 0 || optIndex >= p.Def.options.Count) return;
-            if (!CanAfford(p.Def, optIndex)) { GameHelpers.NotifyLocalized("toast_nation_poor_treasury"); return; }
-            _pending.RemoveAt(0);
-            Execute(p.Def, GameHelpers.FindKingdom(p.KingdomId), optIndex, SafeYear(), true);
+            if (target == null) { NotifyChooseFailed(null, "target=null"); return false; }
+            if (target.Def == null) { NotifyChooseFailed(target, "def=null"); return false; }
+            if (optIndex < 0 || optIndex >= target.Def.options.Count)
+            { NotifyChooseFailed(target, "optIndex=" + optIndex + " 越界"); return false; }
+
+            int at = IndexOfPending(target);
+            if (at < 0) { NotifyChooseFailed(target, "挂起池中找不到该事件（池大小=" + _pending.Count + "）"); return false; }
+            if (!CanAfford(target.Def, optIndex))
+            {
+                GameHelpers.NotifyLocalized("toast_nation_poor_treasury");
+                return false;
+            }
+
+            _pending.RemoveAt(at);   // 只移除命中的那一条（不是 RemoveAt(0)）
+            Execute(target.Def, GameHelpers.FindKingdom(target.KingdomId), optIndex, SafeYear(), true);
+            return true;
+        }
+
+        /// <summary>
+        /// 旧签名（向后兼容）：结算**最早一件**挂起事件。
+        /// 新代码请用 <see cref="Choose(PendingEvent,int)"/> —— 传选项下标不传事件，正是 0-A 那个 bug。
+        /// </summary>
+        public static bool Choose(int optIndex)
+        {
+            return Choose(FirstPending, optIndex);
+        }
+
+        /// <summary>
+        /// 在挂起池里定位目标事件：引用优先，其次 (Def.id, KingdomId) 唯一匹配；多件同键返回 -1（拒绝猜）。
+        /// </summary>
+        private static int IndexOfPending(PendingEvent target)
+        {
+            if (target == null) return -1;
+            for (int i = 0; i < _pending.Count; i++)
+                if (ReferenceEquals(_pending[i], target)) return i;
+            if (target.Def == null || string.IsNullOrEmpty(target.Def.id)) return -1;
+            int found = -1;
+            for (int i = 0; i < _pending.Count; i++)
+            {
+                var q = _pending[i];
+                if (q == null || q.Def == null) continue;
+                if (q.KingdomId != target.KingdomId) continue;
+                if (!string.Equals(q.Def.id, target.Def.id, System.StringComparison.Ordinal)) continue;
+                if (found >= 0) return -1;   // 两个同键条目：宁可提示，也不错结算
+                found = i;
+            }
+            return found;
+        }
+
+        /// <summary>结算失败提示：横幅走**既有本地化键**（六语齐全），细节只进开发日志。**不允许静默。**</summary>
+        private static void NotifyChooseFailed(PendingEvent target, string reason)
+        {
+            string what = target != null && target.Def != null ? target.Def.id : "?";
+            long kid = target != null ? target.KingdomId : 0L;
+            try
+            {
+                GameHelpers.Log("[抉择事件] 结算失败 事件=" + what + " 王国=" + kid + " 原因=" + reason);
+            }
+            catch (System.Exception) { }
+            // 池已空 ⇒ "当前没有待决事件"；池非空但目标已失效 ⇒ "尚有待决事件，请重开面板"
+            string key = _pending.Count == 0 ? "event_choice_none" : "toast_event_pending";
+            try { GameHelpers.NotifyLocalized(key); } catch (System.Exception) { }
         }
 
         private static int SafeYear()

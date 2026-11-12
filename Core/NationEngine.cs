@@ -40,6 +40,13 @@ namespace EconomyMod.Core
         internal static string _nationName;
         internal static int _lastSwitchYear = int.MinValue;
 
+        /// <summary>【B3 修复】是否**曾经**认领过（跨 Unbind / 退出扮演**保留**）。
+        /// 用途：换国冷却必须按"上次认领年份"判定，不能靠 <see cref="_nationKingdomId"/> != 0 ——
+        /// 否则退出扮演或国家灭亡后绑定被清空，冷却随之归零，玩家可无限反复认领，
+        /// 每次都白拿「城市仓库 20% + 居民财富 0.5%」当启动资金（可反复套利）。
+        /// 只在 <see cref="Reset"/>（新世界/新游戏/热重载）里清回 false。</summary>
+        internal static bool _hasEverClaimed;
+
         // ===== 金库 =====
         internal static long _treasury;
         internal static long _lastIncome;   // 上一期金库总收入（税负+政策收入）
@@ -118,7 +125,9 @@ namespace EconomyMod.Core
             noteKey = null;
             if (kingdom == null || kingdom.data == null) return false;
             if (UnrestConfig.Instance == null || !UnrestConfig.Instance.NationPlayEnabled) return false;
-            if (_nationKingdomId != 0 && currentYear - _lastSwitchYear < SwitchCooldownYears) return false;
+            // 【B3 修复】冷却按"上次认领年份"判定，与"当前是否绑定"解耦：
+            //   用 long 差值避免 currentYear - int.MinValue 的 int 溢出（未认领过时 _lastSwitchYear == int.MinValue）。
+            if (_hasEverClaimed && (long)currentYear - _lastSwitchYear < SwitchCooldownYears) return false;
 
             long newId = kingdom.data.id;
             if (newId == _nationKingdomId) return false;
@@ -127,6 +136,7 @@ namespace EconomyMod.Core
             _nationKingdomId = newId;
             _nationName = GameHelpers.SafeKingdomName(kingdom);
             _lastSwitchYear = currentYear;
+            _hasEverClaimed = true;   // 【B3 修复】冷却基准点：认领过就受冷却约束，退出扮演也不清
             _slots.Clear();
             _reliefReadyYear = currentYear; // 换国后法令冷却重新起算
             _festivalReadyYear = currentYear;
@@ -187,6 +197,7 @@ namespace EconomyMod.Core
             _nationKingdomId = 0;
             _nationName = null;
             _lastSwitchYear = int.MinValue;
+            _hasEverClaimed = false;   // 【B3 修复】新世界/热重载才重置"曾认领过"标记（Unbind 不清）
             _treasury = 0;
             _lastIncome = 0;
             _lastExpense = 0;
@@ -480,16 +491,19 @@ namespace EconomyMod.Core
             // 城市人口估算：王国人口 / 城市数（City 无公开人口读取，改用均值口径，费用仍随规模缩放）
             var cities0 = SnapshotCities(kingdom, _cityPool);
             int pop = cities0.Count > 0 ? System.Math.Max(1, (stats?.ActorCount ?? 0) / cities0.Count) : 1;
-            long cost = (long)(System.Math.Max(1, pop) * System.Math.Max(1f, avg) * (kind == BuildingKind.Market ? 1.5f : 1.2f));
-            if (!TryPay(cost)) { GameHelpers.NotifyLocalized("toast_nation_poor_treasury"); return false; }
 
+            // 【B5 修复】资产解析提到扣费**之前**：原版缺该建筑资产时（粮仓恒缺，见 ResolveGranaryAsset）
+            //   直接 fail-closed 返回，不再"先扣钱再退回"——净额虽为 0，但会让金库数字闪一下，
+            //   也绕过了 TryPay 的"余额不足"判定（钱不够时先报错的是资产缺失，误导玩家）。
             var asset = ResolveBuildingAsset(kind);
             if (asset == null)
             {
-                _treasury += cost; // 无可用建筑资源（原版缺该建筑资产）：fail-closed 退回并禁用
                 GameHelpers.NotifyLocalized("toast_nation_build_unavailable");
                 return false;
             }
+
+            long cost = (long)(System.Math.Max(1, pop) * System.Math.Max(1f, avg) * (kind == BuildingKind.Market ? 1.5f : 1.2f));
+            if (!TryPay(cost)) { GameHelpers.NotifyLocalized("toast_nation_poor_treasury"); return false; }
 
             var building = PlaceBuilding(city, asset, kingdom);
             if (building == null)
@@ -536,16 +550,100 @@ namespace EconomyMod.Core
 
         private static readonly List<long> _plunderedIds = new List<long>(16);
 
+        // ===== 【B5 修复】原版真实建筑 id 清单（裸 id "market"/"granary" 在原版**不存在**）=====
+        // 取证方法：把反编译 `decomp\base\BuildingLibrary.cs` 全部 187 个 clone("id", "模板") 首参列出来核对。
+        //   · 市场类真实 id 只有 4 个（按种族分），type 都是 "type_market"：
+        //       market_human(:1397) / market_orc(:1606) / market_elf(:1722) / market_dwarf(:1837)
+        //   · **本体没有任何粮仓/仓廪类建筑**：187 个 id 里没有 granary / warehouse / silo / barn / depot；
+        //     20 个 t.type 值里没有 type_granary（只有 type_stockpile 这一类存储语义）；
+        //     唯一的存储类真实资产是 stockpile / stockpile_fireproof / stockpile_acidproof
+        //     （BuildingLibrary.cs:858/875/877，is_stockpile=true、storage=true），
+        //     而那是**原版每城自动生成的资源堆场**，不是可建的粮仓。
+        private static readonly string[] MarketIdCandidates =
+        {
+            "market_human",   // 人类最常见，优先
+            "market_orc",
+            "market_elf",
+            "market_dwarf",
+        };
+
+        /// <summary>市场 id 前缀：已知 4 个 id 都命中，作为"原版改名/加种族"时的兜底扫描条件。</summary>
+        private const string MarketIdPrefix = "market";
+
+        private static bool _marketUnavailableLogged;
+        private static bool _granaryUnavailableLogged;
+
+        /// <summary>市场类建筑是否可用（供 UI/诊断判断按钮该不该亮；不改任何行为）。</summary>
+        public static bool MarketBuildAvailable { get { return ResolveBuildingAsset(BuildingKind.Market) != null; } }
+
+        /// <summary>【B5】仓廪类建筑是否可用：本体无该资产 ⇒ 恒 false（fail-closed）。</summary>
+        public static bool GranaryBuildAvailable { get { return ResolveBuildingAsset(BuildingKind.Granary) != null; } }
+
         private static BuildingAsset ResolveBuildingAsset(BuildingKind kind)
         {
-            string[] candidates = kind == BuildingKind.Market
-                ? new string[] { "market", "marketplace", "trade_post" }
-                : new string[] { "granary", "food_storage", "storehouse" };
-            for (int i = 0; i < candidates.Length; i++)
+            return kind == BuildingKind.Market ? ResolveMarketAsset() : ResolveGranaryAsset();
+        }
+
+        /// <summary>按 id 取建筑资产：先用 <c>has</c> 判存在再取，避免 <c>get</c> 把不存在的 id 记进原版 _not_found 集合。</summary>
+        private static BuildingAsset GetBuildingAssetOrNull(string assetId)
+        {
+            if (string.IsNullOrEmpty(assetId)) return null;
+            try
             {
-                BuildingAsset a = null;
-                try { a = AssetManager.buildings.get(candidates[i]); } catch (System.Exception) { }
-                if (a != null) return a;
+                var lib = AssetManager.buildings;
+                if (lib == null) return null;
+                return lib.has(assetId) ? lib.get(assetId) : null;
+            }
+            catch (System.Exception) { return null; }
+        }
+
+        /// <summary>市场：先按 4 个真实 id 命中（人类优先），再退回"按前缀扫描全表"兜底。</summary>
+        private static BuildingAsset ResolveMarketAsset()
+        {
+            for (int i = 0; i < MarketIdCandidates.Length; i++)
+            {
+                var known = GetBuildingAssetOrNull(MarketIdCandidates[i]);
+                if (known != null) return known;
+            }
+            try
+            {
+                var lib = AssetManager.buildings;
+                var list = lib != null ? lib.list : null;
+                if (list != null)
+                {
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var a = list[i];
+                        if (a == null || string.IsNullOrEmpty(a.id)) continue;
+                        if (a.id.StartsWith(MarketIdPrefix, System.StringComparison.Ordinal)) return a;
+                    }
+                }
+            }
+            catch (System.Exception) { }
+
+            if (!_marketUnavailableLogged)
+            {
+                _marketUnavailableLogged = true;
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 兴建建筑：AssetManager.buildings 里找不到任何 market* 资产"
+                    + "（期望 market_human/orc/elf/dwarf），「市场」一项 fail-closed：建不了、费用全额退回。");
+            }
+            return null;
+        }
+
+        /// <summary>【B5】仓廪：本体没有粮仓类建筑 ⇒ 恒 null（fail-closed），只打一条一次性说明。
+        /// 刻意**不**退回 stockpile：那是原版每城自动生成的资源堆场，手动再放一个会与原版仓储逻辑重叠，
+        /// 也与 <see cref="GranaryLossFactor"/>（灾害财富蒸发 ×0.7）的语义不符。</summary>
+        private static BuildingAsset ResolveGranaryAsset()
+        {
+            if (!_granaryUnavailableLogged)
+            {
+                _granaryUnavailableLogged = true;
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 兴建建筑：原版没有粮仓/仓廪类建筑资产"
+                    + "（BuildingLibrary 的 187 个 clone id 里无 granary/warehouse/silo/barn/depot，"
+                    + "20 个 t.type 里无 type_granary）⇒「粮仓」一项 fail-closed：一律返回不可建、费用全额退回，"
+                    + "粮仓减损系数（GranaryLossFactor）因此不会生效。"
+                    + "最接近的存储类真实资产是 stockpile / stockpile_fireproof / stockpile_acidproof"
+                    + "（type_stockpile，原版每城自动生成），如需启用请人工决定是否复用。");
             }
             return null;
         }
@@ -658,6 +756,13 @@ namespace EconomyMod.Core
                 expense += fee;
                 slot.TotalSpent += fee;
 
+                // 【B4 修复】扣费成功即**补挂世界侧状态**（税率特质）。
+                //   上面暂停分支用 RemovePolicySideState 撤掉了 trait，但把 trait 挂回去的
+                //   ApplyPolicySideState 原先只在 EnablePolicy 里调 —— 于是"暂停 → 金库回血 → 继续扣年费"
+                //   之后效果永久失效（UI 仍显示已启用）。这里每年扣费成功后幂等重挂一次（内部 hasTrait 判重，
+                //   重复调用零副作用），扣费与效果从此同生同死。
+                ApplyPolicySideState(slot.Kind, slot.Tier);
+
                 if (slot.Kind == PolicyKind.PoorRelief && fee > 0)
                     DistributeToPoor(kingdom, fee, stats);
             }
@@ -747,13 +852,27 @@ namespace EconomyMod.Core
         }
 
         /// <summary>金库扣款（公开给外交模块用）；不足返回 false（不部分扣款）。
-        /// 金额为负数时按退款处理（外交赠礼未发出部分的退回）。</summary>
+        /// 金额为负数时按**退款**处理（外交赠礼未发出部分的退回），退款是真入账、不是空操作。</summary>
         public static bool TrySpend(long amount)
         {
             // 【兼容模式 A · 2026-10-23】用户裁定：帝盒有的都让位 ⇒ 认领国的金库支出在兼容模式下停用
             //   （金库税负/政策支出/国债/专营/皇庄全部由帝盒负责，我们只做界面与叙事）。
             // 【2026-10-24】帝盒有国库 ⇒ 兼容模式改扣帝盒那本账（不再直接停）。
-            if (Compat.CompatMode.Active) { var _kk = GameHelpers.FindKingdom(NationKingdomId); long _af; return _kk != null && Compat.CompatMetrics.TrySpendKingdomTreasury(_kk, amount, out _af); }
+            // 【B2 修复】负数（退款）在兼容模式下也必须**真退回帝盒那本账**：
+            //   原实现把负数塞给 TrySpendKingdomTreasury，它第一行 `pAmount <= 0 ⇒ return false`
+            //   （CompatMetrics.cs:353）⇒ 赠礼失败的钱在两本账里都不见了。
+            if (Compat.CompatMode.Active)
+            {
+                var _kk = GameHelpers.FindKingdom(NationKingdomId);
+                if (_kk == null) return false;
+                long _af;
+                if (amount < 0L)
+                {
+                    long refund = NegateAmountSafe(amount);
+                    return refund > 0L && Compat.CompatMetrics.TryAddKingdomTreasury(_kk, refund, out _af);
+                }
+                return Compat.CompatMetrics.TrySpendKingdomTreasury(_kk, amount, out _af);
+            }
             return TryPay(amount);
         }
 
@@ -767,13 +886,32 @@ namespace EconomyMod.Core
             if (amount > 0) _treasury += amount;
         }
 
-        /// <summary>金库扣款；不足返回 false（不部分扣款）。</summary>
+        /// <summary>金库扣款；不足返回 false（不部分扣款）。
+        /// <paramref name="amount"/> &lt; 0 = 退款（真入账，饱和加法防回绕）。</summary>
         private static bool TryPay(long amount)
         {
-            if (amount <= 0) return true;
+            if (amount == 0L) return true;
+            if (amount < 0L)
+            {
+                // 【B2 修复】原实现是 `if (amount <= 0) return true;` —— 负数等于**静默空操作**，
+                //   而 NationDiplomacy 正是在赠礼发不出去时用 TrySpend(-GiftAmount) 退款
+                //   （NationDiplomacy.cs:355-356）。结果：扣款成功、退款被吞 ⇒ 金币凭空消失。
+                //   现在负数走真退款：饱和加法入账，绝不回绕成负余额。
+                long refund = NegateAmountSafe(amount);
+                if (refund <= 0L) return true;
+                _treasury = _treasury > long.MaxValue - refund ? long.MaxValue : _treasury + refund;
+                return true;
+            }
             if (_treasury < amount) return false;
             _treasury -= amount;
             return true;
+        }
+
+        /// <summary>安全取反：<c>-long.MinValue</c> 会溢出回 int64 最小值，钳到 long.MaxValue 兜底
+        /// （退款额不可能达到该量级，这里只是防御算术未定义行为）。</summary>
+        private static long NegateAmountSafe(long amount)
+        {
+            return amount == long.MinValue ? long.MaxValue : -amount;
         }
 
         /// <summary>本国的当前统计快照（无统计或未认领时为 null；外交模块复用）。</summary>

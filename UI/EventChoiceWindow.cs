@@ -221,9 +221,20 @@ namespace EconomyMod.UI
                 }
                 btn.interactable = canAfford;
                 int idx = i;
+                // 【0-A 修正】必须传**当前渲染的这一件**（`pending[_index]` 的同一实例），
+                // 旧代码只传选项下标 ⇒ 引擎恒取 FirstPending，玩家翻到第 2 件却结算第 1 件（无日志）。
+                var pendingEvent = p;
                 btn.onClick.AddListener(() =>
                 {
-                    Core.DecisionEvents.Choose(idx);
+                    bool settled = Core.DecisionEvents.Choose(pendingEvent, idx);
+                    if (!settled)
+                    {
+                        // 未结算（引擎已弹横幅说明原因）：只把面板刷新到真实状态，绝不当成成功
+                        _index = 0;
+                        if (DecisionEvents.PendingCount > 0) RefreshNow();
+                        else Hide();
+                        return;
+                    }
                     _index = 0;
                     if (DecisionEvents.PendingCount > 0) RefreshNow(); // 下一件待决
                     else Hide();
@@ -257,7 +268,11 @@ namespace EconomyMod.UI
                     _content.transform, -1, 26f * s, _gameFont, BtnColor, 11f * s);
                 more.onClick.AddListener(() =>
                 {
-                    _index = (_index + 1) % DecisionEvents.Pending.Count;
+                    // 【0-A 附带加固】挂起池可能在窗口打开期间被年度超时结算清空 ⇒ 先取数再取模，
+                    // 否则 `% 0` 会抛 DivideByZeroException（旧代码直接读 Pending.Count）。
+                    int n = DecisionEvents.PendingCount;
+                    if (n <= 0) { _index = 0; RefreshNow(); return; }
+                    _index = (_index + 1) % n;
                     RefreshNow();
                 });
                 var moreLe = more.gameObject.AddComponent<LayoutElement>();

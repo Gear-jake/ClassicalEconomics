@@ -85,13 +85,41 @@ namespace EconomyMod.Core.Control
         /// <summary>最近一次批量计算的游戏年（缓存键：同一年不重算）。</summary>
         private static int _lastYear = int.MinValue;
 
+        /// <summary>
+        /// 【B6】"本世界此刻是否有可信的控制力数据" —— 显示层（控制力地图）据此决定上色还是不上色。
+        ///
+        /// 为什么需要它：`CityEconomyData.Control` 的字段初值是中性 <c>1f</c>
+        /// （`Core/Data/CityEconomyData.cs:30`）—— 一旦本方法被门控挡下（`control_enabled=false` /
+        /// `econ_rework_enabled=false` / 兼容模式），所有城市都会保持 1.0。显示层若照读，
+        /// 就会把「压根没算」画成「全图控制力 100% 一片绿」。
+        ///
+        /// 实现为**计算属性**（而不是每次 ComputeAll 里清标记）：这样玩家在设置里关掉
+        /// `control_enabled` 的那一刻，地图就立刻停止上色，不必等到下一年度调用。
+        /// </summary>
+        internal static bool DataValid
+        {
+            get
+            {
+                if (!_lastComputeOk) return false;            // 本世界还没算成功过（或上次算崩了）
+                var cfg = UnrestConfig.Instance;
+                if (cfg == null) return true;                 // 配置未就绪：沿用"算过就算数"
+                if (CompatMode.Active) return false;           // 兼容模式由帝盒提供数值（见 CompatMetrics）
+                if (!cfg.EconReworkEnabled || !cfg.ControlEnabled) return false;
+                return true;
+            }
+        }
+
+        /// <summary>最近一次计算是否成功（仅表示"我们自己的模型有数据"，不含门控）。</summary>
+        private static bool _lastComputeOk;
+
         /// <summary>年度批处理：算出每国每城的控制力。<b>受 <c>control_enabled</c> 门控。</b></summary>
         /// <returns>是否真的算了（false = 被开关挡下或没有可算的城市）。</returns>
         internal static bool ComputeAll()
         {
             // 【兼容模式 P1-c · 2026-10-22】用户口径：「帝盒自己有控制力之类的东西，我们自己只显示颜色等」。
             //   ⇒ 兼容模式下**不再计算/写入我们自己的控制力模型**（`CityEconomyData.Control` 保持中性 1.0，
-            //   显示层由后续 CompatMetrics 从帝盒 `AdministrativeControlSystem.Get(city)` 填充颜色）。
+            //   显示层由 `CompatMetrics.TryCityControl` 从帝盒 `AdministrativeControlSystem.Get(city)` 取值）。
+            //   【B7】显示层真的这么做了 —— 见 `Core/ControlMapMode.cs` 的 `TryControlOf`。
             if (CompatMode.Active) return false;
 
             var cfg = UnrestConfig.Instance;
@@ -104,6 +132,8 @@ namespace EconomyMod.Core.Control
 
                 int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
                 // 缓存键含年号：同一年内重复调用直接跳过（年度路径一年只走一次）
+                // 【B6】缓存命中不动 `_lastComputeOk`：本年算成功过就仍可信；算崩过就保持不可信
+                //        （显示层据此不上色，而不是把半算完的数据当真实值画出去）。
                 if (year == _lastYear) return true;
                 _lastYear = year;
 
@@ -122,11 +152,13 @@ namespace EconomyMod.Core.Control
                 }
 
                 if (cfg.LogToWorldLog) LogSnapshot(cfg);
+                _lastComputeOk = true;   // 【B6】只有走到这里（真的逐国算完）显示层才允许上色
                 return true;
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[经济] 控制力计算异常: " + e.Message);
+                _lastComputeOk = false;
                 return false;
             }
         }
@@ -360,10 +392,46 @@ namespace EconomyMod.Core.Control
             }
         }
 
+        /// <summary>
+        /// 【B7】**显示口径**的控制力：给控制力地图用的一站式取值。
+        ///
+        /// 为什么放在本文件（而不是显示层）：兼容模式的开关位只允许在受控白名单文件里读
+        /// （`tools/Test-CompatMode.ps1` 的"零越界"契约），`Core/Control/ControlEngine.cs` 在名单内，
+        /// 显示层（`Core/ControlMapMode.cs`）不在。把"读哪个源"的决定权收在引擎侧，
+        /// 显示层就永远不需要知道兼容模式的存在 —— 也就不会出现"面板显示帝盒真值、地图显示我们缓存"的分裂。
+        ///
+        /// 返回 <c>false</c> = 本帧没有可信数值（门控关 / 本世界还没算过 / 兼容模式但帝盒取不到）
+        /// ⇒ 调用方（控制力地图）**不上色**，而不是照读 `CityEconomyData.Control` 的默认 1.0。
+        /// </summary>
+        internal static bool TryDisplayControl(City pCity, out float pControl)
+        {
+            pControl = 0f;
+            try
+            {
+                if (pCity == null) return false;
+
+                // 兼容模式：帝盒是唯一真源，且与城市面板读同一个 provider
+                // （`UI/CityPanelKit.cs:274` 的 `CompatMetrics.TryCityControl`）
+                if (CompatMode.Active) return Compat.CompatMetrics.TryCityControl(pCity, out pControl);
+
+                if (!DataValid) return false;      // 门控关 / 未算过 ⇒ 不拿默认值冒充数据
+
+                var data = CityEconomy.Of(pCity);
+                if (data == null) return false;
+                float v = data.Control;
+                if (!(v > 0f)) return false;       // NaN / 0 ⇒ 视为无数据
+                if (v > MaxControl) v = MaxControl;
+                pControl = v;
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
         /// <summary>世界卸载 / 新地图 / 总开关关闭：清空年度缓存（下一局重新算）。</summary>
         internal static void Reset()
         {
             _lastYear = int.MinValue;
+            _lastComputeOk = false;   // 【B6】新世界一律"未算过"，直到 ComputeAll 真的跑通
         }
     }
 }
