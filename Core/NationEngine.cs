@@ -856,8 +856,7 @@ namespace EconomyMod.Core
 
             _lastIncome = income;
             _lastExpense = expense;
-            long commerceTax = BankEngine.LastCommerceTax;
-            if (commerceTax > 0) AddRecord(year, "nation_commerce_tax", commerceTax);
+            // 【W3-A 2026-11-12】商业税（BankEngine.LastCommerceTax）随银行系统整体删除，不再记这条政绩。
             NationDiplomacy.RunAnnual(year); // 双边经济协定年费（金库不足自动解除）
         }
 
@@ -1126,9 +1125,7 @@ namespace EconomyMod.Core
             if (asset == null || asset.cost == null) return 100L;
             var c = asset.cost;
             long fee = c.gold + (c.wood + c.stone + c.common_metals) / 2;
-            // 法典：建筑费乘数（公共工程折扣 / 筑防加价）
-            float bc = _nationKingdomId != 0 ? LawEngine.GetMods(_nationKingdomId).BuildCost : 1f;
-            if (bc != 1f) fee = System.Math.Max(50L, (long)(fee * bc));
+            // 【W3-A 2026-11-12】法典建筑费乘数（原 LawEngine.GetMods(...).BuildCost）随法典系统删除 ⇒ 不缩放。
             return System.Math.Max(100L, fee);
         }
 

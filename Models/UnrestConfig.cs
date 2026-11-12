@@ -461,7 +461,14 @@ namespace EconomyMod.Models
         public float EstateToleranceCommoner = 0.15f;
 
         /// <summary>【R2】控制力·到首都每格衰减的 proximity。默认 1.0 = 远离 100 格归零。</summary>
-        public float ControlDecayPerTile = 1.0f;
+        /// <summary>【2026-11-13 用户实测反馈】控制力地图"衰减有点弱、颜色不明显"。
+        /// λ 的算法是「先按本国跨度解出让最远城市 ≈ TargetFarthest(0.50)，再 ÷ 本值」，
+        /// 所以本值是唯一能"整体加强衰减"的旋钮（TargetFarthest 被 Test-ControlEngine 钉死不许改）。
+        /// 1.0 → 2.0 的效果（base=0.20，dist=本国最远城市）：
+        ///   最远城市 0.50 → 0.29；中段 0.68 → 0.44 ⇒ 整张图的梯度从"一片偏绿"变成
+        ///   "首都深绿 → 中段黄 → 边疆红"，色阶才看得出来。
+        /// </summary>
+        public float ControlDecayPerTile = 2.0f;
 
         /// <summary>【R2】控制力基底（proximity 0 时的底值）。默认 0.20。</summary>
         public float ControlBase = 0.20f;

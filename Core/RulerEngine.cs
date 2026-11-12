@@ -11,13 +11,12 @@ namespace EconomyMod.Core
     ///   2) 原版领导者性格统计：personality_administration / _aggression / _diplomatic / _rationality
     ///      （数据键形式，反射试探 kingdom.data.get，读不到即中性 0.5）。
     /// 修正面（中强度）：
-    ///   - 法典演化第三层偏差（AdjustLaw）：贪婪 税制+/教育医疗−/反腐−；欺诈 反腐−/司法−/新闻+；
-    ///     诚实 反腐+/司法+；野心 军国+/常备军+；英明 教育+/司法+/反垄断+；知足 变动幅度减半；
+    ///   - 【W3-A 2026-11-12】法典演化第三层偏差（AdjustLaw）随法典系统整体删除；
     ///   - 政策成功率（PolicySuccessMult）：理性/行政/英明 +，欺诈 −，clamp 0.7~1.35；
     ///   - 贫富调节转向（PrefersRedistribution）：贪婪王不搞劫富济贫，诚实王高基尼时更倾向；
-    ///   - 国库侵蚀（TreasurySkim）：贪婪扣国库收入 10%、欺诈 5% 进国王私囊（议会法典≥2 档减半，诚实为 0）；
+    ///   - 国库侵蚀（TreasurySkim）：贪婪扣国库收入 10%、欺诈 5% 进国王私囊（诚实为 0）；
     ///   - AI 事件选项倾向（OptionBias）：贪婪嫌花钱、诚实/知足厌动荡。
-    /// 制度制衡：法典议会（law_parliament）≥2 档 → 全部偏差强度减半。
+    /// 制度制衡：【W3-A】原「法典议会 ≥2 档 → 偏差减半」随法典删除，ParliamentDamp 恒 1。
     /// 性格是原版持久数据，本引擎零新增存档键。
     /// </summary>
     internal static class RulerEngine
@@ -114,64 +113,16 @@ namespace EconomyMod.Core
             return -1f;
         }
 
-        /// <summary>议会制衡系数：法典议会 ≥2 档 → 0.5，否则 1。</summary>
+        /// <summary>议会制衡系数：【W3-A 2026-11-12】法典（议会档位）随法典系统删除 ⇒ 恒 1（不再打折）。</summary>
         private static float ParliamentDamp(long kingdomId)
         {
-            return LawEngine.GetLawLevel(kingdomId, LawEngine.LawParliament) >= 2 ? 0.5f : 1f;
+            return 1f;
         }
 
         // ===== 修正器（外部消费面）=====
 
-        /// <summary>法典演化第三层偏差（LawAi.StyleAdjust 之后调用）。content 减半变动幅度。</summary>
-        public static int AdjustLaw(long kingdomId, string key, int cur, int suggest)
-        {
-            var cfg = UnrestConfig.Instance;
-            if (cfg == null || !cfg.RulerPersonalityEnabled) return suggest;
-            var k = GameHelpers.FindKingdom(kingdomId);
-            var p = GetProfile(k);
-            if (p == null) return suggest;
-            float damp = ParliamentDamp(kingdomId);
-            if (damp < 1f)
-            {
-                // 议会制衡：偏差幅度减半
-                int before = suggest;
-                suggest = cur + System.Math.Sign(before - cur)
-                    * (int)(System.Math.Abs(before - cur) * damp + 0.5f);
-            }
-
-            if (p.Greedy)
-            {
-                if (key == LawEngine.LawTaxSystem) suggest += 1;
-                if (key == LawEngine.LawEducation || key == LawEngine.LawHealthcare) suggest -= 1;
-                if (key == LawEngine.LawAntiCorrupt) suggest -= 1;
-            }
-            if (p.Deceitful)
-            {
-                if (key == LawEngine.LawAntiCorrupt || key == LawEngine.LawJudicial) suggest -= 1;
-                if (key == LawEngine.LawPress) suggest += 1;
-            }
-            if (p.Honest)
-            {
-                if (key == LawEngine.LawAntiCorrupt || key == LawEngine.LawJudicial
-                    || key == LawEngine.LawPress) suggest += 1;
-            }
-            if (p.Ambitious)
-            {
-                if (key == LawEngine.LawMilitarism || key == LawEngine.LawStandingArmy) suggest += 1;
-            }
-            if (p.Wise)
-            {
-                if (key == LawEngine.LawEducation || key == LawEngine.LawJudicial
-                    || key == LawEngine.LawAntimonopoly) suggest += 1;
-            }
-            if (p.Content)
-            {
-                // 知足：减半变动幅度（少折腾）
-                suggest = cur + System.Math.Sign(suggest - cur)
-                    * ((System.Math.Abs(suggest - cur) + 1) / 2);
-            }
-            return System.Math.Max(0, System.Math.Min(LawEngine.LawTiers - 1, suggest));
-        }
+        // 【W3-A 2026-11-12】AdjustLaw（法典演化第三层偏差）随法典系统整体删除：
+        //   它原本只被 LawAi 调用（LawAi 一并删除），这里不再保留空壳。
 
         /// <summary>政策成功率乘数（0.7~1.35）：理性/行政/英明加成，欺诈减益。</summary>
         public static float PolicySuccessMult(long kingdomId)

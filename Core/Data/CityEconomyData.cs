@@ -88,6 +88,17 @@ namespace EconomyMod.Core.Data
         private static ConditionalWeakTable<City, CityEconomyData> _table =
             new ConditionalWeakTable<City, CityEconomyData>();
 
+        /// <summary>【2026-11-13 性能】是否有**任何城市**设过逐城税率。
+        /// 税链（`PatchTaxFlow.Prefix`）在**每个市民每次纳税**时都会被调用 —— 极热路径。
+        /// 玩家没拖过任何滑条时，"逐城查表 + 每个市民判阶层"算出来的结果就是原版税率，
+        /// 纯属浪费 ⇒ 用这个标记让热路径直接短路回原版，恢复成改动前的一次调用。
+        /// 由 <see cref="SetTaxRate"/>（rate ≥ 0）置位；新世界/换局由 <see cref="Clear"/> 复位；
+        /// 读档时 LoadCityTax 走 SetTaxRate，自然重新置位。</summary>
+        private static bool _anyCityTaxSet;
+
+        /// <summary>是否有任何城市设过自定义税率（供税链做热路径短路）。</summary>
+        internal static bool AnyCityTaxSet { get { return _anyCityTaxSet; } }
+
         /// <summary>取该城的经济扩展（不存在则创建）。</summary>
         internal static CityEconomyData Of(City c)
         {
@@ -103,6 +114,7 @@ namespace EconomyMod.Core.Data
         internal static void Clear()
         {
             _table = new ConditionalWeakTable<City, CityEconomyData>();
+            _anyCityTaxSet = false;   // 换局/新世界：没有任何城设过税率
         }
 
         /// <summary>
@@ -188,6 +200,9 @@ namespace EconomyMod.Core.Data
         internal static bool TryResolveCitizenTaxRate(City city, Actor actor, out float rate)
         {
             rate = 0f;
+            // 【性能】没有任何城设过逐城税率 ⇒ 直接返回 false，让调用方走原版税率。
+            // 这一行把「每市民纳税」的热路径开销降回改动前水平（见 _anyCityTaxSet 的注释）。
+            if (!_anyCityTaxSet) return false;
             if (city == null || actor == null) return false;
             var data = Of(city);                       // 不存在则创建（幂等、零副作用；之后是纯查表）
             if (data == null) return false;
@@ -231,6 +246,7 @@ namespace EconomyMod.Core.Data
             float next = rate < 0f ? TaxRateUnset : ClampTaxRate(rate);
             float cur = StoredRate(data, estate);
             if (cur == next) return false;
+            if (next >= 0f) _anyCityTaxSet = true;   // 有城设过 ⇒ 关掉税链的热路径短路
             switch (estate)
             {
                 case Estates.EstateProfile.Noble: data.TaxRateNoble = next; break;

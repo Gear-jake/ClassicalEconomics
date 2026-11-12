@@ -26,7 +26,6 @@ namespace EconomyMod.Core
         {
             ("OptimeCompatibility",       "Optime 程序集防御层（Transpiler + Finalizer 兜底）", () => Services.OptimeCompatibility.TryInstall()),
             ("KingdomWindowIntegration",  "原版国家窗口注入内阁入口（Postfix StatsWindow.create）", () => KingdomWindowIntegration.TryInstall()),
-            ("LawSave",                   "法典数据随存档持久化（SaveManager 存 / MapBox 读）",     () => LawSave.TryInstall()),
             ("NationSave",                "中央银行家数据随存档持久化（含 Sidecar 兜底）",         () => NationSave.TryInstall()),
             ("PatchAnnualEconomy",        "经济重构年度钩子（只读镜像：MapBox.updateObjectAge postfix）", () => Patches.PatchAnnualEconomy.TryInstall()),
             ("PatchTaxFlow",              "【R1】税收改道：市民税 80% 入城库 / 20% 城主提成（BehActorGiveTax prefix）", () => Patches.PatchTaxFlow.TryInstall()),

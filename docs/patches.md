@@ -51,21 +51,7 @@ PatchInstaller.InstallAll();
 | 用途 | 在原版国家信息窗口注入"内阁"入口按钮（中央银行家玩法的入口） |
 | 风险 | 低。仅追加按钮；`create` 方法找不到时打印警告并禁用入口，不抛异常 |
 
-### 3. LawSave
-
-| 项 | 内容 |
-|---|---|
-| 文件 | `Core/LawSave.cs` |
-| HarmonyId | `com.classicaleconomics.codexsave` |
-| 目标 | `SaveManager.saveWorldToDirectory`（存）/ `MapBox.finishingUpLoading`（读） |
-| 类型 | Prefix（存）+ Postfix（读） |
-| 用途 | 法典等级数据随存档持久化 |
-| 风险 | **中**。挂在存档链路上；仅读写自家 `kingdom.data` 键，失败时只记日志不影响存档本身 |
-
-> 读档恢复**必须**挂 `MapBox.finishingUpLoading` 而不是 `SaveManager.loadWorld` 的 postfix：
-> `loadData` 只把任务塞进 SmoothLoader 队列就返回（分帧异步），postfix 时刻王国列表尚未恢复。
-
-### 4. NationSave
+### 3. NationSave
 
 | 项 | 内容 |
 |---|---|
@@ -74,7 +60,13 @@ PatchInstaller.InstallAll();
 | 目标 | `SaveManager.saveWorldToDirectory`（存 Prefix + Postfix Sidecar）/ `MapBox.finishingUpLoading`（读） |
 | 类型 | Prefix + Postfix |
 | 用途 | 中央银行家数据（认领国家/金库/政策/法令/政绩）随存档持久化，Sidecar 作为兜底通道 |
-| 风险 | **中**。同 LawSave；Sidecar 失败时降级为主通道，不阻断存档 |
+| 风险 | **中**。Sidecar 失败时降级为主通道，不阻断存档 |
+
+> 【W3-A 2026-11-12】原 `### 3. LawSave`（`Core/LawSave.cs`，HarmonyId `com.classicaleconomics.codexsave`，
+> 挂 `SaveManager.saveWorldToDirectory` + `MapBox.finishingUpLoading`）已随**法典系统整体删除**；
+> `PatchInstaller` 里的 `LawSave` 登记项同步移除。存档键常量 `rb_law_*` 保留并标注废弃（键值禁止复用）。
+> 读档恢复**必须**挂 `MapBox.finishingUpLoading` 而不是 `SaveManager.loadWorld` 的 postfix：
+> `loadData` 只把任务塞进 SmoothLoader 队列就返回（分帧异步），postfix 时刻王国列表尚未恢复。
 
 ### 5. PatchAnnualEconomy
 

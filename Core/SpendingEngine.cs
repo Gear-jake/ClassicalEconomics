@@ -185,7 +185,8 @@ namespace EconomyMod.Core
             long kid = k.data.id;
             float cached;
             if (_consumeMultCache.TryGetValue(kid, out cached)) return cached;
-            float v = LawEngine.GetMods(kid).Consumer;
+            // 【W3-A 2026-11-12】法典消费乘数（原 LawEngine.GetMods(kid).Consumer）随法典系统删除 ⇒ 恒 1f。
+            float v = 1f;
             _consumeMultCache[kid] = v;
             return v;
         }

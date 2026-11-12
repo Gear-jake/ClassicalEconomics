@@ -72,11 +72,7 @@ namespace EconomyMod.Core
                     GiniCoefficient = ks.Gini,
                     Population = ks.Population
                 };
-                // 法典：基尼平移（济贫抑富 / 自由市场拉大）
-                float gshift = LawEngine.GetMods(ks.KingdomId).GiniShift;
-                if (gshift != 0f)
-                    KingdomStats[ks.KingdomId].GiniCoefficient = UnityEngine.Mathf.Clamp(
-                        KingdomStats[ks.KingdomId].GiniCoefficient + gshift, 0f, 1f);
+                // 【W3-A 2026-11-12】法典基尼平移（GiniShift）随法典系统整体删除 ⇒ 不再偏移基尼。
             }
 
             // 【兼容模式 P2 主体 · 2026-10-23】帝盒虚拟人口下我们的 GDP=Σ实体小人财富只覆盖极少数 actor

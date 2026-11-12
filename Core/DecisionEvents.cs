@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Models;
 using EconomyMod.Services;
 using Newtonsoft.Json;
@@ -480,10 +480,9 @@ namespace EconomyMod.Core
             if (d.minPop >= 0 && (stats == null || stats.Population < d.minPop)) return false;
             if (d.maxPop >= 0 && (stats != null && stats.Population > d.maxPop)) return false;
             if (d.phase >= 0 && (int)EconomyCycleModulator.CurrentPhase != d.phase) return false;
-            if (d.bankRiskMin >= 0)
-            {
-                if (!isPlayer || BankEngine.RiskTier < d.bankRiskMin) return false;
-            }
+            // 【W3-A 2026-11-12】bankRiskMin 条件随银行系统整体删除：
+            //   events.json 里该字段仍保留（JSON schema 被 Test-DecisionEvents 冻结——只校验类型不校验语义），
+            //   运行时一律视为「条件满足」，不再读银行风险档。
             if (d.atWar >= 0)
             {
                 bool war = IsAtWar(k);
@@ -707,7 +706,9 @@ namespace EconomyMod.Core
         {
             var weights = new float[d.options.Count];
             float total = 0f;
-            string style = LawEngine.StyleKeys[LawEngine.GetStyle(kingdomId)];
+            // 【W3-A 2026-11-12】法典国性格调（style）随法典系统删除 ⇒ style 恒 null，
+            //   事件选项的 styleWeights 一律不生效（等价权重）。
+            string style = null;
             for (int i = 0; i < d.options.Count; i++)
             {
                 float w = 1f;

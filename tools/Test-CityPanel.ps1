@@ -64,8 +64,8 @@ $usedKeys = @(
     'cabinet_city_unrest','cabinet_city_unrest_none','cabinet_city_unrest_accum','cabinet_city_unrest_active','cabinet_city_unrest_uprising',
     'estate_name_noble','estate_name_soldier','estate_name_burgher','estate_name_commoner',
     'cabinet_treasury','cabinet_flow','col_kingdom',
-    'cabinet_kingdom_hdr','cabinet_kingdom_plan','cabinet_kingdom_style',
-    'cabinet_kingdom_lawsum','cabinet_kingdom_polsum','cabinet_kingdom_effects','cabinet_kingdom_tiers',
+    'cabinet_kingdom_hdr','cabinet_kingdom_plan',   # 【W3-A】cabinet_kingdom_style（国性格调）随法典删除
+    'cabinet_kingdom_tiers',
     'cabinet_kingdom_pol_row','cabinet_kingdom_pol_off','cabinet_policy_active_short',
     'cabinet_kingdom_econ','cabinet_kingdom_econ_na','cabinet_kingdom_trend','cabinet_kingdom_board','cabinet_kingdom_note',
     'cabinet_gdp_chart_short','cabinet_no_records','cabinet_record_row','cabinet_record_open',
@@ -103,7 +103,7 @@ function Get-Violation {
     if ($Board -notmatch 'LocalMarket\.DemandOf\(') { return 'board-must-reuse-LocalMarket-demand' }
 
     # ── 3) 内阁 7 页（第 7 页是「经济线」= R5 展示页）：**城市/王国仍不得并入内阁** ──
-    if ($Cabinet -notmatch 'private const int PageCount = 7;') { return 'cabinet-PageCount-must-be-7' }
+    if ($Cabinet -notmatch 'private const int PageCount = 5;') { return 'cabinet-PageCount-must-be-5' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bCity\b') { return 'cabinet-enum-must-not-declare-City' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bKingdom\b') { return 'cabinet-enum-must-not-declare-Kingdom' }
     if ($Cabinet -match '"cabinet_tab_city"|"cabinet_tab_kingdom"') { return 'cabinet-PageKeys-must-not-include-city-or-kingdom' }
@@ -115,7 +115,8 @@ function Get-Violation {
     # _content.transform 上的物体既不会被 DoRefreshNow 清掉、也不随切页隐藏 ⇒ 每次重建多留一份
     # （用户看到的就是「两份法典效果」）。
     if ($Pages -match 'TableKit\.Create\(_content\.transform') { return 'cabinet-must-not-parent-content-to-the-shared-root' }
-    if ($Pages -notmatch 'TableKit\.Create\(CurPage\.transform') { return 'cabinet-law-table-must-parent-to-the-current-page' }
+    # 【W3-A】原来用「法典效果表」验「内容挂当前页」；表随法典删除 ⇒ 改为直接验 CurPage.transform 的用法。
+    if ($Pages -notmatch 'CurPage\.transform') { return 'cabinet-content-must-parent-to-the-current-page' }
     if ($Cabinet -notmatch 'keep\.Contains\(child\.name\)') { return 'cabinet-must-sweep-stray-content-children' }
 
     # ── 4) 触发源：原版自带只读查询口，只查询不驱动 ──
@@ -151,7 +152,7 @@ function Get-Violation {
         if ($code -notmatch '_visible\)[\s\S]{0,60}?Hide\(\);') { return "$who-panel-must-hide-when-the-vanilla-window-closes" }
     }
     if ($kingCode -notmatch 'CityPanelKit\.CreateGdpTrendCard') { return 'kingdom-panel-must-render-the-trend-chart' }
-    foreach ($fn in @('BuildLocalQuote','FillMarketRows','FillLawEffectCells','BuildControlWealth','BuildEstates','BuildUnrest',
+    foreach ($fn in @('BuildLocalQuote','FillMarketRows','BuildControlWealth','BuildEstates','BuildUnrest',
                       'BuildKingdomSummary','BuildKingdomPlan','BuildRecords','CreateGdpTrendCard')) {
         if ($Kit -notmatch ('internal static (void|GameObject|int) ' + $fn + '\(')) { return "kit-missing-$fn" }
     }
@@ -185,7 +186,7 @@ if ($side -notmatch 'CitySidePanel\.ToggleAuto\(\)' -or $side -notmatch 'IsOn = 
     }
     if ($cityCode -notmatch 'CityPanelKit\.MarketColumnsCache') { return 'city-panel-must-use-the-shared-column-spec' }
     if ($kingCode -notmatch 'CityPanelKit\.MarketColumnsCache') { return 'kingdom-panel-must-use-the-shared-column-spec' }
-    if ($kingCode -notmatch 'CityPanelKit\.EffectColumnsCache') { return 'kingdom-panel-must-render-the-law-effect-table' }
+    # 【W3-A 2026-11-12】王国面板的法典效果表随法典系统删除（EffectColumnsCache 已无消费者）。
     if ($cityCode -notmatch 'CityPanelKit\.MarketRowTint') { return 'city-panel-must-keep-the-meet-rate-tint' }
     # 表格构件本身：列宽按权重分、数值列右对齐、表头 + 斑马纹、最后一列吃掉取整误差
     if ($table -notmatch 'Mathf\.Round\(avail \* pCols\[i\]\.Weight\)') { return 'table-must-distribute-width-by-weight' }
@@ -272,11 +273,11 @@ Test-Mutation 'sort-by-supply'             (Mut $files 'Board' 'DemandCities\.Co
 Test-Mutation 'board-not-read-only'        (Mut $files 'Board' 'int gold = 0;' 'city.takeResource("gold", 1); int gold = 0;')
 Test-Mutation 'board-resolves-kingdom-from-city' (Mut $files 'Board' 'GameHelpers\.GetKingdomOfCity\(city\)' 'city.kingdom')
 Test-Mutation 'board-reimplements-supply'  (Mut $files 'Board' 'LocalMarket\.SupplyOf\(city\)' 'city.countFoodTotal()')
-Test-Mutation 'cabinet-page-count-drifts'  (Mut $files 'Cabinet' 'PageCount = 7;' 'PageCount = 8;')
-Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage \{ Finance = 0, Policy, Decree, Diplomacy, Law, Bank, EconomyLine \}' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, EconomyLine, City, Kingdom }')
+Test-Mutation 'cabinet-page-count-drifts'  (Mut $files 'Cabinet' 'PageCount = 5;' 'PageCount = 8;')
+Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine }' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine, City, Kingdom }')
 Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_economyline" \};' '"cabinet_tab_economyline", "cabinet_tab_city" };')
-Test-Mutation 'cabinet-routes-city-again'   (Mut $files 'Cabinet' 'case CabinetPage\.Bank: BuildBankPage\(\); break;' 'case CabinetPage.Bank: BuildBankPage(); break; case CabinetPage.City: BuildCityPage(); break;')
-Test-Mutation 'cabinet-pages-reimplement-city' (Mut $files 'Pages' 'private void BuildLawPage' 'private void BuildCityPage() { } private void BuildLawPage')
+Test-Mutation 'cabinet-routes-city-again'   (Mut $files 'Cabinet' 'case CabinetPage.EconomyLine: BuildEconomyLinePage\(\); break;' 'case CabinetPage.City: BuildCityPage(); break;')
+Test-Mutation 'cabinet-pages-reimplement-city' (Mut $files 'Pages' 'private void BuildClaimSection()' 'private void BuildCityPage() { } private void BuildClaimSection()')
 Test-Mutation 'probe-loses-city-id'        (Mut $files 'Probe' 'IdCity = "city"' 'IdCity = "town"')
 Test-Mutation 'probe-loses-kingdom-id'     (Mut $files 'Probe' 'IdKingdom = "kingdom"' 'IdKingdom = "nation"')
 Test-Mutation 'probe-drives-the-window'    (Mut $files 'Probe' 'ScrollWindow\.isCurrentWindow\(IdCity\)' 'ScrollWindow.showWindow(IdCity)')
@@ -295,7 +296,6 @@ Test-Mutation 'kingdom-panel-never-hides'  (Mut $files 'King' '_visible\)[\s\S]{
 Test-Mutation 'kingdom-panel-gains-harmony' (Mut $files 'King' 'private void SyncToVanillaWindow' 'private void SyncToVanillaWindowHarmony')
 Test-Mutation 'kit-loses-estates'          (Mut $files 'Kit' 'internal static void BuildEstates\(' 'internal static void BuildEstatesRenamed(')
 Test-Mutation 'kit-loses-the-trend-card'   (Mut $files 'Kit' 'internal static GameObject CreateGdpTrendCard\(' 'internal static GameObject CreateTrendCardRenamed(')
-Test-Mutation 'kit-loses-law-effects'      (Mut $files 'Kit' 'internal static int FillLawEffectCells\(' 'internal static int FillLawEffectCellsRenamed(')
 Test-Mutation 'city-panel-not-created'     (Mut $files 'Ui' 'CitySidePanel\.Create\(\);' '')
 Test-Mutation 'kingdom-panel-not-created'  (Mut $files 'Ui' 'KingdomSidePanel\.Create\(\);' '')
 Test-Mutation 'toolbar-button-no-longer-toggles-auto' (Mut $files 'Side' 'CitySidePanel\.ToggleAuto\(\)' 'CitySidePanel.Instance?.Toggle()')
@@ -304,8 +304,7 @@ Test-Mutation 'hud-stays-hidden'           (Mut $files 'Main' 'ShowDefaultExpand
 # ── 7.5) 表格契约的变异自证（每条表断言都要证明"改坏了会 RED"）──
 Test-Mutation 'city-panel-drops-the-table'   (Mut $files 'City' 'TableKit\.Create\(' 'TableKitCreate(')
 Test-Mutation 'kingdom-drops-column-spec'    (Mut $files 'King' 'CityPanelKit\.MarketColumnsCache' 'MarketColumnsCacheX')
-Test-Mutation 'kingdom-drops-effect-table'   (Mut $files 'King' 'CityPanelKit\.EffectColumnsCache' 'EffectColumnsCacheX')
-Test-Mutation 'cabinet-table-on-shared-root' (Mut $files 'Pages' 'TableKit\.Create\(CurPage\.transform' 'TableKit.Create(_content.transform')
+Test-Mutation 'cabinet-content-on-shared-root' (Mut $files 'Pages' 'CurPage\.transform' '_content.transform')
 Test-Mutation 'cabinet-no-stray-sweep'        (Mut $files 'Cabinet' 'keep\.Contains\(child\.name\)' 'false')
 Test-Mutation 'table-right-align-dropped'    (Mut $files 'Table' 'TextAnchor\.MiddleRight' 'TextAnchor.MiddleLeft')
 Test-Mutation 'table-zebra-dropped'          (Mut $files 'Table' '\(i % 2\) == 1' 'false')

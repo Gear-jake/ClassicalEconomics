@@ -3,22 +3,27 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 【W5-告警预算】2026-10-18 用户要求"继续推进"，本轮把编译告警从 26 清到 0。
+# 构建卫生 + 两处历史真 bug 的回归契约门禁
 #
-# 本门禁守两件事：
-#   1. **告警预算**：编译告警必须 ≤6（W5 目标）。errors.txt 里有几条算几条；
-#      若 errors.txt 不存在（未构建）则跳过这一项（不假绿：会打印 SKIP）。
-#   2. **清告警时发现的两处真 bug 不许回来**（这两条才是重点，告警只是线索）：
-#      · UnrestEngine.GetState 里那段无条件 `return 3;`（已删除的"街头起义"状态残留）
-#        会让「已叛乱 / 累积中」两个判断全成不可达代码 ⇒ HUD 的「震荡状态」栏永远空白；
-#      · BankEngine.EvaluatePlayer 只把存款加进 Reserves、**没记本年 intake**
-#        ⇒「超额回流」把全部储备当超额发掉 ⇒ 银行永远攒不下钱、贷款额度形同虚设。
+# 由来（W5，2026-10-08）：修 bug 时顺手把"为什么这么写"钉成门禁，避免复发。
+#   1. UnrestEngine.GetState 不许再无条件 `return 3;`（状态 3 = 已删除的街头起义），
+#      且必须正确上报"已起义"(2) 与"积累中"(1)；
+#   2. CityPanelKit 不许再有 `state == 3` 分支（街头起义已删）；
+#   3. 编译告警预算 ≤6（W5 目标）：errors.txt 里有几条算几条，未构建则跳过。
 #
-# 含变异自证。
+# 【W3-A 2026-11-12】原第 3 条「玩家城账本必须记本年 intake」随**银行系统整体删除**
+#   （Core\BankEngine.cs 已删，EvaluatePlayer / DepositsThisYear 不复存在）而移除；
+#   本文件不再读该源码，两处对应变异也一并删除。
+#
+# 教训：改过 .ps1 之后必须跑 tools\Fix-Ps1Bom.ps1（编辑工具会剥 BOM）。
 # ─────────────────────────────────────────────────────────────────────────────
 
 $ErrorActionPreference = 'Stop'
+
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+$root = $PSScriptRoot
+if (-not $root) { $root = $Root }
+$Root = Split-Path -Parent $PSScriptRoot
 
 function Read-S([string]$rel) {
     $p = Join-Path $Root $rel
@@ -27,7 +32,6 @@ function Read-S([string]$rel) {
 }
 
 $unrest = Read-S 'Core\UnrestEngine.cs'
-$bank = Read-S 'Core\BankEngine.cs'
 $kit = Read-S 'UI\CityPanelKit.cs'
 $errorsPath = Join-Path $Root 'errors.txt'
 
@@ -39,12 +43,10 @@ function Strip-Comments([string]$s) {
     return $s
 }
 
-function Get-Violation([string]$pUnrest, [string]$pBank, [string]$pKit) {
+function Get-Violation([string]$pUnrest, [string]$pKit) {
     $pUnrest = Strip-Comments $pUnrest
-    $pBank = Strip-Comments $pBank
     $pKit = Strip-Comments $pKit
     if ($pUnrest -eq $null) { return 'missing-source: Core\UnrestEngine.cs' }
-    if ($pBank -eq $null) { return 'missing-source: Core\BankEngine.cs' }
 
     # ── 1) GetState 不许再有无条件 return 3（状态 3 = 已删除的街头起义）──
     $m = [regex]::Match($pUnrest, '(?s)public static int GetState\(long kingdomId, out int elapsedYears\)\s*\{(.*?)\n        \}')
@@ -58,16 +60,11 @@ function Get-Violation([string]$pUnrest, [string]$pBank, [string]$pKit) {
     # ── 2) 城市面板不许再有 state == 3（街头起义）分支 ──
     if ($pKit -match 'state == 3') { return 'city-panel-must-not-branch-on-state-3' }
 
-    # ── 3) 玩家城账本必须记本年 intake（否则超额回流把全部储备发掉）──
-    #    注：`ledger.` 前缀只出现在玩家城路径，AI 路径用的是 `bank.`，所以对全文件断言即可；
-    #    切方法体的正则曾因缩进差异多吞了后面一个方法，反而误报。
-    if ($pBank -notmatch 'private static long EvaluatePlayer\(') { return 'evaluate-player-must-exist' }
-    if ($pBank -notmatch 'ledger\.DepositsThisYear = 0;') { return 'player-ledger-must-reset-the-yearly-intake' }
-    if ($pBank -notmatch 'ledger\.DepositsThisYear \+= dep;') { return 'player-ledger-must-record-the-yearly-intake' }
+    # ── 3) 【W3-A】银行 intake 契约已随银行系统删除（不在此校验）──
     return ''
 }
 
-$violation = Get-Violation $unrest $bank $kit
+$violation = Get-Violation $unrest $kit
 if ($violation -ne '') {
     Write-Host "BUILD_HYGIENE_RED: $violation"
     exit 1
@@ -88,8 +85,8 @@ if (Test-Path -LiteralPath $errorsPath -PathType Leaf) {
 
 # ── 变异自证 ──
 $script:MutationCount = 0
-function Test-Mutation([string]$Name, [string]$U, [string]$B, [string]$K) {
-    $v = Get-Violation $U $B $K
+function Test-Mutation([string]$Name, [string]$U, [string]$K) {
+    $v = Get-Violation $U $K
     if ($v -eq '') {
         Write-Host "BUILD_HYGIENE_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -98,10 +95,9 @@ function Test-Mutation([string]$Name, [string]$U, [string]$B, [string]$K) {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
-Test-Mutation 'state-3-came-back'      ($unrest -replace 'if \(st\.HasRebelled\)', '{ return 3; } if (st.HasRebelled)') $bank $kit
-Test-Mutation 'rebelled-branch-gone'   ($unrest -replace 'if \(st\.HasRebelled\)', 'if (false)') $bank $kit
-Test-Mutation 'panel-branches-on-3'    $unrest $bank ($kit + ' var x = state == 3 ? 1 : 0;')
-Test-Mutation 'intake-reset-gone'      $unrest ($bank -replace 'ledger\.DepositsThisYear = 0;', '') $kit
-Test-Mutation 'intake-not-recorded'    $unrest ($bank -replace 'ledger\.DepositsThisYear \+= dep;', '') $kit
+Test-Mutation 'state-3-came-back'      ($unrest -replace 'if \(st\.HasRebelled\)', '{ return 3; } if (st.HasRebelled)') $kit
+Test-Mutation 'rebelled-branch-gone'   ($unrest -replace 'if \(st\.HasRebelled\)', 'if (false)') $kit
+Test-Mutation 'panel-branches-on-3'    $unrest ($kit + ' var x = state == 3 ? 1 : 0;')
 
-Write-Host "BUILD_HYGIENE_OK: 告警预算 + GetState/银行 intake 两处真 bug 契约 + $($script:MutationCount) 变异 RED"
+Write-Host "BUILD_HYGIENE_OK: 告警预算 + GetState 状态机契约 + $($script:MutationCount) 变异 RED（银行 intake 契约随银行系统删除）"
+

@@ -95,12 +95,8 @@ namespace EconomyMod.Core
                     // 宣传政策（中央银行家）：本国高基尼下暂缓积累与触发（基尼回落路径不受影响）
                     if (NationEngine.PropagandaActive(kid)) continue;
 
-                    // 法典：动荡积累被法律抑制（新闻监管/司法/反腐等乘数 <1 时按比例跳过积累年）
-                    float unrestAccumMult = LawEngine.GetMods(kid).UnrestAccum;
-                    if (unrestAccumMult < 0.85f && (unrestAccumMult <= 0.5f || UnityEngine.Random.value < 0.45f))
-                    {
-                        continue;
-                    }
+                    // 【W3-A 2026-11-12】法典动荡抑制（原 LawEngine.GetMods(kid).UnrestAccum）随法典系统删除：
+                    //   不再按乘数跳过积累年（等价于乘数恒 1f）。
 
                     // 高基尼：进入/维持震荡累积状态
                     if (!_states.TryGetValue(kid, out var st))

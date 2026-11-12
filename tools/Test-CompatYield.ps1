@@ -46,7 +46,6 @@ $rich = Read-T 'UI\RichListWindow.cs'
 $col = Read-T 'Core\DataCollector.cs'
 $patchAnnual = Read-T 'Core\Patches\PatchAnnualEconomy.cs'
 $ne = Read-T 'Core\NationEngine.cs'
-$lawai = Read-T 'Core\LawAi.cs'
 $era = Read-T 'Core\EraEngine.cs'
 $road = Read-T 'Core\Control\RoadBuilder.cs'
 $cyc = Read-T 'Core\EconomyCycleModulator.cs'
@@ -58,7 +57,7 @@ $met = Read-T 'Core\Compat\CompatMetrics.cs'
 
 foreach ($pair in @(@('UI\RichListWindow.cs', $rich), @('Core\DataCollector.cs', $col),
                     @('Core\Patches\PatchAnnualEconomy.cs', $patchAnnual), @('Core\NationEngine.cs', $ne),
-                    @('Core\LawAi.cs', $lawai), @('Core\EraEngine.cs', $era),
+                    @('Core\EraEngine.cs', $era),
                     @('Core\Control\RoadBuilder.cs', $road), @('Core\EconomyCycleModulator.cs', $cyc),
                     @('Core\GameHelpers.cs', $gh), @('Core\SocialCrisisEngine.cs', $soc),
                     @('Core\DecisionEvents.Effects.cs', $de), @('Core\Estates\EstateClassifier.cs', $est),
@@ -86,7 +85,7 @@ function Find-ThirdPartyAssemblyRefs([string]$SrcRoot) {
 }
 
 function Get-Violation {
-    param([string]$Rich, [string]$Col, [string]$PatchAnnual, [string]$Ne, [string]$Lawai,
+    param([string]$Rich, [string]$Col, [string]$PatchAnnual, [string]$Ne,
           [string]$Era, [string]$Road, [string]$Cyc, [string]$Gh, [string]$Soc,
           [hashtable]$Langs, [string[]]$Illegal,
           [string]$De = $null, [string]$Est = $null, [string]$Met = $null)
@@ -114,7 +113,7 @@ function Get-Violation {
     if ($Ne -notmatch 'long skim = Compat\.CompatMode\.Active \? 0L : RulerEngine\.TreasurySkim') { return 'gate-missing: NationEngine.RunAnnual 国王内帑抽成' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return 0L;\s+if \(target <= 0') { return 'gate-missing: NationEngine.CollectFromResidents（向国民真扣金币）' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(amount <= 0') { return 'gate-missing: NationEngine.DistributeToPoor（给国民发真金币）' }
-    if ($Lawai -notmatch 'if \(Compat\.CompatMode\.Active\) return true;\s+long got = 0;') { return 'gate-missing: LawAi.CollectAIFunds（AI 变法费：城库 takeResource + 居民扣款）' }
+    # 【W3-A 2026-11-12】LawAi.CollectAIFunds 的兼容闸断言随法典系统整体删除（Core\LawAi.cs 已删）。
     if ($Era -notmatch 'if \(!Core\.Compat\.CompatMode\.Active\) \{ try \{ a\.addMoney') { return 'gate-missing: EraEngine 复兴期救济金发放' }
     if ($Road -notmatch 'if \(!Core\.Compat\.CompatMode\.Active\)\s*\{\s*if \(type == 1\) city\.addResourcesToRandomStockpile\("wood", 1\);\s*else if \(type == 7\) city\.addResourcesToRandomStockpile\("stone", 1\);') { return 'gate-missing: RoadBuilder.FellTile 伐木/采矿入城库 wood/stone' }
     if ($Cyc -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+try \{ ApplyPhasePolicies') { return 'gate-missing: EconomyCycleModulator.SetPhaseManual（侧栏手动切阶段会注币/蒸发）' }
@@ -163,7 +162,7 @@ function Get-Violation {
 }
 
 $illegal = Find-ThirdPartyAssemblyRefs $Root
-$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $lawai) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal (Strip-Comments $de) (Strip-Comments $est) (Strip-Comments $met)
+$v = Get-Violation (Strip-Comments $rich) (Strip-Comments $col) (Strip-Comments $patchAnnual) (Strip-Comments $ne) (Strip-Comments $era) (Strip-Comments $road) (Strip-Comments $cyc) (Strip-Comments $gh) (Strip-Comments $soc) $langs $illegal (Strip-Comments $de) (Strip-Comments $est) (Strip-Comments $met)
 if ($v -ne '') { Write-Host "COMPAT_YIELD_RED: $v"; exit 1 }
 Write-Host 'COMPAT_YIELD_GREEN: 富豪榜兼容说明（六语键 richlist_compat_note + Active 闸 + 榜单顶部 + 不换数据源 + UI 不直接读 Active） + H 残留经济写入逐处加闸（12 处：原版年界链 / 城库扣金 / 金库入账 / 国王内帑 / 居民税 / 扶贫发放 / AI 变法费 / 时代救济金 / 伐木入城库 / 手动切阶段注币 / 王国内劫富济贫 / 战争掠夺） + I 三类让位加闸（抉择事件四段金钱效果逐段跳过但叙事/冷却保留 / 阶层引擎 ClassifyAll 入口直接返回 / 原版税率特质 tax_rate_local_* 两处写入停掉、政策仍可切换） + I-a2 事件「居民征税/济贫发放」改走帝盒民间账本（TaxableCash→CollectResidentTax、帝盒国库→民间真钱现金、拿不到就跳过且不许回退我们的钱、不许拿 private_savings 估值当现金） + CompatMode.cs 之外无第三方程序集硬引用'
 
@@ -171,12 +170,11 @@ $script:MutationCount = 0
 $nl = if ($rich -match ([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Lawai2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$De2 = $null, [string]$Est2 = $null, [string]$Met2 = $null)
+    param([string]$Name, [string]$Rich2 = $null, [string]$Col2 = $null, [string]$PatchAnnual2 = $null, [string]$Ne2 = $null, [string]$Era2 = $null, [string]$Road2 = $null, [string]$Cyc2 = $null, [string]$Gh2 = $null, [string]$Soc2 = $null, [hashtable]$Langs2 = $null, [string[]]$Illegal2 = $null, [string]$De2 = $null, [string]$Est2 = $null, [string]$Met2 = $null)
     if ([string]::IsNullOrEmpty($Rich2)) { $Rich2 = $rich }
     if ([string]::IsNullOrEmpty($Col2)) { $Col2 = $col }
     if ([string]::IsNullOrEmpty($PatchAnnual2)) { $PatchAnnual2 = $patchAnnual }
     if ([string]::IsNullOrEmpty($Ne2)) { $Ne2 = $ne }
-    if ([string]::IsNullOrEmpty($Lawai2)) { $Lawai2 = $lawai }
     if ([string]::IsNullOrEmpty($Era2)) { $Era2 = $era }
     if ([string]::IsNullOrEmpty($Road2)) { $Road2 = $road }
     if ([string]::IsNullOrEmpty($Cyc2)) { $Cyc2 = $cyc }
@@ -187,7 +185,7 @@ function Test-Mutation {
     if ([string]::IsNullOrEmpty($Met2)) { $Met2 = $met }
     if ($null -eq $Langs2) { $Langs2 = $langs }
     if ($null -eq $Illegal2) { $Illegal2 = $illegal }
-    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Lawai2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2 (Strip-Comments $De2) (Strip-Comments $Est2) (Strip-Comments $Met2)
+    $vv = Get-Violation (Strip-Comments $Rich2) (Strip-Comments $Col2) (Strip-Comments $PatchAnnual2) (Strip-Comments $Ne2) (Strip-Comments $Era2) (Strip-Comments $Road2) (Strip-Comments $Cyc2) (Strip-Comments $Gh2) (Strip-Comments $Soc2) $Langs2 $Illegal2 (Strip-Comments $De2) (Strip-Comments $Est2) (Strip-Comments $Met2)
     if ($vv -eq '') {
         Write-Host "COMPAT_YIELD_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
@@ -221,7 +219,6 @@ Test-Mutation -Name 'gate-nation-treasury-income-dropped' -Ne2 ($ne.Replace('Add
 Test-Mutation -Name 'gate-nation-ruler-skim-dropped' -Ne2 ($ne.Replace('long skim = Compat.CompatMode.Active ? 0L : RulerEngine.TreasurySkim', 'long skim = RulerEngine.TreasurySkim'))
 Test-Mutation -Name 'gate-nation-resident-tax-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return 0L;', 'if (false) return 0L;'))
 Test-Mutation -Name 'gate-nation-poor-relief-dropped' -Ne2 ($ne.Replace('if (Compat.CompatMode.Active) return;', 'if (false) return;'))
-Test-Mutation -Name 'gate-lawai-reform-fee-dropped' -Lawai2 ($lawai.Replace('if (Compat.CompatMode.Active) return true;', 'if (false) return true;'))
 Test-Mutation -Name 'gate-era-relief-dropped' -Era2 ($era.Replace('if (!Core.Compat.CompatMode.Active) { try { a.addMoney', 'if (true) { try { a.addMoney'))
 Test-Mutation -Name 'gate-roadbuilder-stockpile-dropped' -Road2 ($road.Replace('if (!Core.Compat.CompatMode.Active)', 'if (true)'))
 Test-Mutation -Name 'gate-cyclemod-phase-manual-dropped' -Cyc2 ($cyc.Replace('if (Core.Compat.CompatMode.Active) return;', 'if (false) return;'))
@@ -248,7 +245,7 @@ Test-Mutation -Name 'compat-resident-cash-bypasses-帝盒-tax-pipeline' -Met2 ($
 
 # ── R 反向断言：CompatMode.cs 之外不许有第三方程序集硬引用 ──
 Test-Mutation -Name 'third-party-assembly-load' -Illegal2 @('UI\RichListWindow.cs: Assembly.Load')
-Test-Mutation -Name 'third-party-type-gettype' -Illegal2 @('Core\LawAi.cs: Type.GetType(third-party)')
+Test-Mutation -Name 'third-party-type-gettype' -Illegal2 @('Core\NationDiplomacy.cs: Type.GetType(third-party)')
 
 Write-Host ("COMPAT_YIELD_OK: green anchors + {0} mutations RED" -f $script:MutationCount)
 exit 0

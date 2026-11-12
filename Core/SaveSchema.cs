@@ -7,7 +7,7 @@ namespace EconomyMod.Core
     /// 其它文件一律不得再写 `"rb_*"` 字面量（由 `tools/Test-SaveSchema.ps1` 强制）。
     ///
     /// 为什么必须收敛（改前实况）：
-    ///   同一批键散落在 `NationSave` / `LawSave` / `DecisionEvents` / `BankEngine` / `WorldIdentity`
+    ///   同一批键散落在 `NationSave` / `DecisionEvents` / `WorldIdentity`
     ///   五个文件、共 41 处字面量，**写侧与读侧各写一遍**。任何一次手滑（少个下划线、大小写变化）
     ///   都不会报错，只会静默表现为"读档后某些数据没了"——最难查的一类 bug。
     ///
@@ -87,12 +87,15 @@ namespace EconomyMod.Core
         public const string EventLastGlobal = "rb_ev_lastGlobal";
         public const string EventChains = "rb_ev_chains";
 
-        // ===== 银行与商业 =====
+        // ===== 银行与商业（【已废弃 · W3-A 2026-11-12】银行系统整体删除）=====
+        //   常量必须保留：键值被 tools\Test-SaveSchema.ps1 逐字冻结（历史键清单只增不改），
+        //   且老档清理要按这些键整批删。**键值禁止复用**。
         public const string BankSettings = "rb_bank_set";
         public const string BankLedger = "rb_bank_ledger";
         public const string BankAi = "rb_bank_ai";
 
-        // ===== 法典 =====
+        // ===== 法典（【已废弃 · W3-A 2026-11-12】法典系统整体删除）=====
+        //   同上：常量保留、键值禁止复用。
         public const string LawLevelPrefix = "rb_law_law_";
         public const string LawPolicyPrefix = "rb_law_policy_";
         public const string LawStyle = "rb_law_style";

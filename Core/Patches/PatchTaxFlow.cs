@@ -205,6 +205,15 @@ namespace EconomyMod.Core.Patches
         {
             float offset = PolicyTaxOffset(kingdom);
 
+            // 【2026-11-13 性能】默认情形（玩家没拖过任何城市税率滑条、也没有加/减税政策）
+            // 直接回原版税率，**跳过**逐城查表 + 每市民判阶层 —— 这两步原来在每个市民
+            // 每次纳税时都白跑一遍，是实机"卡"的一个新增来源。
+            if (offset == 0f && !CityEconomy.AnyCityTaxSet)
+            {
+                try { return kingdom.getTaxRateLocal(); }
+                catch (System.Exception) { return CityEconomy.VanillaDefaultTaxRate; }
+            }
+
             float perCity;
             if (CityEconomy.TryResolveCitizenTaxRate(city, actor, out perCity))
                 return CityEconomy.ClampTaxRate(perCity + offset);      // 逐城连续税率（0~60% 帽）

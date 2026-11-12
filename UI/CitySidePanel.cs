@@ -69,6 +69,32 @@ namespace EconomyMod.UI
         private float _nextPoll;
         private const float PollInterval = 0.25f;
 
+        // ===== 【W3-B③】开合日志降噪 =====
+        // 本面板跟随原版城市窗口，**每点一次城市就开关一次**（0.25s 轮询），逐次打日志必然刷屏。
+        // 现在：首轮各打一行（确认跟随生效），之后只在深度诊断开关打开时打，且附带累计次数。
+        private static bool _loggedFirstOpen;
+        private static bool _loggedFirstClose;
+        private static int _openCount;
+        private static int _closeCount;
+
+        private static void LogSyncShow(string msg)
+        {
+            _openCount++;
+            bool first = !_loggedFirstOpen;
+            _loggedFirstOpen = true;
+            if (!first && !Core.PerfDiagnostics.IsEnabled) return;
+            Debug.Log(msg + "（累计显示 " + _openCount + " 次 / 收起 " + _closeCount + " 次）");
+        }
+
+        private static void LogSyncHide(string msg)
+        {
+            _closeCount++;
+            bool first = !_loggedFirstClose;
+            _loggedFirstClose = true;
+            if (!first && !Core.PerfDiagnostics.IsEnabled) return;
+            Debug.Log(msg + "（累计显示 " + _openCount + " 次 / 收起 " + _closeCount + " 次）");
+        }
+
         private readonly PanelText _panelText = new PanelText();
         /// <summary>市场表数据缓冲（表格的行 = string[]，与 PanelText 的文本行分开）。</summary>
         private readonly List<string[]> _marketRows = new List<string[]>(24);
@@ -110,7 +136,7 @@ namespace EconomyMod.UI
                     if (_visible)
                     {
                         Hide();
-                        Debug.Log("[ClassicalEconomics] 城市面板 已随原版城市窗口关闭而收起");
+                        LogSyncHide("[ClassicalEconomics] 城市面板 已随原版城市窗口关闭而收起");
                     }
                     return;
                 }
@@ -122,7 +148,7 @@ namespace EconomyMod.UI
                     if (_visible)
                     {
                         Hide();
-                        Debug.Log("[ClassicalEconomics] 城市面板 已收起（原版窗口在展示，但未选中城市）");
+                        LogSyncHide("[ClassicalEconomics] 城市面板 已收起（原版窗口在展示，但未选中城市）");
                     }
                     return;
                 }
@@ -131,13 +157,18 @@ namespace EconomyMod.UI
                 {
                     _shown = target;
                     Show();          // Show() 内部会 RefreshNow()
-                    Debug.Log("[ClassicalEconomics] 城市面板 已随原版城市窗口显示：" + GameHelpers.SafeCityName(target));
+                    // SafeCityName 是每次都要拼的名字 ⇒ 移进日志判断里，别在关闭日志时也白算一次
+                    if (!_loggedFirstOpen || Core.PerfDiagnostics.IsEnabled)
+                        LogSyncShow("[ClassicalEconomics] 城市面板 已随原版城市窗口显示：" + GameHelpers.SafeCityName(target));
+                    else
+                        _openCount++;
                     return;
                 }
                 if (!ReferenceEquals(target, _shown))
                 {
                     _shown = target;
                     RefreshNow();    // 原版窗口在城际间切换 ⇒ 内容跟着换
+                    if (_loggedFirstOpen && !Core.PerfDiagnostics.IsEnabled) return;
                     Debug.Log("[ClassicalEconomics] 城市面板 跟随切换：" + GameHelpers.SafeCityName(target));
                 }
             }

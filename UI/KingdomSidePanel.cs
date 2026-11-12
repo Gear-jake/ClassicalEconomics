@@ -64,6 +64,33 @@ namespace EconomyMod.UI
         private float _nextPoll;
         private const float PollInterval = 0.25f;
 
+        // ===== 【W3-B③】开合日志降噪 =====
+        // 本面板跟随原版国家面板，**每点一次国家就开关一次**（0.25s 轮询），逐次打日志必然刷屏
+        // （用户实测里 `王国面板 已随原版国家面板显示/关闭` 反复出现）。
+        // 现在：首轮各打一行（确认跟随生效），之后只在深度诊断开关打开时打，且附带累计次数。
+        private static bool _loggedFirstOpen;
+        private static bool _loggedFirstClose;
+        private static int _openCount;
+        private static int _closeCount;
+
+        private static void LogSyncShow(string msg)
+        {
+            _openCount++;
+            bool first = !_loggedFirstOpen;
+            _loggedFirstOpen = true;
+            if (!first && !Core.PerfDiagnostics.IsEnabled) return;
+            Debug.Log(msg + "（累计显示 " + _openCount + " 次 / 收起 " + _closeCount + " 次）");
+        }
+
+        private static void LogSyncHide(string msg)
+        {
+            _closeCount++;
+            bool first = !_loggedFirstClose;
+            _loggedFirstClose = true;
+            if (!first && !Core.PerfDiagnostics.IsEnabled) return;
+            Debug.Log(msg + "（累计显示 " + _openCount + " 次 / 收起 " + _closeCount + " 次）");
+        }
+
         private readonly PanelText _panelText = new PanelText();
         /// <summary>表格数据缓冲（市场表 / 法典效果表：行 = string[]，与 PanelText 的文本行分开）。</summary>
         private readonly List<string[]> _marketRows = new List<string[]>(24);
@@ -89,7 +116,7 @@ namespace EconomyMod.UI
                     if (_visible)
                     {
                         Hide();
-                        Debug.Log("[ClassicalEconomics] 王国面板 已随原版国家面板关闭而收起");
+                        LogSyncHide("[ClassicalEconomics] 王国面板 已随原版国家面板关闭而收起");
                     }
                     return;
                 }
@@ -101,7 +128,7 @@ namespace EconomyMod.UI
                     if (_visible)
                     {
                         Hide();
-                        Debug.Log("[ClassicalEconomics] 王国面板 已收起（原版面板在展示，但未选中王国）");
+                        LogSyncHide("[ClassicalEconomics] 王国面板 已收起（原版面板在展示，但未选中王国）");
                     }
                     return;
                 }
@@ -110,13 +137,14 @@ namespace EconomyMod.UI
                 {
                     _shownId = target;
                     Show();          // Show() 内部会 RefreshNow()
-                    Debug.Log("[ClassicalEconomics] 王国面板 已随原版国家面板显示：kingdom=" + target);
+                    LogSyncShow("[ClassicalEconomics] 王国面板 已随原版国家面板显示：kingdom=" + target);
                     return;
                 }
                 if (target != _shownId)
                 {
                     _shownId = target;
                     RefreshNow();    // 原版面板在国与国之间切换 ⇒ 内容跟着换
+                    if (_loggedFirstOpen && !Core.PerfDiagnostics.IsEnabled) return;
                     Debug.Log("[ClassicalEconomics] 王国面板 跟随切换：kingdom=" + target);
                 }
             }
@@ -182,19 +210,7 @@ namespace EconomyMod.UI
             CityPanelKit.BuildKingdomPlan(kid, _panelText);
             EmitPanelText(_panelText, 11f);
 
-            // 法典聚合效果（真表格：效果 / 幅度）
-            AddLine(UIHelpers.L("cabinet_kingdom_effects"), UIStyles.Info, 11f);
-            _effectRows.Clear();
-            if (CityPanelKit.FillLawEffectCells(kid, _effectRows) == 0)
-            {
-                AddLine(UIHelpers.L("cabinet_law_effect_none"), Muted, 11f);
-            }
-            else
-            {
-                var lawTable = TableKit.Create(_content.transform, _gameFont, ContentWidth, Fs(1f),
-                    CityPanelKit.EffectColumnsCache, _effectRows, null, null);
-                if (lawTable != null) _lines.Add(lawTable);
-            }
+            // 【W3-A 2026-11-12】法典聚合效果表随法典系统整体删除。
 
             // 趋势：GDP 折线图 + 大事记
             AddDivider(DividerColor);

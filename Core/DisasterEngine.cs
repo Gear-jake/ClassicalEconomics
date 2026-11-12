@@ -104,7 +104,8 @@ namespace EconomyMod.Core
                             // 法典：灾害抗性（医疗/护林等降低蒸发）
                             if (loss > 0)
                             {
-                                float dr = LawEngine.GetMods(k.data.id).DisasterResist;
+                                // 【W3-A 2026-11-12】法典灾害抗性乘数（原 LawEngine.GetMods(...).DisasterResist）随法典系统删除 ⇒ 恒 1f。
+            float dr = 1f;
                                 if (dr != 1f) loss = Mathf.RoundToInt(loss * dr);
                             }
                             if (loss > 0)

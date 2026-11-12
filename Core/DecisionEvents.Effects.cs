@@ -89,9 +89,8 @@ namespace EconomyMod.Core
 
             _readyYear[d.id] = year + System.Math.Max(0, d.cooldownYears);
 
-            // 5.4 商路断绝：商业税减半至指定年（BankEngine 消费）
-            if (o.commercePenaltyYears > 0)
-                BankEngine.SetCommercePenalty(year + o.commercePenaltyYears);
+            // 【W3-A 2026-11-12】5.4「商路断绝（商业税减半）」随银行系统整体删除：
+            //   events.json 的 commercePenaltyYears 字段保留（schema 冻结），效果不再生效。
 
             // 5.45 v1.8 效果库扩展：宣战/结盟/迁都/建筑升级/个体财富/世界大战
             if (o.declareWarTarget >= -1 && o.declareWarTarget != 0)

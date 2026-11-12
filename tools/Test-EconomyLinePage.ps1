@@ -8,7 +8,7 @@
 # 内阁第 7 页「经济线」把古典合法的两个机制的真实状态摆出来，并给出一个**下令**按钮（专营令＝榷令）。
 # 本门禁钉死：
 #
-#   1. 页面真的注册成第 7 页（枚举 / PageCount / PageKeys / 分发四处必须同时改 —
+#   1. 页面真的注册成第 5 页（W3-A：页签 7 → 5，法典页与银行页删除）（枚举 / PageCount / PageKeys / 分发四处必须同时改 —
 #      漏一处就会出现"点了没反应"或"页码错位"的经典 bug）；
 #   2. **展示读同一份引擎接口**（NationMonopoly / PolicyEnforcement / CabinetPressure），
 #      不复算、不估算 —— 展示与生效同源；
@@ -63,9 +63,9 @@ function Get-Violation {
     param([string]$Win, [string]$Page, [string]$King, [hashtable]$Loc)
 
     # ── 1) 第 7 页注册四处齐全 ──
-    if ($Win -notmatch 'enum CabinetPage \{[^}]*Bank, EconomyLine \}') { return 'page-enum-missing' }
-    if ($Win -notmatch 'private const int PageCount = 7;') { return 'page-count-must-be-7' }
-    if ($Win -notmatch '"cabinet_tab_bank", "cabinet_tab_economyline" \};') { return 'page-key-missing' }
+    if ($Win -notmatch 'enum CabinetPage \{[^}]*Diplomacy, EconomyLine \}') { return 'page-enum-missing' }
+    if ($Win -notmatch 'private const int PageCount = 5;') { return 'page-count-must-be-5' }
+    if ($Win -notmatch '"cabinet_tab_diplomacy", "cabinet_tab_economyline" \};') { return 'page-key-missing' }
     if ($Win -notmatch 'case CabinetPage\.EconomyLine: BuildEconomyLinePage\(\); break;') { return 'page-dispatch-missing' }
 
     # ── 2) 两个区块都读真实引擎（D6：国债 / 王室专营两块已删） ──
@@ -113,8 +113,8 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $vv"
 }
 
-Test-Mutation 'page-count-reverted'      ($win -replace 'private const int PageCount = 7;', 'private const int PageCount = 6;') $page $king $locales
-Test-Mutation 'page-key-dropped'         ($win -replace '"cabinet_tab_bank", "cabinet_tab_economyline" \};', '"cabinet_tab_bank" };') $page $king $locales
+Test-Mutation 'page-count-reverted'      ($win -replace 'private const int PageCount = 5;', 'private const int PageCount = 6;') $page $king $locales
+Test-Mutation 'page-key-dropped'         ($win -replace '"cabinet_tab_diplomacy", "cabinet_tab_economyline" \};', '"cabinet_tab_diplomacy" };') $page $king $locales
 Test-Mutation 'dispatch-dropped'         ($win -replace 'case CabinetPage\.EconomyLine: BuildEconomyLinePage\(\); break;', '') $page $king $locales
 Test-Mutation 'debt-section-resurrected' $win ($page -replace 'long kid = NationEngine\.NationKingdomId;', 'long kid = NationEngine.NationKingdomId; long __d = NationDebt.DebtOf(null);') $king $locales
 Test-Mutation 'royal-section-resurrected' $win ($page -replace 'long kid = NationEngine\.NationKingdomId;', 'long kid = NationEngine.NationKingdomId; long __r = RoyalVenture.StockOf(null);') $king $locales

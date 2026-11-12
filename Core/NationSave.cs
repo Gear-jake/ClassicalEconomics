@@ -11,7 +11,7 @@ namespace EconomyMod.Core
     /// 中央银行家存档持久化（v1.3.0）：把认领国状态（金库/认领/政策槽/建筑记录/政绩/
     /// 外交协定与好感）与 GDP 折线历史写入王国 data（rb_nat_* / rb_hist 键），
     /// 经 MapBox.saveSave（前缀写盘）与 loadSave（后缀读回）手动 Harmony 补丁——
-    /// 与 LawSave 同机制（注解补丁对预编译 DLL 不可靠，首帧手动 Patch）。
+    /// 与 NationSave 同机制（注解补丁对预编译 DLL 不可靠，首帧手动 Patch）。
     /// 任一环节异常则回退本局记忆（日志警告一次，不阻塞游戏）。
     /// </summary>
     public static class NationSave
@@ -191,12 +191,7 @@ namespace EconomyMod.Core
                     catch (System.Exception) { }
                 });
 
-                // 银行：三要素/商业政策/城市账本/AI 池（rb_bank_*）
-                BankEngine.Serialize((key, value) =>
-                {
-                    try { nation.data.set(key, value ?? ""); }
-                    catch (System.Exception) { }
-                });
+                // 【W3-A 2026-11-12】银行（rb_bank_*）随银行系统整体删除，不再序列化。
             }
             catch (System.Exception) { }
         }
@@ -317,12 +312,8 @@ namespace EconomyMod.Core
                 if (evPending != null || evCooldown != null || evChains != null)
                     DecisionEvents.Restore(evPending, evCooldown, evLastGlobal, evChains);
 
-                // 银行状态（与写盘同键位）
-                string bankSet = ReadAnyKingdomKey(SaveSchema.BankSettings);
-                string bankLedger = ReadAnyKingdomKey(SaveSchema.BankLedger);
-                string bankAi = ReadAnyKingdomKey(SaveSchema.BankAi);
-                if (bankSet != null || bankLedger != null || bankAi != null)
-                    BankEngine.Restore(bankSet, bankLedger, bankAi);
+                // 【W3-A 2026-11-12】银行状态（rb_bank_*）随银行系统整体删除；
+                //   旧档里这三个键留着无害（SaveSchema 常量保留、键值禁止复用）。
 
                 // 认领国状态：遍历王国找到写有 rb_nat_kingdom 键的数据
                 var snapshot = GameHelpers.KingdomSnapshot();

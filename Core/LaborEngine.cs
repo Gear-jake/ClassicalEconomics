@@ -39,7 +39,8 @@ namespace EconomyMod.Core
             long kid = k.data.id;
             float cached;
             if (_wageMultCache.TryGetValue(kid, out cached)) return cached;
-            float v = LawEngine.GetMods(kid).Wage;
+            // 【W3-A 2026-11-12】法典工资乘数（原 LawEngine.GetMods(kid).Wage）随法典系统删除 ⇒ 恒 1f。
+            float v = 1f;
             _wageMultCache[kid] = v;
             return v;
         }

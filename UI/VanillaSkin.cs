@@ -56,9 +56,58 @@ namespace EconomyMod.UI
         /// <summary>【实机标定】multiplier=20 时，精灵边框像素在屏幕上约占 0.436 倍。
         /// 用于让标题/页签/内容避让本体窗口的厚边框（否则会压在边框上）。</summary>
         private const float BorderScreenRatio = 0.436f;
-        public static float TopInset    { get { Probe(); return _panelBorder.w * BorderScreenRatio; } }
-        public static float BottomInset { get { Probe(); return _panelBorder.y * BorderScreenRatio; } }
-        public static float SideInset   { get { Probe(); return Mathf.Max(_panelBorder.x, _panelBorder.z) * BorderScreenRatio; } }
+
+        // ===== 【W3-B②】避让量缓存 =====
+        // 面板每次开合、每次布局都会读 TopInset/SideInset（TitleBand / BelowTitleOffset /
+        // 关闭按钮避让 / FitPanelToContent 全都走它）。原来每次读取都要重算一遍乘法，
+        // 现在 Probe 之后一次算好、之后只读 float 字段。
+        private static bool _insetsReady;
+        private static float _topInset, _bottomInset, _sideInset;
+
+        /// <summary>按当前底板**缓存一次**避让量（Probe 本身幂等；缓存命中时零乘法）。</summary>
+        private static void EnsureInsets()
+        {
+            if (_insetsReady) return;
+            Probe();
+            if (_panelSprite == null) return;   // 素材缺失 ⇒ 保持 0（与旧的"边框全 0 ⇒ 避让 0"一致）
+            _topInset = _panelBorder.w * BorderScreenRatio;
+            _bottomInset = _panelBorder.y * BorderScreenRatio;
+            _sideInset = Mathf.Max(_panelBorder.x, _panelBorder.z) * BorderScreenRatio;
+            _insetsReady = true;
+        }
+
+        public static float TopInset    { get { EnsureInsets(); return _topInset; } }
+        public static float BottomInset { get { EnsureInsets(); return _bottomInset; } }
+        public static float SideInset   { get { EnsureInsets(); return _sideInset; } }
+
+        // ===== 【W3-B②】皮肤应用命中率自证（static：跨面板实例/跨重建存活）=====
+        private static int _skinApplies;
+        private static int _skinHits;
+        private static int _skinReportedTotal;
+
+        /// <summary>记一次"真的做了赋值"的皮肤应用。</summary>
+        internal static void NoteSkinApplied() { _skinApplies++; }
+        /// <summary>记一次"签名命中、直接 return"（零赋值、零换算）。</summary>
+        internal static void NoteSkinHit() { _skinHits++; }
+
+        /// <summary>
+        /// 面板关闭时调用：只在"自上次报告后又有动静"且深度诊断开关打开时打**一行**，
+        /// 让用户自己能看数：`skin 应用 N 次 / 命中缓存 M 次（命中率 P%）`。
+        /// </summary>
+        internal static void ReportSkinStats()
+        {
+            int total = _skinApplies + _skinHits;
+            if (total == _skinReportedTotal) return;     // 没动静 ⇒ 一行都不打
+            _skinReportedTotal = total;
+            try
+            {
+                if (!Core.PerfDiagnostics.IsEnabled) return;
+                int pct = total > 0 ? (_skinHits * 100 / total) : 0;
+                Debug.Log("[ClassicalEconomics][SkinApply] skin 应用 " + _skinApplies + " 次 / 命中缓存 "
+                    + _skinHits + " 次（命中率 " + pct + "%）");
+            }
+            catch (System.Exception) { }
+        }
         /// <summary>关闭按钮 Sprite；不可用返回 null（调用方沿用原图标）。</summary>
         public static Sprite CloseSprite { get { Probe(); return _closeSprite; } }
         /// <summary>按钮底图 Sprite；不可用返回 null。</summary>

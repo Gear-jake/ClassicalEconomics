@@ -118,34 +118,13 @@ namespace EconomyMod.Core.Cabinet
             return e;
         }
 
-        /// <summary>年界清缓存（由 <see cref="LawEngine.RunAnnual"/> 调用）。</summary>
+        /// <summary>年界清缓存（由年度管线调用；原由 LawEngine.RunAnnual 调用）。</summary>
         internal static void ClearCache()
         {
             if (_cache.Count > 0) _cache.Clear();
         }
 
-        /// <summary>把法典满值按执行度插值（乘数走 1+(m-1)E；平移走 xE）。E ≥ 1 ⇒ 原样返回。</summary>
-        internal static LawMods Discount(LawMods m, float e)
-        {
-            if (e >= 1f) return m;        // 镜像铁律：E=1 时逐字段等于原值
-            if (e < 0f) e = 0f;
-            var r = m;
-            r.Productivity = Mix(m.Productivity, e);
-            r.TaxRate = Mix(m.TaxRate, e);
-            r.UnrestAccum = Mix(m.UnrestAccum, e);
-            r.Price = Mix(m.Price, e);
-            r.Consumer = Mix(m.Consumer, e);
-            r.DisasterResist = Mix(m.DisasterResist, e);
-            r.BuildCost = Mix(m.BuildCost, e);
-            r.Wage = Mix(m.Wage, e);
-            r.Happiness = Mix(m.Happiness, e);
-            r.Birth = Mix(m.Birth, e);
-            r.GiniShift = m.GiniShift * e;
-            r.Military = m.Military * e;
-            return r;
-        }
-
-        /// <summary>乘数插值：中性 1.0 与满值之间按 E 取值。</summary>
-        private static float Mix(float v, float e) { return 1f + (v - 1f) * e; }
+        // 【W3-A 2026-11-12】Discount(LawMods, E) 与 Mix 随法典系统整体删除
+        //   （原本把法典满值按执行度插值，是 LawEngine 唯一的调用方）。
     }
 }

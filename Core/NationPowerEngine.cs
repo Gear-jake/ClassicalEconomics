@@ -75,9 +75,7 @@ namespace EconomyMod.Core
                 else if (ratio >= 1.4f) tier = 2;
                 else if (ratio >= 0.9f) tier = 1;
             }
-            // 军事法典：每 +0.2 军力乘数加一档（军国主义/常备军/征兵堆叠）
-            float mil = LawEngine.GetMods(kid).Military;
-            if (mil > 0f) tier += Mathf.FloorToInt(mil / 0.2f);
+            // 【W3-A 2026-11-12】军事法典加档（原 LawEngine.GetMods(kid).Military）随法典系统删除。
             // 战争金库：金库 ≥ 人口×人均×0.2 加一档
             if (stats != null)
             {

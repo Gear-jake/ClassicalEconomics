@@ -129,6 +129,8 @@ namespace EconomyMod.UI
             OnVisibilityChanged(false);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, false);
+            // 【W3-B②】关窗时给一行命中率自证（自上次报告后无动静 ⇒ 一行都不打；深度诊断开关打开才输出）
+            VanillaSkin.ReportSkinStats();
         }
 
         /// <summary>【W2.8】仅在**可见性真正发生变化**时通知暂停协调器：
@@ -292,54 +294,125 @@ namespace EconomyMod.UI
             if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);
         }
 
+        // ===== 【W3-B②】9-slice 应用缓存（**static**：跨面板实例、跨关闭重开、跨语言重建存活）=====
+        // 用户实测的抱怨是"每次**开合**都在重绘 9-slice 边框"：Show() 每次都无条件调 ApplyVanillaSkin，
+        // 而边框换算（border × refPPU ÷ (spritePPU × multiplier)）与 Image 赋值对同一套
+        // (面板宽, 面板高, uiScale, 画布 referencePPU) 是完全确定的 ⇒ 同键第二次必须**零重算、零赋值**。
+        private struct SkinCache
+        {
+            internal bool Valid;
+            internal float W, H, Scale, RefPpu;
+            internal Sprite Sprite;
+            internal Image.Type Type;
+            internal float Multiplier;
+            internal float InsetTop, InsetSide;
+        }
+        private static SkinCache _skinCache;
+
+        // 每个面板实例记住"上次应用时的签名"（实例重建后从 NaN 重新走一次 miss，之后全程命中）
+        private float _skinSigW = float.NaN;
+        private float _skinSigH = float.NaN;
+        private float _skinSigScale = float.NaN;
+        /// <summary>关闭按钮图标是否也套过了。BuildPanel 里 ApplyVanillaSkin 早于 `_closeButton` 创建，
+        /// 所以"底板已对"不等于"整窗已完成"—— 短路必须等它也为真，否则关闭按钮会永远停在默认图标。</summary>
+        private bool _skinCloseApplied;
+
         /// <summary>套用本体窗口皮肤：底板 9-slice + 关闭按钮图标。
-        /// 任一元素取不到就沿用原外观 —— 皮肤是纯装饰，不得影响可用性。</summary>
+        /// 任一元素取不到就沿用原外观 —— 皮肤是纯装饰，不得影响可用性。
+        /// 【W3-B②】带签名短路：同 (宽,高,uiScale,refPPU) 且 Image 已是目标状态 ⇒ 立即 return，
+        /// 连 <c>Image.type/sprite/pixelsPerUnitMultiplier</c> 的赋值都不做。</summary>
         protected void ApplyVanillaSkin()
         {
             try
             {
-                var bg = VanillaSkin.PanelSprite;
-                if (bg != null)
-                {
-                    var img = _panelRoot.GetComponent<Image>();
-                    if (img != null)
-                    {
-                        img.sprite = bg;
-                        img.type = VanillaSkin.PanelType;
-                        img.color = Color.white;
-                        // 【关键修正】本体 UI 精灵的 pixelsPerUnit = 1（我们自绘的是 100），
-                        // 而本 Canvas 用默认 referencePixelsPerUnit = 100 —— 不补偿的话
-                        // 9-slice 边框会被放大 100 倍（6px 边框 → 600px），远超面板尺寸，
-                        // 表现为几层错位的色块（实机截图已证实）。
-                        // 补偿公式：pixelsPerUnitMultiplier = referencePPU / spritePPU。
-                        var scaler = GetComponent<CanvasScaler>();
-                        float refPpu = (scaler != null && scaler.referencePixelsPerUnit > 0f)
-                            ? scaler.referencePixelsPerUnit : 100f;
-                        // 【撤回边框缩放，恢复原生边框】
-                        // 教训：windowBig 的装饰（城堡垛口）就长在 99~126px 的边框带里 ——
-                        // 把边框压到 25px 等于把装饰一起压扁，窗口会退化成一个扁平色块（实机反馈"还是丑"）。
-                        // 正确做法是**保持原生边框**（图片像素:UI 单位 = 1:1），让装饰完整呈现。
-                        float spritePpu = Mathf.Max(1f, bg.pixelsPerUnit);
+                if (_panelRoot == null) return;
 
-                        // 【边框厚度】默认值由**实机视觉对比**确定（在无头截图对比中试了 100/40/20/12/10/5）：
-                        //   100 → 边框约 12 UI 单位，窗口退化成扁平色块；
-                        //    20 → 边框约 55~60 UI 单位，本体窗口的垛口/角饰完整呈现且不挤压内容（选定）；
-                        //     5 → 边框过大，内容区被挤扁。
-                        // 调参文件 ce_ui_tune.txt 存在时覆盖此值（仅调试用）。
-                        img.pixelsPerUnitMultiplier = VanillaSkin.PanelBorderMultiplier;
-                        // 有效边框厚度（UI 单位）= 精灵边框 × refPPU ÷ (精灵PPU × multiplier)
-                        float eff = img.pixelsPerUnitMultiplier;
-                        _skinInset = eff > 0f ? (VanillaSkin.PanelBorder.w * refPpu / (spritePpu * eff)) : 0f;
-                        _skinInsetSide = eff > 0f ? (VanillaSkin.PanelBorder.x * refPpu / (spritePpu * eff)) : 0f;
-                        Debug.Log(string.Format("[ClassicalEconomics][SkinApply] 面板 {0}x{1} 原生边框 {2} → multiplier {3:F1}",
-                            (int)Size.x, (int)Size.y, VanillaSkin.PanelBorder, img.pixelsPerUnitMultiplier));
-                    }
+                var scaler = GetComponent<CanvasScaler>();
+                float refPpu = (scaler != null && scaler.referencePixelsPerUnit > 0f)
+                    ? scaler.referencePixelsPerUnit : 100f;
+                float w = Size.x;
+                float h = Size.y;
+                float scale = Fs(1f);          // = WideKit.UiScale（钳过）
+
+                var img = _panelRoot.GetComponent<Image>();
+
+                // ── ① 实例级短路：上次就是这套签名，且 Image 与关闭按钮都已是目标状态 ⇒ 直接命中 ──
+                if (img != null
+                    && w == _skinSigW && h == _skinSigH && scale == _skinSigScale
+                    && _skinCloseApplied
+                    && _skinCache.Valid
+                    && img.sprite == _skinCache.Sprite
+                    && img.type == _skinCache.Type
+                    && Mathf.Approximately(img.pixelsPerUnitMultiplier, _skinCache.Multiplier))
+                {
+                    VanillaSkin.NoteSkinHit();
+                    return;
                 }
+
+                // ── ② 换算缓存：同键直接复用，不做任何除法/乘法 ──
+                bool cacheHit = _skinCache.Valid
+                    && w == _skinCache.W && h == _skinCache.H
+                    && scale == _skinCache.Scale && refPpu == _skinCache.RefPpu;
+                if (!cacheHit)
+                {
+                    var bg = VanillaSkin.PanelSprite;
+                    if (bg == null) return;                 // 素材缺失 ⇒ 保持原外观（与旧行为一致）
+                    // 【关键修正】本体 UI 精灵的 pixelsPerUnit = 1（我们自绘的是 100），
+                    // 而本 Canvas 用默认 referencePixelsPerUnit = 100 —— 不补偿的话
+                    // 9-slice 边框会被放大 100 倍（6px 边框 → 600px）。
+                    // 补偿公式：pixelsPerUnitMultiplier = referencePPU / spritePPU；
+                    // 边框厚度按实机视觉对比定在 WideKit.VanillaBorderMultiplier（const 20f，非每次现算）。
+                    float spritePpu = Mathf.Max(1f, bg.pixelsPerUnit);
+                    float multiplier = VanillaSkin.PanelBorderMultiplier;
+                    // 有效边框厚度（UI 单位）= 精灵边框 × refPPU ÷ (精灵PPU × multiplier)
+                    float insetTop = 0f, insetSide = 0f;
+                    if (multiplier > 0f)
+                    {
+                        insetTop = VanillaSkin.PanelBorder.w * refPpu / (spritePpu * multiplier);
+                        insetSide = VanillaSkin.PanelBorder.x * refPpu / (spritePpu * multiplier);
+                    }
+                    _skinCache.Valid = true;
+                    _skinCache.W = w; _skinCache.H = h; _skinCache.Scale = scale; _skinCache.RefPpu = refPpu;
+                    _skinCache.Sprite = bg;
+                    _skinCache.Type = VanillaSkin.PanelType;
+                    _skinCache.Multiplier = multiplier;
+                    _skinCache.InsetTop = insetTop;
+                    _skinCache.InsetSide = insetSide;
+                }
+
+                // ── ③ 应用（只有签名变化时才走到这里）──
+                if (img != null && _skinCache.Sprite != null)
+                {
+                    if (img.sprite != _skinCache.Sprite) img.sprite = _skinCache.Sprite;
+                    if (img.type != _skinCache.Type) img.type = _skinCache.Type;
+                    img.color = Color.white;
+                    img.pixelsPerUnitMultiplier = _skinCache.Multiplier;
+                }
+                _skinInset = _skinCache.InsetTop;
+                _skinInsetSide = _skinCache.InsetSide;
+
                 var close = VanillaSkin.CloseSprite;
-                if (close != null && _closeButton != null)
+                bool closeOk = false;
+                if (close == null) closeOk = true;              // 无素材 ⇒ 无事可做，视为已完成
+                else if (_closeButton == null) closeOk = false; // BuildPanel 期间按钮还没建出来
+                else
                 {
                     var ci = _closeButton.GetComponentInChildren<Image>();
-                    if (ci != null) { ci.sprite = close; ci.color = Color.white; }
+                    if (ci != null)
+                    {
+                        if (ci.sprite != close) { ci.sprite = close; ci.color = Color.white; }
+                        closeOk = true;
+                    }
+                }
+                _skinCloseApplied = closeOk;
+
+                _skinSigW = w; _skinSigH = h; _skinSigScale = scale;
+                VanillaSkin.NoteSkinApplied();
+                // 只在真的重算时打一行，且只在深度诊断开关打开时（否则每次开面板都刷一行日志）
+                if (Core.PerfDiagnostics.IsEnabled)
+                {
+                    Debug.Log(string.Format("[ClassicalEconomics][SkinApply] 面板 {0}x{1} 原生边框 {2} → multiplier {3:F1}（缓存 miss，已重算）",
+                        (int)w, (int)h, VanillaSkin.PanelBorder, _skinCache.Multiplier));
                 }
             }
             catch (System.Exception) { }

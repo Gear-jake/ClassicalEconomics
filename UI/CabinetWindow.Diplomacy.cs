@@ -137,20 +137,12 @@ namespace EconomyMod.UI
             bool hasStats = EconomyEngine.KingdomStats.TryGetValue(kid, out ks) && ks != null;
             AddLine(UIHelpers.Lf("cabinet_dip_stat_relation",
                 NationDiplomacy.GetRelationScore(target), NationDiplomacy.GetGoodwill(kid)), UIStyles.Info, 12f);
-            int style = LawEngine.GetStyle(kid);
-            AddLine(UIHelpers.Lf("cabinet_dip_stat_style",
-                UIHelpers.L(LawEngine.StyleKeys[style])), Muted, 11f);
+            // 【W3-A 2026-11-12】国性格调 / 法律与国策计数随法典系统删除。
             if (hasStats)
             {
                 AddLine(UIHelpers.Lf("cabinet_dip_stat_gdp", ks.GDP.ToString("N0")), UIStyles.Gold, 13f);
                 AddLine(UIHelpers.Lf("cabinet_dip_stat_pop", ks.Population, ks.AvgWealth.ToString("F1")), Muted, 11f);
             }
-            int laws = 0, pols = 0;
-            for (int i = 0; i < LawEngine.LawKeys.Length; i++)
-                if (LawEngine.GetLawLevel(kid, LawEngine.LawKeys[i]) > 0) laws++;
-            for (int i = 0; i < LawEngine.PolicyKeys.Length; i++)
-                if (LawEngine.GetPolicyLevel(kid, LawEngine.PolicyKeys[i]) > 0) pols++;
-            AddLine(UIHelpers.Lf("cabinet_dip_stat_laws", laws, pols), Muted, 11f);
             bool atWar = NationDiplomacy.IsAtWarWith(target);
             AddLine(UIHelpers.L(atWar ? "cabinet_dip_stat_war" : "cabinet_dip_stat_peace"), UIStyles.Warning, 11f);
             AddDivider(DividerColor);

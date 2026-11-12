@@ -190,8 +190,8 @@ namespace EconomyMod.Core
                     try { foreach (var c in k.getCities()) cities++; } catch (System.Exception) { }
                     try { boats = k.countBoats(); } catch (System.Exception) { }
                     TradeSimulationWorker.AddKingdom(k.data.id, GameHelpers.SafeKingdomName(k),
-                        pop, cap, cities, boats,
-                        LawEngine.GetMods(k.data.id)); // 法典快照：主线程读一次，后台零并发访问
+                        pop, cap, cities, boats);
+                    // 【W3-A】原第五参数（LawEngine.GetMods 快照）随法典系统删除。
                 }
             }
 

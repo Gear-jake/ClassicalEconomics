@@ -48,6 +48,70 @@ namespace EconomyMod.Core
         }
         private static readonly List<DamageShare> _damageSharePool = new List<DamageShare>(16);
 
+        // ===== 【W3-B①】遗产日志年度聚合计数（热路径只累加 int/long：无字符串、无 I/O）=====
+        // 为什么：瘟疫（AshFever）/灾害批量死亡时，"每死一人一行日志"会形成死亡尖峰
+        // （用户实测单帧峰值 247ms）。现在每笔只 +1/+n，年度由 FlushAnnualEstateLog() 打**一行**。
+        private static int _logSettledCount;     // 本年经 R1 补丁结算的笔数
+        private static long _logSettledEstate;   // 遗产总额
+        private static long _logSettledFamily;   // 其中给家人
+        private static long _logSettledTreasury; // 其中入金库（或归村长）
+        private static int _logDamageCount;      // 本年"被杀按伤害分配"的笔数
+        private static long _logDamageTotal;     // 它们的金币合计
+
+        /// <summary>
+        /// 【W3-B①】记一笔遗产结算 —— **只累加，绝不拼字符串/写日志**。
+        /// 供 <see cref="Patches.PatchInheritance"/> 的 postfix 在每人死亡路径上调用。
+        /// </summary>
+        internal static void NoteEstateSettled(long estate, long toFamily, long toTreasury)
+        {
+            _logSettledCount++;
+            _logSettledEstate += estate;
+            _logSettledFamily += toFamily;
+            _logSettledTreasury += toTreasury;
+        }
+
+        /// <summary>【W3-B①】记一笔"被杀按伤害分配"（同样只累加）。</summary>
+        internal static void NoteDamageShare(long total)
+        {
+            _logDamageCount++;
+            _logDamageTotal += total;
+        }
+
+        /// <summary>
+        /// 【W3-B①】年度收口：用**一条**聚合行替代"每死一人一行"。
+        /// 调用方：<c>Core\Treasury\AnnualEconomy.RunYear</c>（复用已有年度链路，**未新增 AnnualStage**）。
+        /// 开关：<c>UnrestConfig.LogToWorldLog</c>（与既有的 `[经济] 金库结算` 系列同一口径）。
+        /// </summary>
+        public static void FlushAnnualEstateLog()
+        {
+            if (_logSettledCount <= 0 && _logDamageCount <= 0) return;
+            int count = _logSettledCount;
+            long estate = _logSettledEstate, family = _logSettledFamily, treasury = _logSettledTreasury;
+            int dmgCount = _logDamageCount;
+            long dmgTotal = _logDamageTotal;
+            _logSettledCount = 0; _logSettledEstate = 0; _logSettledFamily = 0; _logSettledTreasury = 0;
+            _logDamageCount = 0; _logDamageTotal = 0;
+
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null || !cfg.LogToWorldLog) return;
+            string tail = dmgCount > 0
+                ? "；其中战利品按伤害分配 " + dmgCount + " 笔 / 共 " + dmgTotal + " 金"
+                : string.Empty;
+            Debug.Log("[经济] 遗产结算：本年 " + count + " 笔 / 共 " + estate + " 金（家人 " + family
+                + " / 金库 " + treasury + "）" + tail);
+        }
+
+        /// <summary>逐笔明细开关：**只给深度诊断**（默认关），与年度聚合开关分开 ——
+        /// 否则打开 log_worldlog 就又变回"每人一行"。</summary>
+        private static bool DetailLogEnabled
+        {
+            get
+            {
+                try { return PerfDiagnostics.IsEnabled; }
+                catch (System.Exception) { return false; }
+            }
+        }
+
         /// <summary>世界重置（新地图/新游戏）时清空记录。</summary>
         public static void Reset()
         {
@@ -67,6 +131,9 @@ namespace EconomyMod.Core
             _timer = 0f;
             _scanActive = false;
             _scanCursor = 0;
+            // 【W3-B①】年度聚合计数随世界一起清（换图/退世界后不得把上一局的数字带进下一次收口）
+            _logSettledCount = 0; _logSettledEstate = 0; _logSettledFamily = 0; _logSettledTreasury = 0;
+            _logDamageCount = 0; _logDamageTotal = 0;
             DamageTracker.Reset();
         }
 
@@ -315,7 +382,8 @@ namespace EconomyMod.Core
                         heirs[i].addMoney(each + (i == 0 ? remainder : 0));
                     }
 
-                    if (UnrestConfig.Instance.LogToWorldLog)
+                    // 【W3-B①】逐笔明细只在深度诊断开关打开时输出（默认关）；年度聚合见 FlushAnnualEstateLog。
+                    if (DetailLogEnabled)
                     {
                         Debug.Log($"[ClassicalEconomics] 遗产分配 {SafeName(rec)} 遗产={total} 继承比例80% 净得={net} " +
                                   $"继承者={heirs.Count}人 城市={(city != null ? GameHelpers.SafeCityName(city) : "无")}");
@@ -324,14 +392,14 @@ namespace EconomyMod.Core
                 else if (leader != null)
                 {
                     leader.addMoney(total);
-                    if (UnrestConfig.Instance.LogToWorldLog)
+                    if (DetailLogEnabled)
                     {
                         Debug.Log($"[ClassicalEconomics] 遗产归村长 {SafeName(rec)} 遗产={total} 村长={GameHelpers.SafeName(leader)}");
                     }
                 }
                 else
                 {
-                    if (UnrestConfig.Instance.LogToWorldLog)
+                    if (DetailLogEnabled)
                     {
                         Debug.Log($"[ClassicalEconomics] 遗产无人继承 {SafeName(rec)} 遗产={total}（无亲属无城市，消散）");
                     }
@@ -417,7 +485,9 @@ namespace EconomyMod.Core
                 catch (System.Exception) { }
             }
 
-            if (UnrestConfig.Instance.LogToWorldLog)
+            // 【W3-B①】战利品分配是**被杀**路径（EconRework 开关不影响）⇒ 计入年度聚合，不再逐笔打日志。
+            NoteDamageShare(total);
+            if (DetailLogEnabled)
             {
                 Debug.Log($"[ClassicalEconomics] 战利品分配 {SafeName(rec)} 金币={total} 按伤害分给 {civ.Count} 名智慧攻击者");
             }

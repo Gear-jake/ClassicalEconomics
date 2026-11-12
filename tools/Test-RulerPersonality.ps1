@@ -13,17 +13,16 @@ foreach ($trait in @('"greedy"', '"deceitful"', '"honest"', '"content"', '"ambit
 foreach ($stat in @('personality_administration', 'personality_aggression', 'personality_diplomatic', 'personality_rationality')) {
     Assert-True ($eng -match [regex]::Escape($stat)) "RulerEngine must read vanilla personality stat $stat"
 }
-Assert-True ($eng -match 'law_parliament') 'parliament damping must read the codex parliament law'
+# 【W3-A 2026-11-12】议会制衡（读法典 law_parliament）随法典系统删除：ParliamentDamp 恒 1，不再读法典。
 Assert-True ($eng -match '_profiles\.Clear\(\)') 'RulerEngine.Reset must clear the profile cache (derived state, no save keys)'
 
 # ===== 2. 修正器齐全 =====
-foreach ($m in @('AdjustLaw', 'PolicySuccessMult', 'BlocksRedistribution', 'TreasurySkim', 'OptionBias', 'DescribeRuler')) {
+foreach ($m in @('PolicySuccessMult', 'BlocksRedistribution', 'TreasurySkim', 'OptionBias', 'DescribeRuler')) {
     Assert-True ($eng -match ('public static ' + '.*' + $m)) "RulerEngine must expose $m"
 }
 
 # ===== 3. 挂点 =====
-$lawAi = [System.IO.File]::ReadAllText((Join-Path $Root 'Core\LawAi.cs'))
-Assert-True ($lawAi -match 'RulerEngine\.AdjustLaw\(kingdom\.data\.id, key, curPre, suggest\)') 'LawAi must apply the ruler bias layer after StyleAdjust'
+# 【W3-A】LawAi（法典 AI）随法典系统删除，AdjustLaw 挂点断言一并删除。
 
 $policy = [System.IO.File]::ReadAllText((Join-Path $Root 'Core\PolicyEngine.cs'))
 Assert-True ($policy -match 'RollSuccess\(long kingdomId, float gini, PolicyKind kind\)') 'RollSuccess must take kingdomId'

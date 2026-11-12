@@ -8,7 +8,7 @@ namespace EconomyMod.Core.Nation
     internal enum NationAction
     {
         Claim = 0,          // 认领 / 换国
-        LawLevel,           // 法律升/降档
+        // 【W3-A 2026-11-12】LawLevel 随法典系统整体删除。
         PolicyLevel,        // 国策档位（法典页）
         PolicyEnable,       // 持续政策启用（政策页）
         PolicyDisable,      // 持续政策取消
@@ -17,12 +17,8 @@ namespace EconomyMod.Core.Nation
         BuildMarket,        // 兴建市场
         BuildGranary,       // 兴建粮仓
         BeginNativePlacement, // 进入原版建筑放置模式
-        BankRateTier,       // 银行·基准利率档
-        BankQuotaTier,      // 银行·放贷额度档
-        BankReserveTier,    // 银行·准备金率档
-        BankPreset,         // 银行·预设通道（刺激/中性/抑制）
-        BankFranchise,      // 商业政策·特许经营权
-        BankFairPrice,      // 商业政策·低价法案
+        // 【W3-A 2026-11-12】BankRateTier/BankQuotaTier/BankReserveTier/BankPreset/BankFranchise/BankFairPrice
+        //   六个动作随银行系统整体删除（用户：「银行完全删掉」）。
         DipDeclareWar,      // 外交·宣战
         DipSueForPeace,     // 外交·求和
         DipFormAlliance,    // 外交·结盟
@@ -39,7 +35,7 @@ namespace EconomyMod.Core.Nation
     internal sealed class NationCommandArgs
     {
         // 全部字段显式初始化：本仓约定用显式初值消 CS0649（未用字段不应产生噪音告警）
-        internal Kingdom Kingdom = null;       // Claim：目标国；LawLevel/PolicyLevel：所属国
+        internal Kingdom Kingdom = null;       // Claim：目标国
         internal string LawKey = null;         // 法典/国策键
         internal int Level = 0;                // 目标档位
         internal NationEngine.PolicyKind PolicyKind = default(NationEngine.PolicyKind);
@@ -113,9 +109,7 @@ namespace EconomyMod.Core.Nation
         private const string KeyNoSlot       = "toast_nation_no_slot";
         private const string KeyBuiltAlready = "toast_nation_built_already";
         private const string KeyNoBuilding   = "toast_nation_build_unavailable";
-        private const string KeyBankOff      = "bank_disabled_note";      // （银行系统已在设置中关闭…）
         private const string KeyCompat       = "settings_compat";         // 兼容模式：{0}
-        private const string KeyBankApplied  = "bank_preset_applied";     // 银行通道已调整。
         private const string KeyTreasury     = "cabinet_treasury";        // 王室金库：{0} 金币
         private const string KeyCycleIndex   = "overview_cycle";          // 周期 #{0}
         private const string KeyChoiceNext   = "event_choice_next";       // 还有 {0} 件待决 →
@@ -152,8 +146,6 @@ namespace EconomyMod.Core.Nation
                 switch (pAction)
                 {
                     case NationAction.Claim:              return DoClaim(a);
-                    case NationAction.LawLevel:           return DoLawLevel(a, false);
-                    case NationAction.PolicyLevel:        return DoLawLevel(a, true);
                     case NationAction.PolicyEnable:       return DoPolicyEnable(a);
                     case NationAction.PolicyDisable:      return DoPolicyDisable(a);
                     case NationAction.DecreeRelief:       return DoDecree(a, true);
@@ -161,12 +153,7 @@ namespace EconomyMod.Core.Nation
                     case NationAction.BuildMarket:        return DoBuild(a, NationEngine.BuildingKind.Market);
                     case NationAction.BuildGranary:       return DoBuild(a, NationEngine.BuildingKind.Granary);
                     case NationAction.BeginNativePlacement: return DoNativePlacement(a);
-                    case NationAction.BankRateTier:       return DoBankTier(pAction, 0, a.Index);
-                    case NationAction.BankQuotaTier:      return DoBankTier(pAction, 1, a.Index);
-                    case NationAction.BankReserveTier:    return DoBankTier(pAction, 2, a.Index);
-                    case NationAction.BankPreset:         return DoBankPreset(a.Index);
-                    case NationAction.BankFranchise:      return DoBankCommercePolicy(true);
-                    case NationAction.BankFairPrice:      return DoBankCommercePolicy(false);
+                    // 【W3-A】银行六动作（利率/额度/准备金/预设/特许/低价法案）已随银行系统删除。
                     case NationAction.DipDeclareWar:      return DoDiplomacy(pAction, a.Target);
                     case NationAction.DipSueForPeace:     return DoDiplomacy(pAction, a.Target);
                     case NationAction.DipFormAlliance:    return DoDiplomacy(pAction, a.Target);
@@ -256,46 +243,7 @@ namespace EconomyMod.Core.Nation
                 Lf("cabinet_nation", GameHelpers.SafeKingdomName(k)), true);
         }
 
-        /// <summary>法典升/降档（<paramref name="pPolicy"/> = true 时是国策档位）。</summary>
-        private static NationCommandResult DoLawLevel(NationCommandArgs pArgs, bool pPolicy)
-        {
-            var action = pPolicy ? NationAction.PolicyLevel : NationAction.LawLevel;
-            NationCommandResult fail;
-            if (!PassGate(action, true, true, false, out fail)) return fail;
-
-            var k = pArgs.Kingdom;
-            string key = pArgs.LawKey;
-            int level = pArgs.Level;
-            if (k == null || k.data == null || string.IsNullOrEmpty(key)) return Reject(action, KeyNoNation);
-
-            // 同档位重复点击：引擎静默 return false（旧实现=点了没反应），这里给明确回执
-            int cur = pPolicy ? LawEngine.GetPolicyLevel(k.data.id, key) : LawEngine.GetLawLevel(k.data.id, key);
-            if (cur == level)
-            {
-                return Succeed(action, 0, LawLevelLabel(key, level), false);
-            }
-
-            // 升档花费预览（引擎内部同一函数扣费，此处只用于回执；降档免费）
-            long cost = 0L;
-            if (level > cur)
-            {
-                try { cost = (long)(pPolicy ? LawEngine.PolicyUpgradeCost(k, level) : LawEngine.LawUpgradeCost(k, level)); }
-                catch (Exception) { cost = 0L; }
-            }
-
-            string msgKey;
-            bool ok = pPolicy
-                ? LawEngine.SetPolicyLevel(k, key, level, out msgKey)
-                : LawEngine.SetLawLevel(k, key, level, out msgKey);
-
-            if (!ok)
-            {
-                // 引擎在 noteKey 里给了原因（金库不足 / AI 国财政不足）；为空时按金库不足处理
-                return Reject(action, string.IsNullOrEmpty(msgKey) ? KeyPoorTreasury : msgKey);
-            }
-            // 法典引擎自己**不弹**横幅（只回 noteKey），所以回执由命令门发
-            return Succeed(action, cost, LawLevelLabel(key, level), false);
-        }
+        // 【W3-A 2026-11-12】DoLawLevel（法典/国策升降档）随法典系统整体删除。
 
         private static NationCommandResult DoPolicyEnable(NationCommandArgs pArgs)
         {
@@ -417,64 +365,6 @@ namespace EconomyMod.Core.Nation
                 return Fail(NationAction.BeginNativePlacement, KeyNoBuilding, true);
             }
             return Succeed(NationAction.BeginNativePlacement, 0, display, true);
-        }
-
-        /// <summary>银行三要素档位（0=利率 1=额度 2=准备金）。</summary>
-        private static NationCommandResult DoBankTier(NationAction pAction, int pWhich, int pTier)
-        {
-            NationCommandResult fail;
-            if (!PassGate(pAction, true, true, false, out fail)) return fail;
-            if (!PassCompat(pAction, out fail)) return fail;
-
-            var cfg = UnrestConfig.Instance;
-            if (cfg == null || !cfg.BankEnabled) return Reject(pAction, KeyBankOff);
-            if (pTier < 0 || pTier > 2) return Reject(pAction, KeyBankOff);
-
-            int cur = pWhich == 0 ? BankEngine.RateTier : (pWhich == 1 ? BankEngine.QuotaTier : BankEngine.ReserveTier);
-            if (cur == pTier) return Succeed(pAction, 0, BankTierLabel(pWhich, pTier), false);
-
-            if (pWhich == 0) BankEngine.RateTier = pTier;
-            else if (pWhich == 1) BankEngine.QuotaTier = pTier;
-            else BankEngine.ReserveTier = pTier;
-
-            return Succeed(pAction, 0, BankTierLabel(pWhich, pTier), false);
-        }
-
-        private static NationCommandResult DoBankPreset(int pChannel)
-        {
-            NationCommandResult fail;
-            if (!PassGate(NationAction.BankPreset, true, true, false, out fail)) return fail;
-            if (!PassCompat(NationAction.BankPreset, out fail)) return fail;
-
-            var cfg = UnrestConfig.Instance;
-            if (cfg == null || !cfg.BankEnabled) return Reject(NationAction.BankPreset, KeyBankOff);
-            if (pChannel < 0 || pChannel > 2) return Reject(NationAction.BankPreset, KeyBankOff);
-
-            BankEngine.ApplyChannel(pChannel);
-            // 旧实现无条件弹 bank_preset_applied（银行业务被关掉时=假成功）；命令门已先判门
-            return Succeed(NationAction.BankPreset, 0, BankPresetLabel(pChannel), false);
-        }
-
-        /// <summary>商业政策两条（特许经营权 / 低价法案，互斥）。</summary>
-        private static NationCommandResult DoBankCommercePolicy(bool pFranchise)
-        {
-            var action = pFranchise ? NationAction.BankFranchise : NationAction.BankFairPrice;
-            NationCommandResult fail;
-            if (!PassGate(action, true, true, false, out fail)) return fail;
-            if (!PassCompat(action, out fail)) return fail;
-
-            var cfg = UnrestConfig.Instance;
-            if (cfg == null || !cfg.BankEnabled) return Reject(action, KeyBankOff);
-
-            bool now = pFranchise ? BankEngine.FranchiseOn : BankEngine.FairPriceOn;
-            bool next = !now;
-            if (pFranchise) BankEngine.SetFranchise(next);
-            else BankEngine.SetFairPrice(next);
-
-            // 互斥会被引擎顺手关掉另一条（SetFranchise(on) 会清 FairPrice），回执里说清当前状态
-            string detail = Lf(pFranchise ? "bank_policy_franchise" : "bank_policy_fairprice",
-                LocalizationService.Get(next ? "bank_policy_on" : "bank_policy_off"));
-            return Succeed(action, 0, detail, false);
         }
 
         /// <summary>外交五动作。</summary>
@@ -672,8 +562,6 @@ namespace EconomyMod.Core.Nation
             switch (pAction)
             {
                 case NationAction.Claim:                return L("sidebar_nation");
-                case NationAction.LawLevel:             return L("cabinet_tab_codex");
-                case NationAction.PolicyLevel:          return L("cabinet_tab_policy");
                 case NationAction.PolicyEnable:         return L("cabinet_policies");
                 case NationAction.PolicyDisable:        return L("cabinet_policies");
                 case NationAction.DecreeRelief:         return L("nation_decree_relief");
@@ -681,12 +569,6 @@ namespace EconomyMod.Core.Nation
                 case NationAction.BuildMarket:          return L("nation_build_market");
                 case NationAction.BuildGranary:         return L("nation_build_granary");
                 case NationAction.BeginNativePlacement: return L("cabinet_place_mode");
-                case NationAction.BankRateTier:         return L("bank_rate_label");
-                case NationAction.BankQuotaTier:        return L("bank_quota_label");
-                case NationAction.BankReserveTier:      return L("bank_reserve_label");
-                case NationAction.BankPreset:           return L("cabinet_tab_bank");
-                case NationAction.BankFranchise:        return L("bank_policy_franchise");
-                case NationAction.BankFairPrice:        return L("bank_policy_fairprice");
                 case NationAction.DipDeclareWar:        return L("cabinet_dip_war");
                 case NationAction.DipSueForPeace:       return L("cabinet_dip_peace");
                 case NationAction.DipFormAlliance:      return L("cabinet_dip_alliance");
@@ -701,35 +583,13 @@ namespace EconomyMod.Core.Nation
             }
         }
 
-        /// <summary>法律/国策档位名（`key_lvN` 优先，缺失回落 `law_lvN`，与法典页显示口径一致）。</summary>
-        private static string LawLevelLabel(string pKey, int pLevel)
-        {
-            string k = pKey + "_lv" + pLevel;
-            string v = L(k);
-            if (v == k) v = L("law_lv" + pLevel);
-            return v;
-        }
+        // 【W3-A 2026-11-12】LawLevelLabel（法典/国策档位名）随法典系统整体删除。
 
         private static string PolicyCaption(NationEngine.PolicyKind pKind, int pTier)
         {
             string name = NationEngine.PolicyName(pKind);
             if (pTier < 0) return name;
             return name + " " + (pTier + 1).ToString();
-        }
-
-        private static string BankTierLabel(int pWhich, int pTier)
-        {
-            string key = (pWhich == 0 ? "bank_rate_" : pWhich == 1 ? "bank_quota_" : "bank_reserve_")
-                         + (pTier <= 0 ? "high" : pTier == 1 ? "mid" : "low");
-            string v = L(key);
-            return v == key ? pTier.ToString() : v;
-        }
-
-        private static string BankPresetLabel(int pChannel)
-        {
-            string key = pChannel == 0 ? "bank_preset_stimulus" : pChannel == 1 ? "bank_preset_neutral" : "bank_preset_suppress";
-            string v = L(key);
-            return v == key ? L(KeyBankApplied) : v;
         }
 
         private static string PhaseLabel(EconomyPhase pPhase)

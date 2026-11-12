@@ -64,9 +64,10 @@ Test-Anchor $pipeline 'totalMs > cfg\.CycleWindowMs' 'Tick must enforce the clos
 Test-Anchor $pipeline 'totalMs > HardWindowMs && !_reduced' 'Exceeding the hard window must trigger the reduction fallback'
 Test-Anchor $pipeline 'private const long HardWindowMs = 5000L' 'HardWindowMs must be 5000ms'
 
-# 4) fallback reduction order: spending first, banking second; tax path never reduced.
+# 4) fallback reduction order: spending first（W3-A：原第二步 banking 随银行系统删除）; tax path never reduced.
 Test-Anchor $pipeline 'case AnnualStage\.Spending:.*if \(!_reduced\) SpendingEngine\.RunOncePerYear\(\)' 'Fallback reduction must skip SpendingEngine first'
-Test-Anchor $pipeline 'case AnnualStage\.Banking:.*if \(!_reduced\) BankingEngine\.Evaluate\(\)' 'Fallback reduction must skip BankingEngine second'
+# 【W3-A 2026-11-12】Banking/Bank 两个阶段已随银行系统删除（RunStage 不再处理，落入 default 无操作）；
+#   阶段枚举值仍保留在 AnnualStage 里（上面第 1 条顺序断言照旧逐字冻结）。
 
 # 5) snapshot/UI only after all stages: Snapshot is the final stage and calls the completion hook.
 Test-Anchor $pipeline 'case AnnualStage\.Snapshot:.*EconomyMod\.EconomyModMain\.WriteCycleSnapshot' 'Snapshot stage must call EconomyModMain.WriteCycleSnapshot'
@@ -112,8 +113,8 @@ foreach ($localeFile in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json')) {
 
 # ---- green anchors: fallback-order comments preserved in EconomyModMain (audit 10e) ----
 
-Test-Anchor $main 'consumption\(spending\) -> banking -> other' 'Fallback-order comment (consumption -> banking -> other) must stay in EconomyModMain'
-Test-Anchor $main 'over-budget fallback reduction order: spending caps -> banking caps -> other stages' 'English fallback-order comment must stay in EconomyModMain'
+Test-Anchor $main 'consumption\(spending\) -> other' 'Fallback-order comment (consumption -> other; W3-A 银行已删) must stay in EconomyModMain'
+Test-Anchor $main 'over-budget fallback reduction order: spending caps -> other stages' 'English fallback-order comment must stay in EconomyModMain'
 Test-Anchor $main 'the wealth-tax/redistribution path is never reduced \(tax conservation\)' 'Tax-conservation comment must stay in EconomyModMain'
 
 Write-Host 'STAGED_PIPELINE_GREEN: all anchors match'
@@ -129,7 +130,6 @@ function Test-PipelineContent([string]$content) {
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'totalMs > cfg\.CycleWindowMs', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'totalMs > HardWindowMs && !_reduced', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'case AnnualStage\.Spending:.*if \(!_reduced\) SpendingEngine\.RunOncePerYear\(\)', $singleline)) { return $false }
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'case AnnualStage\.Banking:.*if \(!_reduced\) BankingEngine\.Evaluate\(\)', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'case AnnualStage\.Snapshot:.*EconomyMod\.EconomyModMain\.WriteCycleSnapshot', $singleline)) { return $false }
     return $true
 }
@@ -159,9 +159,8 @@ Test-Mutation 'window-deadline' ($pipeline -replace 'totalMs > cfg\.CycleWindowM
 # M4: snapshot moved before completion (Snapshot case renamed to Banking)
 Test-Mutation 'snapshot-not-last' ($pipeline -replace 'case AnnualStage\.Snapshot:', 'case AnnualStage.Banking:')
 
-# M5: fallback reduction removed (spending and banking never skipped)
+# M5: fallback reduction removed (spending never skipped)
 $m5 = $pipeline -replace 'if \(!_reduced\) SpendingEngine\.RunOncePerYear\(\);', 'SpendingEngine.RunOncePerYear();'
-$m5 = $m5 -replace 'if \(!_reduced\) BankingEngine\.Evaluate\(\);', 'BankingEngine.Evaluate();'
 Test-Mutation 'fallback-reduction' $m5
 
 Write-Host 'STAGED_PIPELINE_OK: green anchors + 5 mutations RED'

@@ -10,10 +10,10 @@
 # 而本工程大量键是**拼出来**或**从数据/常量间接取**的：
 #   · `UIHelpers.L("ev_" + def.id)`、`L("ev_" + def.id + "_" + opt.key)`
 #     ⇒ 键来自 `events.json` 的 346 个事件（id / desc / 每个选项 / 选项 desc / family）
-#   · `L("law_cat_" + cat.Category)` ⇒ 键来自 `LawEngine.LawCategories` 的 6 个分类
+#   · 【W3-A 2026-11-12】法律分类/档位/风格键随法典系统整体删除，本文件不再派生（law_cat_* / law_lv* / law_pol_lv* / StyleKeys）
 #   · `UIHelpers.L(r.Key)` ⇒ 键来自 `NationEngine.AddRecord(year, "<key>", ...)` 的记录键
 #   · `PushStat(parts, EventStreamService.TypeXxx)` ⇒ `L(typeKey)`，键是事件流的 **type 常量值**
-#   · `L(LawEngine.StyleKeys[style])`、`L(FilterKeys[f])` ⇒ 键来自常量数组
+#   · `L(FilterKeys[f])` ⇒ 键来自常量数组
 # 这类键**漏一个**，玩家就会在界面上看到裸键名（例：内阁财政记录里显示 `nation_commerce_tax`）。
 # 实测教训：ja/de 有 `nation_commerce_tax` 而 ch/zh_tw/en/ru 没有 —— 汉语/英语/俄语玩家
 # 在「内阁 → 财政记录」与「城市面板 → 记录」两处都会看到那个键名。这个门禁就是钉住这一类。
@@ -166,14 +166,14 @@ function Get-CoverageFailures {
 # ===== 载入源码 =====
 $eventsJson = Read-S 'events.json'
 $esSrc = Read-S 'Services\EventStreamService.cs'
-$lawSrc = Read-S 'Core\LawEngine.cs'
+$lawSrc = $null   # 【W3-A 2026-11-12】LawEngine.cs 随法典系统删除，不再派生 law_cat_/law_lv/StyleKeys
 $ewSrc = Read-S 'UI\EventWindow.cs'
 $prodSources = @(Get-ChildItem -LiteralPath $Root -Filter '*.cs' -File -Recurse | Where-Object {
     $_.FullName -notmatch '[\\/](bin|obj|evidence|tools|release)[\\/]'
 } | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName, $utf8) })
 
 foreach ($pair in @(@('events.json', $eventsJson), @('Services\EventStreamService.cs', $esSrc),
-                    @('Core\LawEngine.cs', $lawSrc), @('UI\EventWindow.cs', $ewSrc))) {
+                    @('UI\EventWindow.cs', $ewSrc))) {
     if ([string]::IsNullOrWhiteSpace($pair[1])) { Write-Host "DYNAMIC_LOCALE_RED: missing $($pair[0])"; exit 1 }
 }
 if ($prodSources.Count -eq 0) { Write-Host 'DYNAMIC_LOCALE_RED: no product sources'; exit 1 }
@@ -205,13 +205,13 @@ foreach ($k in $langKeys.Keys) {
     foreach ($x in $langKeys[$k]) { [void]$s.Add($x) }
     $mut1[$k] = $s
 }
-[void]$mut1['ru.json'].Remove('nation_commerce_tax')
+[void]$mut1['ru.json'].Remove('nation_decree_relief')
 if ((Get-CoverageFailures $mut1 $derived).Count -eq 0) {
     Write-Host 'DYNAMIC_LOCALE_RED: mutation derived-key-missing did not turn RED'
     exit 1
 }
 $mutations++
-Write-Host 'MUTATION_RED_OK: derived-key-missing -> 记录键 nation_commerce_tax 在 ru 缺失即 RED'
+Write-Host 'MUTATION_RED_OK: derived-key-missing -> 记录键 nation_decree_relief 在 ru 缺失即 RED'
 
 # ② 事件表新增一个事件但没有语言条目
 $mut2 = @{}

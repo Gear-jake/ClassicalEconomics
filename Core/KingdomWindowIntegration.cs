@@ -360,7 +360,8 @@ namespace EconomyMod.Core
             catch (System.Exception) { }
         }
 
-        /// <summary>刷新摘要文本：国性 + 生效法律/国策条数 + 最高档 2 条法律。</summary>
+        /// <summary>刷新摘要文本：【W3-A 2026-11-12】法典摘要卡随法典系统整体删除，
+        /// 这里只保留政策执行度一行（读 PolicyEnforcement，不依赖 LawEngine）。</summary>
         private static void UpdateLawSummary(StatsWindow window, Kingdom kingdom)
         {
             if (_summaryText == null) return;
@@ -372,39 +373,8 @@ namespace EconomyMod.Core
             try
             {
                 long kid = kingdom.data.id;
-                int style = LawEngine.GetStyle(kid);
-                string styleName = style >= 0 && style < LawEngine.StyleKeys.Length
-                    ? Services.LocalizationService.Get(LawEngine.StyleKeys[style]) : "?";
-
-                int lawCount = 0, polCount = 0;
-                var top = new System.Collections.Generic.List<string>();
-                int topLv = 0;
-                for (int i = 0; i < LawEngine.LawKeys.Length; i++)
-                {
-                    int lv = LawEngine.GetLawLevel(kid, LawEngine.LawKeys[i]);
-                    if (lv > 0)
-                    {
-                        lawCount++;
-                        if (lv > topLv) { topLv = lv; top.Clear(); top.Add(LawEngine.LawKeys[i]); }
-                        else if (lv == topLv && top.Count < 2) top.Add(LawEngine.LawKeys[i]);
-                    }
-                }
-                for (int i = 0; i < LawEngine.PolicyKeys.Length; i++)
-                    if (LawEngine.GetPolicyLevel(kid, LawEngine.PolicyKeys[i]) > 0) polCount++;
-
                 var sb = new System.Text.StringBuilder();
-                sb.Append(Services.LocalizationService.Get("kingdom_law_header")).Append('：').Append(styleName)
-                  .Append('\n')
-                  .Append(string.Format(Services.LocalizationService.Get("kingdom_law_counts"), lawCount, polCount));
-                for (int i = 0; i < top.Count; i++)
-                {
-                    sb.Append('\n');
-                    sb.Append(Services.LocalizationService.Get(top[i]));
-                    sb.Append('·');
-                    sb.Append(Services.LocalizationService.Get("law_lv" + topLv));
-                }
-                // 【R5.3】执行度一行（只读）：法典乘数的生效比例
-                sb.Append('\n');
+                // 【R5.3】执行度一行（只读）：政策执行度（控制力 × 稳定度）
                 sb.Append(string.Format(Services.LocalizationService.Get("kingdom_law_enforcement"),
                     (int)System.Math.Round(PolicyEnforcement.OfId(kid) * 100.0)));
                 // 【D6 · 2026-11-12】原「经济线一行」（国债 / 专营 / 皇店库存）随 NationDebt /

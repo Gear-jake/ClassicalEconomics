@@ -40,7 +40,7 @@ namespace EconomyMod.Core
             public int Capacity;
             public int Cities;
             public int Boats;
-            public LawMods LawMods; // 法典聚合快照（主线程采集时读一次；后台只读该拷贝，杜绝跨线程读写共享字典）
+            // 法典聚合快照（原 LawMods 字段）已随法典系统整体删除（W3-A 2026-11-12）
         }
 
         /// <summary>王国级模拟结果（后台计算，主线程只读消费）。</summary>
@@ -139,12 +139,12 @@ namespace EconomyMod.Core
         }
 
         public static void AddKingdom(long id, string name, int population, int capacity,
-            int cities, int boats, LawMods mods = default(LawMods))
+            int cities, int boats)
         {
             _collectKingdoms.Add(new KingdomFacts
             {
                 Id = id, Name = name, Population = population, Capacity = capacity,
-                Cities = cities, Boats = boats, LawMods = mods
+                Cities = cities, Boats = boats
             });
         }
 
@@ -443,8 +443,7 @@ namespace EconomyMod.Core
                                           * governanceBonus * scaleEfficiency
                                           + employmentRatio * 0.15f;
                     ks.Production = a.Workers * ks.Productivity * capitalFactor;
-                    // 法典：生产函数乘数（教育/补贴/计划 vs 自由市场等聚合；读采集时快照，后台零字典访问）
-                    ks.Production *= f.LawMods.Productivity;
+                    // 【W3-A】法典生产乘数（原 LawMods.Productivity）随法典系统删除。
                     totalProduction += ks.Production;
                 }
                 res.Kingdoms.Add(ks);

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Core.Market;
 using EconomyMod.Services;
@@ -573,28 +573,14 @@ namespace EconomyMod.UI
             catch (System.Exception) { }
         }
 
-        /// <summary>总规划：法典路线 + 法律/国策启用数 + 聚合效果 + 持续政策档位。</summary>
+        /// <summary>总规划：法律/国策随法典系统删除后，只剩持续政策档位（W3-A 2026-11-12）。</summary>
         internal static void BuildKingdomPlan(long kingdomId, PanelText into)
         {
             if (into == null) return;
 
             try
             {
-                int style = LawEngine.GetStyle(kingdomId);
-                if (style >= 0 && style < LawEngine.StyleKeys.Length)
-                    into.Row(UIHelpers.Lf("cabinet_kingdom_style", UIHelpers.L(LawEngine.StyleKeys[style])), PanelLineTone.Info);
-
-                int lawsOn = 0;
-                for (int i = 0; i < LawEngine.LawKeys.Length; i++)
-                    if (LawEngine.GetLawLevel(kingdomId, LawEngine.LawKeys[i]) > 0) lawsOn++;
-                int polsOn = 0;
-                for (int i = 0; i < LawEngine.PolicyKeys.Length; i++)
-                    if (LawEngine.GetPolicyLevel(kingdomId, LawEngine.PolicyKeys[i]) > 0) polsOn++;
-                into.Row(UIHelpers.Lf("cabinet_kingdom_lawsum", lawsOn, LawEngine.LawKeys.Length), PanelLineTone.Primary);
-                into.Row(UIHelpers.Lf("cabinet_kingdom_polsum", polsOn, LawEngine.PolicyKeys.Length), PanelLineTone.Primary);
-
-                // 【2026-10-16 表格化】法典效果清单不再拼进文本行（原来 3 项用「｜」拼一行，列对不齐），
-                // 改由调用方取 FillLawEffectCells 的数据画成「效果 / 幅度」两列表格，见面板与内阁法典页。
+                // 【W3-A 2026-11-12】法典国性格调 / 法律与国策计数随法典系统整体删除。
 
                 into.Row(UIHelpers.L("cabinet_kingdom_tiers"), PanelLineTone.Muted);
                 for (int kind = 0; kind < NationEngine.PolicyKindCount; kind++)
@@ -609,49 +595,7 @@ namespace EconomyMod.UI
             catch (System.Exception) { }
         }
 
-        /// <summary>
-        /// 【2026-10-16 表格化】法典聚合乘数 → **两列表格数据**（效果 / 幅度）。
-        /// 口径与内阁法典页完全同一份（都读 <see cref="LawEngine.GetMods"/>），只是不再拼成一行文本。
-        /// 返回行数；返回 0 表示没有任何偏离中性的条目（调用方显示 cabinet_law_effect_none）。
-        /// </summary>
-        internal static int FillLawEffectCells(long kingdomId, List<string[]> into)
-        {
-            if (into == null) return 0;
-            into.Clear();
-            try
-            {
-                var m = LawEngine.GetMods(kingdomId);
-                System.Action<string, float> addPct = (key, v) =>
-                {
-                    if (System.Math.Abs(v - 1f) > 0.0001f)
-                        into.Add(new[]
-                        {
-                            UIHelpers.L(key),
-                            (v > 1f ? "+" : "-") + (System.Math.Abs(v - 1f) * 100f).ToString("F1") + "%"
-                        });
-                };
-                System.Action<string, float> addRaw = (key, v) =>
-                {
-                    if (System.Math.Abs(v) > 0.0001f)
-                        into.Add(new[] { UIHelpers.L(key), (v > 0f ? "+" : "-") + System.Math.Abs(v).ToString("F2") });
-                };
-                addPct("law_eff_production", m.Productivity);
-                addPct("law_eff_tax", m.TaxRate);
-                addPct("law_eff_price", m.Price);
-                addPct("law_eff_consume", m.Consumer);
-                addPct("law_eff_disaster", m.DisasterResist);
-                addPct("law_eff_build", m.BuildCost);
-                addPct("law_eff_wage", m.Wage);
-                addPct("law_eff_unrest", m.UnrestAccum);
-                addPct("law_eff_happy", m.Happiness);
-                addPct("law_eff_birth", m.Birth);
-                addRaw("law_eff_gini", m.GiniShift);
-                if (System.Math.Abs(m.Military) > 0.0001f)
-                    into.Add(new[] { UIHelpers.L("law_eff_military"), (m.Military > 0f ? "+" : "-") + System.Math.Abs(m.Military).ToString("F1") });
-            }
-            catch (System.Exception) { }
-            return into.Count;
-        }
+        // 【W3-A 2026-11-12】FillLawEffectCells（法典聚合乘数 → 两列表格）随法典系统整体删除。
 
         /// <summary>政绩大事记（与内阁财政页同一份数据源）。</summary>
         internal static void BuildRecords(PanelText into, int count = 8)

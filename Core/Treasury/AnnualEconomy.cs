@@ -189,6 +189,12 @@ namespace EconomyMod.Core.Treasury
             catch (System.Exception) { /* 军队命名失败绝不影响年度结算 */ }
             PerfCounters.EndSub("ArmyNaming", subArmy);
 
+            // 【W3-B①】遗产日志年度收口：一条聚合行替代"每死一人一行"。
+            // 位置：本年度一切钱流已结算完、年界滚动之前（计数只在本年内累加，滚动后归零语义一致）。
+            // 只做"取计数 + 最多一次 Debug.Log"，开关走 log_worldlog；关掉时零字符串分配。
+            try { Core.InheritanceEngine.FlushAnnualEstateLog(); }
+            catch (System.Exception) { /* 日志收口失败绝不影响年度结算 */ }
+
                         MoneyFlow.OnYearBoundary();
         }
 

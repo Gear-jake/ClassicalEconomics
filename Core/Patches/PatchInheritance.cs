@@ -177,7 +177,14 @@ namespace EconomyMod.Core.Patches
                     // 无城无国（荒野死者）：遗产无处可去 —— 原版同样是消散，此处不额外造钱
                 }
 
-                if (UnrestConfig.Instance.LogToWorldLog)
+                // 【W3-B①】日志降噪：`Actor.die` 的 postfix 是**每人死亡必走的热路径**，
+                // 这里只累加 4 个 int/long（无字符串、无 I/O），年度由
+                // InheritanceEngine.FlushAnnualEstateLog() 打**一行**：
+                //   `[经济] 遗产结算：本年 N 笔 / 共 X 金（家人 Y / 金库 Z）`
+                // 逐笔明细只在深度诊断开关（PerfDiagnostics.IsEnabled，默认关）打开时才输出。
+                // ⚠ 钱怎么分配一分未改：上面三段的转账与流水记录保持原样。
+                InheritanceEngine.NoteEstateSettled(estate, toFamily, toTreasury);
+                if (PerfDiagnostics.IsEnabled)
                 {
                     Debug.Log("[经济] 遗产结算 死者=" + SafeName(__instance)
                         + " 类型=" + __state.Type

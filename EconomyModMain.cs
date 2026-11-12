@@ -65,12 +65,9 @@ namespace EconomyMod
             KingdomMonitorEngine.Reset();
             InheritanceEngine.Reset();
             DisasterEngine.Reset();
-            BankingEngine.Reset();
             PopulationEngine.Reset();
             SpendingEngine.Reset();
             NationEngine.Reset(); // 中央银行家：清空国家绑定/金库/政策（新地图从零开始）
-            LawEngine.ResetAll(); // 法典：清空各国法律/国策/个性（新地图重新演化）
-            BankEngine.Reset(); // 银行：清空账本/利率档/商业政策
             RulerEngine.Reset(); // 统治者性格：清画像缓存（原版数据自持久化）
             NationPowerEngine.Reset(); // 富国强兵：清空档位与国民特质
             HistoryService.ClearHistory();
@@ -168,10 +165,7 @@ namespace EconomyMod
                 RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconEraRevival",   35f, 10f, 0f, 10, "trait_revival", "trait_revival_info");
                 RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconEraFlourish",  20f, 5f, 5f, 0, "trait_flourishing", "trait_flourishing_info");
                 RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconEraCollapse",  -15f, 30f, 20f, 0, "trait_collapse", "trait_collapse_info");
-                RegisterTrait(Core.LawEngine.LawTraitEdu,      "ui/Icons/iconEraGolden",   8f, 0f, 0f, 2, "law_trait_edu", "law_trait_edu_info");
-                RegisterTrait(Core.LawEngine.LawTraitWelfare,  "ui/Icons/iconEraRevival",  10f, 0f, 0f, 0, "law_trait_welfare", "law_trait_welfare_info");
-                RegisterTrait(Core.LawEngine.LawTraitMil,      "ui/Icons/iconEraFlourish", -4f, 10f, 4f, 0, "law_trait_mil", "law_trait_mil_info");
-                RegisterTrait(Core.LawEngine.LawTraitAusterity,"ui/Icons/iconEraCollapse", -4f, 0f, 0f, 0, "law_trait_austerity", "law_trait_austerity_info");
+                // 【W3-A 2026-11-12】四条法典国民特质（LawTraitEdu/Welfare/Mil/Austerity）随法典系统删除。
                 RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconEraFlourish", 0f, 25f, 15f, 0, "nat_power_1", "nat_power_1_info");
                 RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconEraFlourish", 0f, 50f, 30f, 0, "nat_power_2", "nat_power_2_info");
                 RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconEraGolden",   0f, 90f, 55f, 0, "nat_power_3", "nat_power_3_info");
@@ -685,9 +679,7 @@ if (World.world == null)
                         SocialCrisisEngine.ClearWorldReferences();
                         UnrestEngine.ClearWorldReferences();
                         PopulationEngine.ClearWorldReferences();
-                        BankingEngine.ClearWorldReferences();
                         NationPowerEngine.ClearWorldReferences();
-                        BankEngine.ClearWorldReferences();
                         Core.Market.NationalMarket.ClearWorldReferences();
                         Core.Market.MarketBoard.ClearWorldReferences(); // 【§6.1】面板行情池化缓冲
                         FlowTrendService.ClearWorldReferences();        // 【财政走势】四条线的年度采样缓存
@@ -755,8 +747,9 @@ int year = _pendingYear >= 0 ? _pendingYear : GetCurrentGameYear();
                 _pendingYear = -1;
                 // 启动分帧收尾管线：全部经济阶段按帧预算推进（超预算兜底削减顺序见下），
                 // 全部阶段完成后才写快照/刷新 UI（快照时机不变量，S4）。
-                // 超预算兜底削减顺序（年度操作上限生效点）：consumption(spending) -> banking -> other。
-                // over-budget fallback reduction order: spending caps -> banking caps -> other stages
+                // 超预算兜底削减顺序（年度操作上限生效点）：consumption(spending) -> other。
+                // 【W3-A 2026-11-12】原第二步 banking 随银行系统整体删除。
+                // over-budget fallback reduction order: spending caps -> other stages
                 // remain unchanged; the wealth-tax/redistribution path is never reduced (tax conservation).
                 AnnualPipeline.Start(year);
             }

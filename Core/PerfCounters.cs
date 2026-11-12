@@ -520,10 +520,7 @@ namespace EconomyMod.Core
                         if (HasTraitSafe(a, EraEngine.ActorTraitRevival)) traitRevival++;
                         if (HasTraitSafe(a, EraEngine.ActorTraitFlourish)) traitFlourish++;
                         if (HasTraitSafe(a, EraEngine.ActorTraitCollapse)) traitCollapse++;
-                        if (HasTraitSafe(a, LawEngine.LawTraitEdu)) traitEdu++;
-                        if (HasTraitSafe(a, LawEngine.LawTraitWelfare)) traitWelfare++;
-                        if (HasTraitSafe(a, LawEngine.LawTraitMil)) traitMil++;
-                        if (HasTraitSafe(a, LawEngine.LawTraitAusterity)) traitAusterity++;
+                        // 【W3-A 2026-11-12】四条法典特质（Edu/Welfare/Mil/Austerity）随法典系统删除。
                     }
                 }
 

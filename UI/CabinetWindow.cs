@@ -37,9 +37,9 @@ namespace EconomyMod.UI
         /// <summary>【W2】套用本体窗口皮肤（不注册为 ScrollWindow，游戏不暂停）。</summary>
         protected override bool UseVanillaSkin => true;
 
-        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, Law, Bank, EconomyLine }
-        private const int PageCount = 7;
-        private static readonly string[] PageKeys = { "cabinet_tab_finance", "cabinet_tab_policy", "cabinet_tab_decree", "cabinet_tab_diplomacy", "cabinet_tab_codex", "cabinet_tab_bank", "cabinet_tab_economyline" };
+        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine }
+        private const int PageCount = 5;
+        private static readonly string[] PageKeys = { "cabinet_tab_finance", "cabinet_tab_policy", "cabinet_tab_decree", "cabinet_tab_diplomacy", "cabinet_tab_economyline" };
 
         /// <summary>「退出国家扮演」两步确认：首次点击进入待确认态（避免误触清空金库）。</summary>
         private bool _leaveArmed;
@@ -228,8 +228,8 @@ namespace EconomyMod.UI
                 case CabinetPage.Policy: BuildPolicyPage(); break;
                 case CabinetPage.Decree: BuildDecreePage(); break;
                 default: BuildDiplomacyPage(); break;
-                case CabinetPage.Law: BuildLawPage(null); break;
-                case CabinetPage.Bank: BuildBankPage(); break;
+                // 【W3-A 2026-11-12】CabinetPage.Law / BuildLawPage / CabinetPage.Bank / BuildBankPage
+                //   随法典与银行系统整体删除（页签 7 → 5）。
                     case CabinetPage.EconomyLine: BuildEconomyLinePage(); break;
             }
         }

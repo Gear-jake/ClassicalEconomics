@@ -32,6 +32,9 @@ $FrozenKeys = @(
 )
 $FrozenPrefixes = @('rb_nat_slot_', 'rb_law_law_', 'rb_law_policy_')
 $AddedPrefixes = @('rb_nat_debt_city_')   # R5.1 单城持债（前缀 + 城市 id）
+# 【W3-A 2026-11-12】以下常量的**键值**仍被冻结（历史键只增不改），但对应系统已删除 ⇒ 不再要求有调用点。
+$DeprecatedConsts = @('BankSettings', 'BankLedger', 'BankAi', 'LawStyle')
+
 $AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_royal_stock', 'rb_nat_royal_good', 'rb_nat_debt_arrears', 'rb_nat_pressure', 'rb_flow_trend')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）   # 2026-10-26 财政走势年度采样
 
 function Get-CodeText([string]$path) {
@@ -73,6 +76,7 @@ foreach ($k in $AddedKeys) {
         $constName = [Regex]::Match($schema, 'public const string ([A-Za-z_][A-Za-z0-9_]*) = "' + [Regex]::Escape($k) + '";')
         if (-not $constName.Success) { return "no-const-for-key: $k" }
         $name = $constName.Groups[1].Value
+        if ($DeprecatedConsts -contains $name) { continue }   # 已废弃系统：常量保留、键值禁改，但允许无调用点
         if (-not $repoCode.Contains('SaveSchema.' + $name)) { return "const-never-used: $name" }
     }
 
@@ -90,7 +94,7 @@ foreach ($k in $AddedKeys) {
     if ([Regex]::IsMatch($repoCode, 'SaveSchema\.NationSlotPrefix\s*\+', $sl)) { return 'parameterized-key-concatenated-at-callsite' }
     if ([Regex]::IsMatch($repoCode, 'SaveSchema\.LawLevelPrefix\s*\+', $sl)) { return 'law-key-concatenated-at-callsite' }
     if (-not [Regex]::IsMatch($repoCode, 'SaveSchema\.NationSlot\(i\)', $sl)) { return 'nation-slot-builder-unused' }
-    if (-not [Regex]::IsMatch($repoCode, 'SaveSchema\.LawLevel\(i\)', $sl)) { return 'law-level-builder-unused' }
+    # 【W3-A 2026-11-12】法典系统删除后 LawLevel(i)/LawPolicy(i) 构造器已无调用点 ⇒ 不再要求使用（常量仍冻结）。
 
     return ''
 }
@@ -132,7 +136,7 @@ Test-Mutation 'key-value-changed' ($schema -replace '"rb_nat_treasury"', '"rb_na
 Test-Mutation 'stray-literal-reintroduced' $schema ($repoCode + "`n" + 'k.data.set("rb_hist", v);') $nation
 Test-Mutation 'version-not-written' $schema $repoCode ($nation -replace 'set\(SaveSchema\.SchemaVersion', 'set("rb_schema_ver"')
 Test-Mutation 'key-concatenated-at-callsite' $schema ($repoCode + "`n" + 'k.data.get(SaveSchema.NationSlotPrefix + i, out v);') $nation
-Test-Mutation 'const-never-used' $schema ($repoCode -replace 'SaveSchema\.BankAi', 'X') $nation
+Test-Mutation 'const-never-used' $schema ($repoCode -replace 'SaveSchema\.FlowTrend', 'X') $nation
 
 Write-Host ("SAVE_SCHEMA_GREEN: {0} fixed keys frozen + literals centralised + read/write symmetry + 5 mutations RED" -f ($FrozenKeys.Count + $AddedKeys.Count))
 exit 0

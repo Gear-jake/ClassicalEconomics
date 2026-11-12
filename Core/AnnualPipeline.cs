@@ -229,19 +229,13 @@ namespace EconomyMod.Core
                     // 灾害经济冲击：检测城市人口骤降，施加财富蒸发（火山矿产加成）
                     DisasterEngine.Evaluate();
                     break;
-                case AnnualStage.Banking:
-                    if (!_reduced) BankingEngine.Evaluate(); // 超预算兜底削减：再砍银行
-                    break;
-                case AnnualStage.Bank:
-                    // 银行引擎：存款→放贷→回收→风险档→货币联动→商业税（真实金币流）
-                    NationEngine.AddTreasury(BankEngine.CollectCommerceTax(_year));
-                    BankEngine.Evaluate(_year);
-                    break;
+                // 【W3-A 2026-11-12】Banking / Bank 两个阶段随银行系统整体删除（用户：「银行完全删掉」）。
+                //   AnnualStage 里仍保留这两个枚举值（Test-StagedPipeline 逐字冻结阶段顺序，删值会红），
+                //   但 RunStage 不再处理它们 —— 落到 default 分支即无操作，游标照常推进。
                 case AnnualStage.Nation:
                     // 中央银行家：金库税负 + 持续政策 + 政绩记录回填（财政路径，不参与削减）
                     NationEngine.RunAnnual(_year);
-                    // 法典：全王国法律/国策年度演变（AI 国自动；玩家国 B3 接建议）＋乘数聚合
-                    LawEngine.RunAnnual(_year);
+                    // 【W3-A 2026-11-12】法典（LawEngine.RunAnnual）随法典系统整体删除。
                     // 富国强兵：经济优势→国民战斗加成（小国打大国；档位变化才遍历国民）
                     NationPowerEngine.Evaluate();
                     break;
