@@ -138,13 +138,17 @@ namespace EconomyMod.Core
         /// </summary>
         public const string NationSwitchYear = "rb_nat_switch_year";
 
-        // ===== 第 2 波预留：逐城税制（2-C/2-D 实现读写；**本轮只有键位与常量，没有任何读写**）=====
+        // ===== 逐城税制（第 1 波留键位，第 2 波 2-D 接线：持久化由 Core\Treasury\CityTreasury 负责）=====
 
         /// <summary>
-        /// 【第 2 波预留】逐城四阶层税基/税率键前缀（`city.data`）。
+        /// 逐城四阶层税率键前缀（`city.data.custom_data_long`）。
         /// 完整键 = <see cref="CityTaxPrefix"/> + 四个后缀之一，**必须**用
         /// <see cref="CityTax(string)"/> 构造，不要在调用点自己拼字符串
         /// （与 <see cref="NationSlot"/> / <see cref="LawLevel"/> 同纪律）。
+        /// <para><b>值格式（2-D 定案）</b>：<c>custom_data_long</c> 存**千分比** 0..600
+        /// （= 税率 × 1000，即 0.1% 精度；上限 60%）。用 long 不存字符串：无解析、无 CultureInfo、
+        /// 无每次读写的字符串分配。**只写非默认值**：税率等于 <c>UnrestConfig.EstateRate*</c>
+        /// 全局默认（或未设置）时删键 ⇒ 不会出现"100 城 × 4 键"膨胀；缺键即默认 ⇒ 老档零迁移。</para>
         /// </summary>
         public const string CityTaxPrefix = "rb_city_tax_";
 
@@ -159,6 +163,19 @@ namespace EconomyMod.Core
 
         /// <summary>平民（阶层下标 3，见 EstateProfile.Commoner）。</summary>
         public const string CityTaxCommoner = "commoner";
+
+        /// <summary>
+        /// 四个后缀，**下标 == EstateProfile 阶层下标**（0 贵族 / 1 士兵 / 2 市民 / 3 平民）。
+        /// 唯一的遍历真源：读写两侧都必须用它配 <see cref="CityTax(string)"/> 拼键，
+        /// 不要再手写第二份顺序（写错顺序 = 把贵族的税率读到平民头上，且不会有任何报错）。
+        /// </summary>
+        public static readonly string[] CityTaxSuffixes =
+        {
+            CityTaxNoble,
+            CityTaxSoldier,
+            CityTaxBurgher,
+            CityTaxCommoner,
+        };
 
         // ===== 参数化键构造（禁止在调用点自己拼字符串）=====
 
@@ -181,10 +198,11 @@ namespace EconomyMod.Core
         }
 
         /// <summary>
-        /// 【第 2 波预留】逐城税键：`rb_city_tax_` + 后缀。
+        /// 逐城税键：`rb_city_tax_` + 后缀。
         /// 后缀只接受 <see cref="CityTaxNoble"/> / <see cref="CityTaxSoldier"/> /
         /// <see cref="CityTaxBurgher"/> / <see cref="CityTaxCommoner"/> 四个常量
-        /// （拒绝空后缀，避免拼出裸前缀键）。**本轮无任何调用方**：读写由 2-C/2-D 接线。
+        /// （拒绝空后缀，避免拼出裸前缀键）。**调用方请传 <see cref="CityTaxSuffixes"/>[estate]**。
+        /// 读写实现在 <c>Core\Treasury\CityTreasury.cs</c>（SaveCityTax / LoadCityTax / TaxRateOf）。
         /// </summary>
         public static string CityTax(string suffix)
         {

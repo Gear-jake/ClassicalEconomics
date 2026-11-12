@@ -3952,5 +3952,7 @@
     "sidebar_collapse":  "しまう",
     "picker_done_incite":  "%s を扇動しました：王国は動乱状態です（反乱は原版の世界法則次第）",
     "picker_failed_incite":  "失敗：%s はすでに動乱中です",
-    "sidebar_controlmap":  "統制力マップ",     "sidebar_controlmap_desc":  "統制力で地図を着色：赤=弱、緑=強（都市のマスのみ）",     "controlmap_title":  "統制力マップ",     "controlmap_low":  "低（首都から遠い）",     "controlmap_mid":  "中",     "controlmap_high":  "高（首都付近）",     "controlmap_disabled":  "統制力が無効です：先に「経済再構築」と「統制力」を有効にしてください"
+    "sidebar_controlmap":  "統制力マップ",     "sidebar_controlmap_desc":  "統制力で地図を着色：赤=弱、緑=強（都市のマスのみ）",     "controlmap_title":  "統制力マップ",     "controlmap_low":  "低（首都から遠い）",     "controlmap_mid":  "中",     "controlmap_high":  "高（首都付近）",     "controlmap_disabled":  "統制力が無効です：先に「経済再構築」と「統制力」を有効にしてください",
+  "cabinet_city_tax_rates": "この都市の税率（ドラッグで即時反映）",
+  "cabinet_city_tax_slider_na": "税率スライダーは使用不可：互換モード、または経済再構築／国庫接管が無効（原版の徴税経路を使用）"
 }

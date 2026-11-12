@@ -28,6 +28,21 @@ namespace EconomyMod.Services
         /// <summary>【2026-10-18】控制力地图是否开启（用户点一次就长期生效，重启后自动恢复）。</summary>
         internal static bool ControlMapOn;
 
+        // ── 【2-B 2026-11】常驻类面板的"常开"状态 ──────────────────────────────
+        // 用户第 7 条需求：「那就允许并存」—— 侧栏从"同一时刻至多一个面板"改成
+        // **面板类互斥 + 常驻类可并存**（见 UI\SideBar.cs 的 ExclusivePanels / ResidentPanels）。
+        // 既然常驻类可以和任意面板同时存在，它的开合就必须跨读档/重启记住，否则每次进世界
+        // 玩家都要重新把 HUD / 城市面板 / 王国面板点开一遍。
+
+        /// <summary>HUD（数据看板）是否常驻可见。默认开 = 与改动前「进世界默认展开 HUD」一致。</summary>
+        internal static bool ResidentHud = true;
+
+        /// <summary>城市侧面板是否自动跟随原版城市窗口（SideBar 的 citypanel 开关）。默认开。</summary>
+        internal static bool CityPanelAuto = true;
+
+        /// <summary>王国侧面板是否自动跟随原版国家面板（SideBar 的 kingdompanel 开关）。默认开。</summary>
+        internal static bool KingdomPanelAuto = true;
+
         /// <summary>
         /// 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
         /// 地图军队名牌（`长安军`↵`24`）是否显示。**默认开**；关掉 ⇒ 恢复原版形态
@@ -101,6 +116,10 @@ namespace EconomyMod.Services
                 CompatMode = dto.CompatMode;
                 RankMode = dto.RankMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
                 DujMode = dto.DujMode;         // 【2026-10-24】老文件缺键 ⇒ DTO 初值 0 = 自动
+                // 【2-B】常驻类"常开"状态（老文件缺键 ⇒ DTO 初值 true ⇒ 与改动前行为一致）
+                ResidentHud = dto.ResidentHud;
+                CityPanelAuto = dto.CityPanelAuto;
+                KingdomPanelAuto = dto.KingdomPanelAuto;
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -128,6 +147,10 @@ namespace EconomyMod.Services
                     CompatMode = CompatMode,
                     RankMode = RankMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
                     DujMode = DujMode,         // 【2026-10-24】外交大修模式位：读写必须成对
+                    // 【2-B】常驻类开合同样读写成对，否则"关掉 HUD 重启又开"（ArmyMapLabel 踩过同一个坑）
+                    ResidentHud = ResidentHud,
+                    CityPanelAuto = CityPanelAuto,
+                    KingdomPanelAuto = KingdomPanelAuto,
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -166,6 +189,17 @@ namespace EconomyMod.Services
             /// ⚠️ 初值必须是 0：老玩家的 ui_prefs.json 没有这个键，Newtonsoft 不赋值 ⇒ 保持 0 = 自动。
             /// </summary>
             public int DujMode { get; set; }
+
+            /// <summary>
+            /// 【2-B】常驻类是否常开。⚠️ 三个初值**必须**是 `true`：
+            /// Newtonsoft 对 JSON 里缺失的键不赋值，老玩家的 ui_prefs.json 没有这些键 ⇒
+            /// 反序列化后就是这里的初值；写成 false 会把"进世界默认展开 HUD / 侧面板默认跟随"
+            /// 这几条既有行为一次性打反（ArmyMapLabel 踩过同一个坑，见上方注释）。
+            /// 门禁 tools/Test-SideBar.ps1 断言这三个 `= true`（变异：去掉 ⇒ 红）。
+            /// </summary>
+            public bool ResidentHud { get; set; } = true;
+            public bool CityPanelAuto { get; set; } = true;
+            public bool KingdomPanelAuto { get; set; } = true;
         }
     }
 }

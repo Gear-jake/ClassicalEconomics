@@ -3952,5 +3952,7 @@
     "sidebar_collapse":  "Hide",
     "picker_done_incite":  "Agitated %s: the kingdom is now in unrest (rebellion depends on vanilla world laws)",
     "picker_failed_incite":  "Failed: %s is already in unrest",
-    "sidebar_controlmap":  "Control Map",     "sidebar_controlmap_desc":  "Colors the map by control: red = weak, green = strong (city tiles only)",     "controlmap_title":  "Control Map",     "controlmap_low":  "Low (far from capital)",     "controlmap_mid":  "Medium",     "controlmap_high":  "High (near capital)",     "controlmap_disabled":  "Control is disabled: enable Econ Rework and Control first"
+    "sidebar_controlmap":  "Control Map",     "sidebar_controlmap_desc":  "Colors the map by control: red = weak, green = strong (city tiles only)",     "controlmap_title":  "Control Map",     "controlmap_low":  "Low (far from capital)",     "controlmap_mid":  "Medium",     "controlmap_high":  "High (near capital)",     "controlmap_disabled":  "Control is disabled: enable Econ Rework and Control first",
+  "cabinet_city_tax_rates": "City tax rates (drag to apply instantly)",
+  "cabinet_city_tax_slider_na": "Tax sliders disabled: compatibility mode, or economic rework / treasury takeover is off (vanilla tax chain is used)"
 }

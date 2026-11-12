@@ -75,15 +75,22 @@ namespace EconomyMod.UI
         }
 
         /// <summary>面板尺寸因子（见 <see cref="Size"/>）：1.2 档 = 1.0，往上按比例放大。</summary>
+        /// <remarks>
+        /// 【2-A 收编】ui_scale 的读取与钳制（0.8~3.0、默认 1.2）唯一出处改到 <see cref="WideKit.UiScale"/>。
+        /// ⚠️ 下游面那行 `s / 1.2f` 里的 **1.2f 字面量本轮刻意保留**：
+        /// `tools\Test-HudWorldCacheRelease.ps1` 用 `return Mathf\.Max\(1f, s / 1\.2f\);` 作锚点，
+        /// 还有一条变异用例把它替换成 `return 1f;` 来证明门禁会红。换成
+        /// `s / WideKit.UiScaleDefault` 会让锚点与变异同时失效（门禁变红 + 变异不再触发）。
+        /// 要真正统一这个字面量，需先改门禁（本轮 tools\ 不归我改）。
+        /// </remarks>
         private static float PanelScale
         {
             get
             {
                 try
                 {
-                    var cfg = UnrestConfig.Instance;
-                    float s = cfg != null ? cfg.UiScale : 1.2f;
-                    return Mathf.Max(1f, s / 1.2f);
+                    float s = WideKit.UiScale;              // 唯一来源（已按 0.8~3.0 钳制，默认 1.2）
+                    return Mathf.Max(1f, s / 1.2f);          // 1.2 基线 == WideKit.UiScaleDefault（见 remarks）
                 }
                 catch (System.Exception) { return 1f; }
             }
@@ -92,26 +99,15 @@ namespace EconomyMod.UI
         /// <summary>
         /// 屏幕可视高（**布局单位**）＝ `Screen.height / 缩放因子`。
         /// 缩放因子**不能读 `canvas.scaleFactor` / 画布 rect**：窗口刚建好那一帧它们还是未缩放值
-        /// （实机 `[UnitDiag] sf=1 rect=2560x1459` 而真实因子 1.342），所以按 CanvasScaler 配置复算
-        /// —— 与 `SideBar.CanvasHeight()` 同一套公式（同一坑、同一修法；抽出公共 helper 属后续重构）。
+        /// （实机 `[UnitDiag] sf=1 rect=2560x1459` 而真实因子 1.342）。
         /// </summary>
-        private static float LayoutHeight()
-        {
-            try
-            {
-                var cfg = UnrestConfig.Instance;
-                float sf = 1f;
-                // CanvasScaler 的配置是"参考分辨率 + 匹配模式"，与侧栏同一约定（UIHelpers.SetupCanvas）
-                float refW = 1920f, refH = 1080f;
-                float logW = Mathf.Log((float)Screen.width / Mathf.Max(1f, refW), 2f);
-                float logH = Mathf.Log((float)Screen.height / Mathf.Max(1f, refH), 2f);
-                sf = Mathf.Pow(2f, 0.5f * (logW + logH));      // matchWidthOrHeight = 0.5（与 SetupCanvas 一致）
-                if (sf < 0.01f) sf = 1f;
-                float units = Screen.height / sf;
-                return units > 1f ? units : 1080f;
-            }
-            catch (System.Exception) { return 1080f; }
-        }
+        /// <remarks>
+        /// 【2-A 收编】公式的唯一实现已迁到 <see cref="WideKit.LayoutHeight()"/>
+        /// （参考分辨率 1920×1080、match 0.5 也一并成为 `WideKit.ReferenceWidth/ReferenceHeight/MatchWidthOrHeight`）。
+        /// 本方法保留为转发，调用点不动。`UI\SideBar.cs` 的 `CanvasHeight()` 是第三处，
+        /// 属 2-B 的写作用域，本轮未改。
+        /// </remarks>
+        private static float LayoutHeight() => WideKit.LayoutHeight();
 
         /// <summary>已经按哪个尺寸因子建过面板（-1 = 还没建）。</summary>
         private static float _builtPanelScale = -1f;
@@ -266,7 +262,10 @@ namespace EconomyMod.UI
             UIHelpers.CreateDragArea(_panelRect, _panelRect, Padding + 36);
             _titleText = UIHelpers.CreateWindowTitle(_panelRect, UIHelpers.L(TitleKey),
                 // 标题只用 TitleTopOffset（本体皮肤下=在标题栏带内居中）
-                _gameFont, HeaderColor, TitleFontSize, TitleTopOffset, TitleLineHeight);
+                // 【2-A】标题字号/行高必须过 Fs()：原先这里裸传 TitleFontSize/TitleLineHeight，
+                // 与基类 FloatingWindow.cs:241 的 Fs(TitleFontSize) 不一致 ⇒ ui_scale 一放大，
+                // HUD 标题不跟着放大（相对其它窗口偏小）。
+                _gameFont, HeaderColor, Fs(TitleFontSize), TitleTopOffset, Fs(TitleLineHeight));
             UIHelpers.CreateResizeHandles(_panelRect, OnPanelResized);
             var closeBtn = UIHelpers.CreateCloseButton(_panelRect, _gameFont, Hide);
             // 本体皮肤：关闭按钮避让厚边框

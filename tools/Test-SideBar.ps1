@@ -5,6 +5,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # 【W6 · 侧栏式 UI】v1 2026-10-18 ／ v2 2026-10-18（用户选定后重写）
 #   ／ v3 2026-10-19（竖直滚动：手机太小 ⇒ 加滚动条，ui_scale 可以继续加大）
+#   ／ v4 2-B 2026-11（用户第 7 条「那就允许并存」：互斥收窄成"面板类互斥、常驻类可并存"）
 #
 # 用户 v1 原话：「把现在分散的入口收敛成屏幕右侧的一条竖列按钮条」：
 #   ① 点开、再点收回；② 点别的直接切换；③ 竖列贴屏幕右侧。
@@ -18,7 +19,11 @@
 #   · 手机：模组已实测可直接在手机上跑
 #
 # 契约（逐条断言，每条都有对应变异证明它真的会红）：
-#   互斥 / toggle / 切换 / 右侧锚点 / 高亮同步（含 X·Esc 回流）/ 单一 TogglePanel 入口 /
+#   【v4 改】面板类（内阁/富豪榜/事件流/国家选择/设置）互斥：至多一个可见、点同一个收回、点别的切换；
+#           常驻类（HUD / 城市面板 / 王国面板 / 控制力图例）**不参与互斥**：可与任意面板并存，
+#           开关它只影响它自己；常驻类开合写 UiPrefs（读档/重启恢复）。
+#           为什么改：全互斥 ⇒「看数据(HUD)」与「下命令(内阁)」不能共存，对扮演国家领导人是致命的。
+#   其余不变：右侧锚点 / 高亮同步（含 X·Esc 回流）/ 单一 TogglePanel 入口 /
 #   图标化（原版或自有图标可解析）/ 手机-桌面双档尺寸 + 安全区 / 可折叠（手机默认收起）/
 #   动画只走 UIFx 且可关（关掉立刻落终态）/ 分组细线 / 长按说明且长按抑制点击 /
 #   设置窗口可开 / tab 已精简为「权能 + 模组设置」/ 六语言键齐备 /
@@ -60,34 +65,99 @@ function Strip-Comments([string]$s) {
     return ($s -replace '(?m)//.*$', '')
 }
 
+# 取一个成员方法的**方法体**（从签名到它自己的闭合花括号），而不是"签名后 N 个字符"：
+# 固定窗口会把下一个方法一起吞进来，导致"这个方法里出现了别人的标识符"这类误判
+# （2-B 就踩到：HideExclusiveInternal 的 500 字符窗口吃掉了 HideResidentsInternal 的 ResidentPanels）。
+function Get-MethodBody([string]$src, [string]$sig) {
+    if ([string]::IsNullOrEmpty($src) -or [string]::IsNullOrEmpty($sig)) { return '' }
+    $i = $src.IndexOf($sig)
+    if ($i -lt 0) { return '' }
+    $m = [regex]::Match($src.Substring($i), '(?s)^.*?\n        \}')
+    if (-not $m.Success) { return $src.Substring($i) }
+    return $m.Value
+}
+
 function Get-Violation {
     param([string]$Side, [string]$Ui, [string]$Fw, [string]$Fx, [string]$Set, [string]$Prefs,
           [string]$Kw, [hashtable]$Langs, [string]$IconDir)
 
-    # ── ① 唯一状态源 + 互斥 + toggle ──
+    # ── ① 状态源 + 两类集合（【2-B · v4】面板类互斥 / 常驻类可并存）──
+    # 用户第 7 条需求「那就允许并存」：原先全部面板互斥 ⇒「看数据(HUD)」与「下命令(内阁)」不能共存。
+    # 新契约：ExclusivePanels（内阁/富豪榜/事件流/国家选择/设置）互斥；ResidentPanels（HUD 等）不参与。
     if ($Side -notmatch 'private static SideBarPanel _current = SideBarPanel\.None;') { return 'single-state-source-missing' }
-    if ($Side -notmatch '(?s)internal static bool IsOpen\(SideBarPanel pId\)\s*\{[^}]*_current != pId[^}]*\}') { return 'isopen-must-read-the-single-state' }
     if ($Ui -match 'private static SideBarPanel') { return 'economyui-must-not-keep-its-own-state' }
 
+    # 1a) 两个集合必须真实存在，且**互不交叉**（常驻类混进互斥集合 = 退回全互斥）
+    $exSet = [regex]::Match($Side, '(?s)ExclusivePanels\s*=\s*\{([^}]*)\}')
+    if (-not $exSet.Success) { return 'exclusive-panel-set-missing' }
+    $exBody = $exSet.Groups[1].Value
+    foreach ($p in @('SideBarPanel\.Cabinet', 'SideBarPanel\.RichList', 'SideBarPanel\.Events',
+                     'SideBarPanel\.NationPick', 'SideBarPanel\.Settings')) {
+        if ($exBody -notmatch $p) { return "exclusive-set-must-include: $p" }
+    }
+    if ($exBody -match 'SideBarPanel\.Hud') { return 'resident-hud-must-not-be-in-the-exclusive-set' }
+    $rsSet = [regex]::Match($Side, '(?s)ResidentPanels\s*=\s*\{([^}]*)\}')
+    if (-not $rsSet.Success) { return 'resident-panel-set-missing' }
+    if ($rsSet.Groups[1].Value -notmatch 'SideBarPanel\.Hud') { return 'hud-must-be-in-the-resident-set' }
+    if ($rsSet.Groups[1].Value -match 'SideBarPanel\.Cabinet') { return 'exclusive-panels-must-not-be-resident' }
+    # 判定函数必须真的遍历各自的集合（恒真/恒假都不行）
+    if ($Side -notmatch '(?s)internal static bool IsResident\(SideBarPanel pId\)\s*\{[^}]*ResidentPanels\[i\] == pId') { return 'isresident-must-read-the-resident-set' }
+    if ($Side -notmatch '(?s)internal static bool IsExclusive\(SideBarPanel pId\)\s*\{[^}]*ExclusivePanels\[i\] == pId') { return 'isexclusive-must-read-the-exclusive-set' }
+
+    # 1b) ShowPanel：常驻类只显示自己；面板类先收掉其它面板类再开目标
     $showIdx = $Side.IndexOf('internal static void ShowPanel(')
     if ($showIdx -lt 0) { return 'showpanel-missing' }
-    $showBody = $Side.Substring($showIdx, [Math]::Min(900, $Side.Length - $showIdx))
-    $hideIdx = $showBody.IndexOf('HideAllInternal();')
+    $showBody = $Side.Substring($showIdx, [Math]::Min(1600, $Side.Length - $showIdx))
+    $brIdx = $showBody.IndexOf('if (IsResident(pId))')
+    if ($brIdx -lt 0) { return 'showpanel-must-branch-on-resident' }
+    if ($showBody.IndexOf('ShowResident(pId);') -lt 0) { return 'showpanel-must-show-residents' }
+    $hideIdx = $showBody.IndexOf('HideExclusiveInternal();')
     $openIdx = $showBody.IndexOf('w.Show();')
-    if ($hideIdx -lt 0 -or $openIdx -lt 0) { return 'showpanel-must-hide-others-and-open-target' }
+    if ($hideIdx -lt 0 -or $openIdx -lt 0) { return 'showpanel-must-hide-other-panels-and-open-target' }
     if ($hideIdx -gt $openIdx) { return 'showpanel-must-hide-before-show' }
+    # 常驻分支里不得出现"关别人"的调用（并存契约的正面断言）
+    if ($brIdx -ge 0 -and $hideIdx -gt $brIdx) {
+        $resBranch = $showBody.Substring($brIdx, $hideIdx - $brIdx)
+        if ($resBranch -match 'HideAllInternal\(\)|HideResident\(') { return 'showing-a-resident-must-not-close-others' }
+    }
 
+    # 1c) TogglePanel：常驻类先分流（只动自己）；面板类再点同一个才收回
     $toggleIdx = $Side.IndexOf('internal static void TogglePanel(')
     if ($toggleIdx -lt 0) { return 'togglepanel-missing' }
-    $toggleBody = $Side.Substring($toggleIdx, [Math]::Min(600, $Side.Length - $toggleIdx))
-    if ($toggleBody -notmatch '(?s)if \(_current == pId\) \{ HideAll\(\); return; \}') { return 'toggle-must-close-on-second-click' }
+    $toggleBody = $Side.Substring($toggleIdx, [Math]::Min(700, $Side.Length - $toggleIdx))
+    if ($toggleBody -notmatch 'if \(IsResident\(pId\)\) \{ ToggleResident\(pId\); return; \}') { return 'toggle-must-handle-residents-first' }
+    if ($toggleBody -notmatch '(?s)if \(_current == pId\) \{ HideExclusive\(\); return; \}') { return 'toggle-must-close-the-exclusive-panel-on-second-click' }
     if ($toggleBody -notmatch 'ShowPanel\(pId\);') { return 'toggle-must-switch-to-other-panels' }
 
-    $hideAllIdx = $Side.IndexOf('private static void HideAllInternal()')
-    if ($hideAllIdx -lt 0) { return 'hideallinternal-missing' }
-    $hideAllBody = $Side.Substring($hideAllIdx, [Math]::Min(500, $Side.Length - $hideAllIdx))
-    if ($hideAllBody -notmatch 'w\.IsVisible\) w\.Hide\(\);') { return 'hideall-must-hide-visible-panels' }
-    if ($hideAllBody -notmatch '_current = SideBarPanel\.None;') { return 'hideall-must-reset-state' }
+    # 1d) 两条 hide 路径必须**不交叉**；关一个常驻类不得顺手关别人
+    $hideExBody = Get-MethodBody $Side 'private static void HideExclusiveInternal()'
+    if ([string]::IsNullOrEmpty($hideExBody)) { return 'hideexclusiveinternal-missing' }
+    if ($hideExBody -notmatch 'w\.IsVisible\) w\.Hide\(\);') { return 'hideexclusive-must-hide-visible-panels' }
+    if ($hideExBody -notmatch '_current = SideBarPanel\.None;') { return 'hideexclusive-must-reset-state' }
+    if ($hideExBody -match 'SideBarPanel\.Hud|ResidentPanels') { return 'hideexclusive-must-not-touch-residents' }
+    $hideResBody = Get-MethodBody $Side 'private static void HideResidentsInternal()'
+    if ([string]::IsNullOrEmpty($hideResBody)) { return 'hideresidentsinternal-missing' }
+    if ($hideResBody -notmatch 'ResidentPanels\[i\]') { return 'hideresidents-must-walk-the-resident-set' }
+    if ($hideResBody -match 'HideExclusiveInternal\(\)|HideAllInternal\(\)|_current = SideBarPanel\.None') { return 'hideresidents-must-not-touch-exclusive-panels' }
+    $hidOneBody = Get-MethodBody $Side 'private static void HideResident(SideBarPanel pId)'
+    if ([string]::IsNullOrEmpty($hidOneBody)) { return 'hideresident-missing' }
+    if ($hidOneBody -match 'HideExclusiveInternal\(\)|HideAllInternal\(\)|HideResidentsInternal\(\)') { return 'hiding-one-resident-must-not-touch-others' }
+
+    # 1e) IsOpen 两类分流：常驻看窗口可见性，面板类看互斥状态
+    if ($Side -notmatch '(?s)internal static bool IsOpen\(SideBarPanel pId\)[\s\S]{0,600}?if \(IsResident\(pId\)\) return visible;') { return 'isopen-must-treat-residents-by-window-visibility' }
+    if ($Side -notmatch '_current == pId && visible') { return 'isopen-must-read-the-exclusive-state' }
+
+    # 1f) 常驻类开合必须持久化（UiPrefs 读写成对，否则"关掉重启又开"）
+    if ($Prefs -notmatch 'internal static bool ResidentHud') { return 'ui-prefs-must-store-resident-hud' }
+    if ($Prefs -notmatch 'ResidentHud = dto\.ResidentHud;') { return 'ui-prefs-must-load-the-resident-state' }
+    if ($Prefs -notmatch 'ResidentHud = ResidentHud,') { return 'ui-prefs-must-save-the-resident-state' }
+    if ($Prefs -notmatch 'public bool ResidentHud \{ get; set; \} = true;') { return 'resident-hud-default-must-be-on' }
+    if ($Prefs -notmatch 'internal static bool CityPanelAuto') { return 'ui-prefs-must-store-city-panel-auto' }
+    if ($Prefs -notmatch 'internal static bool KingdomPanelAuto') { return 'ui-prefs-must-store-kingdom-panel-auto' }
+    if ($Side -notmatch 'UiPrefs\.ResidentHud = pOn;') { return 'sidebar-must-persist-the-resident-toggle' }
+    if ($Side -notmatch 'UiPrefs\.ResidentHud != hud\.IsVisible') { return 'sidebar-must-restore-the-resident-state' }
+    if ($Side -notmatch 'UiPrefs\.CityPanelAuto = CitySidePanel\.AutoMode;') { return 'sidebar-must-persist-city-panel-auto' }
+    if ($Side -notmatch 'UiPrefs\.KingdomPanelAuto = KingdomSidePanel\.AutoMode;') { return 'sidebar-must-persist-kingdom-panel-auto' }
 
     # ── ② 右侧锚点（用户：竖列贴屏幕右侧）──
     if ($Side -notmatch 'rt\.anchorMin = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right' }
@@ -101,11 +171,11 @@ function Get-Violation {
     if ($Side -notmatch 'Color c = on \? StateButton\.OnColor : StateButton\.OffColor;') { return 'highlight-must-use-state-colors' }
     if ($Side -notmatch 'if \(e\.Kind == SideBarKind\.Panel\) on = IsOpen\(e\.Panel\);') { return 'highlight-must-cover-panels' }
     if ($Side -notmatch 'else if \(e\.Kind == SideBarKind\.Switch\)') { return 'highlight-must-cover-switches' }
-    $notifyIdx = $Side.IndexOf('internal static void NotifyClosed(')
-    if ($notifyIdx -lt 0) { return 'notifyclosed-missing' }
-    $notifyBody = $Side.Substring($notifyIdx, [Math]::Min(700, $Side.Length - $notifyIdx))
+    $notifyBody = Get-MethodBody $Side 'internal static void NotifyClosed(FloatingWindow pWindow)'
+    if ([string]::IsNullOrEmpty($notifyBody)) { return 'notifyclosed-missing' }
     if ($notifyBody -notmatch 'if \(_switching \|\| pWindow == null\) return;') { return 'notifyclosed-must-be-guarded' }
-    if ($notifyBody -notmatch 'RefreshHighlight\(\);') { return 'notifyclosed-must-refresh-highlight' }
+    # 【2-B】常驻类 / 面板类两条退出路径**各自**都要刷新高亮 ⇒ 至少两次（去掉任一条都必须红）
+    if (([regex]::Matches($notifyBody, 'RefreshHighlight\(\);')).Count -lt 2) { return 'notifyclosed-must-refresh-highlight-on-every-exit-path' }
     if ($Fw -notmatch 'UI\.SideBar\.NotifyClosed\(this\);') { return 'floatingwindow-hide-must-notify-sidebar' }
 
     # ── ④ 单一入口 + tab 精简 ──
@@ -303,7 +373,11 @@ function Get-Violation {
     # 侧栏自己也会钳一次（否则设置里调到 3.0、侧栏仍按 1.6 画）
     if ($Side -notmatch 'scale = Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);') { return 'sidebar-must-honour-the-3.0-ui-scale-cap' }
     # 全部悬浮窗的字号/行高走 FloatingWindow.Fs()：它钳到 1.6 的话，用户调 3.0 面板纹丝不动
-    if ($Fw -notmatch 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);') { return 'floating-windows-must-honour-the-3.0-ui-scale-cap' }
+    # 【2-B 追平 2-A 重构】`Fs()` 的实现已搬到 `UI\WideKit.cs`（`UiScaleMax = 3.0f`），
+    # FloatingWindow 只剩一行转发 ⇒ 断言同时接受"直接钳 3.0"与"转发到 WideKit"两种形态，
+    # 但**不接受都没有**（那说明 3.0 上限这一层彻底断了）。
+    if ($Fw -notmatch 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);' -and
+        $Fw -notmatch 'protected static float Fs\(float size\) => WideKit\.Fs\(size\);') { return 'floating-windows-must-honour-the-3.0-ui-scale-cap' }
 
     # ── ⑪·补 【2026-10-18 用户截图：挤一块了，略微错位】设置窗口必须参与布局 ──
     # 内容区是 VerticalLayoutGroup 且 childControlHeight=true ⇒ 子物体高度取 preferredHeight；
@@ -336,7 +410,7 @@ function Get-Violation {
 $v = Get-Violation (Strip-Comments $side) (Strip-Comments $ui) (Strip-Comments $fw) (Strip-Comments $fx) `
     (Strip-Comments $set) (Strip-Comments $prefs) (Strip-Comments $kw) $langs $IconDir
 if ($v -ne '') { Write-Host "SIDEBAR_RED: $v"; exit 1 }
-Write-Host 'SIDEBAR_GREEN: 右侧竖列 + 互斥/toggle/切换 + 高亮回流 + 单一入口 + 图标化大按钮(手机120x48/桌面96x40)+安全区 + 可折叠(手机默认收起) + 动画走UIFx可关 + 分组细线 + 长按说明(抑制点击) + 设置窗口 + tab只剩权能/设置 + 六语言'
+Write-Host 'SIDEBAR_GREEN: 右侧竖列 + 面板类互斥/常驻类可并存 + toggle/切换 + 高亮回流 + 单一入口 + 图标化大按钮(手机120x48/桌面96x40)+安全区 + 可折叠(手机默认收起) + 动画走UIFx可关 + 分组细线 + 长按说明(抑制点击) + 设置窗口 + tab只剩权能/设置 + 六语言 + 常驻类开合持久化'
 
 $script:MutationCount = 0
 function Test-Mutation {
@@ -352,9 +426,21 @@ function Test-Mutation {
 $langsNoKey = @{}
 foreach ($lf in $LangFiles) { $langsNoKey[$lf] = ($langs[$lf] -replace '"sidebar_collect_desc"\s*:[^\r\n]*', '') }
 
-Test-Mutation -Name 'showpanel-no-mutual-exclusion' -Side2 ($side -replace '(?s)HideAllInternal\(\);\s*\r?\n\s*var w = WindowOf\(pId\);', 'var w = WindowOf(pId);') `
+Test-Mutation -Name 'exclusive-panel-not-hidden-on-switch' -Side2 ([regex]::Replace($side, '(?s)(internal static void ShowPanel\(SideBarPanel pId\)[\s\S]{0,500}?)HideExclusiveInternal\(\);', '$1')) `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
-Test-Mutation -Name 'toggle-no-close' -Side2 ($side -replace 'if \(_current == pId\) \{ HideAll\(\); return; \}', '') `
+Test-Mutation -Name 'resident-hud-moved-into-the-exclusive-set' -Side2 ($side -replace 'SideBarPanel\.NationPick, SideBarPanel\.Settings,', 'SideBarPanel.NationPick, SideBarPanel.Settings, SideBarPanel.Hud,') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'ui-prefs-stops-loading-the-resident-state' -Side2 $side `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 ($prefs -replace 'ResidentHud = dto\.ResidentHud;', '') -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'resident-hide-also-closes-the-panels' -Side2 ([regex]::Replace($side, '(?s)(private static void HideResident\(SideBarPanel pId\)\s*\{)', '$1 HideExclusiveInternal();')) `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'hud-removed-from-the-resident-set' -Side2 ([regex]::Replace($side, '(?s)ResidentPanels\s*=\s*\{\s*SideBarPanel\.Hud,\s*\}', 'ResidentPanels = { }')) `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'toggle-loses-the-resident-branch' -Side2 ($side -replace 'if \(IsResident\(pId\)\) \{ ToggleResident\(pId\); return; \}', '') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'resident-highlight-falls-back-to-the-exclusive-state' -Side2 ($side -replace 'if \(IsResident\(pId\)\) return visible;', '') `
+    -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'toggle-no-close' -Side2 ($side -replace 'if \(_current == pId\) \{ HideExclusive\(\); return; \}', '') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'anchor-left' -Side2 ($side -replace 'rt\.anchorMin = new Vector2\(1f, 0\.5f\);', 'rt.anchorMin = new Vector2(0f, 0.5f);') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
@@ -453,7 +539,7 @@ Test-Mutation -Name 'settings-scale-cap-reverted-to-1.6' -Side2 $side -Ui2 $ui -
 Test-Mutation -Name 'sidebar-scale-cap-reverted-to-1.6' -Side2 ($side -replace 'scale = Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);', 'scale = Mathf.Clamp(scale, 0.8f, 1.6f);') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'floating-window-scale-cap-reverted-to-1.6' -Side2 $side -Ui2 $ui `
-    -Fw2 ($fw -replace 'return size \* Mathf\.Clamp\(scale, 0\.8f, 3\.0f\);', 'return size * Mathf.Clamp(scale, 0.8f, 1.6f);') `
+    -Fw2 ($fw -replace 'protected static float Fs\(float size\) => WideKit\.Fs\(size\);', 'protected static float Fs(float size) => size;') `
     -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 # 【2026-10-19】画布高回退成"只信刚建好的画布 rect" ⇒ 大缩放下面板重新超屏（3.0 实机复现过）
 Test-Mutation -Name 'canvas-height-trusts-the-fresh-canvas-rect' -Side2 ($side -replace 'float units = Screen\.height / \(sf > 0\.01f \? sf : 1f\);', 'float units = _root != null ? _root.rect.height : Screen.height;') `

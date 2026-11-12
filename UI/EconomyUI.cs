@@ -28,7 +28,7 @@ private static PowersTab _tab;
             return Services.LocalizationService.IsChinese;
         }
 
-        /// <summary>已注册的按钮 tooltip（标题/描述取自 Locales/*.json 的 id 与 id+"_description" 键，语言切换后重新注入）。</summary>
+        /// <summary>已注册的按钮 tooltip（标题/描述取自 Locales\*.json 的 id 与 id+"_description" 键，语言切换后重新注入）。</summary>
         private class TooltipInfo
         {
             public PowerButton Btn;
@@ -39,7 +39,7 @@ private static PowersTab _tab;
             new System.Collections.Generic.List<TooltipInfo>();
 
         /// <summary>
-        /// 注册并注入按钮 tooltip；文案来源为 Locales/*.json（键 id 与 id_description），
+        /// 注册并注入按钮 tooltip；文案来源为 Locales\*.json（键 id 与 id_description），
         /// 供 <see cref="ReapplyTooltips"/> 在语言切换后重新注入。
         /// </summary>
         private static void RegisterTooltip(PowerButton btn, string id)
@@ -70,7 +70,7 @@ private static PowersTab _tab;
         // 并可能在工具提示路径引发空键异常。故必须在运行时用 LM.AddToCurrentLocale 注入。
         private const string TabNameKey = "Classical Economics";
         private const string TabDescKey = "Classical Economics Tab";
-        // Tab 名称/描述在 Locales/*.json 中的键（LM 查找键与其分离，避免键名带空格进 json）
+        // Tab 名称/描述在 Locales\*.json 中的键（LM 查找键与其分离，避免键名带空格进 json）
         private const string TabNameLocaleKey = "tab_economy_name";
         private const string TabDescLocaleKey = "tab_economy_desc";
 
@@ -89,7 +89,7 @@ private static PowersTab _tab;
         /// 2) 设置 TipButton.textOnClick/textOnClickDescription，
         ///    CreateSimpleButton 创建的 Library 类型按钮 godPower 为 null，
         ///    反射修改 GodPower.name 无效，必须走 TipButton。
-        /// 文案来源：Locales/*.json 的 id 与 id_description 键（Test-LocalizationCoverage 门禁校验）。
+        /// 文案来源：Locales\*.json 的 id 与 id_description 键（Test-LocalizationCoverage 门禁校验）。
         /// </summary>
         private static void SetTooltip(PowerButton btn, string id)
         {

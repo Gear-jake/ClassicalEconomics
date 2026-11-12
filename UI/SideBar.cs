@@ -22,7 +22,7 @@ namespace EconomyMod.UI
         Settings = 6,
     }
 
-    /// <summary>侧栏条目类型：面板（互斥+高亮）/ 动作（点一次就完）/ 开关（高亮=开）。</summary>
+    /// <summary>侧栏条目类型：面板（面板类互斥 / 常驻类可并存，两者都高亮）/ 动作（点一次就完）/ 开关（高亮=开）。</summary>
     internal enum SideBarKind { Panel, Action, Switch }
 
     /// <summary>
@@ -38,10 +38,16 @@ namespace EconomyMod.UI
     ///   · 手机：模组已实测可直接在手机上跑（只需响应式 + 触控，无需额外加载器工作）
     ///
     /// ## 契约（门禁化，见 tools/Test-SideBar.ps1）
-    ///   · 同一时刻**至多一个**面板可见（互斥）；点已开的面板 ⇒ 收回；点别的 ⇒ 直接切换；
-    ///   · 高亮 = 当前打开的面板 / 开关为开；关闭（含 X / Esc）后取消高亮；
+    ///   · **面板类**（内阁 cabinet / 富豪榜 richlist / 事件流 events / 国家选择 nation / 设置 settings）
+    ///     同一时刻**至多一个**可见；点已开的面板 ⇒ 收回；点别的 ⇒ 直接切换；
+    ///   · **常驻类**（HUD hud / 城市面板 citypanel / 王国面板 kingdompanel / 控制力图例 controlmap）
+    ///     **不参与互斥**：可以和任意面板同时存在；开关它不影响其它常驻类与当前面板；
+    ///     ——【2-B 2026-11 · 用户第 7 条需求「那就允许并存」】原先全互斥 ⇒ 「看数据(HUD)」与
+    ///     「下命令(内阁)」不能并存，对扮演国家领导人是致命的；
+    ///   · 常驻类的开合写进 `Services\UiPrefs.cs`（ui_prefs.json），读档/重启后按偏好恢复；
+    ///   · 高亮 = 当前打开的面板 / 常驻类可见 / 开关为开；关闭（含 X / Esc）后取消高亮；
     ///   · 键盘 / tab / 侧栏点击**全部**走 <see cref="TogglePanel"/> 这一条路径；
-    ///   · 可见状态由 <see cref="_current"/> 一个入口维护；
+    ///   · 面板类的可见状态由 <see cref="_current"/> 一个入口维护；常驻类以**窗口自身可见性**为准。
     ///   · 尺寸按屏分级（手机 120×48 / 桌面 96×40，图标 40 / 32），并叠加 `ui_scale` 与安全区；
     ///   · 动画只走 <see cref="UIFx"/>（可关；关掉立刻落终态）。
     ///
@@ -108,10 +114,23 @@ namespace EconomyMod.UI
                     Visible = () => UnrestConfig.Instance == null || UnrestConfig.Instance.NationPlayEnabled },
                 new Entry { Id = "citypanel", Icon = "vanilla:ui/Icons/iconCity", LabelKey = "sidebar_city_panel",
                     DescKey = "sidebar_city_panel_desc", Group = 1, Kind = SideBarKind.Switch,
-                    Fire = () => CitySidePanel.ToggleAuto(), IsOn = () => CitySidePanel.AutoMode },
+                    // 【2-B】常驻类开关：开合立刻落盘（读档/重启后恢复），且**只影响它自己**
+                    Fire = () =>
+                    {
+                        CitySidePanel.ToggleAuto();
+                        UiPrefs.CityPanelAuto = CitySidePanel.AutoMode;
+                        UiPrefs.Save();
+                    },
+                    IsOn = () => CitySidePanel.AutoMode },
                 new Entry { Id = "kingdompanel", Icon = "vanilla:ui/Icons/iconKingdom", LabelKey = "sidebar_kingdom_panel",
                     DescKey = "sidebar_kingdom_panel_desc", Group = 1, Kind = SideBarKind.Switch,
-                    Fire = () => KingdomSidePanel.ToggleAuto(), IsOn = () => KingdomSidePanel.AutoMode },
+                    Fire = () =>
+                    {
+                        KingdomSidePanel.ToggleAuto();
+                        UiPrefs.KingdomPanelAuto = KingdomSidePanel.AutoMode;
+                        UiPrefs.Save();
+                    },
+                    IsOn = () => KingdomSidePanel.AutoMode },
 
                 // ③ 系统类（原 tab 上的按钮全部搬到这里 —— 用户：tab 只留权能和模组设置）
                 // 【0-E】四个系统动作全部改走 NationCommand（统一命令门 + 回执）；
@@ -176,11 +195,52 @@ namespace EconomyMod.UI
 
         // ───────────────────────── 状态（唯一来源） ─────────────────────────
 
+        /// <summary>
+        /// 面板类（**互斥**）：同一时刻至多一个可见。
+        /// 【2-B 2026-11 · 用户第 7 条「那就允许并存」】这把"互斥"从"全部面板"收窄到**这一类**：
+        /// 内阁/富豪榜/事件流/国家选择/设置都是"占满一块屏幕、彼此抢注意力"的大窗，同时开没有意义；
+        /// 而 HUD/城市面板/王国面板/控制力图例是"贴边常驻"的信息层，必须能与它们并存。
+        /// </summary>
+        private static readonly SideBarPanel[] ExclusivePanels =
+        {
+            SideBarPanel.Cabinet, SideBarPanel.RichList, SideBarPanel.Events,
+            SideBarPanel.NationPick, SideBarPanel.Settings,
+        };
+
+        /// <summary>
+        /// 常驻类（**可并存**）：不参与互斥，可以与任意面板/任意其它常驻类同时可见。
+        /// 开关它只影响它自己（门禁断言：关一个常驻类不得顺手关掉面板类或别的常驻类）。
+        /// </summary>
+        private static readonly SideBarPanel[] ResidentPanels =
+        {
+            SideBarPanel.Hud,
+        };
+
+        /// <summary>面板类独占状态（唯一来源）：None = 没有面板类可见。</summary>
         private static SideBarPanel _current = SideBarPanel.None;
         private static bool _switching;
         private static bool _collapsed;
+        /// <summary>常驻类偏好恢复的重入保护（SyncResidentPrefs 里会 Show/Hide 窗口，
+        /// 而 Hide 会回调 NotifyClosed → RefreshHighlight → SyncResidentPrefs，必须挡一层）。</summary>
+        private static bool _syncingResidents;
 
         internal static SideBarPanel Current { get { return _current; } }
+
+        /// <summary>该面板是否属于**面板类**（互斥集合）。</summary>
+        internal static bool IsExclusive(SideBarPanel pId)
+        {
+            for (int i = 0; i < ExclusivePanels.Length; i++)
+                if (ExclusivePanels[i] == pId) return true;
+            return false;
+        }
+
+        /// <summary>该面板是否属于**常驻类**（不参与互斥，可与任意面板并存）。</summary>
+        internal static bool IsResident(SideBarPanel pId)
+        {
+            for (int i = 0; i < ResidentPanels.Length; i++)
+                if (ResidentPanels[i] == pId) return true;
+            return false;
+        }
         internal static int PanelCount { get { return Entries().Count; } }
         internal static bool Collapsed { get { return _collapsed; } }
         /// <summary>
@@ -262,6 +322,8 @@ namespace EconomyMod.UI
                 if (_root != null && Mathf.Abs(_builtScale - scale) < 0.001f && _builtTier == tier
                     && Mathf.Abs(_builtCanvasH - canvasH) < 1f) return;
                 Build(scale, tier);
+                // 【2-B】构建完成后按偏好恢复常驻类（HUD 可见性 / 两块侧面板的自动跟随）
+                SyncResidentPrefs();
             }
             catch (System.Exception e)
             {
@@ -814,8 +876,9 @@ namespace EconomyMod.UI
         internal static void TogglePanel(SideBarPanel pId)
         {
             if (pId == SideBarPanel.None) { HideAll(); return; }
-            if (_current == pId) { HideAll(); return; }     // 再点同一个 ⇒ 收回
-            ShowPanel(pId);                                 // 点别的 ⇒ 切换
+            if (IsResident(pId)) { ToggleResident(pId); return; }   // 常驻类：只动它自己，绝不动其它窗口
+            if (_current == pId) { HideExclusive(); return; }       // 面板类：再点同一个 ⇒ 收回
+            ShowPanel(pId);                                         // 面板类：点别的 ⇒ 切换
         }
 
         internal static void ShowPanel(SideBarPanel pId)
@@ -824,13 +887,23 @@ namespace EconomyMod.UI
             _switching = true;
             try
             {
-                HideAllInternal();
-                var w = WindowOf(pId);
-                if (w != null)
+                if (IsResident(pId))
                 {
-                    w.Show();
-                    _current = w.IsVisible ? pId : SideBarPanel.None;
+                    // 常驻类：**只显示它自己** —— 不隐藏面板类，也不隐藏别的常驻类（可并存）
+                    ShowResident(pId);
                 }
+                else if (IsExclusive(pId))
+                {
+                    HideExclusiveInternal();   // 面板类互斥：先收掉其它面板类（常驻类一概不动）
+                    var w = WindowOf(pId);
+                    if (w != null)
+                    {
+                        w.Show();
+                        _current = w.IsVisible ? pId : SideBarPanel.None;
+                    }
+                }
+                // 既不在常驻集合也不在互斥集合的 id ⇒ 什么都不做（fail-closed：
+                // 新增 SideBarPanel 时忘了登记集合，表现是"点了没反应"，而不是悄悄挤掉别的面板）
             }
             catch (System.Exception e)
             {
@@ -844,6 +917,81 @@ namespace EconomyMod.UI
             }
         }
 
+        // ── 常驻类：显示 / 隐藏 / 切换（每个动作只动自己 + 立刻写偏好）──
+
+        private static void ShowResident(SideBarPanel pId)
+        {
+            var w = WindowOf(pId);
+            if (w == null) return;
+            if (!w.IsVisible) w.Show();
+            PersistResident(pId, true);
+        }
+
+        private static void HideResident(SideBarPanel pId)
+        {
+            var w = WindowOf(pId);
+            if (w != null && w.IsVisible) w.Hide();
+            PersistResident(pId, false);
+        }
+
+        private static void ToggleResident(SideBarPanel pId)
+        {
+            var w = WindowOf(pId);
+            if (w == null) return;
+            if (w.IsVisible) HideResident(pId);
+            else ShowResident(pId);
+        }
+
+        /// <summary>常驻类开合立刻落盘（ui_prefs.json）⇒ 读档 / 重开游戏后按偏好恢复。</summary>
+        private static void PersistResident(SideBarPanel pId, bool pOn)
+        {
+            try
+            {
+                if (pId == SideBarPanel.Hud) UiPrefs.ResidentHud = pOn;
+                UiPrefs.Save();
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>
+        /// 把"上次常开"的常驻类恢复到当前世界（幂等：只在内存偏好与真实可见性不一致时才动手）。
+        ///
+        /// 调用点：<see cref="EnsureBuilt"/> 之后 + <see cref="RefreshHighlight"/> 入口。
+        /// 为什么要不止一次：`EconomyModMain` 进世界时会**强制展开一次 HUD**（历史行为，不在本轮
+        /// 写作用域内），若玩家偏好是"关着"，只恢复一次会被它盖掉；这里保持幂等复查，下一次刷新就纠回来。
+        /// </summary>
+        internal static void SyncResidentPrefs()
+        {
+            if (_syncingResidents) return;
+            _syncingResidents = true;
+            try
+            {
+                UiPrefs.Load();
+                if (World.world != null)
+                {
+                    var hud = EconomyHUD.Instance;
+                    if (hud != null && UiPrefs.ResidentHud != hud.IsVisible)
+                    {
+                        if (UiPrefs.ResidentHud) hud.Show();
+                        else hud.Hide();
+                    }
+                }
+                if (UiPrefs.CityPanelAuto != CitySidePanel.AutoMode) CitySidePanel.ToggleAuto();
+                if (UiPrefs.KingdomPanelAuto != KingdomSidePanel.AutoMode) KingdomSidePanel.ToggleAuto();
+            }
+            catch (System.Exception) { }
+            finally { _syncingResidents = false; }
+        }
+
+        /// <summary>收回**面板类**（常驻类一概不动）—— 面板类"再点同一个即收回"走这里。</summary>
+        internal static void HideExclusive()
+        {
+            _switching = true;
+            try { HideExclusiveInternal(); }
+            finally { _switching = false; RefreshHighlight(); }
+        }
+
+        /// <summary>收回全部（面板类 + 常驻类）。只服务"点 None"这类全关语义。</summary>
         internal static void HideAll()
         {
             _switching = true;
@@ -853,12 +1001,29 @@ namespace EconomyMod.UI
 
         private static void HideAllInternal()
         {
-            for (int p = 1; p <= 6; p++)
+            HideExclusiveInternal();
+            HideResidentsInternal();
+        }
+
+        /// <summary>只关面板类；`_current` 的唯一写入点就在这条路径上。</summary>
+        private static void HideExclusiveInternal()
+        {
+            for (int i = 0; i < ExclusivePanels.Length; i++)
             {
-                var w = WindowOf((SideBarPanel)p);
+                var w = WindowOf(ExclusivePanels[i]);
                 if (w != null && w.IsVisible) w.Hide();
             }
             _current = SideBarPanel.None;
+        }
+
+        /// <summary>只关常驻类。**不得**触碰面板类（门禁断言两条 hide 路径不交叉）。</summary>
+        private static void HideResidentsInternal()
+        {
+            for (int i = 0; i < ResidentPanels.Length; i++)
+            {
+                var w = WindowOf(ResidentPanels[i]);
+                if (w != null && w.IsVisible) w.Hide();
+            }
         }
 
         internal static void NotifyClosed(FloatingWindow pWindow)
@@ -866,6 +1031,13 @@ namespace EconomyMod.UI
             if (_switching || pWindow == null) return;
             var id = IdOf(pWindow);
             if (id == SideBarPanel.None) return;
+            if (IsResident(id))
+            {
+                // 常驻类被玩家自己关掉（X / Esc）⇒ 记住"不再常开"；其它窗口一个都不动
+                PersistResident(id, false);
+                RefreshHighlight();
+                return;
+            }
             if (_current == id)
             {
                 _current = SideBarPanel.None;
@@ -873,11 +1045,18 @@ namespace EconomyMod.UI
             }
         }
 
+        /// <summary>
+        /// 是否"打开中"（高亮 / StateButton 都用它）。
+        /// · 面板类：看 <see cref="_current"/>，并复核窗口可见性（动画在途时状态与可见性可能短暂不同步）；
+        /// · 常驻类：**只看窗口自身可见性** —— 它本来就不在互斥状态里，硬套 `_current` 会永远不高亮。
+        /// </summary>
         internal static bool IsOpen(SideBarPanel pId)
         {
-            if (_current != pId) return false;
+            if (pId == SideBarPanel.None) return false;
             var w = WindowOf(pId);
-            return w != null && w.IsVisible;
+            bool visible = w != null && w.IsVisible;
+            if (IsResident(pId)) return visible;
+            return _current == pId && visible;
         }
 
         // ───────────────────────── 映射与高亮 ─────────────────────────
@@ -908,9 +1087,11 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>高亮：面板 = 当前打开；开关 = 当前为开；动作 = 不高亮。不可用条目在此一并置灰。</summary>
+        /// <summary>高亮：面板 = 当前打开（面板类看互斥状态、常驻类看窗口可见性）；开关 = 当前为开；动作 = 不高亮。
+        /// 不可用条目在此一并置灰。入口先做一次常驻类偏好兜底（幂等，见 <see cref="SyncResidentPrefs"/>）。</summary>
         internal static void RefreshHighlight()
         {
+            SyncResidentPrefs();   // 【2-B】常驻类偏好兜底：只在内存偏好与真实可见性不一致时动手
             var entries = Entries();
             for (int i = 0; i < entries.Count; i++)
             {

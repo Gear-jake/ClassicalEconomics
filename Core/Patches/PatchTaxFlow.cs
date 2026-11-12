@@ -1,4 +1,5 @@
 using ai.behaviours;
+using EconomyMod.Core.Data;
 using EconomyMod.Core.Treasury;
 using EconomyMod.Models;
 using HarmonyLib;
@@ -139,7 +140,10 @@ namespace EconomyMod.Core.Patches
                 int loot = pActor.loot;
                 if (loot > 0)
                 {
-                    float rate = kingdom.getTaxRateLocal();
+                    // 【2-C 逐城税制】税率来源：**该市民所在城 × 该市民所属阶层**（贵族/士兵/市民/平民）。
+                    //   拿不到数据（无城扩展 / 未分层 / 配置未就绪）时回退原版 `kingdom.getTaxRateLocal()`，
+                    //   改造前后在"无数据"路径上逐字一致（那条路径仍带 TaxCut/TaxUp 的 trait 效果）。
+                    float rate = ResolveCitizenTaxRate(city, kingdom, pActor);
                     int tax = (int)(loot * rate);
                     int keep = loot - tax;
                     int leaderCut = (int)(tax * LeaderCut());
@@ -173,6 +177,77 @@ namespace EconomyMod.Core.Patches
                 __result = BehResult.Continue;
             }
             return false;
+        }
+
+        // ===== 【2-C · 逐城税制】税率解析 =====
+
+        /// <summary>TaxCut / TaxUp 每档的偏移步长（0.05 = 5 个百分点；档位 少/中/大 = 1×/2×/3×）。</summary>
+        private const float TaxPolicyStep = 0.05f;
+
+        /// <summary>
+        /// 市民税率 = **基础税率 + 政策偏移，再按基础来源分别夹帽**。
+        ///
+        /// 取值链（顺序与决策一致：base → +offset → clamp）：
+        ///   ① 基础：该城该阶层**已设**逐城值（<see cref="CityEconomy.TryResolveCitizenTaxRate"/> 返回 true）
+        ///      否则 = 原版 <c>kingdom.getTaxRateLocal()</c>（0.5 缺省 / 0.2 低税 trait / 0.7 高税 trait）。
+        ///   ② 偏移：<see cref="PolicyTaxOffset"/>（TaxCut/TaxUp，按槽位推导，仅认领国）。
+        ///   ③ 夹帽：
+        ///      · 逐城已设 ⇒ Clamp 到 [0, <see cref="CityEconomy.TaxRateMax"/>]（滑条量程 0~60%）；
+        ///      · 原版基础 ⇒ 只做 [0,1] 兜底，**不套 0.60 帽**。原因：原版高税 trait 本来就是 0.7，
+        ///        套 0.60 帽会让"高税 + TaxUp"变成 0.70→0.60 的**降税**，方向反了。
+        ///   偏移为 0 且未设置时，返回值与原版逐字相等（镜像）。
+        ///
+        /// 已知取舍：政策"暂停"（金库不足只撤 trait、保留槽位）期间偏移仍然生效 —— 与 NationEngine
+        /// 既有的"槽位保留、余额够时自动恢复"语义一致；要精确到"暂停即不生效"需给 PolicySlot 加
+        /// Suspended 标记（动 NationEngine，留给第 3 波）。
+        /// </summary>
+        private static float ResolveCitizenTaxRate(City city, Kingdom kingdom, Actor actor)
+        {
+            float offset = PolicyTaxOffset(kingdom);
+
+            float perCity;
+            if (CityEconomy.TryResolveCitizenTaxRate(city, actor, out perCity))
+                return CityEconomy.ClampTaxRate(perCity + offset);      // 逐城连续税率（0~60% 帽）
+
+            float vanilla = kingdom.getTaxRateLocal();                  // 未设置 ⇒ 原版税率
+            if (offset == 0f) return vanilla;                           // 纯原版：逐字不变（镜像）
+            return CityEconomy.SanityTaxRate(vanilla + offset);         // 只做 [0,1] 兜底
+        }
+
+        /// <summary>
+        /// 【R4 政策语义调整】TaxCut / TaxUp 从"二值 trait 开关"改成**全局偏移量**：
+        /// 对**认领国**所有城的各阶层税率统一下调/上调 <c>TaxPolicyStep × (档位+1)</c>（5/10/15 个百分点）。
+        ///
+        /// 为什么用"按槽位推导"而不是在 ApplyPolicySideState/RemovePolicySideState 里写状态：
+        ///   · 槽位本身就是政策的权威状态（UI 显示、年费收取都看它），推导 ⇒ **永不失步**；
+        ///     槽位被删（`_slots.Clear()`：换国/解绑/新世界）时偏移自动归零，不需要"撤销"代码，
+        ///     也就不会重演「Remove 了效果但忘了恢复」那一类 bug（0-B 的 B4）。
+        ///   · 那两个方法里的 trait 写入**原样保留**（原版别的系统仍在读 `getTaxRateLocal`），
+        ///     但不再是我们税率的表达 —— 我们这里走连续税率 + 偏移。
+        ///
+        /// 已知取舍：政策"暂停"（金库不足）只撤 trait、保留槽位 ⇒ 偏移在暂停期仍然生效
+        ///   （玩家白拿效果）。要精确到"暂停即不生效"需要 NationEngine 给 PolicySlot 加一个 Suspended 标记，
+        ///   那不在 2-C 的写域，已在交付里列为后续一行改动。
+        /// </summary>
+        private static float PolicyTaxOffset(Kingdom kingdom)
+        {
+            try
+            {
+                long claimed = NationEngine.NationKingdomId;
+                if (claimed == 0L) return 0f;                          // 未认领：无政策
+                if (kingdom == null || kingdom.data == null) return 0f;
+                if (kingdom.data.id != claimed) return 0f;             // 政策只作用于本国 —— AI 城市不受影响
+
+                int cut = NationEngine.GetPolicyTier(NationEngine.PolicyKind.TaxCut);
+                int up = NationEngine.GetPolicyTier(NationEngine.PolicyKind.TaxUp);
+                if (cut < 0 && up < 0) return 0f;
+
+                float offset = 0f;
+                if (cut >= 0) offset -= TaxPolicyStep * (cut + 1);
+                if (up >= 0) offset += TaxPolicyStep * (up + 1);       // 两个都开 ⇒ 自然抵消为 0
+                return offset;
+            }
+            catch (System.Exception) { return 0f; }
         }
     }
 }

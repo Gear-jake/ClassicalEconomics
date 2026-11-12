@@ -6,6 +6,10 @@ namespace EconomyMod.UI
     /// <summary>
     /// 设计 Token（深色金融主题）：色彩 / 字号 / 间距 / 圆角 集中管理。
     /// 全部面板共用，便于整体换肤与一致性维护。
+    ///
+    /// 【2-A 收编】字号 / 行高 / 间距 / 面板尺寸的**数值**已迁到 <see cref="WideKit"/>；
+    /// 这里的同名成员保留为**转发别名**，只为不动既有调用点（140+ 处）与门禁的符号形状。
+    /// 新代码请直接用 `WideKit.*`。
     /// </summary>
     internal static class UIStyles
     {
@@ -30,7 +34,8 @@ namespace EconomyMod.UI
         public static readonly Color RowRank2     = new Color(0.75f, 0.78f, 0.85f, 0.1f); // 排行第2底色
         public static readonly Color RowRank3     = new Color(0.85f, 0.6f, 0.3f, 0.1f);  // 排行第3底色
         public static readonly Color InnerBorder  = new Color(1f, 0.82f, 0.4f, 0.1f);  // 面板内边框
-        public static readonly Color DividerGold  = new Color(1f, 0.8f, 0.35f, 0.35f);  // 金色分隔线
+        // 【2-A 收编】金色分隔线：与 TableKit.HeaderLine 逐位同值 ⇒ 唯一出处改到 WideKit.DividerGold
+        public static readonly Color DividerGold  = WideKit.DividerGold;
         /// <summary>段落标题下划线：本体风格的柔和暖灰（原为亮金 GoldDeep，过于"设计感"）。</summary>
         public static readonly Color SectionDivider = new Color(0.78f, 0.72f, 0.56f, 0.30f);
         public static readonly Color Bronze      = new Color(0.69f, 0.55f, 0.34f);
@@ -52,10 +57,12 @@ namespace EconomyMod.UI
         public static readonly Color Info     = new Color(0.38f, 0.65f, 0.98f);
 
         // ===== 事件类型色 =====
-        public static readonly Color EvUnrest    = new Color(0.97f, 0.44f, 0.44f); // 动荡
+        // 【2-A 收编】凡是与上面「语义色」逐位同值的，改为引用同一份常量（原为重复字面量，
+        // 值完全相同 ⇒ 像素级观感不变）。改一处不再需要同步改两处。
+        public static readonly Color EvUnrest    = Negative;                      // 动荡 = 负向
         public static readonly Color EvIncite    = new Color(0.95f, 0.32f, 0.36f); // 煽动
-        public static readonly Color EvSuppress  = new Color(0.38f, 0.65f, 0.98f); // 镇压
-        public static readonly Color EvPlunder   = new Color(0.98f, 0.75f, 0.14f); // 掠夺
+        public static readonly Color EvSuppress  = Info;                          // 镇压 = 信息
+        public static readonly Color EvPlunder   = Warning;                       // 掠夺 = 警告
         public static readonly Color EvRevolution= new Color(0.90f, 0.32f, 0.52f); // 革命
         public static readonly Color EvUprising  = new Color(0.93f, 0.16f, 0.12f); // 起义
         public static readonly Color EvBuild     = new Color(0.85f, 0.75f, 0.50f); // 建造
@@ -70,26 +77,27 @@ namespace EconomyMod.UI
         public static readonly Color EvBubble    = new Color(0.96f, 0.62f, 0.04f); // 泡沫破裂
 
         // ===== 字号 =====
-        public const float SectionHeaderSize = 13f;
-        public const float StatLabelSize    = 10f;
-        public const float StatValueSize    = 16f;
-        public const float BodySize         = 12f;
-        public const float BadgeSize        = 10f;
+        // 【2-A 收编】数值唯一出处已迁到 WideKit；这里只做转发（值逐位相同）。
+        public const float SectionHeaderSize = WideKit.SectionHeaderSize;
+        public const float StatLabelSize    = WideKit.StatLabelSize;
+        public const float StatValueSize    = WideKit.StatValueSize;
+        public const float BodySize         = WideKit.BodySize;
+        public const float BadgeSize        = WideKit.BadgeSize;
 
         // ===== 行高 =====
-        public const float BodyLineHeight    = 22f;
-        public const float TitleLineHeight   = 28f;
+        public const float BodyLineHeight    = WideKit.BodyLineHeight;
+        public const float TitleLineHeight   = WideKit.TitleLineHeight;
 
         // ===== 间距（4px 基准）=====
-        public const float CardGap        = 8f;
+        public const float CardGap        = WideKit.CardGap;
 
         // ===== 圆角 =====
 
         // ===== 面板尺寸 =====
-        public const float HudWidth   = 380f;
-        public const float HudHeight  = 560f;
-        public const float ListWidth  = 360f;
-        public const float ListHeight = 500f;
+        public const float HudWidth   = WideKit.HudWidth;
+        public const float HudHeight  = WideKit.HudHeight;
+        public const float ListWidth  = WideKit.ListWidth;
+        public const float ListHeight = WideKit.ListHeight;
 
         /// <summary>经济阶段 → 语义色。</summary>
         public static Color PhaseColor(EconomyPhase phase)

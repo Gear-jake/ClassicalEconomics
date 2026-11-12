@@ -1,5 +1,8 @@
 ﻿using System.Collections.Generic;
 using EconomyMod.Core;
+using EconomyMod.Core.Data;
+using EconomyMod.Core.Estates;
+using EconomyMod.Core.Treasury;
 using EconomyMod.Models;
 using UnityEngine;
 using UnityEngine.UI;
@@ -69,6 +72,22 @@ namespace EconomyMod.UI
         private readonly PanelText _panelText = new PanelText();
         /// <summary>市场表数据缓冲（表格的行 = string[]，与 PanelText 的文本行分开）。</summary>
         private readonly List<string[]> _marketRows = new List<string[]>(24);
+
+        // ===== 【2-E】本城税率滑条（4 根，下标与 EstateProfile 一致：0 贵族 / 1 士兵 / 2 市民 / 3 平民）=====
+        /// <summary>滑条行名（进基类行池时靠它认回来；每根行名带下标）。</summary>
+        private const string TaxRowName = "TaxRateSliderRow";
+        /// <summary>税率上限 60%（滑条 0~60、步长 1%；落库按 0~0.60 存，上限与 <see cref="CityEconomy.TaxRateMax"/> 同源）。</summary>
+        private const float TaxMaxPercent = CityEconomy.TaxRateMax * 100f;
+        /// <summary>4 根滑条的行引用（复用，每轮刷新只改数值与回调）。</summary>
+        private readonly List<SliderKit.Row> _taxRows = new List<SliderKit.Row>(EstateProfile.Count);
+        /// <summary>
+        /// 4 根滑条的标签键 —— 顺序**必须**跟 <c>CityEconomyData.TaxRate*</c> / <see cref="EstateProfile"/>
+        /// 的下标一致（0 贵族 / 1 士兵 / 2 市民 / 3 平民），否则会出现"拖贵族条、改市民税"。
+        /// </summary>
+        private static readonly string[] TaxLabelKeys =
+        {
+            "estate_rate_noble", "estate_rate_soldier", "estate_rate_burgher", "estate_rate_commoner"
+        };
 
         /// <summary>轮询"原版城市窗口是否在展示"，据此显示/隐藏并跟随切换的城市。</summary>
         private void Update()
@@ -221,6 +240,73 @@ namespace EconomyMod.UI
             CityPanelKit.BuildUnrest(kid, _panelText);
             CityPanelKit.BuildArmies(city, _panelText);      // 【2026-10-18】驻军：第 N 军 · 城市军
             EmitPanelText(_panelText, 11f);
+
+            // 【2-E】本城税率：4 根原生滑条（拖动即时写入该城税率；见 UI\SliderKit.cs）
+            AppendTaxRateSection(city);
+        }
+
+        /// <summary>
+        /// 【2-E】本城税率段：4 根原生滑条（下标 0 贵族 / 1 士兵 / 2 市民 / 3 平民，0~60%、步长 1%）。
+        ///
+        /// 生效链路：拖动 → <see cref="CityTreasury.SetTaxRate"/> 写入该城
+        /// <c>CityEconomyData.TaxRate*</c>（-1 = 未设置 ⇒ 回退全局 <c>UnrestConfig.EstateRate*</c>）
+        /// → 下次该市民纳税时，`PatchTaxFlow` 按「本城 × 本阶层」税率结算；
+        /// 落盘由 2-D 的 <see cref="CityTreasury.SaveCityTax"/> 在存盘时统一做（拖动不产生存档写）。
+        ///
+        /// 什么时候灰掉（**不隐藏**，避免玩家以为功能消失）：
+        ///   · 兼容模式：`PatchTaxFlow` 在 <c>CompatMode.Active</c> 时根本不安装（PatchTaxFlow.cs:43-47）
+        ///     ⇒ 本城税率不影响任何钱流；
+        ///   · 经济重构 / 金库接管被关：`PatchTaxFlow.Enabled()` 为假 ⇒ 同样走原版税链。
+        /// </summary>
+        private void AppendTaxRateSection(City city)
+        {
+            if (city == null || city.data == null) return;
+
+            AddDivider(DividerColor);
+            AddLine(UIHelpers.L("cabinet_city_tax_rates"), UIStyles.Gold, 13f);
+
+            bool compat = Core.Compat.CompatMode.Active;
+            var cfg = UnrestConfig.Instance;
+            bool chainOn = cfg != null && cfg.EconReworkEnabled && cfg.TreasuryEnabled;
+            bool live = !compat && chainOn;
+
+            for (int i = 0; i < EstateProfile.Count; i++)
+            {
+                var row = TakeTaxRow(i);
+                if (row == null) continue;
+                int estate = i;                      // 闭包捕获：不能直接用循环变量
+                float rate = CityTreasury.TaxRateOf(city, estate);   // 有效税率（未设置时=全局默认）
+                SliderKit.Bind(row, 0f, TaxMaxPercent, true, rate * 100f, live,
+                    delegate (float v) { CityTreasury.SetTaxRate(city, estate, v / 100f); });
+                row.Root.transform.SetAsLastSibling();
+            }
+
+            if (!live) AddLine(UIHelpers.L("cabinet_city_tax_slider_na"), Muted, 10f);
+        }
+
+        /// <summary>
+        /// 取第 <paramref name="index"/> 根滑条行：优先复用上一轮的（`ClearContent` 会把它丢进基类行池），
+        /// 没有才新建。**必须先把它从 `_linePool` 里摘掉再启用**，否则同一行会既在池里又在内容区。
+        /// </summary>
+        private SliderKit.Row TakeTaxRow(int index)
+        {
+            SliderKit.Row row = index < _taxRows.Count ? _taxRows[index] : null;
+            if (row != null && row.Root != null)
+            {
+                _linePool.Remove(row.Root);
+                row.Root.SetActive(true);
+                _lines.Add(row.Root);
+                SliderKit.SetLabel(row, UIHelpers.L(TaxLabelKeys[index]));   // 语言切换后重刷标签
+                return row;
+            }
+            if (_content == null) return null;
+            var created = SliderKit.CreateRow(_content.transform, _gameFont, Fs(1f),
+                TaxRowName + index, UIHelpers.L(TaxLabelKeys[index]), "%");
+            if (created == null) return null;
+            if (index < _taxRows.Count) _taxRows[index] = created;
+            else _taxRows.Add(created);
+            _lines.Add(created.Root);
+            return created;
         }
 
         /// <summary>把语义色文本行落到本窗口（配色与王国面板共用 <see cref="CityPanelKit.ColorOf"/>）。</summary>

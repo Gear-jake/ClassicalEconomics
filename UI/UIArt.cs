@@ -52,7 +52,9 @@ namespace EconomyMod.UI
                 }
                 var spr = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
                     new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
-                    new Vector4(16f, 16f, 16f, 16f)); // 9-slice border：四边各 16px
+                    // 9-slice border：四边各 16px。参数唯一出处 = WideKit.ArtSliceBorder（2-A 收编）
+                    new Vector4(WideKit.ArtSliceBorder, WideKit.ArtSliceBorder,
+                                WideKit.ArtSliceBorder, WideKit.ArtSliceBorder));
                 _cache[name] = spr;
                 return spr;
             }

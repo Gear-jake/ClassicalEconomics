@@ -53,6 +53,29 @@ namespace EconomyMod.Core.Data
         /// 跨局残留由 <see cref="CityEconomy.Clear"/> / 年度 Reset 负责（ConditionalWeakTable 换表）。
         /// </summary>
         internal long CityGdp;
+
+        // ===== 【2-C · 逐城税制】4 阶层税率（贵族/士兵/市民/平民）=====
+        // 取值契约：CityEconomy.TaxRateUnset(-1) = **未设置** ⇒ 税链回退**原版税率**
+        //          `kingdom.getTaxRateLocal()`（= SimGlobalAsset.base_tax_rate_local 0.5，带税率 trait 时 0.2/0.7）；
+        //          否则为 0 ~ CityEconomy.TaxRateMax(0.60) 的连续税率。
+        // 用 -1 而不是 0 做哨兵：0 是合法的"免税"，不能与"没设过"混为一谈（老存档/新城市默认走原版）。
+        // 语义收益：**只有玩家亲手动过滑条的城才偏离原版**，AI 城与未触碰的城 100% 保持原版行为。
+        // 【落盘分工】本类只持**内存权威值**；落盘在 2-D 的 `CityTreasury.SaveCityTax / LoadCityTax`
+        //   （键族 `SaveSchema.CityTaxPrefix` + 四后缀，千分比精度，缺键 ⇒ 未设置）。
+        //   两条入口都转发回本类的 SetTaxRate / StoredTaxRateOf，口径只有一份，别在别处再写一遍。
+        // 下标与 <c>EstateProfile</c> 严格一致：0=贵族 1=士兵 2=市民 3=平民。
+
+        /// <summary>【2-C】贵族税率（-1 = 未设置 ⇒ 回退**原版税率**）。</summary>
+        internal float TaxRateNoble = CityEconomy.TaxRateUnset;
+
+        /// <summary>【2-C】士兵税率（-1 = 未设置 ⇒ 回退**原版税率**）。</summary>
+        internal float TaxRateSoldier = CityEconomy.TaxRateUnset;
+
+        /// <summary>【2-C】市民税率（-1 = 未设置 ⇒ 回退**原版税率**）。</summary>
+        internal float TaxRateBurgher = CityEconomy.TaxRateUnset;
+
+        /// <summary>【2-C】平民税率（-1 = 未设置 ⇒ 回退**原版税率**）。</summary>
+        internal float TaxRateCommoner = CityEconomy.TaxRateUnset;
     }
 
     /// <summary>
@@ -122,6 +145,133 @@ namespace EconomyMod.Core.Data
             if (c == null || c.data == null) return;
             if (!Models.UnrestConfig.Instance.EconReworkEnabled) return;
             c.data.set(SaveSchema.CitySpecialtyVersion, version);
+        }
+
+        // ===== 【2-C · 逐城税制】税率读取/写入 =====
+
+        /// <summary>未设置哨兵：逐城税率字段 == 它 ⇒ **回退原版税率**（<c>kingdom.getTaxRateLocal()</c>）。</summary>
+        internal const float TaxRateUnset = -1f;
+
+        /// <summary>逐城税率上限（0.60 = 60%，与城市面板滑条上限一致）。**只约束逐城自定义值**；
+        /// 走原版回退的城不受此帽限制（原版高税 trait 本来就是 0.7）。</summary>
+        internal const float TaxRateMax = 0.60f;
+
+        /// <summary>原版本地税率的缺省值 = <c>SimGlobalAsset.base_tax_rate_local</c>（0.5，无税率 trait 时）。
+        /// 仅在"未设置 + 拿不到 Kingdom"时用作生效值的显示兜底（例如 2-E 滑条只拿到 City 的场合）。</summary>
+        internal const float VanillaDefaultTaxRate = 0.5f;
+
+        /// <summary>把任意输入夹进 [0, TaxRateMax]；NaN / 负值一律当 0（防坏档把 NaN 传下去）。</summary>
+        internal static float ClampTaxRate(float rate)
+        {
+            if (!(rate > 0f)) return 0f;            // 同时挡住 NaN（NaN > 0 为 false）
+            return rate > TaxRateMax ? TaxRateMax : rate;
+        }
+
+        /// <summary>把"最终生效税率"夹进 [0, 1]（NaN/负 → 0）。用于原版基础值的兜底：
+        /// **不套 0.60 帽** —— 原版高税 trait 是 0.7，套帽会把"高税"变成"降税"。</summary>
+        internal static float SanityTaxRate(float rate)
+        {
+            if (!(rate > 0f)) return 0f;
+            return rate > 1f ? 1f : rate;
+        }
+
+        /// <summary>
+        /// 【税链主入口】解析"该市民所在城 × 该市民所属阶层"的**逐城自定义税率**（不含政策偏移，
+        /// 偏移由调用方 <c>PatchTaxFlow</c> 叠加 —— 保持本类不依赖 NationEngine，分层干净）。
+        ///
+        /// 返回 <c>false</c> = **该城该阶层没设过**（或城/市民缺失）⇒ 调用方**必须**回退原版
+        /// <c>kingdom.getTaxRateLocal()</c>。这条语义是刻意的：**只有玩家亲手动过滑条的城才偏离原版**，
+        /// AI 城与未触碰的城 100% 保持原版行为（原版 = <c>SimGlobalAsset.base_tax_rate_local</c> 0.5，
+        /// 带税率 trait 时 0.2 / 0.7）。
+        /// 返回 <c>true</c> = rate 权威且已 Clamp 到 [0, 0.60]，**可能合法为 0**（免税）——调用方不得再回退。
+        /// </summary>
+        internal static bool TryResolveCitizenTaxRate(City city, Actor actor, out float rate)
+        {
+            rate = 0f;
+            if (city == null || actor == null) return false;
+            var data = Of(city);                       // 不存在则创建（幂等、零副作用；之后是纯查表）
+            if (data == null) return false;
+            int estate = Estates.EstateClassifier.EstateOf(actor, data.BurgherLine);
+            return TryResolveRate(data, estate, out rate);
+        }
+
+        /// <summary>
+        /// 【生效税率】（**未设置 ⇒ 原版税率**）：逐城已设值优先；未设置时读
+        /// <paramref name="kingdom"/>?.getTaxRateLocal()，拿不到 Kingdom 时退回
+        /// <see cref="VanillaDefaultTaxRate"/>(0.5) —— 那是原版无税率 trait 时的缺省值。
+        /// 供 2-E 滑条显示"当前实际税率"用；**不含** TaxCut/TaxUp 政策偏移（那属于税链，不要混进显示值）。
+        /// </summary>
+        internal static float TaxRateOf(City city, int estate, Kingdom kingdom = null)
+        {
+            float stored = StoredTaxRateOf(city, estate);
+            if (stored >= 0f) return ClampTaxRate(stored);       // 已设置（0 = 合法免税）
+            try
+            {
+                if (kingdom != null) return SanityTaxRate(kingdom.getTaxRateLocal());
+            }
+            catch (System.Exception) { }
+            return VanillaDefaultTaxRate;
+        }
+
+        /// <summary>读该城该阶层**已保存**的值：&lt; 0 = 未设置（UI 滑条据此回落到原版税率做初始位置）。</summary>
+        internal static float StoredTaxRateOf(City city, int estate)
+        {
+            var data = city != null ? Of(city) : null;
+            return data != null ? StoredRate(data, estate) : TaxRateUnset;
+        }
+
+        /// <summary>
+        /// 写该城该阶层的税率（夹到 [0, TaxRateMax]）。传 &lt; 0 表示**恢复未设置**（回退原版税率）。
+        /// 返回是否真的发生了变化（UI 可据此决定要不要重建）。
+        /// </summary>
+        internal static bool SetTaxRate(City city, int estate, float rate)
+        {
+            var data = city != null ? Of(city) : null;
+            if (data == null) return false;
+            float next = rate < 0f ? TaxRateUnset : ClampTaxRate(rate);
+            float cur = StoredRate(data, estate);
+            if (cur == next) return false;
+            switch (estate)
+            {
+                case Estates.EstateProfile.Noble: data.TaxRateNoble = next; break;
+                case Estates.EstateProfile.Soldier: data.TaxRateSoldier = next; break;
+                case Estates.EstateProfile.Burgher: data.TaxRateBurgher = next; break;
+                default: data.TaxRateCommoner = next; break;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 解析本体：逐城已设值（≥0，含合法的 0 = 免税）⇒ Clamp 后返回 true；
+        /// **未设置（-1）⇒ 返回 false**，由调用方回退原版 <c>kingdom.getTaxRateLocal()</c>。
+        ///
+        /// 【为什么不再回退 UnrestConfig 的 EstateRate\*】那 4 个值是**财富税**口径
+        /// （<c>DataCollector.ApplyWealthTax</c> 按它征"超额财富"），默认 0.05/0.08/0.15/0.20；
+        /// 拿它当本地税率会让城库税入从原版 50% 掉到 8~20%（−60%~−84%），
+        /// 且 AI 城永远停在低位、连带压低 F5 进贡基数与 F4 城主工资。
+        /// 回退原版值则"只有玩家亲手动过滑条的城才偏离原版"，AI/未触碰的城逐字不变。
+        /// </summary>
+        private static bool TryResolveRate(CityEconomyData data, int estate, out float rate)
+        {
+            rate = 0f;
+            if (data == null) return false;
+
+            float stored = StoredRate(data, estate);
+            if (!(stored >= 0f)) return false;      // 未设置 / NaN ⇒ 交给调用方走原版税率
+            rate = ClampTaxRate(stored);
+            return true;
+        }
+
+        /// <summary>按下标取逐城已存值（未设置返回 <see cref="TaxRateUnset"/>）。</summary>
+        private static float StoredRate(CityEconomyData data, int estate)
+        {
+            switch (estate)
+            {
+                case Estates.EstateProfile.Noble: return data.TaxRateNoble;
+                case Estates.EstateProfile.Soldier: return data.TaxRateSoldier;
+                case Estates.EstateProfile.Burgher: return data.TaxRateBurgher;
+                default: return data.TaxRateCommoner;
+            }
         }
     }
 }

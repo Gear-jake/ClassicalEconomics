@@ -190,12 +190,14 @@ namespace EconomyMod.UI
 
         /// <summary>UI 整体缩放（设置页 ui_scale，0.8~3.0，默认 1.2；上限 2026-10-19 由 1.6 提到 3.0）：
         /// 全部悬浮窗字体/行高统一乘此系数。</summary>
-        protected static float Fs(float size)
-        {
-            var cfg = UnrestConfig.Instance;
-            float scale = cfg != null ? cfg.UiScale : 1.2f;
-            return size * Mathf.Clamp(scale, 0.8f, 3.0f);
-        }
+        /// <remarks>
+        /// 【2-A 收编】钳制范围与默认值的唯一出处已改到 <see cref="WideKit.Fs"/> /
+        /// <see cref="WideKit.UiScale"/> / <see cref="WideKit.ClampUiScale"/>。
+        /// 此前这四个字面量（1.2 / 0.8 / 3.0）在本文件、SideBar、EconomyHUD、SettingsWindow、
+        /// EventChoiceWindow 各写一遍，且 `KingdomWindowIntegration.cs:319` 还漏成了 1.6。
+        /// 保留本方法只是为了让 149 处子类调用点 `Fs(...)` 不动。
+        /// </remarks>
+        protected static float Fs(float size) => WideKit.Fs(size);
 
         /// <summary>
         /// 【表格/图表用】内容区可用宽度（面板宽 − 两侧 padding − 内缩）。

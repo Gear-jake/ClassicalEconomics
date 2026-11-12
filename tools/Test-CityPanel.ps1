@@ -164,14 +164,16 @@ function Get-Violation {
     # 契约不变：必须存在「城市面板总开关」，且它绑定 CitySidePanel 的 AutoMode。
     $side = $F['Side']
     if ($side -notmatch 'Id = "citypanel"') { return 'sidebar-must-expose-city-panel-switch' }
-    if ($side -notmatch 'Fire = \(\) => CitySidePanel\.ToggleAuto\(\), IsOn = \(\) => CitySidePanel\.AutoMode') { return 'city-panel-switch-must-bind-AutoMode' }
+    # 【Wave2 · 2-B】常驻开关的 Fire 改成多行 lambda（要顺便落盘 UiPrefs），
+# 故锚点拆成两条：确实调用 ToggleAuto + IsOn 仍绑 AutoMode。契约不变，只是不再是单行字面量。
+if ($side -notmatch 'CitySidePanel\.ToggleAuto\(\)' -or $side -notmatch 'IsOn = \(\) => CitySidePanel\.AutoMode') { return 'city-panel-switch-must-bind-AutoMode' }
     if ($side -notmatch 'Id = "kingdompanel"') { return 'sidebar-must-expose-kingdom-panel-switch' }
-    if ($side -notmatch 'Fire = \(\) => KingdomSidePanel\.ToggleAuto\(\), IsOn = \(\) => KingdomSidePanel\.AutoMode') { return 'kingdom-panel-switch-must-bind-AutoMode' }
+    if ($side -notmatch 'KingdomSidePanel\.ToggleAuto\(\)' -or $side -notmatch 'IsOn = \(\) => KingdomSidePanel\.AutoMode') { return 'kingdom-panel-switch-must-bind-AutoMode' }
     # 【W6.2 · 2026-10-18】重置布局也搬进侧栏（系统组）。
     if ($side -notmatch 'Id = "reset"') { return 'sidebar-must-expose-hud-reset' }
     if ($side -notmatch 'Fire = \(\) => EconomyHUD\.Instance\?\.ResetLayout\(\)') { return 'hud-reset-entry-must-reset-the-layout' }
-    if ($side -notmatch 'Fire = \(\) => CitySidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-city-panel-auto-switch' }
-    if ($side -notmatch 'Fire = \(\) => KingdomSidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-kingdom-panel-auto-switch' }
+    if ($side -notmatch 'CitySidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-city-panel-auto-switch' }
+    if ($side -notmatch 'KingdomSidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-kingdom-panel-auto-switch' }
     if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-city-panel-on-world-exit' }
     if ($Ui -notmatch 'KingdomSidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-kingdom-panel-on-world-exit' }
     # ── 5.5) 【2026-10-16 表格化】市场表必须是**真表格**，不许再拼「｜」 ──

@@ -51,7 +51,7 @@ namespace EconomyMod.UI
         /// <summary>本体内嵌面板 Sprite（windowInnerSliced）：用于卡片、小容器等内嵌块。</summary>
         public static Sprite InnerSprite { get { Probe(); return _innerSprite; } }
         /// <summary>本体边框缩放统一常量（实机对比定值，见 docs/ui-style-guide.md）。</summary>
-        public const float PanelBorderMultiplier = 20f;
+        public const float PanelBorderMultiplier = WideKit.VanillaBorderMultiplier;   // 参数唯一出处 = WideKit（2-A 收编）
 
         /// <summary>【实机标定】multiplier=20 时，精灵边框像素在屏幕上约占 0.436 倍。
         /// 用于让标题/页签/内容避让本体窗口的厚边框（否则会压在边框上）。</summary>

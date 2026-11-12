@@ -90,6 +90,11 @@ namespace EconomyMod.Core
                     catch (System.Exception) { }
                 }
 
+                // 【2-D】逐城税率落盘：**放在认领国守卫之前** —— 税率属于城市、跟着城市走，
+                //   未认领国的城（以及刚被玩家丢掉的城市）也必须能存，否则"设过又换国"会丢设置。
+                //   写策略见 CityTreasury 文件头：只写非默认值，等于全局默认的城删键。
+                SaveAllCityTax();
+
                 if (nation == null || nation.data == null || nationId == 0) return;
 
                 try { nation.data.set(SaveSchema.NationKingdom, nationId.ToString(CultureInfo.InvariantCulture)); }
@@ -297,6 +302,12 @@ namespace EconomyMod.Core
                 RestoreHistAndStreamFallback(
                     HistoryService.GetRecent(1).Count == 0,
                     EventStreamService.Count == 0);
+
+                // 【2-D】逐城税率读回。时机必须在这里：**在 freshWorld 分支的 ResetAllEngines()
+                //   之后** —— 那条路径会走 AnnualEconomy.Reset() → CityEconomy.Clear() 整表换新，
+                //   若在此之前读回，值会被随后的清表抹掉。
+                //   老档没有 rb_city_tax_* 键 ⇒ 全部回退全局默认（零迁移成本，行为等同第 1 波之前）。
+                LoadAllCityTax();
 
                 // 抉择事件状态（挂认领国 data，与写盘同键位）
                 string evPending = ReadAnyKingdomKey(SaveSchema.EventPending);
@@ -642,6 +653,71 @@ namespace EconomyMod.Core
 
         /// <summary>退役键清扫的复用缓冲（每次存盘最多一批，不为此分配）。</summary>
         private static readonly List<string> _retiredKeyScratch = new List<string>(16);
+
+        // ===== 【2-D】逐城 4 阶层税率的存/读时机 =====
+
+        /// <summary>
+        /// 存盘前把**所有城市**的 4 阶层税率落盘（只写非默认值，见 <see cref="CityTreasury.SaveCityTax"/>）。
+        /// 遍历"全王国的城市"而不只是认领国：税率挂在城市上 —— 换国、丢城、或者这个王国
+        /// 从来不是玩家的，设置都不该丢。复杂度 O(城市数 × 4) 次字典操作，无 I/O。
+        /// </summary>
+        private static void SaveAllCityTax()
+        {
+            try
+            {
+                var kingdoms = GameHelpers.KingdomSnapshot();
+                if (kingdoms == null) return;
+                for (int ki = 0; ki < kingdoms.Count; ki++)
+                {
+                    var k = kingdoms[ki];
+                    if (k == null || k.cities == null) continue;
+                    for (int ci = 0; ci < k.cities.Count; ci++)
+                    {
+                        var city = k.cities[ci];
+                        if (city == null || city.data == null) continue;
+                        try { CityTreasury.SaveCityTax(city); } catch (System.Exception) { }
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 逐城税率落盘异常（不影响存档本体）: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 世界就绪后把所有城市的税率从存档读回（缺键 ⇒ 内存 -1 ⇒ 回退全局默认）。
+        /// 必须排在 freshWorld 分支的 <c>ResetAllEngines()</c>（内含 <c>CityEconomy.Clear()</c> 整表换新）**之后**。
+        /// </summary>
+        private static void LoadAllCityTax()
+        {
+            try
+            {
+                var kingdoms = GameHelpers.KingdomSnapshot();
+                if (kingdoms == null) return;
+                int cities = 0;
+                for (int ki = 0; ki < kingdoms.Count; ki++)
+                {
+                    var k = kingdoms[ki];
+                    if (k == null || k.cities == null) continue;
+                    for (int ci = 0; ci < k.cities.Count; ci++)
+                    {
+                        var city = k.cities[ci];
+                        if (city == null || city.data == null) continue;
+                        try { CityTreasury.LoadCityTax(city); cities++; } catch (System.Exception) { }
+                    }
+                }
+                if (cities > 0)
+                {
+                    try { UnityEngine.Debug.Log("[ClassicalEconomics] 逐城税率已读回：城市 " + cities + " 座（缺键即全局默认）"); }
+                    catch (System.Exception) { }
+                }
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 逐城税率读回异常（按全局默认处理）: " + e.Message);
+            }
+        }
 
         /// <summary>
         /// 【1-B】删掉 1-D 下线的国债/皇店存档键（4 个固定键 + 1 个参数化前缀）。

@@ -73,8 +73,11 @@ namespace EconomyMod.UI
             _panelRoot = _panelRect.gameObject;
 
             UIHelpers.CreateDragArea(_panelRect, _panelRect, Padding + 36);
+            // 【2-A】标题字号/行高必须过 Fs()：原先这里裸传 TitleFontSize/TitleLineHeight，
+            // 与基类 FloatingWindow.cs:241 的 Fs(TitleFontSize) 不一致 ⇒ ui_scale 一放大，
+            // 内阁窗标题不跟着放大（相对其它窗口偏小）。
             _titleText = UIHelpers.CreateWindowTitle(_panelRect, UIHelpers.L(TitleKey), _gameFont,
-                UIStyles.Gold, TitleFontSize, Padding, TitleLineHeight);
+                UIStyles.Gold, Fs(TitleFontSize), Padding, Fs(TitleLineHeight));
             UIHelpers.CreateResizeHandles(_panelRect, OnPanelResized);
             UIHelpers.CreateCloseButton(_panelRect, _gameFont, Hide);
 

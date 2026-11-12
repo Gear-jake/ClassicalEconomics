@@ -18,7 +18,8 @@ namespace EconomyMod.UI
         public static Sprite RoundedSprite()
         {
             if (_roundedSprite != null) return _roundedSprite;
-            const int s = 24, r = 6;
+            // 边长/圆角半径的唯一出处（2-A 收编）
+            const int s = WideKit.RoundedSpriteSize, r = WideKit.RoundedCornerRadius;
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
             tex.filterMode = FilterMode.Bilinear;
             var px = new Color[s * s];
@@ -228,15 +229,15 @@ namespace EconomyMod.UI
         // ===== 浮动窗口骨架（EconomyHUD / RichListWindow / EventWindow 共用，消除 BuildPanel 重复）=====
 
         /// <summary>配置 Canvas：Overlay 渲染 + 排序层级 + 参考分辨率缩放。</summary>
+        /// <remarks>
+        /// 【2-A 收编】参考分辨率 / 匹配模式 / match 的唯一出处改为 <see cref="WideKit.ConfigureScaler"/>；
+        /// 换算公式见 <see cref="WideKit.LayoutHeight()"/>（原先本方法、EconomyHUD、SideBar 三处各写一遍）。
+        /// </remarks>
         public static void SetupCanvas(Canvas canvas, float sortingOrder)
         {
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = (int)sortingOrder;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            WideKit.ConfigureScaler(canvas.GetComponent<CanvasScaler>());
         }
 
         /// <summary>创建浮动窗口面板根节点（圆角背景 Image），返回 RectTransform。</summary>
@@ -304,7 +305,7 @@ namespace EconomyMod.UI
         /// <summary>创建右上角红色关闭按钮。</summary>
         public static Button CreateCloseButton(RectTransform panelRect, Font font, UnityEngine.Events.UnityAction onClick)
         {
-            var btn = CreateButton("X", panelRect, 26f, 26f, font, new Color(0.8f, 0.2f, 0.2f, 0.85f), 14f);
+            var btn = CreateButton("X", panelRect, 26f, 26f, font, WideKit.CloseButton, 14f);   // 底色唯一出处（2-A 收编）
             var rt = btn.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(1, 1); rt.anchorMax = new Vector2(1, 1);
             rt.pivot = new Vector2(1, 1);
@@ -335,7 +336,7 @@ namespace EconomyMod.UI
             // 又保证遮罩继续工作。
             scrollObj.GetComponent<Image>().color = transparentBg
                 ? new Color(0, 0, 0, 1f / 255f)
-                : new Color(0, 0, 0, 0.18f);
+                : WideKit.ScrollMask;   // 底色唯一出处（2-A 收编）
 
             var content = new GameObject("Content", typeof(RectTransform),
                 typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));

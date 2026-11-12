@@ -3952,5 +3952,7 @@
     "sidebar_collapse":  "Einklappen",
     "picker_done_incite":  "%s aufgewiegelt: Das Reich ist in Unruhe (Aufstand hängt von den Weltgesetzen ab)",
     "picker_failed_incite":  "Fehlgeschlagen: %s ist bereits in Unruhe",
-    "sidebar_controlmap":  "Kontrollkarte",     "sidebar_controlmap_desc":  "Färbt die Karte nach Kontrolle: rot = schwach, grün = stark (nur Stadtfelder)",     "controlmap_title":  "Kontrollkarte",     "controlmap_low":  "Niedrig (weit von der Hauptstadt)",     "controlmap_mid":  "Mittel",     "controlmap_high":  "Hoch (nahe der Hauptstadt)",     "controlmap_disabled":  "Kontrolle ist aus: erst „Wirtschaft“ und „Kontrolle“ aktivieren"
+    "sidebar_controlmap":  "Kontrollkarte",     "sidebar_controlmap_desc":  "Färbt die Karte nach Kontrolle: rot = schwach, grün = stark (nur Stadtfelder)",     "controlmap_title":  "Kontrollkarte",     "controlmap_low":  "Niedrig (weit von der Hauptstadt)",     "controlmap_mid":  "Mittel",     "controlmap_high":  "Hoch (nahe der Hauptstadt)",     "controlmap_disabled":  "Kontrolle ist aus: erst „Wirtschaft“ und „Kontrolle“ aktivieren",
+  "cabinet_city_tax_rates": "Steuersätze dieser Stadt (Ziehen wirkt sofort)",
+  "cabinet_city_tax_slider_na": "Steuerregler deaktiviert: Kompatibilitätsmodus oder Wirtschaftsumbau / Kassenübernahme ist aus (es gilt die Vanilla-Steuerkette)"
 }
