@@ -161,8 +161,23 @@ namespace EconomyMod.Core.Patches
         /// 前缀执行顺序不确定（Harmony 未定义顺序），但两种顺序都安全：
         /// 若 <see cref="CapturePrefix"/> 先跑记了钱包，本方法再置 -1 → 后缀看到 -1 跳过；
         /// 若本方法先跑，<see cref="CapturePrefix"/> 记到的是付款后的钱包 → 后缀算出差值 ≤ 0 → 同样跳过。
+        ///
+        /// 【W4·计时】本方法**每次进食**都会跑（per-actor 热路径，5864 单位下每秒数百次），
+        /// 此前在性能报表里完全没有名字 —— 包一层 <c>FoodPayment.Prefix</c> 子阶段把它量出来。
+        /// 计时开销：<c>PerfCounters.IsEnabled == false</c> 时只有一次 bool 判断（不读 Stopwatch、不分配）；
+        /// 开启时每次进食多一次 Stopwatch 读数。方法体原样搬到 <see cref="EatFoodTakeoverBody"/>。
         /// </summary>
         private static bool EatFoodTakeoverPrefix(Actor pActor, City pCity, ResourceAsset pFoodItem,
+            bool pNeedToPay, ref int __state)
+        {
+            long sub = PerfCounters.BeginSub();
+            bool takeOver = EatFoodTakeoverBody(pActor, pCity, pFoodItem, pNeedToPay, ref __state);
+            PerfCounters.EndSub("FoodPayment.Prefix", sub);
+            return takeOver;
+        }
+
+        /// <summary><see cref="EatFoodTakeoverPrefix"/> 的本体（原样搬移，未经改动）。</summary>
+        private static bool EatFoodTakeoverBody(Actor pActor, City pCity, ResourceAsset pFoodItem,
             bool pNeedToPay, ref int __state)
         {
             if (!TakeoverEnabled() || pActor == null || pCity == null || pFoodItem == null) return true;

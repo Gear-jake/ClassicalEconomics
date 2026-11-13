@@ -91,8 +91,23 @@ namespace EconomyMod.Core.Patches
         /// <summary>
         /// 完全接管 `execute`：返回 false 表示原版方法不再执行（`__result` 已显式给出）。
         /// 任何一个安全线命中都返回 true = 原版行为不变。
+        ///
+        /// 【W4·计时】本方法**每个市民每次纳税**都会跑（per-actor 热路径），此前在性能报表里
+        /// 完全没有名字 —— 包一层 <c>TaxFlow.Prefix</c> 子阶段把它量出来。
+        /// 计时开销：<c>BeginSub/EndSub</c> 在 <c>PerfCounters.IsEnabled == false</c> 时
+        /// 只做一次 bool 判断（Enabled 短路，不读 Stopwatch、不分配）；开启时每市民多一次
+        /// Stopwatch 读数（≈25ns）。方法体原样搬到 <see cref="PrefixBody"/>，早退分支一个不动。
         /// </summary>
         private static bool Prefix(Actor pActor, ref BehResult __result)
+        {
+            long sub = PerfCounters.BeginSub();
+            bool takeOver = PrefixBody(pActor, ref __result);
+            PerfCounters.EndSub("TaxFlow.Prefix", sub);
+            return takeOver;
+        }
+
+        /// <summary><see cref="Prefix"/> 的本体（原样搬移，未经改动）。</summary>
+        private static bool PrefixBody(Actor pActor, ref BehResult __result)
         {
             if (!Enabled()) return true;          // 镜像：原版照跑
             if (pActor == null) return true;

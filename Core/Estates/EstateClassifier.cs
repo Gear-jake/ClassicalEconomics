@@ -38,14 +38,29 @@ namespace EconomyMod.Core.Estates
         /// <summary>逐城明细的日志门槛：人口低于此值的小村只进合计行，避免刷屏。</summary>
         private const int DetailMinPopulation = 10;
 
+        // ===== 【W4②(b) 跨帧切片批次】=====
+        // 实测 5864 单位 / 33 城下一轮全量分类约 22ms/年，且整轮压在年度那一帧里 ⇒ 年度尖峰来源之一。
+        // 改成：年度入口只**启动**批次，真正分类由 TickFrame 按"单位预算"逐城摊派（照 InheritanceEngine 的游标写法）。
+        // 语义保持：**不动任何 CityEconomyData**，只逐城覆盖 —— 所以没轮到的城市继续用上一轮的值
+        // （读方 EstatePop / BurgherLine / 税链 / 控制力拿到的始终是"上一轮完整值"，不会出现 0/空中间态）。
+
+        /// <summary>每帧处理的单位数上限（≈900 单位/帧 ⇒ 5864 单位约 7 帧消化完）。
+        /// 按单位而非按城计数：城市人口差异极大（小村 5 人、大城上千），按城会给单帧制造新的尖峰。</summary>
+        public const int ScanUnitsPerFrame = 900;
+
+        private static bool _batchActive;          // 批次进行中
+        private static int _batchCursor;           // 已处理到快照下标的哪里
+        private static readonly List<City> _batchCities = new List<City>(64);   // 城市快照（边遍历边被原版改集合会抛）
+
         /// <summary>
-        /// 年度批处理：重新分类所有存活城市。<b>受 <c>estates_enabled</c> 门控</b>；
+        /// 年度批处理入口：**只启动批次**（首帧立刻做一批），实际分类由
+        /// <see cref="TickFrame"/> 跨帧摊派。<b>受 <c>estates_enabled</c> 门控</b>；
         /// 开关关闭或总开关关闭时返回 false，调用方据此跳过一切接管逻辑（镜像承诺）。
         /// <para>【兼容模式 · 帝盒 · 阶层侧让位】面板/名册已改读帝盒的 12 阶层，我们这套 4 阶层在兼容模式下
         /// <b>不再算</b>（双轨 = 白算，还多一份年度开销）。只关入口：不删代码、不动数据结构 ——
         /// <c>CityEconomyData.EstatePop</c>/<c>BurgherLine</c> 保持上次的值，其它读取点照旧读得到。</para>
         /// </summary>
-        /// <returns>是否真的做了分类（false = 被开关或兼容模式挡下，调用方不要接管）。</returns>
+        /// <returns>是否真的启动了分类批次（false = 被开关或兼容模式挡下，调用方不要接管）。</returns>
         internal static bool ClassifyAll()
         {
             if (Compat.CompatMode.Active) return false;
@@ -60,20 +75,72 @@ namespace EconomyMod.Core.Estates
                 var cities = world.cities.list;
                 _sumNoble = _sumSoldier = _sumBurgher = _sumCommoner = 0;
                 _classifiedCities = 0;
-                for (int i = 0; i < cities.Count; i++)
-                {
-                    try { ClassifyCity(cities[i]); }
-                    catch (Exception) { /* 单城失败不影响其它城 */ }
-                }
+                // 快照城市列表（只拷引用，零数据分配；容量够就不扩容）
+                _batchCities.Clear();
+                for (int i = 0; i < cities.Count; i++) _batchCities.Add(cities[i]);
+                _batchCursor = 0;
+                _batchActive = _batchCities.Count > 0;
 
-                LogDistribution(cities);
+                // 当年至少先做一批（与改造前"年度里算完"的时序对齐，且预算同样受限）
+                TickFrame();
                 return true;
             }
             catch (Exception e)
             {
                 // 绝不炸游戏（总纲硬规则）
                 Debug.LogWarning("[经济] 阶层分类异常: " + e.Message);
+                _batchActive = false;
+                _batchCursor = 0;
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// 每帧由 <c>EconomyTickRunner.Update</c> 调用（已 try/catch 包住）：按
+        /// <see cref="ScanUnitsPerFrame"/> 的单位预算把批次推进一段；全部城市处理完才打分布日志。
+        /// 未完成时**什么都不写**，读方继续拿到上一轮的值。
+        /// </summary>
+        internal static void TickFrame()
+        {
+            if (!_batchActive) return;
+            // 【W4·计时】切片耗时记到 **Estates.Slice**（不能也叫 "Estates"：年度那次调用会把它包在里面，
+            //   同名会重复累加）。下一轮 capture 里 "Estates"+"Estates.Slice" 之和 = 改造前的年总量，
+            //   而单帧值看 FrameStats 即可对照。
+            long sub = PerfCounters.BeginSub();
+            try
+            {
+                int spent = 0;   // 本帧已处理的单位数（每帧从 0 开始算预算）
+                while (_batchCursor < _batchCities.Count && spent < ScanUnitsPerFrame)
+                {
+                    City city = _batchCities[_batchCursor];
+                    _batchCursor++;
+                    int units = 0;
+                    try { if (city != null && city.units != null) units = city.units.Count; }
+                    catch (Exception) { }
+                    try { ClassifyCity(city); }
+                    catch (Exception) { /* 单城失败不影响其它城 */ }
+                    // 计入本帧预算：至少记 1，避免"空城"让循环白转
+                    spent += units > 0 ? units : 1;
+                }
+
+                if (_batchCursor < _batchCities.Count) return;   // 还有城市：下一帧继续
+
+                // 全部处理完 ⇒ 收尾（只打日志，不改数据）
+                _batchActive = false;
+                _batchCursor = 0;
+                var cities = _batchCities;
+                LogDistribution(cities);
+            }
+            catch (Exception e)
+            {
+                _batchActive = false;
+                _batchCursor = 0;
+                Debug.LogWarning("[经济] 阶层分类切片异常: " + e.Message);
+            }
+            finally
+            {
+                // 用 finally 保证计时收口（上面有 `return` 的早退路径）
+                PerfCounters.EndSub("Estates.Slice", sub);
             }
         }
 
@@ -281,6 +348,10 @@ namespace EconomyMod.Core.Estates
         internal static void Reset()
         {
             _wealth.Clear();
+            // 【W4②(b)】批次状态随世界一起清（旧世界的 City 引用不能留到下一局）
+            _batchActive = false;
+            _batchCursor = 0;
+            _batchCities.Clear();
         }
     }
 }

@@ -90,9 +90,10 @@ namespace EconomyMod.Core
 
         /// <summary>【W4②】单次切片的**硬上限**（无论预算是否用尽）。
         /// 昂贵消费类（买武器/造军械/批发武器）单个可达数 ms，光靠毫秒预算挡不住"这一帧做了 1 个很贵的"；
-        /// 有这条硬上限，单帧最坏开销 ≈ 预算 + 1 个昂贵 actor，不会出现 80ms 的切片。
-        /// 48 个/切片 × 5000 富人 ≈ 105 帧消化完（约 3.5 秒 @30fps，与改造前的跨帧批次同量级）。</summary>
-        private const int ApplyMaxActorsPerSlice = 48;
+        /// 有这条硬上限，单帧最坏开销 ≈ 预算 + 1 个昂贵 actor。
+        /// 【W4-2】48 → 16：48 个廉价消费累加也能到 2~4ms，超出"单帧 ≤2ms"的目标；16 个时典型 ≈0.3~1ms。
+        /// 代价：5864 单位里 5000 富人 ÷ 16 ≈ 313 帧消化（@30fps ≈ 10 秒），与"整批跨帧"的既有语义一致。</summary>
+        private const int ApplyMaxActorsPerSlice = 16;
 
         // ===== 跨帧摊派的批次状态（每年重建一次）=====
         private static List<Actor> _applyActors;

@@ -453,6 +453,9 @@ namespace EconomyMod
                 PerfCounters.SampleFrame(Time.deltaTime);
             // 【W4.8】把年度消费批次按每帧小预算续做（消掉"单年 Spending.Apply 1005ms"的卡顿）
             try { Core.SpendingEngine.TickFrame(); } catch (System.Exception) { }
+            // 【W4②(b)】阶层分类批次跨帧续做（年度入口只启动，约 900 单位/帧）。
+            //   Update 里不许抛 ⇒ 必须 try/catch；未启动批次时方法内部第一行就返回。
+            try { Core.Estates.EstateClassifier.TickFrame(); } catch (System.Exception) { }
             // 【道路连接 · 兜底建路】照抄 Frontiers 的 tick 驱动：内部自带节流（PlanEvery/Relay/每次≤6格），
             //   绝大多数帧在第一步时间戳比较处早退；检测到 Frontiers 时整套不跑（RoadBuilder.Tick 第一行）。
             try { Core.Control.RoadBuilder.Tick(); } catch (System.Exception) { }
