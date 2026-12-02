@@ -43,7 +43,7 @@ Write-Host 'MUTATION_RED_OK: subtype-back-to-id'
 
 $m2 = $src -replace 'FirearmProjectile\s*=\s*"shotgun_bullet"', 'FirearmProjectile = "cannonball"'
 if ($m2 -eq $src) { Fail 'mutation-projectile-noop' }
-if ($m2 -match 'shotgun_bullet') { Fail 'MUTATION_NOT_RED: projectile-back-to-cannonball' }
+if ($m2 -match 'FirearmProjectile\s*=\s*"shotgun_bullet"') { Fail 'MUTATION_NOT_RED: projectile-back-to-cannonball' }
 Write-Host 'MUTATION_RED_OK: projectile-back-to-cannonball'
 
 $m3 = $reg -replace 'is_pool_weapon\s*=\s*false', ''
