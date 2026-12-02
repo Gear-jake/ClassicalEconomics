@@ -74,7 +74,7 @@ namespace EconomyMod.Core.Trade
         /// </summary>
         // 【2026-12-02 · 实机修】实测一个游戏年只有约 4 真实秒 ⇒ 半年度轮次每 2 秒一次。
         // 放行间隔必须明显短于轮次，否则「队列刚填好就被下一轮清掉」，一趟都派不出去。
-        private const float DispatchIntervalSec = 0.75f;
+        private const float DispatchIntervalSec = 0.2f;   // 【2026-12-02】0.75 → 0.2：放行更快，商队在场面上的总数随之翻倍
 
         /// <summary>折线最多尝试次数：只在**预算耗尽**这种非结论性失败时重试，成功的折线永不再算。</summary>
         private const int MaxRouteTries = 3;
@@ -286,7 +286,7 @@ namespace EconomyMod.Core.Trade
                     var k = kingdoms[i];
                     if (!UsableKingdom(k)) continue;
                     if (!HasSeaLane(k)) continue;  // 至少两座能出海的城
-                    _seaQueue.Add(new StaggerJob { Kingdom = k, Remaining = 1, Year = year, Sea = true });
+                    _seaQueue.Add(new StaggerJob { Kingdom = k, Remaining = 3, Year = year, Sea = true });   // 【2026-12-02】1 → 3：海商也多几趟
                 }
             }
             catch (Exception) { }

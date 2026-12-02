@@ -44,7 +44,7 @@ namespace EconomyMod.Core.Trade
         // ═══════════════════ 单帧 A* 预算（NE:117-133）═══════════════════
 
         /// <summary>NE:118 private const int MaxLandAStarPerFrame = 8;</summary>
-        internal const int MaxLandAStarPerFrame = 8;
+        internal const int MaxLandAStarPerFrame = 32;   // 【2026-12-02】8 → 32：商队数量翻倍后，单帧寻路额度必须跟上，否则大量商队算不出折线（表现为「没画出来」）
 
         // NE:119-120 同样是 static 字段：预算里用 Time.frameCount 做帧边界，
         // 所以这是「整个进程全局每帧 8 次」，不是 per-system、也不是 per-caravan。

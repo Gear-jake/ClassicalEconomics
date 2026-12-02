@@ -528,7 +528,7 @@ namespace EconomyMod.Models
         /// 【2026-12-02】每国每半年度最多派出的商队数（线 P4）。
         /// 2 → 3：与 CaravanEngine.MinPerKingdom 同步（下限本来就是 3，默认 2 等于被下限覆盖，配置看不出差别）。
         /// </summary>
-        public int CaravanPerKingdom = 3;
+        public int CaravanPerKingdom = 9;   // 【2026-12-02】3 → 9：用户要求「在场商队多翻几倍」
 
         /// <summary>
         /// 【2026-12-02 · B 取消硬上限】全图同时在途的商队上限（线 P4）。
@@ -537,7 +537,7 @@ namespace EconomyMod.Models
         /// **引擎语义**：&lt;= 0 ⇒ 不限；1..11 ⇒ 抬到 12（CaravanEngine.MinGlobal 下限不破）。
         /// 注意：这是「同时在途」的上限，不是「每轮派发总量」。
         /// </summary>
-        public int CaravanGlobalMax = 48;
+        public int CaravanGlobalMax = 200;  // 【2026-12-02】48 → 200：同上，全场同时上限也放大
 
         /// <summary>
         /// 【2026-12-02】陆商速度（格 / **世界秒**）。单趟耗时 = 路线格数 ÷ 该速度，
