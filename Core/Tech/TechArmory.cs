@@ -346,7 +346,7 @@ namespace EconomyMod.Core.Tech
                 // 【2026-11-16 M1】归类到原版「枪械」分类：图鉴与制造池都按 subtype 分组，
                 // 自造独立 subtype 会导致物品存在但界面里永远看不到（实机踩过）。
                 t.equipment_subtype = "shotgun";
-                t.group_id = "tech_firearms";
+                // 【2026-12-02】自定义 group_id 会让装备编辑器查表崩溃，保持 clone 模板自带的分组。
                 t.material = "iron";
                 t.pool = "tech_firearms";
                 t.is_pool_weapon = false;      // 不进原版池：发放由科技换装负责
@@ -402,7 +402,7 @@ namespace EconomyMod.Core.Tech
 
                 t.equipment_type = type;
                 // 护甲同理：保留 clone 源的原版 subtype（armor / helmet），否则图鉴里不出现。
-                t.group_id = "tech_armor";
+                // 【2026-12-02】同上：不设自定义 group_id（护甲同样会在装备编辑器里崩）。
                 t.material = material;
                 t.is_pool_weapon = false;
                 t.pool = "tech_armor";
