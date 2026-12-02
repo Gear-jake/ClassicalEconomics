@@ -3700,6 +3700,7 @@
   "cabinet_city_tax_rates": "この都市の税率（ドラッグで即時反映）",
   "cabinet_city_tax_slider_na": "税率スライダーは使用不可：互換モード、または経済再構築／国庫接管が無効（原版の徴税経路を使用）",
   "item_tech_arquebus": "火縄銃",
+  "item_tech_hand_cannon": "手砲",
   "item_tech_long_musket": "長管銃",
   "item_tech_pistol": "燧石拳銃",
   "item_tech_flintlock": "燧石銃",

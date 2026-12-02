@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EconomyMod.Core.Tech
+{
+    /// <summary>
+    /// 【B1 · 火器注册表】7 条名册的持有者：幂等注册 + 查表。
+    ///
+    /// 注册口径（与 2026-11-26 之前的 TechArmory.InitLegacy 逐字同源，只把 6 条搬进表里并加手炮）：
+    ///   · 从具体原版物品 clone（继承贴图/材质/名牌），候选链见 <see cref="CloneCandidates"/>；
+    ///   · 投射物先探活：`AssetManager.projectiles.get(id)` 为空 ⇒ 该枪 Projectile=null，降级近战并在日志写明；
+    ///   · `is_pool_weapon = false`、`pool_rate = 0`：原版不会替敌国造我们的枪；
+    ///   · `equipment_subtype = "shotgun"`：归到原版枪械分类，否则图鉴与制造池里看不到（实机踩过）。
+    /// </summary>
+    internal static class FirearmRegistry
+    {
+        /// <summary>clone 候选链：先真实弓类物品，再归到 $range 模板（"$range" 不在 items 字典里，必须直接 clone）。</summary>
+        private static readonly string[] CloneCandidates = { "$range", "bow_wood", "bow_stone", "bow_iron", "$bow" };
+
+        /// <summary>7 条名册。数值照抄开工单 §「数据表」，不得自行改动。</summary>
+        internal static readonly FirearmSpec[] All = new FirearmSpec[]
+        {
+            Spec("tech_hand_cannon",  "手炮",       2,  5f,  5f, 0.5f, 2f, 0.03f, 20, 2, 0, "shotgun_bullet"),
+            Spec("tech_arquebus",    "火绳枪",     3,  6f,  8f, 0.8f, 3f, 0.05f, 30, 2, 1, "shotgun_bullet"),
+            Spec("tech_long_musket", "长管火绳枪", 3,  8f, 12f, 0.6f, 6f, 0.08f, 45, 3, 1, "shotgun_bullet"),
+            Spec("tech_pistol",      "燧发手枪",   3,  4f,  5f, 1.4f, 4f, 0.06f, 25, 1, 0, "shotgun_bullet"),
+            Spec("tech_flintlock",   "燧发枪",     4, 10f, 10f, 1.0f, 6f, 0.12f, 60, 4, 1, "shotgun_bullet"),
+            Spec("tech_carbine",     "卡宾枪",     4,  7f,  6f, 1.3f, 5f, 0.10f, 55, 3, 1, "shotgun_bullet"),
+            Spec("tech_rifle",       "线膛枪",     4, 12f, 16f, 0.5f, 9f, 0.15f, 90, 5, 2, "shotgun_bullet"),
+        };
+
+        private static readonly Dictionary<string, FirearmSpec> _byId = new Dictionary<string, FirearmSpec>(FirearmSpecCount);
+
+        private const int FirearmSpecCount = 7;
+
+        /// <summary>注册是否已完成（幂等保护）。</summary>
+        internal static bool Ready { get; private set; }
+
+        /// <summary>已成功注册进物品库的条目数（诊断 / 门禁用；探活降级的不算失败，仍计入）。</summary>
+        internal static int Registered { get; private set; }
+
+        /// <summary>投射物探活失败而降级近战的条目数（诊断）。</summary>
+        internal static int Degraded { get; private set; }
+
+        private static FirearmSpec Spec(string id, string name, int tier, float damage, float range,
+            float attackSpeed, float accuracy, float crit, int gold, int metals, int wood, string projectile)
+        {
+            var s = new FirearmSpec();
+            s.Id = id;
+            s.LocaleKey = "item_" + id;
+            s.DisplayName = name;
+            s.Tier = tier;
+            s.Damage = damage;
+            s.Range = range;
+            s.AttackSpeed = attackSpeed;
+            s.Accuracy = accuracy;
+            s.Crit = crit;
+            s.Gold = gold;
+            s.Metals = metals;
+            s.Wood = wood;
+            s.CloneFrom = null;          // 空 = 走 CloneCandidates 链
+            s.Projectile = projectile;
+            return s;
+        }
+
+        /// <summary>幂等注册。已被注册的 id 跳过；投射物探活失败则该项标记为近战降级，仍注册。</summary>
+        internal static void Initialize()
+        {
+            if (Ready) return;
+            try
+            {
+                if (AssetManager.items == null)
+                {
+                    Debug.LogWarning("[ClassicalEconomics] 火器注册跳过：AssetManager.items 尚未就绪");
+                    return;
+                }
+
+                _byId.Clear();
+                int registered = 0;
+                int degraded = 0;
+                for (int i = 0; i < All.Length; i++)
+                {
+                    var s = All[i];
+                    if (s == null || string.IsNullOrEmpty(s.Id)) continue;
+                    _byId[s.Id] = s;
+                    if (AssetManager.items.get(s.Id) != null) { registered++; continue; }   // 幂等
+                    if (BuildAsset(s))
+                    {
+                        registered++;
+                        if (s.Projectile == null) degraded++;
+                    }
+                }
+
+                Registered = registered;
+                Degraded = degraded;
+                Ready = registered > 0;
+                Debug.Log(string.Format("[ClassicalEconomics] 火器注册：{0}/{1} 件，投射物降级 {2} 件", registered, All.Length, degraded));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ClassicalEconomics] 火器注册异常: " + e.Message);
+            }
+        }
+
+        private static bool BuildAsset(FirearmSpec s)
+        {
+            // 候选链：指定了 CloneFrom 就用它；否则走共享的弓类候选链。
+            // （params string[] 只能整体传一个数组，不能拼「一个字符串 + 一个数组」。）
+            string[] chain = string.IsNullOrEmpty(s.CloneFrom)
+                ? CloneCandidates
+                : new string[] { s.CloneFrom };
+            var t = TechArmory.CloneFirst(s.Id, chain);
+            if (t == null)
+            {
+                Debug.LogWarning("[ClassicalEconomics] 注册火器 " + s.Id + " 失败：找不到可 clone 的弓类模板");
+                return false;
+            }
+
+            // 投射物探活：原版 Projectile.start 对未知 id 不做空检查，写错一个 id 就是每帧崩。
+            string projectile = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(s.Projectile) && AssetManager.projectiles != null
+                    && AssetManager.projectiles.get(s.Projectile) != null)
+                    projectile = s.Projectile;
+            }
+            catch (System.Exception)
+            {
+                projectile = null;
+            }
+
+            s.Projectile = projectile;   // 探活结果回写表里：发放时按此判断是否降级近战
+
+            t.equipment_type = EquipmentType.Weapon;
+            t.attack_type = projectile != null ? WeaponType.Range : WeaponType.Melee;
+            t.equipment_subtype = "shotgun";        // 原版枪械分类；自造 subtype 会导致界面里看不到
+            t.group_id = "tech_firearms";
+            t.material = "iron";
+            t.pool = "tech_firearms";
+            t.is_pool_weapon = false;               // 不进原版池：发放由科技换装负责
+            t.pool_rate = 0;
+            t.can_be_given = true;
+            t.show_in_meta_editor = true;
+            t.has_locales = true;
+            t.translation_key = s.LocaleKey;
+            if (projectile != null)
+            {
+                t.projectile = projectile;
+                t.path_slash_animation = TechArmory.FirearmSlash;
+            }
+
+            t.base_stats["damage"] = s.Damage;
+            t.base_stats["range"] = s.Range;
+            t.base_stats["attack_speed"] = s.AttackSpeed;
+            t.base_stats["accuracy"] = s.Accuracy;
+            t.base_stats["critical_chance"] = s.Crit;
+            t.base_stats["critical_damage_multiplier"] = 0.5f;
+            t.base_stats["projectiles"] = 1f;
+            t.base_stats["damage_range"] = 0.6f;
+
+            t.equipment_value = (int)(s.Gold * 1.5f);
+            t.setCost(s.Gold, "common_metals", s.Metals, "wood", s.Wood);
+            TechArmory.LinkIntoGame(t);
+            // 开工单铁律：不进原版池、也不能被"馈赠"派出去 —— LinkIntoGame 会把 can_be_given 置 true，这里收回。
+            t.can_be_given = false;
+            TechArmory.RegisterItemLocale(s.Id);
+            return true;
+        }
+
+        /// <summary>按 id 取表项；未知 id 返回 null。</summary>
+        internal static FirearmSpec ById(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            FirearmSpec s;
+            return _byId.TryGetValue(id, out s) ? s : null;
+        }
+
+        /// <summary>该 id 的军备阶；未知返回 0（调用方按"不如任何档"处理）。</summary>
+        internal static int TierOf(string id)
+        {
+            var s = ById(id);
+            return s != null ? s.Tier : 0;
+        }
+
+        /// <summary>该国军备阶允许发放的最高档火器（不存在返回 null）。</summary>
+        internal static FirearmSpec BestForTier(int tier)
+        {
+            FirearmSpec best = null;
+            for (int i = 0; i < All.Length; i++)
+            {
+                var s = All[i];
+                if (s == null || s.Tier > tier) continue;
+                if (best == null || s.Tier > best.Tier) best = s;
+            }
+            return best;
+        }
+
+        /// <summary>重置侧表（热重载 / 换局用；物品库里的条目不动）。</summary>
+        internal static void Reset()
+        {
+            _byId.Clear();
+            Ready = false;
+            Registered = 0;
+            Degraded = 0;
+        }
+    }
+}

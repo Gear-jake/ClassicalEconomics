@@ -3700,6 +3700,7 @@
   "cabinet_city_tax_rates": "本城稅率（拖動即時生效）",
   "cabinet_city_tax_slider_na": "稅率滑條不可用：相容模式，或經濟重構／金庫接管已關閉（此時走原版稅鏈）",
   "item_tech_arquebus": "火繩槍",
+  "item_tech_hand_cannon": "手炮",
   "item_tech_long_musket": "長管火槍",
   "item_tech_pistol": "燧發手槍",
   "item_tech_flintlock": "燧發槍",

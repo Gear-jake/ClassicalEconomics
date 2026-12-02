@@ -492,7 +492,7 @@ namespace EconomyMod.Models
         // ===== 【2026-11-18 用户决定】装备与书籍两条线从计划中删除：
         // 实机里看不到任何影响（装备进不了手持渲染、书的四维加成也不明显），先关掉，不再产出。
         /// <summary>自定义装备（6 火器 + 7 护甲）是否注册。默认关。</summary>
-        public bool TechArmoryEnabled = false;
+        public bool TechArmoryEnabled = false;   // 【B1·2026-12-02】语义改为「允许发放」：注册始终进行（TechEnabled 开时），此项只管把枪发到士兵手上
         /// <summary>自定义书籍类型是否注册。默认关。</summary>
         public bool ClassicalBooksEnabled = false;
 

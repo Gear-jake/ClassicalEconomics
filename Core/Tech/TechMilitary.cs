@@ -121,7 +121,13 @@ namespace EconomyMod.Core.Tech
                 var a = k.units[i];
                 if (a == null || !IsWarrior(a) || !IsAlive(a) || a.city != city) continue;
                 seen++;
-                equipped += TryEquip(k, a, tier, EquipmentType.Weapon);
+                // 【B1 · 2026-12-02】火器改走 FirearmIssue（表驱动 + 三段式 + 四道校验 + 城库扣费）。
+                // 旧路径（TryEquip 里 generateItem+setItem+士兵自付）只保留给护甲/头盔。
+                {
+                    var spec = FirearmRegistry.BestForTier(tier);
+                    string reason;
+                    if (spec != null && FirearmIssue.TryIssue(city, a, spec, out reason)) equipped++;
+                }
                 equipped += TryEquip(k, a, tier, EquipmentType.Armor);
                 equipped += TryEquip(k, a, tier, EquipmentType.Helmet);
             }
@@ -164,10 +170,9 @@ namespace EconomyMod.Core.Tech
             switch (type)
             {
                 case EquipmentType.Weapon:
-                    // 军备 3 阶起才有火器；阶位越高换越好（6 种里挑对应档）
-                    if (tier >= 4) return "tech_rifle";
-                    if (tier >= 3) return "tech_flintlock";
-                    return null;
+                    // 【B1 · 2026-12-02】火器不再在这里写死 id：查 FirearmRegistry 表（军备阶 → 最高档）。
+                    var best = FirearmRegistry.BestForTier(tier);
+                    return best != null ? best.Id : null;
                 case EquipmentType.Armor:
                     if (tier >= 4) return "tech_full_plate";
                     if (tier >= 3) return "tech_half_plate";

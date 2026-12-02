@@ -64,7 +64,7 @@ namespace EconomyMod.Core.Tech
         private const string FirearmProjectile = "shotgun_bullet";   // 原版 shotgun 同款（ProjectileLibrary.cs:196）
 
         /// <summary>火器挥砍/开火动画（原版船炮同款，已存在于本体资源）。</summary>
-        private const string FirearmSlash = "effects/slashes/slash_base";   // 原版确实存在的挥击特效（slash_shotgun 未核实）
+        internal const string FirearmSlash = "effects/slashes/slash_base";   // 原版确实存在的挥击特效（slash_shotgun 未核实）
 
         /// <summary>已注册的装备元数据：物品 id → 信息（侧表，零分配查询）。</summary>
         private static readonly Dictionary<string, TechItemInfo> _items = new Dictionary<string, TechItemInfo>(16);
@@ -113,43 +113,21 @@ namespace EconomyMod.Core.Tech
         /// </summary>
         internal static void Init()
         {
-            // 【2026-11-26 用户决定】科技军械整块移除，不再注册装备/特性。
-            return;
+            // 【B1 · 2026-12-02】复活：火器改表驱动（FirearmRegistry 7 条），护甲仍是原 7 条。
+            // 注意「注册」与「发放」是两件事：发放由 UnrestConfig.TechArmoryEnabled 控制（默认 false）。
+            FirearmRegistry.Initialize();
+            InitArmors();
+            Ready = _items.Count > 0;   // 侧表就绪标志（火器 + 护甲合计）
         }
 
-        private static void InitLegacy()
+        /// <summary>护甲 7 件（沿用 2026-11-26 之前的数值；火器已迁 FirearmRegistry）。</summary>
+        private static void InitArmors()
         {
-            if (Ready) return;
             try
             {
                 if (AssetManager.items == null) return;
+                if (_items.Count > 0 && ArmorReady) return;
 
-                string ball = null;
-                try
-                {
-                    if (AssetManager.projectiles != null && AssetManager.projectiles.get(FirearmProjectile) != null)
-                        ball = FirearmProjectile;
-                }
-                catch (System.Exception)
-                {
-                    ball = null;
-                }
-
-                // ===== 火器：6 种（伤害高一个量级，但装填/精度是代价）=====
-                AddFirearm("tech_arquebus", "火绳枪", TechFirearm.Arquebus, 3,
-                    ball, damage: 6f, range: 8f, attackSpeed: 0.8f, accuracy: 3f, crit: 0.05f, gold: 30, metals: 2);
-                AddFirearm("tech_long_musket", "长管火枪", TechFirearm.LongMusket, 3,
-                    ball, damage: 8f, range: 12f, attackSpeed: 0.6f, accuracy: 6f, crit: 0.08f, gold: 45, metals: 3);
-                AddFirearm("tech_pistol", "燧发手枪", TechFirearm.Pistol, 3,
-                    ball, damage: 4f, range: 5f, attackSpeed: 1.4f, accuracy: 4f, crit: 0.06f, gold: 25, metals: 1);
-                AddFirearm("tech_flintlock", "燧发枪", TechFirearm.Flintlock, 4,
-                    ball, damage: 10f, range: 10f, attackSpeed: 1.0f, accuracy: 6f, crit: 0.12f, gold: 60, metals: 4);
-                AddFirearm("tech_carbine", "卡宾枪", TechFirearm.Carbine, 4,
-                    ball, damage: 7f, range: 6f, attackSpeed: 1.3f, accuracy: 5f, crit: 0.10f, gold: 55, metals: 3);
-                AddFirearm("tech_rifle", "线膛枪", TechFirearm.Rifle, 4,
-                    ball, damage: 12f, range: 16f, attackSpeed: 0.5f, accuracy: 9f, crit: 0.15f, gold: 90, metals: 5);
-
-                // ===== 护甲：7 件（armor = 减伤百分比；满配 48%，原版 20%）=====
                 AddArmor("tech_gambeson", "棉甲", TechArmorPiece.Gambeson, 1, EquipmentType.Armor,
                     armor: 9f, speedDelta: 0f, stamina: 10f, gold: 40, metals: 0, material: "leather", cloneFrom: "armor_leather");
                 AddArmor("tech_chain_armor", "锁子甲", TechArmorPiece.Chain, 2, EquipmentType.Armor,
@@ -165,15 +143,21 @@ namespace EconomyMod.Core.Tech
                 AddArmor("tech_great_helm", "大盔", TechArmorPiece.GreatHelm, 4, EquipmentType.Helmet,
                     armor: 14f, speedDelta: -1f, stamina: 0f, gold: 260, metals: 3, material: "steel", cloneFrom: "helmet_steel");
 
-                Ready = true;
+                ArmorReady = true;
                 Debug.Log(DiagString());
-                Debug.Log("[ClassicalEconomics] 科技军械：注册 " + _items.Count + " 件自定义装备（6 火器 + 7 护甲），投射物="
-                    + (ball ?? "无"));
+                Debug.Log("[ClassicalEconomics] 科技护甲：注册完成，累计装备 " + _items.Count + " 件");
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning("[ClassicalEconomics] 科技军械注册异常: " + e);
+                Debug.LogWarning("[ClassicalEconomics] 科技护甲注册异常: " + e.Message);
             }
+        }
+
+        /// <summary>护甲注册是否完成（与火器的 Ready 分开，避免互相短路）。</summary>
+        internal static bool ArmorReady { get; private set; }
+        private static void InitLegacy()
+        {
+            FirearmRegistry.Initialize();   // 薄壳：旧入口保留，注册逻辑已迁表
         }
 
         /// <summary>重置（热重载用；物品库里的条目不动，只清侧表）。</summary>
@@ -262,7 +246,7 @@ namespace EconomyMod.Core.Tech
         ///      没注册进去就等于"没解锁"，列表里也不列（`BaseUnlockableAsset.unlock`）。
         /// 同时把 `needs_to_be_explored` 关掉（不让它卡在"待发现"），并允许出现在知识窗/可解锁列表。
         /// </summary>
-        private static void LinkIntoGame(EquipmentAsset t)
+        internal static void LinkIntoGame(EquipmentAsset t)
         {
             if (t == null) return;
             try
@@ -302,7 +286,7 @@ namespace EconomyMod.Core.Tech
         }
 
         /// <summary>按候选链 clone 第一个存在的原版物品（全部不存在返回 null，由调用方记日志）。</summary>
-        private static EquipmentAsset CloneFirst(string id, params string[] candidates)
+        internal static EquipmentAsset CloneFirst(string id, params string[] candidates)
         {
             if (candidates == null) return null;
             for (int i = 0; i < candidates.Length; i++)
@@ -325,7 +309,7 @@ namespace EconomyMod.Core.Tech
         }
 
         /// <summary>把物品名注册进游戏本地化表（键 = item_&lt;id&gt;，值取六语语言包；取不到则保留 id）。</summary>
-        private static void RegisterItemLocale(string id)
+        internal static void RegisterItemLocale(string id)
         {
             try
             {
