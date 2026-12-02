@@ -524,11 +524,20 @@ namespace EconomyMod.Models
         /// <summary>战乱惩罚总上限（0.30 ⇒ 最多打到 70%）。</summary>
         public float WarControlPenaltyMax = 0.30f;
 
-        /// <summary>每国最多同时存在的商队数（线 P4）。</summary>
-        public int CaravanPerKingdom = 2;
+        /// <summary>
+        /// 【2026-12-02】每国每半年度最多派出的商队数（线 P4）。
+        /// 2 → 3：与 CaravanEngine.MinPerKingdom 同步（下限本来就是 3，默认 2 等于被下限覆盖，配置看不出差别）。
+        /// </summary>
+        public int CaravanPerKingdom = 3;
 
-        /// <summary>全图商队上限，防单位爆掉（线 P4）。</summary>
-        public int CaravanGlobalMax = 12;
+        /// <summary>
+        /// 【2026-12-02 · B 取消硬上限】全图同时在途的商队上限（线 P4）。
+        /// 12 → 48：旧值是「防原版单位爆掉」的年代留下的（那时每支商队都是真单位）；
+        /// 现在商队只是数据（无单位、无渲染对象），硬上限没有性能理由，48 只是防极端配置失控。
+        /// **引擎语义**：&lt;= 0 ⇒ 不限；1..11 ⇒ 抬到 12（CaravanEngine.MinGlobal 下限不破）。
+        /// 注意：这是「同时在途」的上限，不是「每轮派发总量」。
+        /// </summary>
+        public int CaravanGlobalMax = 48;
 
         // ===== 科技线路（Wave6 · 三序列科技树：实业 / 财计 / 军备）=====
         // 用户口径（2026-11-14）：① 科技线是研发出来的，不看人口；② 学帝盒与近代战争的科技线。

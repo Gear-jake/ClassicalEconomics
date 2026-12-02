@@ -20,6 +20,7 @@ namespace EconomyMod.Core.Trade
     ///   · ComputeLandAStar / ComputeGridAStar  NE:2340-2343、NE:2421-2609
     ///   · Heuristic ......................... NE:2611-2616
     ///   · LandTileCost ...................... NE:2626-2647
+    ///   · 海路 A* / 水面判据 ................ 【2026-12-02 新增】NE:2295-2419 的等价物（自写，见文末）
     ///   · SimplifyWaypoints ................. NE:2706-2729
     ///   · BuildLandWaypoints ................ NE:2193-2280（在 CaravanEngine.cs，这里只提供零件）
     ///   · GetTileAt ......................... NE:2282-2292（在 CaravanEngine.cs）
@@ -33,8 +34,10 @@ namespace EconomyMod.Core.Trade
     ///      A* 仍按 NE 原样返回 null 并给出 reason=same-cell，由 BuildLandWaypoints 合成两点直连，
     ///      避免「两座挨着的本国城市永远不可达」。
     ///   3) 诊断：新增 LandDiag，把 expand 次数与失败原因带出来，供 CaravanEngine 打每对城市 1 条的日志。
-    ///   4) 海路（ComputeSeaAStar / SampleWaterCellCost / CanWaterStepDirect，NE:2295-2419）不移植 ——
-    ///      我们没有海上商船实体，抄过来是永不执行的死代码。
+    ///   4) 海路：【2026-12-02 起移植】NE 的水路部分（NE:2295-2419）没有逐行照抄，
+    ///      改为按陆路骨架自写水面 A*（ComputeSeaAStar，逐格搜索 + 同一套堆/惰性删除）：
+    ///      NE 的水路是给「船单位」做逐帧微操的（SampleWaterCellCost / CanWaterStepDirect 带朝向与吃水），
+    ///      我们只需要一条画在叠加层上的航迹，不需要单位级微操。未移植项见 ComputeSeaAStar 注释。
     /// </summary>
     internal static class CaravanPathNE
     {
@@ -115,6 +118,12 @@ namespace EconomyMod.Core.Trade
             _landPath.Clear();
             _landReachAuthoritative.Clear();
             _cacheYear = int.MinValue;
+            // 【2026-12-02】换局时把水面 A* 的工作数组放掉：它按 w*h 开，大地图能占几 MB
+            _seaG = null;
+            _seaF = null;
+            _seaParent = null;
+            _seaStamp = null;
+            _seaHeap = null;
         }
 
         internal static bool TryCachedReach(long pKey, out bool pReachable)
@@ -559,6 +568,234 @@ namespace EconomyMod.Core.Trade
                 int ty = Math.Min(h - 1, gyT * Step + Step / 2);
                 result.Add(new Vector3(tx, ty, 0f));
                 trace = _astarParent[trace];
+            }
+            result.Reverse();
+            diag.reason = "ok";
+            return result;
+        }
+
+        // ═══════════════════ 海路（2026-12-02 · C 海运）═══════════════════
+
+        /// <summary>
+        /// 水面格判据：ocean 或 liquid（海洋 / 河流 / 湖泊）可走，lava 一定不可走。
+        /// 与 IsWalkableLandTile 恰好相反：陆地版把 ocean/liquid 判成不可走（NE:1697），
+        /// 海路版把非水面判成不可走。两套判据不许混用（混了就会「船在山上跑」或「商队在海上跑」）。
+        /// </summary>
+        internal static bool IsWalkableWaterTile(WorldTile pTile)
+        {
+            if (pTile == null || pTile.Type == null) return false;
+            if (pTile.Type.lava) return false;
+            return pTile.Type.ocean || pTile.Type.liquid;
+        }
+
+        /// <summary>
+        /// 城市附近的**海岸水格**：中心本身是海就用中心，否则从 r=1 逐圈只扫**环边**找下水点。
+        /// 优先级：**先要海格（Type.ocean）**，一圈圈扫完都没有海格才退而取河湖格 ——
+        /// 否则贴着一口小池塘/一段内陆河的城会被判成港城，A* 却根本走不到海，白占名额。
+        /// 找不到返回 null —— 调用侧必须**放弃这条海路**，绝不许退化成两点直线。
+        /// </summary>
+        internal static WorldTile FindWaterTileNear(WorldTile pCenter, int pMaxRadius)
+        {
+            if (pCenter == null || World.world == null) return null;
+            if (IsOceanTile(pCenter)) return pCenter;
+
+            int w = MapBox.width;
+            int h = MapBox.height;
+            WorldTile liquidFallback = IsWalkableWaterTile(pCenter) ? pCenter : null;
+
+            for (int r = 1; r <= pMaxRadius; r++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    for (int dy = -r; dy <= r; dy++)
+                    {
+                        if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;   // 只扫环边
+                        int nx = pCenter.x + dx;
+                        int ny = pCenter.y + dy;
+                        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                        WorldTile t = World.world.GetTileSimple(nx, ny);
+                        if (IsOceanTile(t)) return t;                         // 海格优先
+                        if (liquidFallback == null && IsWalkableWaterTile(t)) liquidFallback = t;
+                    }
+                }
+            }
+            return liquidFallback;
+        }
+
+        /// <summary>这一格是不是海（不含河流湖泊；lava 不算）。</summary>
+        internal static bool IsOceanTile(WorldTile pTile)
+        {
+            if (pTile == null || pTile.Type == null) return false;
+            if (pTile.Type.lava) return false;
+            return pTile.Type.ocean;
+        }
+
+        // 水面 A* 的工作数组（与陆路的 _astar* 分开：陆路按 2x2 粗网格开，海路按 w*h 开，
+        // 混用会互相把对方撑爆/覆盖。ResetCache 会释放它们。）
+        private static float[] _seaG;
+        private static float[] _seaF;
+        private static int[] _seaParent;
+        private static int[] _seaStamp;
+        private static int[] _seaHeap;
+        private static int _seaRunId;
+
+        /// <summary>
+        /// 海路 A*（水面版）：**逐格**搜索（Step=1），不是陆路那种 2x2 粗网格。
+        /// 为什么不粗化：水面常有 1 格宽的窄海峡与河口，2x2 粗化会把整条航路判死；
+        /// 代价是数组按 w*h 开（512x512 约 5MB，进图后常驻，ResetCache 释放）。
+        ///
+        /// 骨架与陆路版一致：二叉最小堆 + 惰性删除（closedMark = -runId）+ 迭代上限。
+        /// 可走 = IsWalkableWaterTile；代价 = 海洋 1.0 / 河流湖泊 1.6（浅水与逆流更慢）。
+        /// 对角步额外要求「两个正交邻格里至少一侧是水」：不许从两块陆地仅以角相接的缝里擦过去
+        /// （那种走法画到地图上等于穿地）。
+        ///
+        /// 未移植的 NE 能力（NE:2295-2419）：SampleWaterCellCost（按朝向/吃水的单位级代价场）、
+        /// CanWaterStepDirect（船体宽度与转向约束）、以及给船单位用的逐帧微操——我们只画航迹，不驱动单位。
+        /// 单帧额度与陆路共用 TryConsumeBudget（调用侧先扣），海路不会把陆路饿死。
+        /// 失败语义沿用陆路：只有 no-path 算权威失败（可写负缓存），iter-cap / 端点问题都算非权威。
+        /// </summary>
+        internal static List<Vector3> ComputeSeaAStar(WorldTile pStart, WorldTile pGoal, out LandDiag pDiag)
+        {
+            LandDiag diag = new LandDiag();
+            pDiag = diag;
+            if (pStart != null) { diag.startX = pStart.x; diag.startY = pStart.y; diag.walkableStart = IsWalkableWaterTile(pStart); }
+            if (pGoal != null) { diag.goalX = pGoal.x; diag.goalY = pGoal.y; diag.walkableGoal = IsWalkableWaterTile(pGoal); }
+
+            if (pStart == null || pGoal == null || World.world == null) { diag.reason = "null-endpoint"; return null; }
+            if (!IsWalkableWaterTile(pStart) || !IsWalkableWaterTile(pGoal)) { diag.reason = "no-water-endpoint"; return null; }
+
+            int w = MapBox.width;
+            int h = MapBox.height;
+            if (w <= 0 || h <= 0) { diag.reason = "map-size"; return null; }
+            int total = w * h;
+            if (total <= 0) { diag.reason = "map-size"; return null; }
+
+            int startIdx = pStart.y * w + pStart.x;
+            int goalIdx = pGoal.y * w + pGoal.x;
+            diag.sx = pStart.x; diag.sy = pStart.y; diag.gx = pGoal.x; diag.gy = pGoal.y;
+
+            if (startIdx == goalIdx) { diag.sameCell = true; diag.reason = "same-cell"; return null; }
+
+            if (_seaG == null || _seaG.Length < total)
+            {
+                _seaG = new float[total];
+                _seaF = new float[total];
+                _seaParent = new int[total];
+                _seaStamp = new int[total];
+                _seaHeap = new int[total + (total >> 1)];
+            }
+
+            _seaRunId++;
+            int runId = _seaRunId;
+            int closedMark = -runId;
+
+            _seaStamp[startIdx] = runId;
+            _seaG[startIdx] = 0f;
+            _seaF[startIdx] = Heuristic(pStart.x, pStart.y, pGoal.x, pGoal.y);
+            _seaParent[startIdx] = -1;
+
+            int heapCount = 0;
+            _seaHeap[heapCount++] = startIdx;
+
+            int iterations = 0;
+            bool reached = false;
+            int maxIterations = Math.Min(60000, Math.Max(12000, total / 8));
+
+            while (heapCount > 0 && iterations++ < maxIterations)
+            {
+                int current = _seaHeap[0];
+                heapCount--;
+                if (heapCount > 0)
+                {
+                    // 堆下沉（与陆路版同构）
+                    int last = _seaHeap[heapCount];
+                    int pos = 0;
+                    float lastF = _seaF[last];
+                    while (true)
+                    {
+                        int left = (pos << 1) + 1;
+                        if (left >= heapCount) break;
+                        int right = left + 1;
+                        int smallest = (right < heapCount && _seaF[_seaHeap[right]] < _seaF[_seaHeap[left]])
+                            ? right : left;
+                        if (_seaF[_seaHeap[smallest]] >= lastF) break;
+                        _seaHeap[pos] = _seaHeap[smallest];
+                        pos = smallest;
+                    }
+                    _seaHeap[pos] = last;
+                }
+
+                if (_seaStamp[current] == closedMark) continue;   // 惰性删除
+                _seaStamp[current] = closedMark;
+
+                if (current == goalIdx) { reached = true; break; }
+
+                int cx = current % w;
+                int cy = current / w;
+                float curG = _seaG[current];
+
+                for (int dir = 0; dir < 8; dir++)
+                {
+                    int nx = cx + AStarDx[dir];
+                    int ny = cy + AStarDy[dir];
+                    if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+
+                    int nIdx = ny * w + nx;
+                    if (_seaStamp[nIdx] == closedMark) continue;
+
+                    WorldTile tile = World.world.GetTileSimple(nx, ny);
+                    if (!IsWalkableWaterTile(tile)) continue;
+
+                    if (dir >= 4)
+                    {
+                        // 对角：两块陆地只以角相接的缝不许钻（否则航迹视觉上是穿地）
+                        WorldTile sideX = World.world.GetTileSimple(nx, cy);
+                        WorldTile sideY = World.world.GetTileSimple(cx, ny);
+                        if (!IsWalkableWaterTile(sideX) && !IsWalkableWaterTile(sideY)) continue;
+                    }
+
+                    float terrain = tile.Type.ocean ? 1.0f : 1.6f;   // 海洋快、河湖慢
+                    float tentativeG = curG + AStarCost[dir] * terrain;
+                    if (_seaStamp[nIdx] != runId || tentativeG < _seaG[nIdx])
+                    {
+                        if (heapCount >= _seaHeap.Length) continue;
+                        _seaStamp[nIdx] = runId;
+                        _seaParent[nIdx] = current;
+                        _seaG[nIdx] = tentativeG;
+                        float nf = tentativeG + Heuristic(nx, ny, pGoal.x, pGoal.y) * 1.15f;
+                        _seaF[nIdx] = nf;
+
+                        int ins = heapCount++;
+                        while (ins > 0)
+                        {
+                            int p = (ins - 1) >> 1;
+                            int pNode = _seaHeap[p];
+                            if (_seaF[pNode] <= nf) break;
+                            _seaHeap[ins] = pNode;
+                            ins = p;
+                        }
+                        _seaHeap[ins] = nIdx;
+                    }
+                }
+            }
+
+            diag.expanded = iterations;
+
+            if (!reached)
+            {
+                diag.reason = iterations >= maxIterations ? "iter-cap" : "no-path";
+                return null;
+            }
+
+            List<Vector3> result = new List<Vector3>(64);
+            int trace = goalIdx;
+            int safety = 0;
+            while (trace != startIdx && trace >= 0 && safety++ < 20000)
+            {
+                int tx = trace % w;
+                int ty = trace / w;
+                result.Add(new Vector3(tx, ty, 0f));
+                trace = _seaParent[trace];
             }
             result.Reverse();
             diag.reason = "ok";

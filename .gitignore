@@ -47,6 +47,9 @@ smoke.out.txt
 # 构建产物目录（每次编译一个新的时间戳目录）
 build-out/
 
+# 会话上传附件（截图/日志，不入库）
+.dsh-uploads/
+
 # 归档（2026-12-01 死代码与 evidence 移出仓库，体积大不入库）
 backups/archive-20261201/
 backups/archive-evidence-20261201/

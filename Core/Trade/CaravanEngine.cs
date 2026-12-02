@@ -24,8 +24,9 @@ namespace EconomyMod.Core.Trade
     ///         profit = qty × 特产现价 × 0.9（10% 视作途中损耗），且不超过到达城城库余额；
     ///   · 结算后 Trip 立即销毁（不再掉头 ⇒ 不存在「来回跑」刷钱），下一年由年度撮合重新生成。
     ///
-    /// 路线折线：每 Trip 只算一次并缓存在 Trip 上（CaravanPathNE 的 A* + 简化），
-    /// 算不出来就**不画**（绝不退化成两点直线），见 <see cref="CollectPolylines"/>。
+    /// 路线折线：每 Trip 只算一次并缓存在 Trip 上（陆路 = CaravanPathNE 的 A* + 简化；
+    /// 【2026-12-02】海路 = 水面 A*（CaravanPathNE.ComputeSeaAStar，逐格；陆地是船的障碍，必须绕），
+    /// 算不出来就**不画**（绝不退化成「出发城 → 目的地」的穿山跨陆直线），见 <see cref="CollectPolylines"/>。
     /// </summary>
     internal static class CaravanEngine
     {
@@ -36,15 +37,36 @@ namespace EconomyMod.Core.Trade
         private const float MinDurationSec = 3f;
         private const float MaxDurationSec = 12f;
 
+        /// <summary>
+        /// 【2026-12-02 · C 海运】海路「速度」：地块距离 / 12 = 秒数，夹 6~30 秒。
+        /// 分母比陆运大（海面直航快 1.5 倍），但时长上下限都抬高一档 —— 装船、出港、靠岸要时间，
+        /// 不能让近在咫尺的两座港城 3 秒就到。（水面也要绕陆地，时长不必额外补贴绕行。）
+        /// </summary>
+        private const float SeaTilesPerSecond = 12f;
+        private const float SeaMinDurationSec = 6f;
+        private const float SeaMaxDurationSec = 30f;
+
+        /// <summary>找下水点的搜索半径（格）：城地块外圈 r≤6 内找不到水格就不算港城。</summary>
+        private const int SeaAnchorRadius = 6;
+
         /// <summary>单趟货量上限（qty = min(20, 出发城特产库存/2)）。</summary>
         private const int MaxQty = 20;
 
         /// <summary>成交价系数：0.9（其余 10% 记作途中损耗，与旧 Implementation 的陆运 9/10 一致）。</summary>
         private const float PriceFactor = 0.9f;
 
-        /// <summary>配置下限（沿用 UnrestConfig，但至少 3 支/国、12 支全图）。</summary>
+        /// <summary>配置下限（沿用 UnrestConfig，但至少 3 支/国、12 支全图）。上限本身见 <see cref="GlobalCap"/>。</summary>
         private const int MinPerKingdom = 3;
         private const int MinGlobal = 12;
+
+        /// <summary>
+        /// 【2026-12-02 · A 错峰发车】两趟之间的放行间隔（秒，真实时间）。
+        /// 取 2.0：正好落在建议区间 1.5~3 的中段 ——
+        ///   · 比 1.5 慢，玩家才看得清「陆续出发」而不是一簇；也才看得出路线叠加层在动；
+        ///   · 比 3 快，一国 3 支 × 十几个国（全图上限 48）几十秒内能放完，不会拖成「一整年都派不齐」；
+        /// 且 2 秒 > 最短陆运时长 3 秒的一半，队列推进节奏与到站节奏不会撞在一起（不会同一帧派完又收完）。
+        /// </summary>
+        private const float DispatchIntervalSec = 2f;
 
         /// <summary>折线最多尝试次数：只在**预算耗尽**这种非结论性失败时重试，成功的折线永不再算。</summary>
         private const int MaxRouteTries = 3;
@@ -60,9 +82,9 @@ namespace EconomyMod.Core.Trade
         {
             internal long FromCityId;
             internal long ToCityId;
-            internal bool Sea;              // 恒 false（没有海路资产；字段保留给门面 IsSeaAt）
+            internal bool Sea;              // 【2026-12-02】true = 海路（SpawnSeaYear 派、BuildSeaRoute 画、叠加层紫色）
             internal float DepartedAt;      // 出发时的世界时间（秒）
-            internal float DurationSec;     // clamp(距离/8, 3, 12)
+            internal float DurationSec;     // 陆路 clamp(距离/8, 3, 12)；海路 clamp(距离/12, 6, 30)
             internal string Cargo;          // 特产 id（出发城特产，空则 "goods"）
             internal int Qty;               // 发货量 min(20, 库存/2)
             internal bool Settled;
@@ -84,6 +106,28 @@ namespace EconomyMod.Core.Trade
         private static readonly List<Trip> _trips = new List<Trip>(32);
         private static readonly HashSet<long> _dispatchedPairs = new HashSet<long>();
 
+        /// <summary>【2026-12-02 · C 海运】海路同城市对去重（与陆路的 <see cref="_dispatchedPairs"/> 分开）：
+        /// 同一对城可以既有陆商又有海船，但同一类航线只留一趟。按年重置（SpawnSeaYear 开头清）。</summary>
+        private static readonly HashSet<long> _seaPairs = new HashSet<long>();
+
+        /// <summary>【2026-12-02 · A 错峰发车】排程队列里的一项：某国还剩几趟额度（Sea=走海路分支）。</summary>
+        private sealed class StaggerJob
+        {
+            internal Kingdom Kingdom;
+            internal int Remaining;
+            internal int Year;
+            internal bool Sea;
+        }
+
+        /// <summary>陆路排程队列（每国一项，额度递减；放完一趟挪到队尾 ⇒ 各国轮流出发）。</summary>
+        private static readonly List<StaggerJob> _landQueue = new List<StaggerJob>(16);
+
+        /// <summary>海路排程队列（年度排一次，每国 1 趟）。</summary>
+        private static readonly List<StaggerJob> _seaQueue = new List<StaggerJob>(16);
+
+        /// <summary>错峰放行计时器（秒，真实时间）。</summary>
+        private static float _pumpTimer;
+
         internal static int ArrivalsThisYear;
         internal static int LostThisYear;
 
@@ -92,8 +136,8 @@ namespace EconomyMod.Core.Trade
 
         // ── 对外门面（面板 / 叠加层 / 年度管线都在用，名字不许改）──
 
-        internal static int LandActive { get { return _trips.Count; } }   // 全是陆路（虚拟）
-        internal static int SeaActive { get { return 0; } }               // 没有海上商船
+        internal static int LandActive { get { return CountOf(false); } }   // 只数陆路
+        internal static int SeaActive { get { return CountOf(true); } }     // 只数海路（SpawnSeaYear 派出去的真航次）
         internal static int Count { get { return _trips.Count; } }
 
         /// <summary>
@@ -112,18 +156,40 @@ namespace EconomyMod.Core.Trade
         private static int _lastRound = -1;
         /// <summary>计数器归属年份：到达/损耗是"本年"口径，跨半个年度不重置。</summary>
         private static int _counterYear = -1;
+        /// <summary>半年度闸门的轮询计时器（每 0.5 秒看一次月份）。</summary>
         private static float _roundTimer;
 
         /// <summary>
-        /// 【2026-12-02 · 半年商运】每 0.5 秒检查一次游戏月份：跨过半年度就派一轮。
-        /// 用户反馈「商人好少、只有每年开始才有、一年没过一半就都到了」⇒ 频次翻倍为半年一次。
-        /// 与年度钩子共用同一道闸（<see cref="_lastRound"/>），不会同一年派两遍同样的轮次。
+        /// 【2026-12-02 · 半年商运 + 错峰发车】每帧两件事：
+        ///   ① 每 0.5 秒看一次游戏月份：跨过半年度就**排程**一轮（只填队列，不当场派完）；
+        ///   ② 队列非空时每 <see cref="DispatchIntervalSec"/> 秒放行一趟（<see cref="PumpOne"/>）。
+        /// 于是半个年度里的商队是「陆续出发」的：不再是开局一瞬全部上路、
+        /// 一年没过一半地图就空了（那正是「商人好少」的观感来源）。
+        /// 与年度钩子共用同一道闸（<see cref="_lastRound"/>），同一年不会排两遍同样的轮次。
         /// </summary>
         internal static void TickDispatch()
         {
-            _roundTimer += Time.deltaTime;
-            if (_roundTimer < 0.5f) return;
-            _roundTimer = 0f;
+            float dt = Time.deltaTime;
+
+            // ① 半年度闸门（每 0.5 秒判一次，不逐帧读 Date）
+            _roundTimer += dt;
+            if (_roundTimer >= 0.5f)
+            {
+                _roundTimer = 0f;
+                TryOpenRound();
+            }
+
+            // ② 错峰放行：没有排队就零开销
+            if (_landQueue.Count == 0 && _seaQueue.Count == 0) { _pumpTimer = 0f; return; }
+            _pumpTimer += dt;
+            if (_pumpTimer < DispatchIntervalSec) return;
+            _pumpTimer = 0f;
+            PumpOne();
+        }
+
+        /// <summary>半年度闸门：跨轮次才排程（year*2 + 上半年0/下半年1）。</summary>
+        private static void TryOpenRound()
+        {
             var cfg = UnrestConfig.Instance;
             if (cfg == null || !cfg.CaravanEnabled) return;
             int year, month;
@@ -135,15 +201,24 @@ namespace EconomyMod.Core.Trade
             SpawnRound(year);
         }
 
-        /// <summary>年度钩子（Caravan.cs）仍然保留：折算成当年第一个半年度，与 TickDispatch 共用同一道闸。</summary>
+        /// <summary>
+        /// 年度钩子（Caravan.cs）仍然保留：折算成当年第一个半年度，与 TickDispatch 共用同一道闸。
+        /// 【2026-12-02 · A】判据由 <c>==</c> 收紧为 <c>&lt;=</c>：本年任何一轮（含下半年轮）已经排过就不再排 ——
+        /// 否则年度钩子在半年轮刚排完队列时会把队列清空重排，错峰节奏被打断（幂等优先）。
+        /// </summary>
         internal static void SpawnYear(int year)
         {
             int round = year * 2;
-            if (round == _lastRound) return;
+            if (round <= _lastRound) return;
             _lastRound = round;
             SpawnRound(year);
         }
 
+        /// <summary>
+        /// 【A 错峰发车】排程一轮：只把「还有额度可用」的国家填进队列（额度 = per − 本国在途），
+        /// **不在这里 Dispatch**。<see cref="_dispatchedPairs"/> 仍是每轮开头清一次 ⇒
+        /// 「同一城市对一轮只派一趟」的去重语义不变，只是派发时点被摊到了后续几秒里。
+        /// </summary>
         private static void SpawnRound(int year)
         {
             try
@@ -152,35 +227,109 @@ namespace EconomyMod.Core.Trade
                 _dispatchedPairs.Clear();
                 CaravanPathNE.NoteYear(year);   // 路径缓存按年份过期
 
+                _landQueue.Clear();
+                _pumpTimer = 0f;
+                _staggerSlot++;                 // 起点轮转：每轮从不同的城开始挑，避免总派同一条线
+
                 var cfg = UnrestConfig.Instance;
                 if (cfg == null || !cfg.CaravanEnabled) return;
 
                 int per = Math.Max(MinPerKingdom, cfg.CaravanPerKingdom);
-                int global = Math.Max(MinGlobal, cfg.CaravanGlobalMax);
 
                 var kingdoms = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
                 if (kingdoms == null) return;
 
-                _staggerSlot++;
-                for (int i = 0; i < kingdoms.Count && _trips.Count < global; i++)
+                for (int i = 0; i < kingdoms.Count; i++)
                 {
                     var k = kingdoms[i];
                     if (!UsableKingdom(k)) continue;
-
-                    int mine = TripsOfKingdom(k);
-                    int guard = 0;
-                    while (mine < per && _trips.Count < global && guard++ < 32)
-                    {
-                        if (!TryDispatchFor(k, year)) break;   // 没有可用城市对 ⇒ 本国已排满
-                        mine++;
-                    }
+                    int quota = per - TripsOfKingdom(k);      // 上一轮还在途的算进配额
+                    if (quota <= 0) continue;
+                    _landQueue.Add(new StaggerJob { Kingdom = k, Remaining = quota, Year = year, Sea = false });
                 }
             }
             catch (Exception) { }
         }
 
-        /// <summary>海运：没有船，保持空实现（门面要求存在）。</summary>
-        internal static void SpawnSeaYear(int year) { }
+        /// <summary>
+        /// 【C 海运】年度排程：每国最多 1 趟海路，入同一个错峰泵（陆路队列放完才轮到海路）。
+        /// 端点必须是「能出海的城」（<see cref="IsSeaPort"/>）；凑不出两座港城的国家不排队。
+        /// 海路 Trip.Sea=true，结算与陆路完全同一条路径（<see cref="Dispatch"/> → <see cref="Settle"/>），
+        /// 不另开账、不改结算公式。
+        /// </summary>
+        internal static void SpawnSeaYear(int year)
+        {
+            try
+            {
+                var cfg = UnrestConfig.Instance;
+                if (cfg == null || !cfg.CaravanEnabled) return;
+
+                _seaQueue.Clear();
+                _seaPairs.Clear();                 // 海路去重按年重置：同一年同一对港城只派一趟
+                _seaPortCache.Clear();              // 港城判定按年重算（城址/填海会变）
+
+                var kingdoms = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
+                if (kingdoms == null) return;
+
+                for (int i = 0; i < kingdoms.Count; i++)
+                {
+                    var k = kingdoms[i];
+                    if (!UsableKingdom(k)) continue;
+                    if (!HasSeaLane(k)) continue;  // 至少两座能出海的城
+                    _seaQueue.Add(new StaggerJob { Kingdom = k, Remaining = 1, Year = year, Sea = true });
+                }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 【A】放行一趟：先陆路队列，陆路放完了再放海路（海路是年度排的、量少）。
+        /// 全局上限**每放行前都复查** —— 队列里预留的名额不会越过上限。
+        /// </summary>
+        private static void PumpOne()
+        {
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null || !cfg.CaravanEnabled) { _landQueue.Clear(); _seaQueue.Clear(); return; }
+
+            int global = GlobalCap(cfg);
+            if (_trips.Count >= global) { _landQueue.Clear(); _seaQueue.Clear(); return; }
+
+            if (_landQueue.Count > 0) PumpQueue(_landQueue, global);
+            else if (_seaQueue.Count > 0) PumpQueue(_seaQueue, global);
+        }
+
+        /// <summary>
+        /// 队列轮转：取队首的国家派一趟；成功且还有额度就挪到队尾（各国轮流放行，不会先把一国抽干）。
+        /// 失败（城市对用尽 / 库存为 0 / 无港城）⇒ 该国本轮淘汰，不再占队列。
+        /// </summary>
+        private static void PumpQueue(List<StaggerJob> pQueue, int pGlobal)
+        {
+            StaggerJob job = pQueue[0];
+            pQueue.RemoveAt(0);
+            if (job == null || job.Kingdom == null || job.Remaining <= 0) return;
+            if (_trips.Count >= pGlobal) { pQueue.Clear(); return; }
+
+            bool ok = job.Sea ? DispatchSea(job.Kingdom, job.Year) : TryDispatchFor(job.Kingdom, job.Year);
+            if (!ok) return;
+
+            job.Remaining--;
+            if (job.Remaining > 0) pQueue.Add(job);
+        }
+
+        /// <summary>
+        /// 【B 取消硬上限】全局上限的解释：
+        ///   · &lt;= 0 ⇒ **不限**（int.MaxValue，玩家想铺满就铺满）；
+        ///   · 1 .. MinGlobal-1 ⇒ 抬到 MinGlobal（12 支的下限不许被配置破掉）；
+        ///   · 其余照填。
+        /// 旧实现是 Math.Max(MinGlobal, cfg.CaravanGlobalMax)：<=0 会被静默抬成 12，等于「关不掉也不放大」。
+        /// </summary>
+        private static int GlobalCap(UnrestConfig pCfg)
+        {
+            int v = pCfg != null ? pCfg.CaravanGlobalMax : MinGlobal;
+            if (v <= 0) return int.MaxValue;
+            if (v < MinGlobal) v = MinGlobal;
+            return v;
+        }
 
         /// <summary>给一个国家派一趟：先挑国内城市对，逢 4 年给一次通商伙伴的机会。</summary>
         private static bool TryDispatchFor(Kingdom pKingdom, int pYear)
@@ -194,7 +343,7 @@ namespace EconomyMod.Core.Trade
                 City partner = PickPartnerCity(pKingdom, from);
                 if (partner != null && !InFlight(CityId(from), CityId(partner))) to = partner;
             }
-            return Dispatch(pKingdom, from, to, pYear);
+            return Dispatch(pKingdom, from, to, pYear, false);
         }
 
         /// <summary>国内城市对：起点按 _staggerSlot 轮转，跳过在途对（双向都算）。</summary>
@@ -251,19 +400,187 @@ namespace EconomyMod.Core.Trade
             return null;
         }
 
+        // ═══════════════════════ 海运（2026-12-02 · C） ═══════════════════════
+
+        /// <summary>【C】给一个国家派一趟海路：先挑国内两座港城，逢 4 年再给一次通商伙伴的海外港。</summary>
+        private static bool DispatchSea(Kingdom pKingdom, int pYear)
+        {
+            City from = null;
+            City to = null;
+            if (!TryPickSeaPair(pKingdom, out from, out to)) return false;
+
+            if (pYear % 4 == 0)
+            {
+                City partner = PickPartnerSeaCity(pKingdom, from);
+                if (partner != null && !SeaInFlight(CityId(from), CityId(partner))) to = partner;
+            }
+            return Dispatch(pKingdom, from, to, pYear, true);
+        }
+
+        /// <summary>国内港口对：两端都要 IsSeaPort，跳过本年已派 / 在途的海路对（双向都算）。</summary>
+        private static bool TryPickSeaPair(Kingdom pKingdom, out City pFrom, out City pTo)
+        {
+            pFrom = null;
+            pTo = null;
+            var cities = pKingdom != null ? pKingdom.cities : null;
+            int n = cities != null ? cities.Count : 0;
+            if (n < 2) return false;
+
+            for (int a = 0; a < n; a++)
+            {
+                var ca = cities[(a + _staggerSlot) % n];
+                if (!UsableCity(ca) || !IsSeaPort(ca)) continue;
+                long ia = CityId(ca);
+                if (ia == 0L) continue;
+                for (int b = 1; b < n; b++)
+                {
+                    var cb = cities[(a + _staggerSlot + b) % n];
+                    if (!UsableCity(cb) || ReferenceEquals(cb, ca) || !IsSeaPort(cb)) continue;
+                    long ib = CityId(cb);
+                    if (ib == 0L) continue;
+                    if (_seaPairs.Contains(PairKey(ia, ib))) continue;
+                    if (SeaInFlight(ia, ib)) continue;
+                    pFrom = ca;
+                    pTo = cb;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>伙伴国的一座港城（没有通商协定 / 对方没有港城就返回 null ⇒ 只走国内海路）。</summary>
+        private static City PickPartnerSeaCity(Kingdom pSelf, City pExcludeFrom)
+        {
+            try
+            {
+                var kingdoms = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
+                if (kingdoms == null || pSelf == null) return null;
+                long exclude = CityId(pExcludeFrom);
+                for (int i = 0; i < kingdoms.Count; i++)
+                {
+                    var k = kingdoms[i];
+                    if (!UsableKingdom(k) || ReferenceEquals(k, pSelf)) continue;
+                    if (k.data == null || !NationDiplomacy.HasTradeAccess(k.data.id)) continue;
+                    var cities = k.cities;
+                    if (cities == null) continue;
+                    for (int c = 0; c < cities.Count; c++)
+                    {
+                        var city = cities[c];
+                        if (!UsableCity(city) || !IsSeaPort(city)) continue;
+                        long id = CityId(city);
+                        if (id == 0L || id == exclude) continue;
+                        return city;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
         /// <summary>
-        /// 发货：算时长与货量、登记 Trip、算一次折线、打一条「虚拟发货」日志。
-        /// **库存不足（特产库存为 0 或 /2 后不足 1）就不发货**，不登记 Trip。
+        /// 【C】港城判定缓存（城 id → 能不能出海）。一城要扫约 120 格，TryPickSeaPair 又是城对平方级循环，
+        /// 不缓存的话「凑不出航线」的国家会在一帧里做上万次 GetTileSimple ⇒ 卡帧。
+        /// 年度排程（SpawnSeaYear）与换局（Reset）各清一次：城址与地形一年内不会变。
         /// </summary>
-        private static bool Dispatch(Kingdom pSeller, City pFrom, City pTo, int pYear)
+        private static readonly Dictionary<long, bool> _seaPortCache = new Dictionary<long, bool>(64);
+
+        /// <summary>
+        /// 【C · 海运】一座城能不能出海 —— 全模块唯一的「能出海」判据（引擎里所有海路分支都走它）。
+        ///
+        /// 反编译查证（decomp/base）：**City 上没有任何 hasAccessToOcean / isPort 之类的现成 API**
+        /// （City.cs 里与海有关的只有 recalculateCityTile 判 Type.ocean 来挑城地块，以及 buildings_dict_type）；
+        /// 现成的海域判据都在别的类型上：
+        ///   · TileTypeBase.ocean（TileTypeBase.cs:142，public bool）—— 直接读 WorldTile.Type.ocean；
+        ///   · BaseSimObject.isInWater()（BaseSimObject.cs:326，internal，模组调不到）；
+        ///   · OceanHelper.goodForNewDock(WorldTile)（tools/OceanHelper.cs:9，港口选址，不等于「城能出海」）。
+        /// 所以按「城所在地块外圈能不能找到可走水格」判：
+        ///   ① 城地块本身是水，或 r ≤ SeaAnchorRadius 的环边上有水（海岸城，最常见）；
+        ///   ② 城里有 type_docks 码头且码头落在水面上（城地块被建筑/堤岸占住时仍算港城）。
+        /// 判据与寻路共用 CaravanPathNE.FindWaterTileNear，保证「判成港城」⇔「一定能拿到下水点」。
+        /// buildings_dict_type 是 public（City.cs:26），Building.current_tile 是 public（BaseSimObject.cs:10）。
+        /// </summary>
+        internal static bool IsSeaPort(City pCity)
+        {
+            long id = CityId(pCity);
+            if (id == 0L) return false;
+
+            bool cached;
+            if (_seaPortCache.TryGetValue(id, out cached)) return cached;
+
+            bool ok = ComputeSeaPort(pCity);
+            _seaPortCache[id] = ok;
+            return ok;
+        }
+
+        /// <summary>真正的判定（不查缓存）：城地块外圈找可走水格，或城里码头落在水面上。</summary>
+        private static bool ComputeSeaPort(City pCity)
+        {
+            WorldTile t = TileOf(pCity);
+            if (t == null) return false;
+
+            WorldTile anchor = null;
+            try { anchor = CaravanPathNE.FindWaterTileNear(t, SeaAnchorRadius); } catch (Exception) { }
+            if (anchor != null) return true;
+
+            try
+            {
+                List<Building> docks;
+                if (pCity.buildings_dict_type.TryGetValue("type_docks", out docks) && docks != null)
+                {
+                    for (int i = 0; i < docks.Count; i++)
+                    {
+                        var b = docks[i];
+                        if (b != null && CaravanPathNE.IsWalkableWaterTile(b.current_tile)) return true;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+
+        /// <summary>这个国家有没有海路可走：至少两座能出海的城（一座港城凑不成航线）。</summary>
+        private static bool HasSeaLane(Kingdom pKingdom)
+        {
+            var cities = pKingdom != null ? pKingdom.cities : null;
+            int n = cities != null ? cities.Count : 0;
+            int ports = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (!UsableCity(cities[i])) continue;
+                if (!IsSeaPort(cities[i])) continue;
+                ports++;
+                if (ports >= 2) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 发货（陆路 / 海路共用）：算时长与货量、登记 Trip、算一次折线、打一条「虚拟发货」日志。
+        /// **库存不足（特产库存为 0 或 /2 后不足 1）就不发货**，不登记 Trip。
+        /// 去重：陆路走 _dispatchedPairs + InFlight；海路走 _seaPairs + SeaInFlight。
+        /// 时长：陆路 clamp(距离/8, 3, 12)；海路 clamp(距离/12, 6, 30)。
+        /// 折线：陆路 A*；海路水面 A*（陆地是障碍，海路同样要绕）。
+        /// </summary>
+        private static bool Dispatch(Kingdom pSeller, City pFrom, City pTo, int pYear, bool pSea)
         {
             if (!UsableCity(pFrom) || !UsableCity(pTo)) return false;
 
             long a = CityId(pFrom);
             long b = CityId(pTo);
             if (a == 0L || b == 0L || a == b) return false;
-            if (_dispatchedPairs.Contains(PairKey(a, b))) return false;   // 本年同一对只发一次
-            if (InFlight(a, b)) return false;                             // 跨年残留的在途同样去重
+
+            if (pSea)
+            {
+                // 海运端点必须是港城（陆路城市不能凭空下水）
+                if (!IsSeaPort(pFrom) || !IsSeaPort(pTo)) return false;
+                if (_seaPairs.Contains(PairKey(a, b))) return false;   // 本年同一对港城只发一趟海路
+                if (SeaInFlight(a, b)) return false;                   // 跨年残留在途的同样去重
+            }
+            else
+            {
+                if (_dispatchedPairs.Contains(PairKey(a, b))) return false;   // 本年同一对只发一次
+                if (InFlight(a, b)) return false;                             // 跨年残留的在途同样去重
+            }
 
             WorldTile fromTile = TileOf(pFrom);
             WorldTile toTile = TileOf(pTo);
@@ -288,15 +605,26 @@ namespace EconomyMod.Core.Trade
 
             float dist = 0f;
             try { dist = Toolbox.Dist(fromTile.x, fromTile.y, toTile.x, toTile.y); } catch (Exception) { }
-            float dur = dist / TilesPerSecond;
-            if (dur < MinDurationSec) dur = MinDurationSec;
-            else if (dur > MaxDurationSec) dur = MaxDurationSec;
+
+            float dur;
+            if (pSea)
+            {
+                dur = dist / SeaTilesPerSecond;
+                if (dur < SeaMinDurationSec) dur = SeaMinDurationSec;
+                else if (dur > SeaMaxDurationSec) dur = SeaMaxDurationSec;
+            }
+            else
+            {
+                dur = dist / TilesPerSecond;
+                if (dur < MinDurationSec) dur = MinDurationSec;
+                else if (dur > MaxDurationSec) dur = MaxDurationSec;
+            }
 
             Trip trip = new Trip
             {
                 FromCityId = a,
                 ToCityId = b,
-                Sea = false,
+                Sea = pSea,
                 DepartedAt = NowWorld(),
                 DurationSec = dur,
                 Cargo = cargo,
@@ -308,13 +636,17 @@ namespace EconomyMod.Core.Trade
                 Year = pYear
             };
             _trips.Add(trip);
-            _dispatchedPairs.Add(PairKey(a, b));
+            if (pSea) _seaPairs.Add(PairKey(a, b));
+            else _dispatchedPairs.Add(PairKey(a, b));
 
-            BuildRoute(trip);   // 每 Trip 只算一次（失败也不影响结算，只是不画）
+            // 每 Trip 只算一次折线（失败也不影响结算，只是不画）
+            if (pSea) BuildSeaRoute(trip);
+            else BuildRoute(trip);
 
             try
             {
-                RuntimeLog.Log("[商贸] 虚拟发货 " + NameOf(pFrom) + "→" + NameOf(pTo)
+                RuntimeLog.Log("[商贸] " + (pSea ? "海路发货 " : "虚拟发货 ")
+                    + NameOf(pFrom) + "→" + NameOf(pTo)
                     + " 货=" + cargo + " 数量=" + qty + " 预计=" + dur.ToString("0.0") + " 秒");
             }
             catch (Exception) { }
@@ -445,7 +777,9 @@ namespace EconomyMod.Core.Trade
             double nowReal = NowReal();
             if (nowReal < pTrip.NextRouteTry) return;
             pTrip.NextRouteTry = nowReal + RouteRetryRealSec;
-            BuildRoute(pTrip);
+            // 海路只能算海路折线：拿陆地 A* 去补海路会把紫色海线画成陆上走线
+            if (pTrip.Sea) BuildSeaRoute(pTrip);
+            else BuildRoute(pTrip);
         }
 
         /// <summary>
@@ -488,22 +822,101 @@ namespace EconomyMod.Core.Trade
             try { simplified = CaravanPathNE.SimplifyWaypoints(pts, 2.6f, 96); } catch (Exception) { }
             if (simplified == null || simplified.Count < 2) { FailRoute(pTrip); return; }
 
-            // 分段长度一次算好：位置插值不再每帧开方
-            int n = simplified.Count;
+            if (!AssignRoute(pTrip, simplified)) FailRoute(pTrip);
+        }
+
+        /// <summary>
+        /// 【C 海运】海路折线：两端各取一个**下水点**（城市地块外圈的可走水格），
+        /// 再跑 **水面 A***（CaravanPathNE.ComputeSeaAStar，逐格）→ SimplifyWaypoints(2.6, 96)。
+        /// 陆地是船的障碍，所以海路也必须寻路 —— 两点直线会跨岛、穿岬角，航迹画到陆地上就是错的。
+        /// 只有真的算出 ≥2 点的折线才写进 Trip；算不出来就**不画**（与陆路同策略，
+        /// 绝不退化成「出发城 → 目的地」直线）。单帧额度与陆路共用 CaravanPathNE.TryConsumeBudget。
+        /// </summary>
+        private static void BuildSeaRoute(Trip pTrip)
+        {
+            if (pTrip.Route != null && pTrip.Route.Count >= 2) return;
+
+            WorldTile startAnchor = FindSeaAnchor(pTrip.FromCity);
+            WorldTile endAnchor = FindSeaAnchor(pTrip.ToCity);
+            if (startAnchor == null || endAnchor == null) { FailRoute(pTrip); return; }
+            if (ReferenceEquals(startAnchor, endAnchor)) { FailRoute(pTrip); return; }   // 同一格下水 ⇒ 不算航线
+
+            if (!CaravanPathNE.TryConsumeBudget()) return;   // 预算耗尽：不算失败、不记次数，下一帧再来
+
+            pTrip.RouteTries++;
+
+            List<Vector3> raw = null;
+            try
+            {
+                CaravanPathNE.LandDiag diag = null;
+                raw = CaravanPathNE.ComputeSeaAStar(startAnchor, endAnchor, out diag);
+            }
+            catch (Exception) { raw = null; }
+
+            if (raw == null || raw.Count < 2) { FailRoute(pTrip); return; }
+
+            List<Vector3> pts = new List<Vector3>(raw.Count + 2);
+            pts.Add(startAnchor.posV3);
+            for (int i = 0; i < raw.Count; i++) pts.Add(raw[i]);
+            pts.Add(endAnchor.posV3);
+
+            List<Vector3> simplified = null;
+            try { simplified = CaravanPathNE.SimplifyWaypoints(pts, 2.6f, 96); } catch (Exception) { }
+            if (simplified == null || simplified.Count < 2) { FailRoute(pTrip); return; }
+
+            if (!AssignRoute(pTrip, simplified)) FailRoute(pTrip);
+        }
+
+        /// <summary>城往水上的下水点（城地块外圈 r≤SeaAnchorRadius 的可走水格；否则看码头建筑落点）。</summary>
+        private static WorldTile FindSeaAnchor(City pCity)
+        {
+            WorldTile t = TileOf(pCity);
+            if (t == null) return null;
+
+            WorldTile anchor = null;
+            try { anchor = CaravanPathNE.FindWaterTileNear(t, SeaAnchorRadius); } catch (Exception) { }
+            if (anchor != null) return anchor;
+
+            try
+            {
+                List<Building> docks;
+                if (pCity.buildings_dict_type.TryGetValue("type_docks", out docks) && docks != null)
+                {
+                    for (int i = 0; i < docks.Count; i++)
+                    {
+                        var b = docks[i];
+                        if (b != null && CaravanPathNE.IsWalkableWaterTile(b.current_tile)) return b.current_tile;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        /// <summary>
+        /// 把折线写进 Trip 并**一次算好分段长度**（位置插值不再每帧开方）。
+        /// 陆路与海路共用，保证 PointOnRoute 的插值口径只有一套。
+        /// </summary>
+        private static bool AssignRoute(Trip pTrip, List<Vector3> pPoints)
+        {
+            if (pTrip == null || pPoints == null || pPoints.Count < 2) return false;
+
+            int n = pPoints.Count;
             float[] seg = new float[n - 1];
             float total = 0f;
             for (int i = 0; i < n - 1; i++)
             {
                 float d = 0f;
-                try { d = Toolbox.Dist(simplified[i].x, simplified[i].y, simplified[i + 1].x, simplified[i + 1].y); }
+                try { d = Toolbox.Dist(pPoints[i].x, pPoints[i].y, pPoints[i + 1].x, pPoints[i + 1].y); }
                 catch (Exception) { d = 0f; }
                 seg[i] = d;
                 total += d;
             }
 
-            pTrip.Route = simplified;
+            pTrip.Route = pPoints;
             pTrip.SegLen = seg;
             pTrip.TotalLen = total;
+            return true;
         }
 
         /// <summary>折线失败：达到尝试上限才记日志（预算类失败不刷屏），并把 Route 保持为 null ⇒ 不画。</summary>
@@ -578,7 +991,7 @@ namespace EconomyMod.Core.Trade
 
         /// <summary>
         /// 与 <see cref="CollectPolylines"/> **同序同集合**（下标一一对应）。
-        /// From = 折线上按进度插值出来的当前位置（只给标记用），To = 折线终点，Sea 恒 false。
+        /// From = 折线上按进度插值出来的当前位置（只给标记用），To = 折线终点，Sea 取 Trip.Sea（陆/海两种颜色）。
         /// </summary>
         internal static void CollectRoutes(List<MerchantUnits.Route> into)
         {
@@ -598,7 +1011,7 @@ namespace EconomyMod.Core.Trade
             }
         }
 
-        /// <summary>没有海上商船，恒 false（面板按它选「跟商船 / 跟商队」文案）。</summary>
+        /// <summary>这一趟是不是海路（面板按它选「跟商船 / 跟商队」文案）。下标口径与 Count/CollectRoutes 相同。</summary>
         internal static bool IsSeaAt(int index)
         {
             if (index < 0 || index >= _trips.Count) return false;
@@ -637,9 +1050,18 @@ namespace EconomyMod.Core.Trade
             _lastRound = -1;      // 【2026-12-02】换局后重新从"当前半年度"起算
             _counterYear = -1;
             _roundTimer = 0f;
+            _pumpTimer = 0f;
             _lastNow = 0f;
             ArrivalsThisYear = 0;
             LostThisYear = 0;
+            try
+            {
+                _landQueue.Clear();   // 错峰队列必须跟着在途一起清，否则旧世界的国家引用会被下一帧派出去
+                _seaQueue.Clear();
+                _seaPairs.Clear();
+                _seaPortCache.Clear();
+            }
+            catch (Exception) { }
         }
 
         // ═══════════════════════ 小工具 ═══════════════════════
@@ -701,6 +1123,31 @@ namespace EconomyMod.Core.Trade
             {
                 Trip t = _trips[i];
                 if (t == null) continue;
+                if ((t.FromCityId == a && t.ToCityId == b) || (t.FromCityId == b && t.ToCityId == a)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>按「陆 / 海」分口径数在途（LandActive / SeaActive 的唯一实现，避免两处各写一遍）。</summary>
+        private static int CountOf(bool pSea)
+        {
+            int n = 0;
+            for (int i = 0; i < _trips.Count; i++)
+            {
+                Trip t = _trips[i];
+                if (t != null && t.Sea == pSea) n++;
+            }
+            return n;
+        }
+
+        /// <summary>同一对城是否已有一趟**海路**在途（双向都算）。陆路去重仍是 <see cref="InFlight"/>。</summary>
+        private static bool SeaInFlight(long a, long b)
+        {
+            if (a == 0L || b == 0L) return false;
+            for (int i = 0; i < _trips.Count; i++)
+            {
+                Trip t = _trips[i];
+                if (t == null || !t.Sea) continue;
                 if ((t.FromCityId == a && t.ToCityId == b) || (t.FromCityId == b && t.ToCityId == a)) return true;
             }
             return false;
