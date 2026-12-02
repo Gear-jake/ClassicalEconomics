@@ -32,6 +32,8 @@ namespace EconomyMod.UI
         private readonly List<GameObject> _markers = new List<GameObject>(32);
         private Sprite _markerSprite;
         private bool _markerTried;
+        private Sprite _seaMarkerSprite;
+        private bool _seaMarkerTried;
 
         internal static void Ensure()
         {
@@ -73,6 +75,15 @@ namespace EconomyMod.UI
             _markerTried = true;
             try { _markerSprite = UIArt.Get("caravan_marker", 0); } catch (Exception) { }
             return _markerSprite;
+        }
+
+        /// <summary>【2026-12-02】海商标记（单桅商船）。取不到就回落到陆商标记，不显示空块。</summary>
+        private Sprite SeaMarkerSprite()
+        {
+            if (_seaMarkerTried) return _seaMarkerSprite != null ? _seaMarkerSprite : _markerSprite;
+            _seaMarkerTried = true;
+            try { _seaMarkerSprite = UIArt.Get("caravan_marker_sea", 0); } catch (Exception) { }
+            return _seaMarkerSprite != null ? _seaMarkerSprite : _markerSprite;
         }
 
         private void LateUpdate()
@@ -154,7 +165,7 @@ namespace EconomyMod.UI
                             mrt.anchoredPosition = p1;
                             mrt.sizeDelta = new Vector2(20f, 20f);
                             var mimg = mk.GetComponent<Image>();
-                            var sp = MarkerSprite();
+                            var sp = r.Sea ? SeaMarkerSprite() : MarkerSprite();
                             if (sp != null) { mimg.sprite = sp; mimg.preserveAspect = true; mimg.color = Color.white; }
                             else mimg.color = col;
                             mk.SetActive(true);

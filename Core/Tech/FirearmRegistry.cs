@@ -160,6 +160,20 @@ namespace EconomyMod.Core.Tech
 
             t.equipment_value = (int)(s.Gold * 1.5f);
             t.setCost(s.Gold, "common_metals", s.Metals, "wood", s.Wood);
+            // 【2026-12-02】美术探活：有自绘手持精灵（items/weapons/w_<id>）就用它，
+            // 没有就保持 clone 来的弓贴图 —— 缺图不会变透明、也不会崩。
+            try
+            {
+                string spritePath = "items/weapons/w_" + s.Id;
+                var sprites = SpriteTextureLoader.getSpriteList(spritePath, true);
+                if (sprites != null && sprites.Length > 0)
+                {
+                    t.path_gameplay_sprite = spritePath;
+                    t.gameplay_sprites = sprites;
+                }
+            }
+            catch (System.Exception) { }
+
             TechArmory.LinkIntoGame(t);
             // 开工单铁律：不进原版池、也不能被"馈赠"派出去 —— LinkIntoGame 会把 can_be_given 置 true，这里收回。
             t.can_be_given = false;
