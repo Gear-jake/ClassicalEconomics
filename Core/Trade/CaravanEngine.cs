@@ -813,13 +813,30 @@ namespace EconomyMod.Core.Trade
                     {
                         long want = (long)Math.Round(take * (double)unitPrice * PriceFactor);
                         loss = (long)Math.Round(take * (double)unitPrice * (1.0 - PriceFactor));
-                        int gold = 0;
-                        try { gold = CityTreasury.Get(to); } catch (Exception) { }
-                        if (gold > 0 && want > gold) want = gold;     // 不得超过到达城城库余额
-                        if (want > 0L)
+
+                        // 【2026-12-02 · 方案 A】货款先由**到达城城库**付，城库不够由**到达城的王国国库**补。
+                        // 实测 74% 的到站「款=0」，因为大多数城的城库是 0 —— 结果出发城白送货、目的地白拿，
+                        // 等于所有贸易收益单向补贴给目的地。买家本质上是那个王国，所以国库该兜。
+                        long remain = want;
+                        int cityGold = 0;
+                        try { cityGold = CityTreasury.Get(to); } catch (Exception) { }
+                        if (cityGold > 0L && remain > 0L)
                         {
-                            paid = LedgerTransfer.Transfer(LedgerKind.City, to, LedgerKind.City, from,
-                                                           want, FlowKind.Trade, "caravan_virtual");
+                            long takeCity = remain < cityGold ? remain : cityGold;
+                            long got = LedgerTransfer.Transfer(LedgerKind.City, to, LedgerKind.City, from,
+                                                               takeCity, FlowKind.Trade, "caravan_virtual");
+                            paid += got;
+                            remain -= got;
+                        }
+                        if (remain > 0L)
+                        {
+                            var buyerKingdom = to.kingdom;
+                            if (buyerKingdom != null && buyerKingdom.data != null)
+                            {
+                                long got = LedgerTransfer.Transfer(LedgerKind.Kingdom, buyerKingdom, LedgerKind.City, from,
+                                                                   remain, FlowKind.Trade, "caravan_virtual_kingdom");
+                                paid += got;
+                            }
                         }
                     }
                 }
