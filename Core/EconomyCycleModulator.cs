@@ -299,6 +299,11 @@ namespace EconomyMod.Core
                 if (evap <= 0) continue;
                 try { actor.addMoney(-evap); total += evap; hit++; } catch (System.Exception) { }
             }
+            // 【补账 2026-11-30】通缩抽水同样是「钱退出流通」：actor.addMoney(-evap) 绕过 LedgerTransfer，
+            // 年度审计的销毁侧收不到 ⇒ 期末必然比「期初+铸币−销毁」少 total。
+            // 逐人抽水没有单一王国上下文，按**全局总额**补记一条；只记已经成功扣掉的 total（抛异常的人没进 total），
+            // 且抽水本身不经过任何金库封装 ⇒ 不存在与既有流水重复计账。
+            if (total > 0) EconomyMod.Core.Treasury.LedgerTransfer.RecordSink(total, "deflation:" + pPhaseName);
             if (total > 0 && UnrestConfig.Instance != null && UnrestConfig.Instance.LogToWorldLog)
                 GameHelpers.Log($"[ClassicalEconomics] {pPhaseName}期通缩抽水 蒸发{total} 覆盖{hit}人");
         }

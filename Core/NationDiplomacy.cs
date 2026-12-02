@@ -25,6 +25,21 @@ namespace EconomyMod.Core
         public const int GiftAmount = 500;          // 赠礼金额（金库金币）
         public const int GiftGoodwill = 25;         // 每次赠礼好感
         public const int GoodwillCap = 200;         // 好感上限
+        // 【2026-11-30】门槛：结盟要比通商更亲密（赠礼每次 +25，点几次就到了）
+        public const int AllianceScoreNeeded = 60;
+        public const int PactScoreNeeded = 40;
+
+        /// <summary>给 UI 用：当前与目标国的关系分与对应门槛。</summary>
+        public static void RelationOf(Kingdom target, out int score, out int allianceNeed, out int pactNeed)
+        {
+            score = 0; allianceNeed = AllianceScoreNeeded; pactNeed = PactScoreNeeded;
+            try
+            {
+                if (target == null || target.data == null) return;
+                score = GetRelationScore(target) + GetGoodwill(target.data.id);
+            }
+            catch (System.Exception) { }
+        }
 
         // startWar 在编译期引用 DLL 中不存在（运行时有，与 RulerBox 运行时编译不同）：
         // 运行时反射定位一次并缓存；拿不到则宣战 fail-closed。
@@ -214,6 +229,24 @@ namespace EconomyMod.Core
             var mine = Mine();
             if (mine == null || target == null || target.data == null) { msgKey = "toast_dip_no_nation"; return false; }
             if (UnrestConfig.Instance == null || !UnrestConfig.Instance.NationPlayEnabled) { msgKey = "toast_dip_no_nation"; return false; }
+
+            // 【信任度门控 · 2026-11-30】信任 < 40 时国王不批对外用兵（docs/royal-trust-design.md §4）。
+            // 为什么只拦 DeclareWar、不拦 StartWarBetween：后者是**抉择事件的通用效果**（AI 国也走它），
+            // 一旦按"宰相信任"拦，事件链会在 AI 侧静默失效 —— 门控只该管玩家亲手按下的那颗按钮。
+            // 40~59 档的"二次确认 -5 信任"由 UI 确认流程调 TrustGate.PayWarCost() 扣，不在这里扣（否则扣两次）。
+            if (!Core.Trust.TrustEngine.CanDeclareWar)
+            {
+                msgKey = Core.Trust.TrustGate.DenyKey("war");                    // 门控层文案键（trust_deny_war）
+                if (string.IsNullOrEmpty(msgKey)) msgKey = "toast_dip_failed";   // 文案键缺失保底：别弹一条空横幅
+                try
+                {
+                    RuntimeLog.Log("[信任] 拒绝宣战 target=" + (target.data.name == null ? "?" : target.data.name)
+                        + " trust=" + Core.Trust.TrustEngine.Score);
+                }
+                catch (System.Exception) { }
+                return false;
+            }
+
             return StartWarBetween(mine, target, out msgKey);
         }
 
@@ -316,8 +349,15 @@ namespace EconomyMod.Core
             if (a.isEnemy(b)) { msgKey = "toast_dip_alliance_war"; return false; }
             if (a.hasAlliance() && b.hasAlliance() && a.getAlliance() == b.getAlliance()) { msgKey = "toast_dip_alliance_exists"; return false; }
 
+            // 【2026-11-30 用户要求】结盟必须有足够高的关系，不能无脑联合。
+            // 关系 = 原版对看 + 赠礼累计好感；赠礼（GiveGift）每次 +25，是这个门槛的主要手段。
             int score = GetRelationScore(b) + GetGoodwill(b.data.id);
-            if (score < 0) { msgKey = "toast_dip_alliance_refused"; return false; }
+            if (score < AllianceScoreNeeded)
+            {
+                msgKey = "toast_dip_alliance_refused";
+                RuntimeLog.Log("[外交] 结盟被拒：" + b.name + " 关系 " + score + " < " + AllianceScoreNeeded);
+                return false;
+            }
 
             try
             {
@@ -364,6 +404,12 @@ namespace EconomyMod.Core
 
         // ===== 双边经济协定 =====
 
+        /// <summary>【2026-11-30】商队能不能进对方国境：只认"已签通商协定"。</summary>
+        public static bool HasTradeAccess(long kingdomId)
+        {
+            try { return PactTier(kingdomId) >= 0; } catch (System.Exception) { return false; }
+        }
+
         /// <summary>协定价档（-1 = 未签）。</summary>
         public static int PactTier(long kingdomId)
         {
@@ -380,7 +426,14 @@ namespace EconomyMod.Core
             if (mine == null || target == null || target.data == null) { msgKey = "toast_dip_no_nation"; return false; }
             if (tier < 0 || tier >= NationEngine.TierCount) { msgKey = "toast_dip_failed"; return false; }
             if (IsAtWarWith(target)) { msgKey = "toast_dip_pact_war"; return false; }
-            if (GetRelationScore(target) + GetGoodwill(target.data.id) < 0) { msgKey = "toast_dip_alliance_refused"; return false; }
+            // 【2026-11-30 用户要求】通商协定同样要求关系够高（低于门槛不给签）
+            int pactScore = GetRelationScore(target) + GetGoodwill(target.data.id);
+            if (pactScore < PactScoreNeeded)
+            {
+                msgKey = "toast_dip_alliance_refused";
+                RuntimeLog.Log("[外交] 通商协定被拒：" + target.name + " 关系 " + pactScore + " < " + PactScoreNeeded);
+                return false;
+            }
 
             long tid = target.data.id;
             int existing = PactTier(tid);

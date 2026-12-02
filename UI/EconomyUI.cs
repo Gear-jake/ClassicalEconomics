@@ -139,11 +139,15 @@ private static PowersTab _tab;
             // 判定都走 ScrollWindow.isCurrentWindow（原版自带的查询口），零 Harmony、零原版窗口接触。
             CitySidePanel.Create();
             KingdomSidePanel.Create();
+            // 【2026-11-15 用户要求重写王国面板】新面板（左竖排导航 + 分块内容）；旧侧面板默认不再自动弹出。
+            KingdomPanelWindow.Create();
+            CityPanelWindow.Create();
 
             // 创建事件流悬浮窗（独立于经济窗口，点击铃铛按钮切换显隐）
             EventWindow.Create();
-            // 创建内阁面板（中央银行家：国家认领/金库/政策/法令/记录）
-            CabinetWindow.Create();
+            // 【2026-11-29 用户要求】旧内阁面板停用（界面已改为左上角「国家信息栏」）。
+            // 这里不再创建旧窗口——否则会留下一块空的大框盖在地图上。
+            // CabinetWindow.Create();
             // 创建「选择扮演国家」选择器（Tab 国家按钮打开：列表点选即认领，见 NationPickWindow）
             NationPickWindow.Create();
             // 【W6.2】模组设置窗口（tab 只留它和权能）
@@ -211,10 +215,10 @@ private static PowersTab _tab;
             if (_settling == settling) return;
             _settling = settling;
             SideBar.SetSettling(settling);   // 【W6.2】结算在途禁用侧栏的「立即采集/切换阶段」
-            if (EconomyHUD.Instance != null && EconomyHUD.Instance.IsVisible)
-            {
-                EconomyHUD.Instance.RefreshCurrentSection();
-            }
+            // 【P7 · 2026-12-02】结算标记的重建不再在本帧同步做：结算结束那一帧很可能正是 Snapshot 帧，
+            //   在这里重建就等于把整包 UI 又拉回同一帧。改为标脏，由 EconomyModMain.FlushSnapshotUi
+            //   在下一帧追平（内容版本里本来就含 AnnualPipeline.IsSettling，标脏是第二道保险）。
+            InvalidateHudContent();
         }
 
 
@@ -247,6 +251,75 @@ private static PowersTab _tab;
             {
                 CabinetWindow.Instance.RefreshNow();
             }
+        }
+
+        /// <summary>
+        /// 【P7 · 2026-12-02】只重建"内容版本变了"的 HUD：版本号见 <see cref="ContentVersion"/>，
+        /// 面板自己记住上次渲染时的版本。大地图熔断分支每秒调用这条路径时，数据没变就是零重建。
+        /// 面板不可见时直接返回（没有可追平的内容；重新打开会走 Show() 的强制重建）。
+        /// </summary>
+        public static void RefreshOverviewIfStale()
+        {
+            // 只追平 HUD：富豪榜/国家选择器的重建仍只由显式刷新路径触发
+            // （否则结算标记翻转时那两扇窗也会被动整页重建，反而多了活）。
+            var hud = EconomyHUD.Instance;
+            if (hud == null || !hud.IsVisible) return;
+            hud.RefreshCurrentSectionIfStale();
+        }
+
+        /// <summary>【P7】把 HUD 内容判脏：下一次 RefreshOverviewIfStale 必定重建（本帧不重建）。</summary>
+        public static void InvalidateHudContent()
+        {
+            var hud = EconomyHUD.Instance;
+            if (hud != null) hud.MarkContentStale();
+        }
+
+        /// <summary>
+        /// 【P7】HUD 内容版本号：只由"面板真正会渲染的数据"决定（经济统计 / 周期 / 管线结算态 /
+        /// 兼容开关 / 最近一次内存清理）。同一份数据重复调用必得同一个数，因此可用于"没变就不重建"。
+        /// 刻意不含随时间漂移的量（托管堆字节数等），否则版本永远在变、脏标记形同虚设。
+        /// 读不到任何一项（对象未就绪）时返回 0；调用方把算不出来当作"脏"处理。
+        /// </summary>
+        internal static long ContentVersion()
+        {
+            unchecked
+            {
+                long h = 1469598103934665603L;            // FNV-1a 64 位基
+                h = Mix(h, EconomyEngine.CycleIndex.GetHashCode());
+                h = Mix(h, EconomyEngine.GlobalGDP.GetHashCode());
+                h = Mix(h, EconomyEngine.AvgWealth.GetHashCode());
+                h = Mix(h, EconomyEngine.GiniCoefficient.GetHashCode());
+                h = Mix(h, EconomyEngine.TotalProduction.GetHashCode());
+                h = Mix(h, EconomyEngine.AliveActorCount);
+                h = Mix(h, ((int)EconomyCycleModulator.CurrentPhase).GetHashCode());
+                h = Mix(h, EconomyCycleModulator.CurrentCPI.GetHashCode());
+                h = Mix(h, EconomyCycleModulator.GrowthRate.GetHashCode());
+                h = Mix(h, EconomyCycleModulator.BubbleValue.GetHashCode());
+                h = Mix(h, EconomyCycleModulator.PhaseDuration.GetHashCode());
+                h = Mix(h, AnnualPipeline.IsSettling ? 1 : 0);
+                h = Mix(h, Core.Compat.CompatMode.Active ? 1 : 0);
+                h = Mix(h, Core.Compat.CompatMode.EcDetected ? 1 : 0);
+                h = Mix(h, MemoryCleanupEngine.LastCleanupRealtime.GetHashCode());
+                var stats = EconomyEngine.KingdomStats;
+                if (stats == null) return Mix(h, -1);
+                h = Mix(h, stats.Count);
+                foreach (var kv in stats)
+                {
+                    var s = kv.Value;
+                    if (s == null) continue;
+                    h = Mix(h, s.KingdomId.GetHashCode());
+                    h = Mix(h, s.GDP.GetHashCode());
+                    h = Mix(h, s.AvgWealth.GetHashCode());
+                    h = Mix(h, s.Population);
+                }
+                return h;
+            }
+        }
+
+        /// <summary>FNV 式一步混合（纯算术，无分配）。</summary>
+        private static long Mix(long h, int v)
+        {
+            unchecked { return (h ^ (uint)v) * 1099511628211L; }
         }
 
         /// <summary>返回主菜单时释放所有窗口动态内容及其中的按钮委托。</summary>

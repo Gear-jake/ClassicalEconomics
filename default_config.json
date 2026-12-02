@@ -59,6 +59,18 @@
                                 "Type":  "SWITCH",
                                 "BoolVal":  false,
                                 "Callback":  "EconomyConfigCallbacks:OnLogChanged"
-                            }
+                            },
+        {
+            "Id":  "hoi4_label_scale",
+            "Type":  "TEXT",
+            "TextVal":  "1.0",
+            "Callback":  "EconomyConfigCallbacks:OnHoi4LabelScaleChanged"
+        },
+        {
+            "Id":  "hoi4_label_city_scale",
+            "Type":  "TEXT",
+            "TextVal":  "0.42",
+            "Callback":  "EconomyConfigCallbacks:OnHoi4LabelCityScaleChanged"
+        }
                         ]
 }

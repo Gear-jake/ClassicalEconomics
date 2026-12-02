@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div class="book">
+  <div class="gutter"><div class="sh"></div><div class="lt"></div></div>
+
+  <!-- 顶部君主条 -->
+  <div class="topbar">
+    <div class="t-left">
+      <div class="mini-seal">凌</div>
+      <div class="ruler-name">闵帝 · 凌国</div>
+    </div>
+    <div class="t-right">
+      <div class="cell">第 <b>18</b> 年</div>
+      <div class="cell">金库<b>12,480</b>金</div>
+      <div class="cell">稳定<b>100</b></div>
+    </div>
+  </div>
+
+  <!-- 居中页标题 + 朱印 -->
+  <div class="page-head">
+    <h1>御前</h1>
+    <div class="title-seal">凌</div>
+  </div>
+
+  <!-- 右侧页签 -->
+  <div class="tabs">
+    <div class="tab active">御前</div>
+    <div class="tab">政策</div>
+    <div class="tab">法令</div>
+    <div class="tab">外交</div>
+    <div class="tab">经济线</div>
+  </div>
+
+  <!-- 左页：账 -->
+  <div class="page-left">
+    <div class="block">
+      <div class="ruler-card">
+        <div class="avatar">闵</div>
+        <div>
+          <div style="font-family:var(--font-kai);font-size:17px;">闵帝 · 名 闵士杰</div>
+          <div class="ruler-meta">
+            <b>在位 12 年</b> · 军国主义 · 凌国<br>
+            换国冷却 <b>8 年</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">本年账目</div>
+      <div class="ledger"><span class="l-label">收入</span><span class="l-dots"></span><span class="big-num l-val teal">+18,620</span></div>
+      <div class="ledger"><span class="l-label">支出</span><span class="l-dots"></span><span class="big-num l-val orange">-12,040</span></div>
+      <div class="ledger"><span class="l-label">净额</span><span class="l-dots"></span><span class="big-num l-val gold">+6,580</span></div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">收支构成</div>
+      <div class="cols2">
+        <div>
+          <div class="ledger"><span class="l-label">税收</span><span class="l-dots"></span><span class="l-val teal">9,200</span></div>
+          <div class="ledger"><span class="l-label">贸易</span><span class="l-dots"></span><span class="l-val teal">5,400</span></div>
+          <div class="ledger"><span class="l-label">垄断</span><span class="l-dots"></span><span class="l-val teal">2,800</span></div>
+          <div class="ledger"><span class="l-label">损耗</span><span class="l-dots"></span><span class="l-val orange">-1,220</span></div>
+        </div>
+        <div>
+          <div class="ledger"><span class="l-label">军费</span><span class="l-dots"></span><span class="l-val orange">5,600</span></div>
+          <div class="ledger"><span class="l-label">建设</span><span class="l-dots"></span><span class="l-val orange">3,400</span></div>
+          <div class="ledger"><span class="l-label">行政</span><span class="l-dots"></span><span class="l-val orange">1,800</span></div>
+          <div class="ledger"><span class="l-label">救济</span><span class="l-dots"></span><span class="l-val orange">1,240</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">近期史书</div>
+      <div class="history"><span class="yr">第12年</span><span>平定北境盐商之乱，关税增收。</span></div>
+      <div class="history"><span class="yr">第11年</span><span>开海禁，设三处市舶司。</span></div>
+      <div class="history"><span class="yr">第9年</span><span>扩建港口城，商船增至三十艘。</span></div>
+      <div class="history"><span class="yr">第6年</span><span>颁布官营铁冶令，垄断始立。</span></div>
+    </div>
+  </div>
+
+  <!-- 右页：政 -->
+  <div class="page-right">
+    <div class="block">
+      <div class="block-title">朝局</div>
+      <div class="stat-inline">
+        <div>稳定度<b>100</b></div>
+        <div>压力<b>12</b></div>
+        <div>军力<b>8</b>支军团</div>
+        <div>港口城<b>3</b>座</div>
+        <div>待决国事<b>0</b>件</div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">朱印诏令</div>
+      <div class="edict-row">
+        <div class="edict">召见<br>枢臣</div>
+        <div class="edict">巡视<br>城防</div>
+        <div class="edict">颁布<br>庆典</div>
+        <div class="edict">接见<br>使节</div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">治理区</div>
+      <div class="danger-zone">
+        <div class="btn btn-danger">退出国家扮演</div>
+        <div class="consequence">需二次确认。退出后当前国家进度保留，重新认领有 8 年冷却。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 页脚 -->
+  <div class="footer">
+    <span>御前 · 第 18 年账册</span>
+    <span>第 1 页 / 共 5 页</span>
+  </div>
+</div>
+<script>if(new URLSearchParams(location.search).get('t')==='b')document.body.classList.add('theme-b');</script>
+</body>
+</html>

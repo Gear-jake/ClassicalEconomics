@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:760px; height:860px; overflow:hidden; }
+  body {
+    background:#2E3A34;
+    --paper:#EEE7D2; --paper-dk:#E0D7C0; --ink:#2E2A24; --title:#841E1C;
+    --seal:#A82824; --teal:#145464; --muted:#7a7166; --zebra:#e3dcc6;
+    --font-kai:"STKaiti","KaiTi","SimSun",serif;
+    --font-song:"STSong","SimSun",serif;
+    --font-num:Georgia,"Times New Roman",serif;
+    font-family:var(--font-song); color:var(--ink);
+  }
+  body.theme-b { --paper:#E2D8BF; --paper-dk:#D3C8AB; --zebra:#d2c7ab; }
+  .sheet { position:absolute; left:24px; top:24px; width:712px; height:812px;
+           background:var(--paper); border-radius:8px; padding:28px 40px; }
+  .masthead { display:flex; justify-content:space-between; align-items:center;
+              font-family:var(--font-num); font-size:11px; letter-spacing:2px;
+              padding-bottom:10px; border-bottom:3px double var(--ink); }
+  h1 { font-family:var(--font-kai); font-size:40px; color:var(--title); text-align:center;
+       margin:14px 0 6px; letter-spacing:10px; }
+  .subline { text-align:center; font-size:13px; color:var(--ink); margin-bottom:16px; }
+  .figure { width:512px; height:176px; margin:0 auto 16px; border:2px solid var(--ink);
+            background:var(--paper-dk); display:block; }
+  .bodytext { font-size:13px; line-height:1.9; text-indent:2em; }
+  .countdown { margin:16px 0; text-align:center; font-family:var(--font-kai);
+               font-size:20px; color:var(--seal); letter-spacing:2px;
+               border:2px solid var(--seal); padding:10px; }
+  .option { width:100%; min-height:68px; border:2px solid var(--ink); background:transparent;
+            margin-bottom:12px; padding:10px 16px; text-align:left; cursor:pointer; color:var(--ink); }
+  .option .on { font-family:var(--font-kai); font-size:17px; display:block; }
+  .option .oc { font-size:12px; color:var(--muted); display:block; margin-top:4px; }
+  .option:hover { background:var(--paper-dk); }
+  .option.disabled { border-color:var(--muted); color:var(--muted); cursor:not-allowed; }
+  .option.disabled .oc { color:var(--muted); }
+  .bottom { position:absolute; left:40px; right:40px; bottom:24px;
+            display:flex; justify-content:space-between; align-items:center;
+            border-top:2px solid var(--ink); padding-top:14px; }
+  .queue { font-size:12px; display:flex; gap:8px; align-items:center; }
+  .qdot { width:22px; height:22px; border:1px solid var(--ink); display:flex;
+          align-items:center; justify-content:center; font-family:var(--font-num); font-size:12px; }
+  .qdot.now { background:var(--ink); color:var(--paper); }
+  .btn { min-height:40px; padding:0 16px; background:var(--ink); color:var(--paper);
+         border:2px solid var(--ink); font-family:var(--font-song); font-size:13px; cursor:pointer; }
+  .btn-line { background:transparent; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="masthead">
+    <span>AFFAIRS OF STATE</span>
+    <span>第 18 年 · 凌国官报</span>
+  </div>
+
+  <h1>盐税之争</h1>
+  <div class="subline">凌国 · 第 18 年 · 事件 1 / 3</div>
+
+  <!-- 版画插图条 -->
+  <svg class="figure" viewBox="0 0 512 176" preserveAspectRatio="xMidYMid meet">
+    <g fill="none" stroke="#2E2A24" stroke-width="2">
+      <line x1="8" y1="150" x2="504" y2="150"/>
+      <!-- 左：税卡棚 -->
+      <path d="M40 70 L120 70 L104 52 L56 52 Z" fill="#2E2A24"/>
+      <line x1="60" y1="70" x2="60" y2="150"/>
+      <line x1="100" y1="70" x2="100" y2="150"/>
+      <line x1="48" y1="92" x2="112" y2="92"/>
+      <rect x="66" y="74" width="28" height="18" fill="#EEE7D2"/>
+      <text x="80" y="89" font-family="STKaiti,KaiTi" font-size="14" fill="#A82824" stroke="none">税</text>
+      <!-- 中：税吏（戴帽伸手） -->
+      <circle cx="210" cy="96" r="10" fill="#2E2A24"/>
+      <path d="M198 90 L222 90 L218 80 L202 80 Z" fill="#2E2A24"/>
+      <path d="M210 106 L210 140 M210 112 L188 124 M210 112 L236 104 M210 140 L200 150 M210 140 L220 150"/>
+      <!-- 右：商贩（争执） -->
+      <circle cx="320" cy="100" r="10" fill="#2E2A24"/>
+      <path d="M320 110 L320 140 M320 116 L300 104 M320 116 L344 124 M320 140 L310 150 M320 140 L330 150"/>
+      <!-- 盐袋 -->
+      <path d="M368 150 L368 128 Q380 120 392 128 L392 150 Z" fill="#2E2A24"/>
+      <path d="M400 150 L400 132 Q412 124 424 132 L424 150 Z" fill="#2E2A24"/>
+      <path d="M432 150 L432 130 Q444 122 456 130 L456 150 Z" fill="#2E2A24"/>
+      <!-- 争执符号 -->
+      <path d="M250 70 L258 78 M258 70 L250 78" stroke="#A82824"/>
+      <path d="M266 64 L274 72 M274 64 L266 72" stroke="#A82824"/>
+    </g>
+  </svg>
+
+  <p class="bodytext">市舶司奏请将盐税由每引三十文提至五十文，以补北境军费。盐商齐聚税卡门前抗议，称官营盐价已高，再加税将无人贩盐。</p>
+  <p class="bodytext">户部则言国库虽稳，然八支军团岁耗甚巨，若不增税，来年恐需挪用建设款项。</p>
+  <p class="bodytext">此事关乎官营垄断与商路民生，需在期限内裁决，逾期将由地方自行处置。</p>
+
+  <div class="countdown">尚有 2 年可裁决</div>
+
+  <button class="option">
+    <span class="on">一、准奏加税，每引征五十文</span>
+    <span class="oc">年收入 +2,400 金，商人不满，稳定度 -6，贸易路线或有流失。</span>
+  </button>
+  <button class="option">
+    <span class="on">二、维持三十文，另裁冗员节支</span>
+    <span class="oc">收入不变，行政支出 -1,200 金，压力 +4，官绅略有微词。</span>
+  </button>
+  <button class="option disabled">
+    <span class="on">三、放开盐禁、听民自贩</span>
+    <span class="oc">当前为军国主义且垄断已立，需先停用「盐铁官营」政策方可选择。</span>
+  </button>
+
+  <div class="bottom">
+    <div class="queue">
+      <span>事件队列</span>
+      <span class="qdot now">1</span>
+      <span class="qdot">2</span>
+      <span class="qdot">3</span>
+    </div>
+    <div>
+      <button class="btn btn-line">稍后再说</button>
+      <button class="btn">立即裁决</button>
+    </div>
+  </div>
+</div>
+<script>if(new URLSearchParams(location.search).get('t')==='b')document.body.classList.add('theme-b');</script>
+</body>
+</html>

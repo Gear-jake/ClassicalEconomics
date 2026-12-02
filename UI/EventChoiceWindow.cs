@@ -217,8 +217,17 @@ namespace EconomyMod.UI
                 {
                     var bi = btn.GetComponent<Image>();
                     if (bi != null) { bi.sprite = paperBtn; bi.type = Image.Type.Sliced; bi.color = Color.white; bi.pixelsPerUnitMultiplier = 1f; }
+                    // 【2026-11-28 用户实机反馈】新版纸面按钮是**浅色**，原来按"深底近白字"写的
+                    // (0.96,0.94,0.88) 在浅底上几乎看不见。改成墨色字：可选=墨黑，不可选=降一档的灰褐，
+                    // 既保证可读，也保留"这一项点不了"的视觉差异。
                     var bl = btn.GetComponentInChildren<Text>();
-                    if (bl != null) bl.color = new Color(0.96f, 0.94f, 0.88f);   // 深底上近白字
+                    if (bl != null)
+                    {
+                        bl.color = canAfford
+                            ? new Color(0.16f, 0.13f, 0.09f, 1f)      // 墨黑
+                            : new Color(0.42f, 0.38f, 0.32f, 1f);     // 灰褐（禁用但仍可读）
+                        bl.fontStyle = canAfford ? FontStyle.Bold : FontStyle.Normal;
+                    }
                 }
                 btn.interactable = canAfford;
                 int idx = i;

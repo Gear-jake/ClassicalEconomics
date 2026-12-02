@@ -4,10 +4,10 @@
 > 本文件是**每个补丁的说明书**；`PatchInstaller.Registry` 是**代码侧登记表**。
 > 两处必须一致 —— `tools/Test-PatchesManifest.ps1` 会校验。
 
-## 为什么用手动安装而不是 `[HarmonyPatch]` 注解
+## 安装方式
 
 注解方式对**预编译 DLL 模组**不保证被 NML 应用（`OptimeCompatibility` 的实战教训）。
-所以全部改为在首帧（`EconomyTickRunner.Update`）由 `PatchInstaller.InstallAll()` 手动安装，**幂等**。
+首帧（`EconomyTickRunner.Update`）由 `PatchInstaller.InstallAll()` 按登记表幂等安装。地图保留 `[HarmonyPatch]` 声明，且只经 `SmoothBorderMapInstaller` 门控后的 `PatchAll(typeof(CityBorderMap))` 安装。
 
 ## 安装时机
 
@@ -22,12 +22,19 @@ PatchInstaller.InstallAll();
 
 ## 失败隔离
 
-每个补丁独立 try/catch，**单个失败不影响其余**，也不会让整个模组挂掉。
-结束时统一输出一行：`补丁安装完成: 成功 N / 失败 M / 共 <Registry 条数>`。
+每个补丁由独立的 `StartupSteps.Step` 调用。抛出的异常会记录步骤名并继续后续步骤。启动摘要同时写入运行日志与 Unity 日志，包含完成、失败、掩码跳过的数量及失败和跳过项名称。步骤正常返回也可能是补丁自身按配置停用，由补丁自身日志说明。
 
 ---
 
 ## 补丁列表
+
+### PatchTechKingdomWindow（默认关）
+
+- **HarmonyId**：`com.classicaleconomics.techwindow`
+- **目标**：`KingdomWindow.showStatsRows`（Prefix，接管式：先重建原版 9 行，再插「时代」行，`return false`）、`KingdomWindow.OnEnable`（Prefix：追加「科技」页签，点击打开内阁时代页）
+- **开关**：`TechKingdomWindowEnabled`（默认 **false**）—— 关着时连补丁都不打
+- **做法出处**：帝国盒子 `Scripts/GamePatches/KingdomWindowPatch.cs:20-165`（同款接管 + `SimpleWindowTab.Prefab` 追加页签）
+- **风险**：本项目 2026-10-15 掩码实证过「给原版窗口显示/行列表方法打补丁 ⇒ 国家面板城市列表点不动」；帝盒类模组也抢同一个方法。默认关，需要国家窗口内可见时才开。
 
 ### 1. OptimeCompatibility
 
@@ -107,10 +114,10 @@ PatchInstaller.InstallAll();
 |---|---|
 | 文件 | `Core/Patches/PatchInheritance.cs` |
 | HarmonyId | `com.classicaleconomics.inheritance` |
-| 目标 | `Actor.die(bool, AttackType, bool, bool)`（private） |
-| 类型 | Prefix（捕获上下文）+ Postfix（结算） |
-| 用途 | 【R1 · F13】自然死亡遗产：家人 70%（`inherit_family_rate`）+ 金库 30%；无家人全归金库 |
-| 风险 | **中**。`die()` 内部会 `setCity(null)` / `removeKing()`，所以**必须** prefix 捕获 city/kingdom/isKing（只写 postfix 会让 30% 份额静默丢失）；自然死亡判定 = `pType` ∈ 自然清单且 `attackedBy == null`；经济重构开启时旧 `InheritanceEngine` 只保留"被杀按伤害分配"，**不会双重派发** |
+| 目标 | `Actor.newKillAction(Actor, Kingdom, AttackType)` / `Actor.die(bool, AttackType, bool, bool)` |
+| 类型 | Prefix 捕获上下文 + Postfix 结算 |
+| 用途 | 击杀沿用原版击杀者接收钱包和战利品的路径，并补处理战利品溢出。其他死亡在原版清理后分配尚留在死者身上的实存余额。家庭份额由符合条件的父母、配偶和子女平分，金库与村长兜底取决于经济重构开关。 |
+| 风险 | **中**。`die()` 会清理所属与关系，必须在 Prefix 捕获受益人和所属，在 Postfix 检查死亡结果、按实存余额结算。兼容模式跳过安装和结算。 |
 
 ---
 
@@ -226,3 +233,57 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 风险 | **低**。Postfix 只做"覆盖式写表 + 刷新已注册文本"，不改原版任何逻辑；全程 try/catch，失败只记一次 |
 | 残留（诚实标注） | 【2026-10-19 第 2 件后】接上组件的**静态 key** 站点：**侧栏标签/折叠按钮**、**全部窗口标题**（`FloatingWindow` 一处覆盖 HUD / 内阁 / 事件流 / 富豪榜 / 城市面板 / 王国面板 / 设置窗 / 选国家 / 事件抉择）、**控制力地图图例**（标题 + 三档标签）。相应地把 `SideBar.Relocalize()`、`ControlMapLegend.Relocalize()`、以及 `FloatingWindow.RefreshAllTexts()` 里的手写标题**都删掉了**（避免两套并存漂移）。<br>仍留在手工路径上的只有**动态拼接文本**：名牌 `名字 + 数值`（每帧零分配要求，见 §11）、表格/面板里运行时算出的行字符串、tooltip 注入（`EconomyUI.ReapplyTooltips`）—— 这些 key 不是静态的，**本来就不该由组件拥有**，故 `OnGameLanguageChanged()` 里保留 `LocalizedTextBridge.RefreshAll()` + 各窗口 `RefreshAllTexts()`。 |
 | 兜底 | 每个接组件的站点都写成 `if (!UIHelpers.AttachLocalized(text, key)) text.text = L(key);` —— 组件挂不上（异常/被禁用）时自动退回原手工写法，UI 不会因架构改造而空白。 |
+
+### 13. PatchProjectileGuard
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.projectileguard` |
+| 目标 | `Projectile.updateVelocity(float)` |
+| 类型 | Finalizer |
+| 用途与风险 | 仅处理原版抛射物速度更新的空引用异常，其他异常照常传播。 |
+
+### 14. PatchItemRenderGuard
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.itemrenderguard` |
+| 目标 | `ItemRendering.getItemMainSpriteFrame`、`DynamicSprites.getItemSpriteID`、`DynamicSprites.getCachedAtlasItemSprite` |
+| 类型 | Prefix |
+| 用途与风险 | 异常的手持贴图数据回退为空帧或守卫约定的空贴图标识。 |
+
+### 15. PatchClanSortGuard
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.clansortguard` |
+| 目标 | `ListSorters.sortUnitByAgeOldFirst(Actor, Actor)` |
+| 类型 | Prefix |
+| 用途与风险 | 氏族选族长时为排序中的空 Actor 提供比较结果，正常 Actor 交还原版。 |
+
+### 16. PatchDeadCheckGuard
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.deadcheckguard` |
+| 目标 | `BatchActors.u4_deadCheck` |
+| 类型 | Finalizer |
+| 用途与风险 | 抑制批处理死亡检查中的 `ArgumentNullException`，其他异常照常传播。 |
+
+### 17. SmoothBorderMap
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.smoothborder.map` |
+| 目标 | `ZoneCalculator` 重画、上色、清理与刷新，`QuantumSpriteLibrary` 占领与底色，`ActionLibrary.inspectCity` |
+| 类型 | Prefix + Postfix |
+| 用途与风险 | 配置启用且启动时未处于第一人称模式，经 `SmoothBorderMapInstaller` 按 `CityBorderMap` 类型安装。主动接管地图渲染，有同类补丁冲突风险。 |
+
+### 18. ImportantPersonGuard
+
+| 项 | 说明 |
+|---|---|
+| HarmonyId | `com.classicaleconomics.importantpersonguard` |
+| 目标 | `Actor.isImportantPerson()` |
+| 类型 | Prefix |
+| 用途与风险 | 仅当 `__instance` / `kingdom` / `data` 任一为空时短路返回 `false`（跳过原实现，止住 `BehCheckReproductionBasics → BabyHelper.isMetaLimitsReached → isImportantPerson` 的每帧 `NullReferenceException` 刷屏），其余情况一律交还原版，**不吞其它异常**。风险低：不改变任何合法单位的行为。 |

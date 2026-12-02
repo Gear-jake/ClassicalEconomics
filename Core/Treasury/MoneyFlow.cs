@@ -17,6 +17,7 @@ namespace EconomyMod.Core.Treasury
         Debt,       // 【R5.1】国债：国库 ↔ 本国城市金库（发行/付息，两侧同额对搬）
         Monopoly,   // 【R5.2】专营令：城际成交额中改道国库的那一份（拆同一笔钱，非新造）
         RoyalVenture, // 【R5.4】王室专营：国库 ↔ 城库的皇庄收购 / 买方城 → 国库的皇店售出
+        SeaTrade,   // 【M2】海运贸易：外部 → 王国金库（新造钱，逐条航线计）
     }
 
     /// <summary>
@@ -150,6 +151,7 @@ namespace EconomyMod.Core.Treasury
                         case FlowKind.Debt: result.DebtIn += e.Amount; break;
                         case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;
                         case FlowKind.RoyalVenture: result.RoyalIn += e.Amount; break;
+                        case FlowKind.SeaTrade: result.TradeIn += e.Amount; break;
                     }
                 }
                 else
@@ -190,6 +192,7 @@ namespace EconomyMod.Core.Treasury
                     case FlowKind.Debt: result.DebtIn += e.Amount; break;
                     case FlowKind.Monopoly: result.MonopolyIn += e.Amount; break;   // 【R5.2】全世界聚合也要算专营
                     case FlowKind.RoyalVenture: result.RoyalIn += e.Amount; break;  // 【R5.4】全世界聚合也算皇店
+                    case FlowKind.SeaTrade: result.TradeIn += e.Amount; break;      // 【M2】海运贸易计入贸易流入
                     case FlowKind.Salary: result.SalaryOut += e.Amount; break;
                     case FlowKind.PrivyPurse: result.PrivyPurseOut += e.Amount; break;
                     case FlowKind.Consumption: result.ConsumptionOut += e.Amount; break;

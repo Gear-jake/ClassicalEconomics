@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EconomyMod.UI
+{
+    /// <summary>
+    /// 【2026-11-30 用户要求】御前页要一块"国家地图"。
+    /// 不依赖 KingdomPanelWindow 的实例（它是托管在原生窗口里的），这里自己做一张小图：
+    /// 扫王国城市包围盒内的地块，按"地块属于哪个城市"上色，首都用亮色，海洋/外国留空。
+    /// 结果按（王国, 年份, 尺寸）缓存，翻页/刷新不会重复扫图。
+    /// </summary>
+    internal static class TerritoryPreview
+    {
+        private static Sprite _cache;
+        private static long _cacheKey;
+
+        internal static Sprite Build(Kingdom k, int width, int height)
+        {
+            if (k == null || k.cities == null || k.cities.Count == 0) return null;
+            int year = 0;
+            try { year = Date.getCurrentYear(); } catch (Exception) { }
+            long key = ((long)k.id * 1000003L) ^ ((long)year * 7919L) ^ ((long)width << 20) ^ height;
+            if (_cache != null && _cacheKey == key) return _cache;
+
+            try
+            {
+                int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
+                var cities = new List<City>(8);
+                var colors = new List<Color>(8);
+                for (int i = 0; i < k.cities.Count; i++)
+                {
+                    var c = k.cities[i];
+                    if (c == null || c.isRekt()) continue;
+                    var t = c.getTile(false);
+                    if (t == null) continue;
+                    cities.Add(c);
+                    Color col = new Color(0.55f, 0.62f, 0.45f, 1f);
+                    try
+                    {
+                        var ca = c.kingdom != null ? c.kingdom.getColor() : null;
+                        if (ca != null) col = ca.getColorMain();
+                        if (c.isCapitalCity()) col = Color.Lerp(col, new Color(1f, 0.86f, 0.42f, 1f), 0.45f);
+                    }
+                    catch (Exception) { }
+                    colors.Add(col);
+                    if (t.x < minX) minX = t.x;
+                    if (t.x > maxX) maxX = t.x;
+                    if (t.y < minY) minY = t.y;
+                    if (t.y > maxY) maxY = t.y;
+                }
+                if (cities.Count == 0) return null;
+
+                int bw = maxX - minX + 1, bh = maxY - minY + 1;
+                if (bw < 4 || bh < 4) return null;
+
+                var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Point;
+                var px = new Color32[width * height];
+                for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
+
+                var map = MapBox.instance;
+                for (int py = 0; py < height; py++)
+                {
+                    int ty = minY + (int)((float)py / height * bh);
+                    for (int pxi = 0; pxi < width; pxi++)
+                    {
+                        int tx = minX + (int)((float)pxi / width * bw);
+                        WorldTile tile = null;
+                        try { tile = map.GetTile(tx, ty); } catch (Exception) { }
+                        if (tile == null || tile.zone == null) continue;
+                        var city = tile.zone.city;
+                        if (city == null) continue;
+                        Color col;
+                        if (!TryColorOf(city, cities, colors, out col)) continue;
+                        px[py * width + pxi] = col;
+                    }
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply(false, false);
+                if (_cache != null) { try { UnityEngine.Object.Destroy(_cache); } catch (Exception) { } }
+                _cache = Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
+                _cacheKey = key;
+                return _cache;
+            }
+            catch (Exception) { return null; }
+        }
+
+        private static bool TryColorOf(City city, List<City> cities, List<Color> colors, out Color col)
+        {
+            col = default(Color);
+            for (int i = 0; i < cities.Count; i++)
+            {
+                if (cities[i] == city) { col = colors[i]; return true; }
+            }
+            return false;
+        }
+    }
+}

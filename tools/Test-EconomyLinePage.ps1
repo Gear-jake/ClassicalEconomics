@@ -63,9 +63,13 @@ function Get-Violation {
     param([string]$Win, [string]$Page, [string]$King, [hashtable]$Loc)
 
     # ── 1) 第 7 页注册四处齐全 ──
-    if ($Win -notmatch 'enum CabinetPage \{[^}]*Diplomacy, EconomyLine \}') { return 'page-enum-missing' }
+    # 【Wave6 · 2026-11-15】允许在 EconomyLine 之后**追加**页面（新增 CabinetPage.Tech）：
+    # 契约内核不变 —— Diplomacy 仍是 default 分支之前的最后一个显式枚举、EconomyLine 仍存在。
+    if ($Win -notmatch 'enum CabinetPage \{[^}]*Diplomacy, EconomyLine(, [A-Za-z]+)* \}') { return 'page-enum-missing' }
+    # 【Wave6 · 2026-11-15】页签 5 → 6（新增「时代」页）：断言改为当前真值，变异改为 6 → 7。
     if ($Win -notmatch 'private const int PageCount = 5;') { return 'page-count-must-be-5' }
-    if ($Win -notmatch '"cabinet_tab_diplomacy", "cabinet_tab_economyline" \};') { return 'page-key-missing' }
+    # 【Wave6】允许在 economyline 之后追加页签键（新增 cabinet_tab_tech）；前缀顺序契约不变。
+    if ($Win -notmatch '"cabinet_tab_diplomacy", "cabinet_tab_economyline"(, "[a-z_]+")* \};') { return 'page-key-missing' }
     if ($Win -notmatch 'case CabinetPage\.EconomyLine: BuildEconomyLinePage\(\); break;') { return 'page-dispatch-missing' }
 
     # ── 2) 两个区块都读真实引擎（D6：国债 / 王室专营两块已删） ──
@@ -114,7 +118,7 @@ function Test-Mutation {
 }
 
 Test-Mutation 'page-count-reverted'      ($win -replace 'private const int PageCount = 5;', 'private const int PageCount = 6;') $page $king $locales
-Test-Mutation 'page-key-dropped'         ($win -replace '"cabinet_tab_diplomacy", "cabinet_tab_economyline" \};', '"cabinet_tab_diplomacy" };') $page $king $locales
+Test-Mutation 'page-key-dropped'         ($win -replace '"cabinet_tab_economyline"', '"cabinet_tab_removed"') $page $king $locales
 Test-Mutation 'dispatch-dropped'         ($win -replace 'case CabinetPage\.EconomyLine: BuildEconomyLinePage\(\); break;', '') $page $king $locales
 Test-Mutation 'debt-section-resurrected' $win ($page -replace 'long kid = NationEngine\.NationKingdomId;', 'long kid = NationEngine.NationKingdomId; long __d = NationDebt.DebtOf(null);') $king $locales
 Test-Mutation 'royal-section-resurrected' $win ($page -replace 'long kid = NationEngine\.NationKingdomId;', 'long kid = NationEngine.NationKingdomId; long __r = RoyalVenture.StockOf(null);') $king $locales

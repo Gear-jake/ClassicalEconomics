@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="victoria.css">
+</head>
+<body>
+  <div class="emblem">
+    <svg viewBox="0 0 64 64" fill="none" stroke="#e2c482" stroke-width="2.4">
+      <path d="M14 40 C10 28 18 16 30 16 C40 16 48 22 48 32 C48 42 40 48 30 48 C24 48 18 45 14 40 Z"/>
+      <circle cx="44" cy="22" r="3" fill="#e2c482"/>
+      <path d="M18 46 L14 52 M26 48 L25 54 M36 47 L38 53"/>
+    </svg>
+  </div>
+
+  <div class="data-wrap">
+    <div class="data-main">
+      <div class="dcell"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 10h5a2 2 0 010 4H9"/></svg><b>112,480</b><span class="lab">金库</span></div>
+      <div class="dcell teal"><svg viewBox="0 0 24 24" fill="none" stroke="#8fb8c4" stroke-width="2"><path d="M4 18l6-6 4 4 6-8"/><path d="M16 8h4v4"/></svg><b>+93.9</b><span class="lab">年净收入</span></div>
+      <div class="dcell"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M12 4l8 4v6c0 5-8 6-8 6s-8-1-8-6V8z"/></svg><b>100</b><span class="lab">稳定度</span></div>
+      <div class="dcell"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M6 4v16M6 8l12-3v13M18 5l-12 3"/></svg><b>485</b><span class="lab">总兵力</span></div>
+      <div class="dcell"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><circle cx="9" cy="9" r="4"/><path d="M16 14l3 3M14 9h6"/></svg><b>8</b><span class="lab">军团</span></div>
+      <div class="dcell"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M3 18h18M5 18V9l7-5 7 5v9"/><path d="M10 18v-5h4v5"/></svg><b>3</b><span class="lab">港口城</span></div>
+    </div>
+    <div class="data-sub">
+      <div class="dcell"><span class="lab">税收</span><b>9,200</b></div>
+      <div class="dcell"><span class="lab">贸易</span><b>5,400</b></div>
+      <div class="dcell"><span class="lab">垄断</span><b>2,800</b></div>
+      <div class="dcell red"><span class="lab">军费</span><b>5,600</b></div>
+      <div class="dcell red"><span class="lab">建设</span><b>3,400</b></div>
+      <div class="dcell red"><span class="lab">行政</span><b>1,800</b></div>
+      <div class="dcell red"><span class="lab">救济</span><b>1,240</b></div>
+      <div class="dcell"><span class="lab">压力</span><b>12</b></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <div class="navbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg><span>御前</span></div>
+    <div class="navbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg><span>政策</span></div>
+    <div class="navbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M12 3l8 4v5c0 5-8 7-8 7s-8-2-8-7V7z"/><path d="M9 12l2 2 4-4"/></svg><span>法令</span></div>
+    <div class="navbtn active"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M5 21V4M5 4h11v17M5 21h11M16 8h3v13M9 8h3M9 12h3M9 16h3"/></svg><span>外交</span></div>
+    <div class="navbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M4 18l5-5 4 3 7-8"/><path d="M17 8h3v3"/></svg><span>经济线</span></div>
+    <div class="navbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#e2c482" stroke-width="2"><path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>返回地图</span></div>
+  </div>
+
+  <div class="stage">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
+    <div class="stage-title">外交 · 邦交与条约 <span class="yr">当前目标：赵国</span></div>
+    <div class="grid">
+      <div class="col">
+        <div class="block">
+          <div class="b-title">各国概览</div>
+          <table class="v-table">
+            <thead><tr><th>国名</th><th>关系</th><th class="num">金库</th></tr></thead>
+            <tbody>
+              <tr><td style="color:var(--gold);">赵国</td><td><span class="pill">中立</span></td><td class="num">86,400</td></tr>
+              <tr><td>齐国</td><td><span class="pill">友好</span></td><td class="num">124,200</td></tr>
+              <tr><td>魏国</td><td><span class="pill">敌对</span></td><td class="num">54,800</td></tr>
+              <tr><td>楚国</td><td><span class="pill">同盟</span></td><td class="num">98,600</td></tr>
+              <tr><td>韩国</td><td><span class="pill">中立</span></td><td class="num">42,100</td></tr>
+            </tbody>
+          </table>
+          <div class="note11" style="margin-top:8px;">点选表格行切换目标国，右侧详情随之更新。</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="block">
+          <div class="b-title">赵国 · 详情</div>
+          <div class="ledger"><span class="ll">关系</span><span class="dots"></span><span class="vv gold">中立 0</span></div>
+          <div class="ledger"><span class="ll">军力</span><span class="dots"></span><span class="vv gold">362</span></div>
+          <div class="ledger"><span class="ll">条约档位</span><span class="dots"></span><span class="vv gold">第 1 档</span></div>
+        </div>
+        <div class="block">
+          <div class="b-title">外交动作</div>
+          <div class="btn-row">
+            <button class="btn-danger btn-sm">宣战</button>
+            <button class="btn btn-line btn-sm">求和</button>
+            <button class="btn btn-line btn-sm">结盟</button>
+            <button class="btn btn-line btn-sm">提升条约</button>
+          </div>
+        </div>
+        <div class="block">
+          <div class="b-title">赠礼（改善关系）</div>
+          <div class="btn-row">
+            <button class="btn btn-sm">赠 200</button>
+            <button class="btn btn-sm">赠 500</button>
+            <button class="btn btn-line btn-sm" style="margin-left:auto;">返回</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

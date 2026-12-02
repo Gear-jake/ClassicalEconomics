@@ -1,0 +1,987 @@
+Mono path[0] = 'D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/Managed'
+Mono config path = 'D:/Program Files (x86)/Steam/steamapps/common/worldbox/./MonoBleedingEdge/etc'
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000000653D6080.dll
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-000000006A3FD040.dll
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 24 workers.
+Initialize engine version: 2022.3.60f1 (5f63fdee6d95)
+[Subsystems] Discovering subsystems at path D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/UnitySubsystems
+GfxDevice: creating device client; threaded=1; jobified=0
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 5060 Laptop GPU (ID=0x2d59)
+    Vendor:   NVIDIA
+    VRAM:     7899 MB
+    Driver:   32.0.16.2124
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.096 seconds
+- Finished resetting the current domain, in  0.001 seconds
+[Message:   BepInEx] BepInEx 5.4.22.0 - worldbox (2026/7/9 11:28:45)
+[Info   :   BepInEx] Running under Unity v2022.3.60.6251517
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.22.0]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 1 plugin to load
+[Info   :   BepInEx] Loading [ForceLoadMods 1.0.0]
+[Info   :ForceLoadMods] 正在初始化通用 ModLoader Bridge
+[Info   :ForceLoadMods] 已安装 ModLoader.Update 补丁
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+<RI> Input initialized.
+<RI> Initialized touch support.
+[PhysX] Initialized MultithreadedTaskDispatcher with 24 workers.
+UnloadTime: 0.572900 ms
+INIT Progress
+INIT PlayerConfig
+Init PlayerConfig
+LOAD LANGUAGE cz
+LocalizedTextManager: total texts loaded: 0
+Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
+[PhysX] Initialized MultithreadedTaskDispatcher with 24 workers.
+UnloadTime: 3.081200 ms
+Init PlotLibrary
+INIT ActorStats
+GENERATE ACTOR STATS 230
+Init Achievements
+InAppManager::Start
+[ap]
+InAppManager::End
+LOAD LANGUAGE cz
+LocalizedTextManager: total texts loaded: 44
+[NeoModLoader] Loading NeoModLoader.dll
+[NeoModLoader] Assembly: NeoModLoader, Version=1.2.1.1, Culture=neutral, PublicKeyToken=null
+[NeoModLoader] classes inside the mod:
+[NeoModLoader] Microsoft.CodeAnalysis.EmbeddedAttribute
+[NeoModLoader] System.Runtime.CompilerServices.NullableAttribute
+[NeoModLoader] System.Runtime.CompilerServices.NullableContextAttribute
+[NeoModLoader] System.Runtime.CompilerServices.RefSafetyRulesAttribute
+[NeoModLoader] ReflectionUtility.Reflection
+[NeoModLoader] NCMS.Core
+[NeoModLoader] NCMS.ModEntry
+[NeoModLoader] NCMS.ModLoader
+[NeoModLoader] NCMS.NCMod
+[NeoModLoader] NCMS.WorldBoxMod
+[NeoModLoader] NCMS.Utils.ButtonType
+[NeoModLoader] NCMS.Utils.GameObjects
+[NeoModLoader] NCMS.Utils.Localization
+[NeoModLoader] NCMS.Utils.PowerButtons
+[NeoModLoader] NCMS.Utils.PowerTab
+[NeoModLoader] NCMS.Utils.ResourcesPatch
+[NeoModLoader] NCMS.Utils.Sprites
+[NeoModLoader] NCMS.Utils.Windows
+[NeoModLoader] NCMS.Extensions.DictionaryRange
+[NeoModLoader] ModDeclaration.Info
+[NeoModLoader] BepInEx.BaseUnityPlugin
+[NeoModLoader] BepInEx.BepInPlugin
+[NeoModLoader] NeoModLoader.WorldBoxMod
+[NeoModLoader] NeoModLoader.utils.WrappedAssetBundle
+[NeoModLoader] NeoModLoader.utils.AssetBundleUtils
+[NeoModLoader] NeoModLoader.utils.Linker
+[NeoModLoader] NeoModLoader.utils.AssetLinker
+[NeoModLoader] NeoModLoader.utils.BenchUtils
+[NeoModLoader] NeoModLoader.utils.DelegateExtentions
+[NeoModLoader] NeoModLoader.utils.GitIgnoreUtils
+[NeoModLoader] NeoModLoader.utils.GitIgnoreRuleSet
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils
+[NeoModLoader] NeoModLoader.utils.HttpUtils
+[NeoModLoader] NeoModLoader.utils.InternalResourcesGetter
+[NeoModLoader] NeoModLoader.utils.ModDependencyNode
+[NeoModLoader] NeoModLoader.utils.ModDependencyGraph
+[NeoModLoader] NeoModLoader.utils.ModDependencyUtils
+[NeoModLoader] NeoModLoader.utils.ModInfoUtils
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils
+[NeoModLoader] NeoModLoader.utils.OtherUtils
+[NeoModLoader] NeoModLoader.utils.PriorityQueue`1[T]
+[NeoModLoader] NeoModLoader.utils.ReflectionHelper
+[NeoModLoader] NeoModLoader.utils.ResourcesPatch
+[NeoModLoader] NeoModLoader.utils.ResourceTreeNode
+[NeoModLoader] NeoModLoader.utils.SerializableAsset
+[NeoModLoader] NeoModLoader.utils.SoundType
+[NeoModLoader] NeoModLoader.utils.SoundMode
+[NeoModLoader] NeoModLoader.utils.WavContainer
+[NeoModLoader] NeoModLoader.utils.ChannelContainer
+[NeoModLoader] NeoModLoader.utils.CustomAudioManager
+[NeoModLoader] NeoModLoader.utils.TextureImporter
+[NeoModLoader] NeoModLoader.utils.SpriteSheet
+[NeoModLoader] NeoModLoader.utils.SingleSpriteMetaData
+[NeoModLoader] NeoModLoader.utils.SpriteLoadUtils
+[NeoModLoader] NeoModLoader.utils.SystemUtils
+[NeoModLoader] NeoModLoader.utils.WorkshopThumbnails
+[NeoModLoader] NeoModLoader.utils.instpredictors.BaseInstPredictor
+[NeoModLoader] NeoModLoader.utils.installers.ACmdModInstaller
+[NeoModLoader] NeoModLoader.utils.installers.GBModInstaller
+[NeoModLoader] NeoModLoader.utils.Collections.HashList`1[T]
+[NeoModLoader] NeoModLoader.ui.AIConfirmWindow
+[NeoModLoader] NeoModLoader.ui.AIDisclosureWindow
+[NeoModLoader] NeoModLoader.ui.ConfirmWindow
+[NeoModLoader] NeoModLoader.ui.InformationWindow
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow
+[NeoModLoader] NeoModLoader.ui.ModHubListPage`2[T,TItem]
+[NeoModLoader] NeoModLoader.ui.ModHubWindow
+[NeoModLoader] NeoModLoader.ui.ModInfoWindow
+[NeoModLoader] NeoModLoader.ui.ModManagerPage
+[NeoModLoader] NeoModLoader.ui.ModUploadingProgressWindow
+[NeoModLoader] NeoModLoader.ui.ModUploadModeWindow
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow
+[NeoModLoader] NeoModLoader.ui.UIManager
+[NeoModLoader] NeoModLoader.ui.prefabs.CategoryFilterPanel
+[NeoModLoader] NeoModLoader.ui.prefabs.ModBrowserRow
+[NeoModLoader] NeoModLoader.ui.prefabs.ModHubFrame
+[NeoModLoader] NeoModLoader.ui.prefabs.ModHubRow`1[TItem]
+[NeoModLoader] NeoModLoader.ui.prefabs.ModHubToolbar
+[NeoModLoader] NeoModLoader.ui.prefabs.ModInfoPanel
+[NeoModLoader] NeoModLoader.ui.prefabs.ModManagerRow
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputPatches
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.KeyState
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInput
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputConfig
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCButtonSettings
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.Helper
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem
+[NeoModLoader] NeoModLoader.services.DoNotDebug
+[NeoModLoader] NeoModLoader.services.DebugService
+[NeoModLoader] NeoModLoader.services.HarmonyPatcher
+[NeoModLoader] NeoModLoader.services.ExternalModInstallService
+[NeoModLoader] NeoModLoader.services.InstalledModStatus
+[NeoModLoader] NeoModLoader.services.ModSource
+[NeoModLoader] NeoModLoader.services.InstalledMod
+[NeoModLoader] NeoModLoader.services.InstalledModFilter
+[NeoModLoader] NeoModLoader.services.InstalledModSort
+[NeoModLoader] NeoModLoader.services.ModSearchMode
+[NeoModLoader] NeoModLoader.services.InstalledModQuery
+[NeoModLoader] NeoModLoader.services.IPlatformSpecificModWorkshopService
+[NeoModLoader] NeoModLoader.services.LogService
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService
+[NeoModLoader] NeoModLoader.services.ModDepenSolveService
+[NeoModLoader] NeoModLoader.services.ModDownloadService
+[NeoModLoader] NeoModLoader.services.ModEnablePlan
+[NeoModLoader] NeoModLoader.services.ModHubSettings
+[NeoModLoader] NeoModLoader.services.ModAIContent
+[NeoModLoader] NeoModLoader.services.ModListing
+[NeoModLoader] NeoModLoader.services.ModListingPage
+[NeoModLoader] NeoModLoader.services.WorkshopItemState
+[NeoModLoader] NeoModLoader.services.ListingSort
+[NeoModLoader] NeoModLoader.services.UpdatedWithin
+[NeoModLoader] NeoModLoader.services.InstallFilter
+[NeoModLoader] NeoModLoader.services.AIContentFilter
+[NeoModLoader] NeoModLoader.services.ListingStatus
+[NeoModLoader] NeoModLoader.services.ModListingQuery
+[NeoModLoader] NeoModLoader.services.DependencyState
+[NeoModLoader] NeoModLoader.services.ModManagerService
+[NeoModLoader] NeoModLoader.services.ModReloadService
+[NeoModLoader] NeoModLoader.services.ModWorkshopService
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows
+[NeoModLoader] NeoModLoader.services.WorkshopAuthorNames
+[NeoModLoader] NeoModLoader.services.CatalogStatus
+[NeoModLoader] NeoModLoader.services.WorkshopCatalog
+[NeoModLoader] NeoModLoader.services.IWorkshopItemActions
+[NeoModLoader] NeoModLoader.services.DownloadState
+[NeoModLoader] NeoModLoader.services.DownloadEntry
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue
+[NeoModLoader] NeoModLoader.services.WorkshopItemStateCache
+[NeoModLoader] NeoModLoader.services.WorkshopTags
+[NeoModLoader] NeoModLoader.ncms_compatible_layer.NCMSCompatibleLayer
+[NeoModLoader] NeoModLoader.General.LM
+[NeoModLoader] NeoModLoader.General.OT
+[NeoModLoader] NeoModLoader.General.PowerButtonCreator
+[NeoModLoader] NeoModLoader.General.PowerTabNames
+[NeoModLoader] NeoModLoader.General.ResourcesFinder
+[NeoModLoader] NeoModLoader.General.RF
+[NeoModLoader] NeoModLoader.General.WindowCreator
+[NeoModLoader] NeoModLoader.General.UI.LayoutExtensions
+[NeoModLoader] NeoModLoader.General.UI.TooltipExtensions
+[NeoModLoader] NeoModLoader.General.UI.Window.AutoLayoutElement`1[T]
+[NeoModLoader] NeoModLoader.General.UI.Window.AutoLayoutGroup`2[T,TElement]
+[NeoModLoader] NeoModLoader.General.UI.Window.AutoLayoutWindow`1[T]
+[NeoModLoader] NeoModLoader.General.UI.Window.MultiTabWindow`1[T]
+[NeoModLoader] NeoModLoader.General.UI.Window.SingleAutoLayoutWindow`1[T]
+[NeoModLoader] NeoModLoader.General.UI.Window.Utils.Extensions.AutoLayoutGroupExtension
+[NeoModLoader] NeoModLoader.General.UI.Window.Layout.AutoGridLayoutGroup
+[NeoModLoader] NeoModLoader.General.UI.Window.Layout.AutoHoriLayoutGroup
+[NeoModLoader] NeoModLoader.General.UI.Window.Layout.AutoVertLayoutGroup
+[NeoModLoader] NeoModLoader.General.UI.Tab.PowersTabExtension
+[NeoModLoader] NeoModLoader.General.UI.Tab.ReconstructedVanillaTab
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabBombs
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabCreatures
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabDrawing
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabKingdoms
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabMain
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabManager
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabNature
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabOther
+[NeoModLoader] NeoModLoader.General.UI.Tab.WrappedPowersTab
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.APrefab`1[T]
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SimpleButton
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SimpleStatBar
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SliderBar
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SwitchButton
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.TextInput
+[NeoModLoader] NeoModLoader.General.Game.extensions.AssetExtension
+[NeoModLoader] NeoModLoader.General.Game.extensions.AssetExtensionInternal`2[TAsset,TLibrary]
+[NeoModLoader] NeoModLoader.General.Game.extensions.DataExtension
+[NeoModLoader] NeoModLoader.General.Game.extensions.SerializedCustomData
+[NeoModLoader] NeoModLoader.General.Game.extensions.ICustomData
+[NeoModLoader] NeoModLoader.General.Game.extensions.BasicCustomData`1[TDataClass]
+[NeoModLoader] NeoModLoader.constants.CoreConstants
+[NeoModLoader] NeoModLoader.constants.Others
+[NeoModLoader] NeoModLoader.constants.Paths
+[NeoModLoader] NeoModLoader.constants.Setting
+[NeoModLoader] NeoModLoader.api.AbstractListWindowItem`1[TItem]
+[NeoModLoader] NeoModLoader.api.AbstractListWindow`2[T,TItem]
+[NeoModLoader] NeoModLoader.api.AbstractWideWindow`1[T]
+[NeoModLoader] NeoModLoader.api.AbstractWindow`1[T]
+[NeoModLoader] NeoModLoader.api.AttachedModComponent
+[NeoModLoader] NeoModLoader.api.BasicMod`1[T]
+[NeoModLoader] NeoModLoader.api.BepinexMod
+[NeoModLoader] NeoModLoader.api.FeatureLoadException
+[NeoModLoader] NeoModLoader.api.IConfigurable
+[NeoModLoader] NeoModLoader.api.ICsvSepCustomized
+[NeoModLoader] NeoModLoader.api.IDecoratePanel
+[NeoModLoader] NeoModLoader.api.IFeatureLoadManaged
+[NeoModLoader] NeoModLoader.api.ILocalizable
+[NeoModLoader] NeoModLoader.api.IMod
+[NeoModLoader] NeoModLoader.api.IModFeature
+[NeoModLoader] NeoModLoader.api.IModFeatureManager
+[NeoModLoader] NeoModLoader.api.IReloadable
+[NeoModLoader] NeoModLoader.api.IStagedLoad
+[NeoModLoader] NeoModLoader.api.IUnloadable
+[NeoModLoader] NeoModLoader.api.ModCompilationCache
+[NeoModLoader] NeoModLoader.api.ConfigItemType
+[NeoModLoader] NeoModLoader.api.ModConfigItem
+[NeoModLoader] NeoModLoader.api.ModConfig
+[NeoModLoader] NeoModLoader.api.ModConfigSelectOptionCodec
+[NeoModLoader] NeoModLoader.api.ModTypeEnum
+[NeoModLoader] NeoModLoader.api.ModState
+[NeoModLoader] NeoModLoader.api.ModDeclare
+[NeoModLoader] NeoModLoader.api.ModDeclareExtensions
+[NeoModLoader] NeoModLoader.api.ModFeature
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureRequirementList
+[NeoModLoader] NeoModLoader.api.VirtualMod
+[NeoModLoader] NeoModLoader.api.features.ModAssetFeature`1[TAsset]
+[NeoModLoader] NeoModLoader.api.features.ModButtonFeature`1[TPowersTabFeature]
+[NeoModLoader] NeoModLoader.api.features.ModGodPowerButtonFeature`2[TGodPowerFeature,TPowersTabFeature]
+[NeoModLoader] NeoModLoader.api.features.ModObjectFeature`1[TObject]
+[NeoModLoader] NeoModLoader.api.features.ModPowerTabFeature
+[NeoModLoader] NeoModLoader.api.features.ModWindowButtonFeature`2[TWindowFeature,TPowersTabFeature]
+[NeoModLoader] NeoModLoader.api.exceptions.UnrecognizableResourceFileException
+[NeoModLoader] NeoModLoader.api.exceptions.UnsupportedFileTypeException
+[NeoModLoader] NeoModLoader.api.attributes.ExperimentalAttribute
+[NeoModLoader] NeoModLoader.api.attributes.HotfixableAttribute
+[NeoModLoader] NCMS.Utils.GameObjects+<>c__DisplayClass0_0
+[NeoModLoader] NCMS.Utils.PowerButtons+<>c__DisplayClass3_0
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>O
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_0
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_1
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_2
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_3
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_4
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass11_5
+[NeoModLoader] NeoModLoader.WorldBoxMod+<>c__DisplayClass13_0
+[NeoModLoader] NeoModLoader.utils.WrappedAssetBundle+AssetNode
+[NeoModLoader] NeoModLoader.utils.AssetLinker+<>c
+[NeoModLoader] NeoModLoader.utils.GitIgnoreRuleSet+IgnoreRule
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils+<>c
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils+<>c__DisplayClass0_0
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils+<>c__DisplayClass0_1
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils+<>c__DisplayClass1_0
+[NeoModLoader] NeoModLoader.utils.HarmonyUtils+<>c__DisplayClass1_1
+[NeoModLoader] NeoModLoader.utils.ModDependencyUtils+<>c
+[NeoModLoader] NeoModLoader.utils.ModDependencyUtils+<>c__DisplayClass4_0
+[NeoModLoader] NeoModLoader.utils.ModInfoUtils+<>O
+[NeoModLoader] NeoModLoader.utils.ModInfoUtils+<>c
+[NeoModLoader] NeoModLoader.utils.ModInfoUtils+<>c__DisplayClass27_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+RuntimeGenericContext
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>O
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass19_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass33_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass38_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass41_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass43_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass51_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass52_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass54_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass59_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass64_0
+[NeoModLoader] NeoModLoader.utils.ModReloadUtils+<>c__DisplayClass64_1
+[NeoModLoader] NeoModLoader.utils.ReflectionHelper+<>c
+[NeoModLoader] NeoModLoader.utils.ReflectionHelper+<>c__DisplayClass0_0
+[NeoModLoader] NeoModLoader.utils.ResourcesPatch+ResourceTree
+[NeoModLoader] NeoModLoader.utils.ResourcesPatch+<>c
+[NeoModLoader] NeoModLoader.utils.ResourcesPatch+<>c__DisplayClass10_0
+[NeoModLoader] NeoModLoader.utils.SpriteLoadUtils+MetaFile
+[NeoModLoader] NeoModLoader.utils.SpriteLoadUtils+NCMSSpritesSettings
+[NeoModLoader] NeoModLoader.utils.SystemUtils+<>c__DisplayClass2_0
+[NeoModLoader] NeoModLoader.utils.WorkshopThumbnails+<>c__DisplayClass15_0
+[NeoModLoader] NeoModLoader.utils.WorkshopThumbnails+<>c__DisplayClass15_1
+[NeoModLoader] NeoModLoader.utils.WorkshopThumbnails+<DownloadAsync>d__16
+[NeoModLoader] NeoModLoader.utils.WorkshopThumbnails+<LoadAsync>d__15
+[NeoModLoader] NeoModLoader.utils.instpredictors.BaseInstPredictor+<>c__DisplayClass3_0
+[NeoModLoader] NeoModLoader.utils.instpredictors.BaseInstPredictor+<>c__DisplayClass4_0
+[NeoModLoader] NeoModLoader.utils.instpredictors.BaseInstPredictor+<>c__DisplayClass5_0
+[NeoModLoader] NeoModLoader.utils.installers.GBModInstaller+<CheckInstall>d__2
+[NeoModLoader] NeoModLoader.ui.AIDisclosureWindow+<>c__DisplayClass28_0
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>O
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass17_0
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass24_0
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_0
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_1
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_2
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_3
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_4
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<>c__DisplayClass27_5
+[NeoModLoader] NeoModLoader.ui.ModBrowserPage+<LoadAsync>d__20
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigGrid
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem
+[NeoModLoader] NeoModLoader.ui.ModHubListPage`2+<RestoreScroll>d__17[T,TItem]
+[NeoModLoader] NeoModLoader.ui.ModHubWindow+<>c__DisplayClass3_0
+[NeoModLoader] NeoModLoader.ui.ModInfoWindow+<>c__DisplayClass18_0
+[NeoModLoader] NeoModLoader.ui.ModInfoWindow+<ShowWorkshopDescriptionAsync>d__16
+[NeoModLoader] NeoModLoader.ui.ModInfoWindow+<UnsubscribeAsync>d__19
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>O
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c__DisplayClass13_0
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c__DisplayClass13_1
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c__DisplayClass13_2
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c__DisplayClass13_3
+[NeoModLoader] NeoModLoader.ui.ModManagerPage+<>c__DisplayClass16_0
+[NeoModLoader] NeoModLoader.ui.ModUploadingProgressWindow+UploadProgress
+[NeoModLoader] NeoModLoader.ui.ModUploadModeWindow+<>c
+[NeoModLoader] NeoModLoader.ui.ModUploadModeWindow+<>c__DisplayClass14_0
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow+<>O
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow+<>c
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow+<>c__DisplayClass14_0
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow+<>c__DisplayClass14_1
+[NeoModLoader] NeoModLoader.ui.ModUploadWindow+<>c__DisplayClass21_0
+[NeoModLoader] NeoModLoader.ui.prefabs.CategoryFilterPanel+<>c__DisplayClass4_0
+[NeoModLoader] NeoModLoader.ui.prefabs.CategoryFilterPanel+<>c__DisplayClass4_1
+[NeoModLoader] NeoModLoader.ui.prefabs.ModBrowserRow+<>c
+[NeoModLoader] NeoModLoader.ui.prefabs.ModBrowserRow+<>c__DisplayClass10_0
+[NeoModLoader] NeoModLoader.ui.prefabs.ModHubToolbar+<>c__DisplayClass2_0`1[T]
+[NeoModLoader] NeoModLoader.ui.prefabs.ModManagerRow+<>c
+[NeoModLoader] NeoModLoader.ui.prefabs.ModManagerRow+<>c__DisplayClass18_0
+[NeoModLoader] NeoModLoader.ui.prefabs.ModManagerRow+<DeleteAsync>d__19
+[NeoModLoader] NeoModLoader.ui.prefabs.ModManagerRow+<OpenUploadWindowIfClicksStop>d__21
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCButtonSettings+PCButton
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+MouseSystem
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+Mode
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+TouchState
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+<>O
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+<>c__DisplayClass5_0
+[NeoModLoader] NeoModLoader.services.DebugService+Hooks
+[NeoModLoader] NeoModLoader.services.DebugService+Debugger`1[T]
+[NeoModLoader] NeoModLoader.services.DebugService+<>c
+[NeoModLoader] NeoModLoader.services.ExternalModInstallService+<>c
+[NeoModLoader] NeoModLoader.services.ExternalModInstallService+<CheckExternalModInstall>d__0
+[NeoModLoader] NeoModLoader.services.InstalledModQuery+<>c
+[NeoModLoader] NeoModLoader.services.LogService+LogType
+[NeoModLoader] NeoModLoader.services.LogService+WrappedMessage
+[NeoModLoader] NeoModLoader.services.LogService+ConcurrentLogHandle
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+CompileSessionContext
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+CompileNodeResult
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>O
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass19_0
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass20_0
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass20_1
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass24_0
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass29_0
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass29_1
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<>c__DisplayClass32_0
+[NeoModLoader] NeoModLoader.services.ModCompileLoadService+<GetGameVersionPreprocessorSymbols>d__26
+[NeoModLoader] NeoModLoader.services.ModDepenSolveService+<>c
+[NeoModLoader] NeoModLoader.services.ModDownloadService+<>O
+[NeoModLoader] NeoModLoader.services.ModDownloadService+<>c
+[NeoModLoader] NeoModLoader.services.ModDownloadService+<GetDescriptionAsync>d__25
+[NeoModLoader] NeoModLoader.services.ModDownloadService+<UnsubscribeAsync>d__24
+[NeoModLoader] NeoModLoader.services.ModListing+<>c__DisplayClass51_0
+[NeoModLoader] NeoModLoader.services.ModListingQuery+<>c
+[NeoModLoader] NeoModLoader.services.ModListingQuery+<>c__DisplayClass27_0
+[NeoModLoader] NeoModLoader.services.ModListingQuery+<>c__DisplayClass34_0
+[NeoModLoader] NeoModLoader.services.ModManagerService+<>c
+[NeoModLoader] NeoModLoader.services.ModManagerService+<DeleteAsync>d__13
+[NeoModLoader] NeoModLoader.services.ModWorkshopService+<>c
+[NeoModLoader] NeoModLoader.services.ModWorkshopService+<>c__DisplayClass15_0
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<>c
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<ExecuteEditMod>d__8
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<ExecuteUpload>d__4
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<FetchUpdatedDescriptionAsync>d__6
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<FindSubscribedMods>d__9
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<GetDescriptionAsync>d__19
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<GetPersonaNameAsync>d__18
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<GetSubscribedItems>d__11
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceUnix+<QueryModsAsync>d__13
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<>c
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<ExecuteEditMod>d__8
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<ExecuteUpload>d__4
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<FetchUpdatedDescriptionAsync>d__6
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<FindSubscribedMods>d__10
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<GetDescriptionAsync>d__19
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<GetPersonaNameAsync>d__18
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<GetSubscribedItems>d__11
+[NeoModLoader] NeoModLoader.services.ModWorkshopServiceWindows+<QueryModsAsync>d__13
+[NeoModLoader] NeoModLoader.services.WorkshopAuthorNames+<RequestAsync>d__9
+[NeoModLoader] NeoModLoader.services.WorkshopAuthorNames+<RequestOneAsync>d__10
+[NeoModLoader] NeoModLoader.services.WorkshopCatalog+<>c
+[NeoModLoader] NeoModLoader.services.WorkshopCatalog+<FetchAllAsync>d__36
+[NeoModLoader] NeoModLoader.services.WorkshopCatalog+<LoadAsync>d__33
+[NeoModLoader] NeoModLoader.services.WorkshopCatalog+<LoadTrendingAsync>d__34
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<>c
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<FailAsync>d__35
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<ProcessAsync>d__33
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<RollbackSubscriptionAsync>d__36
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<RunAsync>d__32
+[NeoModLoader] NeoModLoader.services.WorkshopDownloadQueue+<WaitUntilInstalledAsync>d__34
+[NeoModLoader] NeoModLoader.ncms_compatible_layer.NCMSCompatibleLayer+<>c
+[NeoModLoader] NeoModLoader.General.LM+<>c
+[NeoModLoader] NeoModLoader.General.UI.TooltipExtensions+<>c__DisplayClass2_0
+[NeoModLoader] NeoModLoader.General.UI.Window.MultiTabWindow`1+<>c__DisplayClass8_0[T]
+[NeoModLoader] NeoModLoader.General.UI.Tab.ReconstructedVanillaTab+TabElement
+[NeoModLoader] NeoModLoader.General.UI.Tab.ReconstructedVanillaTab+<>c
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabManager+<>c
+[NeoModLoader] NeoModLoader.General.UI.Tab.TabManager+<>c__DisplayClass31_0
+[NeoModLoader] NeoModLoader.General.UI.Tab.WrappedPowersTab+WrappedRectTransform
+[NeoModLoader] NeoModLoader.General.UI.Tab.WrappedPowersTab+PlaceholdRegions
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SimpleButton+<>c__DisplayClass16_0
+[NeoModLoader] NeoModLoader.General.UI.Prefabs.SwitchButton+<>c__DisplayClass13_0
+[NeoModLoader] NeoModLoader.General.Game.extensions.AssetExtensionInternal`2+LibraryState[TAsset,TLibrary]
+[NeoModLoader] NeoModLoader.General.Game.extensions.AssetExtensionInternal`2+<>c[TAsset,TLibrary]
+[NeoModLoader] NeoModLoader.General.Game.extensions.AssetExtensionInternal`2+<>c__DisplayClass2_0[TAsset,TLibrary]
+[NeoModLoader] NeoModLoader.constants.Paths+<>O
+[NeoModLoader] NeoModLoader.api.ModConfig+ConfigSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+SwitchSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+TextSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+FloatSliderSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+IntSliderSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+SelectSchemaEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+ConfigStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+BoolStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+FloatStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+IntStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+TextStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfig+SelectStateEntry
+[NeoModLoader] NeoModLoader.api.ModConfigSelectOptionCodec+<>c
+[NeoModLoader] NeoModLoader.api.ModDeclare+<>c__DisplayClass117_0
+[NeoModLoader] NeoModLoader.api.ModDeclare+<>c__DisplayClass118_0
+[NeoModLoader] NeoModLoader.api.ModDeclareExtensions+<>c
+[NeoModLoader] NeoModLoader.api.ModDeclareExtensions+<>c__DisplayClass1_0
+[NeoModLoader] NeoModLoader.api.ModDeclareExtensions+<>c__DisplayClass1_1
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+FeatureTreeNode[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+FeatureLoadPathNode[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+<>c[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+<>c__DisplayClass10_0[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+<>c__DisplayClass20_0[TMod]
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+<>c__DisplayClass8_0[TMod]
+[NeoModLoader] NeoModLoader.utils.SpriteLoadUtils+NCMSSpritesSettings+SpecificSetting
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass14_0
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass5_0
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass6_0
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass7_0
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass8_0
+[NeoModLoader] NeoModLoader.ui.ModConfigureWindow+ModConfigListItem+<>c__DisplayClass8_1
+[NeoModLoader] NeoModLoader.AndroidCompatibilityModule.PCInputSystem.PCInputSystem+MouseSystem+MouseButton
+[NeoModLoader] NeoModLoader.services.DebugService+Debugger`1+<>c__DisplayClass8_0[T]
+[NeoModLoader] NeoModLoader.General.UI.Tab.WrappedPowersTab+PlaceholdRegions+SimpleRegion
+[NeoModLoader] NeoModLoader.api.ModFeatureManager`1+FeatureLoadPathNode+PlaceholderRootModFeature[TMod]
+[NeoModLoader] Attempting to load NeoModLoader.WorldBoxMod
+[NeoModLoader] Was added
+[Info   :ForceLoadMods] 已通过 patched Update 触发原版 ModLoader: Initialize() 调用成功
+S:76561198810913866
+s:Detect - Steam detecting language
+s:Detect - language cz
+[NML]: NeoModLoader Version: f6017bdcb6a3cfd4855d634e41b274f013463092
+Unloading 631 unused Assets to reduce memory usage. Loaded Objects now: 33186.
+Total: 24.193300 ms (FindLiveObjects: 2.148400 ms CreateObjectMapping: 0.709300 ms MarkObjects: 20.792400 ms  DeleteObjects: 0.542600 ms)
+
+001: Preloading windows (1/5)            = 0.0341
+LocalizedTextManager: total texts loaded: 44
+002: Initialize NeoModLoader             = 0.0297
+[NML]: Checking ForceLoadMods, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\AncientWarfare3.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsConfigurations_1.12 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsExpandedArmory_1.51 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsMedalTraits_1.81 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BetterZoom_1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BoatFix_1.1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BorderControl_1.1.9 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BuzzOff_1.1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\DebugToolsInfo_1.2.3 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\EMPIRECRAFT(帝国盒子) in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\FlagBox_0.1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\MagnetFix_5.0.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\MoreSaves_1.1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\NationalEconomy in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\OldAgeFix_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Optime_0.5.0beta in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\PerformanceOverhaul in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\PowerBox_1.5.1new in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Re-EarlyMordenWar in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\RenderFix_1.2.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Sandbox_1.2.4 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\SHToolkitmod0.1.4-WorldBox0.51.0+ in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\StatusPicker_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\WallBox in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\WarProtectionMod_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\XaviiNationTypes_1.6.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\实体碰撞 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\寒海的全解锁_1.2 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\禁止建造箭塔 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\禁用权能特效_1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\风云排行榜 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\AncientWarfare3.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsConfigurations_1.12 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsExpandedArmory_1.51 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\avbsMedalTraits_1.81 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BetterZoom_1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BoatFix_1.1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BorderControl_1.1.9 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\BuzzOff_1.1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\DebugToolsInfo_1.2.3 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\EMPIRECRAFT(帝国盒子) in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\FlagBox_0.1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\MagnetFix_5.0.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\MoreSaves_1.1.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\NationalEconomy in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\OldAgeFix_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Optime_0.5.0beta in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\PerformanceOverhaul in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\PowerBox_1.5.1new in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Re-EarlyMordenWar in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\RenderFix_1.2.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\Sandbox_1.2.4 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\SHToolkitmod0.1.4-WorldBox0.51.0+ in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\StatusPicker_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\WallBox in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\WarProtectionMod_1.0.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\XaviiNationTypes_1.6.1 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\实体碰撞 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\寒海的全解锁_1.2 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\禁止建造箭塔 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\禁用权能特效_1.0 in Mods
+[NML]: No mod.json file for folder D:\Program Files (x86)\Steam\steamapps\common\worldbox\Mods\风云排行榜 in Mods
+[NML]: Mod WORLDFALL_PACK_WORLDFALL_ZH_CN has missing dependencies:
+    S3COND2_WORLDFALL
+Grab the missing dependency mod and try again.
+003: Load Mods Info And Prepare Mods     = 0.3203
+[NML]: YAMATO_RACE_051 detected as precompiled, compilation phase will be skipped on it!
+<color=red>004: Compile Mods And Load resources     = 3.0995</color>
+005: Load Resources From Mod 中文名         = 0.0681
+006: Load Resources From Mod 趣玩增益FunBoost = 0.0003
+007: Load Resources From Mod 天工技艺Supower = 0.0139
+008: Load Resources From Mod 古典经济学       = 0.0123
+009: Load Resources From Mod No Resource Cap = 0.0001
+010: Load Resources From Mod Bigger Maps = 0.0002
+011: Load Resources From Mod 新战争艺术       = 0.0080
+012: Load Resources From Mod 大和民族        = 0.2819
+013: Load Resources From Mod 中文名 · 文化外称  = 0.0003
+014: Load Resources From Mod 中文名 · 史书事件  = 0.0001
+015: Load Resources From Mod 中文名 · 新支系开姓 = 0.0001
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D0E6C060.dll
+[NML]: [中文名]: OnLoad
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D0E2FA80.dll
+[NML]: [中文名]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D1625020.dll
+[NML]: [趣玩增益FunBoost]: OnLoad
+[NML]: [趣玩增益FunBoost]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D448C9B0.dll
+[NML]: [天工技艺Supower]: OnLoad
+[NML]: Set sp_nw_plants toggle to True
+[NML]: Set sp_nw_trees toggle to True
+[NML]: Set sp_nw_minerals toggle to True
+[NML]: Set sp_nw_nests toggle to True
+[NML]: Set sp_nw_civ_buildings toggle to True
+[NML]: Set sp_nw_other_buildings toggle to True
+[NML]: Set sp_nw_smart_units toggle to True
+[NML]: Set sp_nw_civ_units toggle to True
+[NML]: Set sp_nw_animal_units toggle to True
+[NML]: Set sp_nw_zombie_units toggle to True
+[NML]: Set sp_nw_skeleton_units toggle to True
+[NML]: Set sp_nw_other_units toggle to True
+[NML]: Set sp_nw_frozen_land toggle to True
+[NML]: Set sp_nw_fire_layer toggle to True
+[NML]: Set sp_nw_lava_layer toggle to True
+[NML]: Set sp_nw_cities toggle to True
+[NML]: Set sp_nw_creep toggle to True
+[NML]: [天工技艺Supower]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D46FF010.dll
+[ClassicalEconomics][UnitDiag] Screen=2560x1341 dpi=120 canvasScaleFactor=1 rect=2560x1341 localScale=1 ⇒ 复算布局高=1042.2
+[ClassicalEconomics][ScrollSkinDiag] windows/kingdom 的 Scrollbar 候选 2 个: | [Scrollbar Horizontal] dir=LeftToRight size=1 track=Background trackColor=RGBA(1.000, 1.000, 1.000, 1.000) handle=Handle/UISprite handleColor=RGBA(1.000, 1.000, 1.000, 1.000) | [Scrollbar Vertical] dir=BottomToTop size=0.12 track=ScrollBar_BG trackColor=RGBA(0.000, 0.000, 0.000, 0.000) handle=Handle/ScrollBar_Handle_gray handleColor=RGBA(0.906, 0.325, 0.251, 1.000)
+[ClassicalEconomics] 侧栏滚动条素材: track=ScrollBar_BG handle=ScrollBar_Handle_gray src=本体 windows/kingdom · Scrollbar Vertical
+[ClassicalEconomics][SkinDiag] Image 候选 1130 个: | #0 [PreviousWindowIcon] rect=16x18 type=Sliced sprite=tab_button_vertical spriteRect=20x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 | #1 [Button] rect=16x18 type=Simple sprite=button spriteRect=32x32 border=(6.00, 6.00, 6.00, 6.00) ppu=1 | #2 [Icon] rect=12x14 type=Simple sprite=iconHumans spriteRect=28x28 border=(0.00, 0.00, 0.00, 0.00) ppu=1 | #3 [BackButtonBackground] rect=24x27 type=Sliced sprite=tab_button_vertical spriteRect=20x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 | #4 [Button] rect=28x42 type=Simple sprite=(null) | #5 [Icon] rect=28x28 type=Simple sprite=iconArrowBack spriteRect=28x28 border=(0.00, 0.00, 0.00, 0.00) ppu=1 | #6 [Nooshpere] rect=0x0 type=Sliced sprite=tab_button_vertical_right spriteRect=18x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 | #7 [Icon] rect=28x28 type=Simple sprite=iconKnowledge spriteRect=28x28 border=(0.00, 0.00, 0.00, 0.00) ppu=1 | #8 [Kingdoms] rect=0x0 type=Sliced sprite=tab_button_vertical_right spriteRect=18x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 | #9 [Icon] rect=28x28 type=Simple sprite=iconKingdomList spriteRect=28x28 border=(0.00, 0.00, 0.00, 0.00) ppu=1 | #10 [Favorite] rect=0x0 type=Sliced sprite=tab_button_vertical_right spriteRect=18x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 | #11 [Icon] rect=28x28 type=Simple sprite=iconFavoriteStar spriteRect=28x28 border=(0.00, 0.00, 0.00, 0.00) ppu=1
+[ClassicalEconomics][SkinDiag2] Background 候选: | [BackButtonBackground] rect=24x27 sprite=tab_button_vertical spriteRect=20x43 border=(7.00, 6.00, 2.00, 6.00) ppu=1 type=Sliced | [Background] rect=240x320 sprite=windowBig spriteRect=216x265 border=(99.00, 111.00, 111.00, 126.00) ppu=1 type=Sliced | [BannerBackground] rect=50x50 sprite=windowAvatarElement spriteRect=48x48 border=(23.00, 22.00, 23.00, 25.00) ppu=1 type=Simple | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=background_00 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=background_00 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=alliance_background_16 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=33x33 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Graph Background] rect=210x0 sprite=windowInnerSliced spriteRect=45x21 border=(22.00, 10.00, 23.00, 11.00) ppu=1 type=Tiled | [Background Circle] rect=10x10 sprite=color_swatch spriteRect=8x8 border=(2.00, 2.00, 2.00, 2.00) ppu=1 type=Simple | [PopBar Background] rect=210x0 sprite=windowInnerSliced spriteRect=45x21 border=(22.00, 10.00, 23.00, 11.00) ppu=1 type=Tiled | [Background] rect=33x33 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=26x40 sprite=clan_background_02 spriteRect=26x40 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Background] rect=39x8 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [BannerBackground] rect=50x50 sprite=windowAvatarElement spriteRect=48x48 border=(23.00, 22.00, 23.00, 25.00) ppu=1 type=Simple | [Background] rect=54x54 sprite=banner_part_background3 spriteRect=54x54 border=(0.00, 0.00, 0.00, 0.00) ppu=1 type=Simple | [Traits Background] rect=210x20 sprite=windowInnerSliced spriteRect=45x21 border=(22.00, 10.00, 23.00, 11.00) ppu=1 type=Sliced | [Background] rect=76x15 sprite=windowBar spriteRect=87x31 border=(5.00, 6.00, 5.00, 6.00) ppu=1 type=Sliced | [Background] rect=36x224 sprite=ScrollBar_BG spriteRect=36x43 border=(15.00, 21.00, 20.00, 20.00) ppu=1 type=Sliced | [CloseBackground] rect=40x36 sprite=close_background_0 spriteRect=40x36 border=(22.00, 15.00, 17.00, 20.00) ppu=1 type=Simple
+[ClassicalEconomics] 本体皮肤已抽取: panel=True src=Background/windowBig area=76800 border=(99.00, 111.00, 111.00, 126.00) ppu=1 close=True button=True titleColor=RGBA(1.000, 0.607, 0.110, 1.000) titleSize=10
+[ClassicalEconomics] 王国面板 自动跟随原版国家面板：已开启
+[ClassicalEconomics] W6 侧栏 v2 已构建：13 项 / 桌面档 / 缩放=1.2 / 图标化大按钮 / 可折叠 / 动画=开 / 画布高=1042.2 内容高=808.8 视口高=808.8 ⇒ 一屏放得下 / 滚动条=隐藏 / 滚动条素材=本体 windows/kingdom · Scrollbar Vertical
+[ClassicalEconomics] 快捷键由旧值 G 自动迁到 K（G 与原版 control_unit 冲突）
+[NML]: [古典经济学]: OnLoad
+[ClassicalEconomics] 启动 [OnModLoad] 完成 2 / 失败 0 / 跳过 1，跳过步骤: GameplayAndUI
+[NML]: [古典经济学]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002C1E47960.dll
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002BB269040.dll
+[NML]: [Bigger Maps]: OnLoad
+[NML]: [Bigger Maps]: Bigger Maps: 14 map sizes available
+[NML]: [Bigger Maps]: Bigger Maps: batches of 1024
+[NML]: [Bigger Maps]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002C1C9D020.dll
+[NML]: [新战争艺术]: OnLoad
+[WarAndArt] Registered 4 sequences and 24 traits.
+[NML]: [新战争艺术]: Loaded progression sequences for WorldBox 0.51.2.
+[NML]: [新战争艺术]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D4A55520.dll
+[NML]: [大和民族]: OnLoad
+[YAMATO-BASE] health human=100 Yamato=150
+[YAMATO-BASE] damage human=15 Yamato=19.5
+[YAMATO-BASE] stamina human=100 Yamato=120
+[YAMATO-BASE] speed human=15 Yamato=16.5
+[YAMATO-BASE] lifespan human=70 Yamato=80
+[YAMATO-BASE] birth_rate human=0 Yamato=0
+[YAMATO-BASE] offspring human=5 Yamato=5
+[YAMATO-BASE] army human=0.35 Yamato=0.525
+[NML]: [大和民族]: 大和民族 1.0.6 by valder：强力特色种族、日式建筑、命名与三项专属特质已注册。
+[NML]: [大和民族]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D4A3F590.dll
+[NML]: [中文名 · 文化外称]: OnLoad
+[NML]: [中文名 · 文化外称]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000002D4AC5550.dll
+[NML]: [中文名 · 史书事件]: OnLoad
+[NML]: [中文名 · 史书事件]: Loaded
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000000661C5EE0.dll
+[NML]: [中文名 · 新支系开姓]: OnLoad
+[NML]: [中文名 · 新支系开姓]: Loaded
+[NML]: NCMS Compatible Layer has been initialized.
+<color=red>016: Load Mods                           = 13.3595</color>
+[NML]: Set sp_species_human toggle to False
+[NML]: Set sp_species_elf toggle to False
+[NML]: Set sp_species_orc toggle to False
+[NML]: Set sp_species_dwarf toggle to False
+[NML]: Set sp_species_fox toggle to False
+[NML]: Set sp_species_buffalo toggle to False
+[NML]: Set sp_species_hyena toggle to False
+[NML]: Set sp_species_crocodile toggle to False
+[NML]: Set sp_species_monkey toggle to False
+[NML]: Set sp_species_rhino toggle to False
+[NML]: Set sp_species_frog toggle to False
+[NML]: Set sp_species_snake toggle to False
+[NML]: Set sp_species_dog toggle to False
+[NML]: Set sp_species_wolf toggle to False
+[NML]: Set sp_species_bear toggle to False
+[NML]: Set sp_species_rabbit toggle to False
+[NML]: Set sp_species_cat toggle to False
+[NML]: Set sp_species_raccoon toggle to False
+[NML]: Set sp_species_seal toggle to False
+[NML]: Set sp_species_ostrich toggle to False
+[NML]: Set sp_species_unicorn toggle to False
+[NML]: Set sp_species_rat toggle to False
+[NML]: Set sp_species_chicken toggle to False
+[NML]: Set sp_species_sheep toggle to False
+[NML]: Set sp_species_cow toggle to False
+[NML]: Set sp_species_penguin toggle to False
+[NML]: Set sp_species_armadillo toggle to False
+[NML]: Set sp_species_alpaca toggle to False
+[NML]: Set sp_species_capybara toggle to False
+[NML]: Set sp_species_goat toggle to False
+[NML]: Set sp_species_scorpion toggle to False
+[NML]: Set sp_species_turtle toggle to False
+[NML]: Set sp_species_crab toggle to False
+[NML]: Set sp_species_crystal_sword toggle to False
+[NML]: Set sp_species_smore toggle to False
+[NML]: Set sp_species_acid_blob toggle to False
+[NML]: Set sp_species_flower_bud toggle to False
+[NML]: Set sp_species_lemon_snail toggle to False
+[NML]: Set sp_species_garl toggle to False
+[NML]: Set sp_species_bee toggle to False
+[NML]: Set sp_species_fly toggle to False
+[NML]: Set sp_species_butterfly toggle to False
+[NML]: Set sp_species_grasshopper toggle to False
+[NML]: Set sp_species_beetle toggle to False
+[NML]: Set sp_species_cold_one toggle to False
+[NML]: Set sp_species_necromancer toggle to False
+[NML]: Set sp_species_druid toggle to False
+[NML]: Set sp_species_plague_doctor toggle to False
+[NML]: Set sp_species_white_mage toggle to False
+[NML]: Set sp_species_evil_mage toggle to False
+[NML]: Set sp_species_skeleton toggle to False
+[NML]: Set sp_species_jumpy_skull toggle to False
+[NML]: Set sp_species_ghost toggle to False
+[NML]: Set sp_species_fire_skull toggle to False
+[NML]: Set sp_species_demon toggle to False
+[NML]: Set sp_species_angle toggle to False
+[NML]: Set sp_species_fairy toggle to False
+[NML]: Set sp_species_bandit toggle to False
+[NML]: Set sp_species_snowman toggle to False
+[NML]: Set sp_species_alien toggle to False
+[NML]: Set sp_species_civ_cat toggle to False
+[NML]: Set sp_species_civ_dog toggle to False
+[NML]: Set sp_species_civ_chicken toggle to False
+[NML]: Set sp_species_civ_rabbit toggle to False
+[NML]: Set sp_species_civ_monkey toggle to False
+[NML]: Set sp_species_civ_fox toggle to False
+[NML]: Set sp_species_civ_sheep toggle to False
+[NML]: Set sp_species_civ_cow toggle to False
+[NML]: Set sp_species_civ_armadillo toggle to False
+[NML]: Set sp_species_civ_wolf toggle to False
+[NML]: Set sp_species_civ_bear toggle to False
+[NML]: Set sp_species_civ_rhino toggle to False
+[NML]: Set sp_species_civ_buffalo toggle to False
+[NML]: Set sp_species_civ_hyena toggle to False
+[NML]: Set sp_species_civ_rat toggle to False
+[NML]: Set sp_species_civ_alpaca toggle to False
+[NML]: Set sp_species_civ_capybara toggle to False
+[NML]: Set sp_species_civ_goat toggle to False
+[NML]: Set sp_species_civ_scorpion toggle to False
+[NML]: Set sp_species_civ_crab toggle to False
+[NML]: Set sp_species_civ_penguin toggle to False
+[NML]: Set sp_species_civ_turtle toggle to False
+[NML]: Set sp_species_civ_crocodile toggle to False
+[NML]: Set sp_species_civ_snake toggle to False
+[NML]: Set sp_species_civ_frog toggle to False
+[NML]: Set sp_species_civ_piranha toggle to False
+[NML]: Set sp_species_civ_liliar toggle to False
+[NML]: Set sp_species_civ_garlic_man toggle to False
+[NML]: Set sp_species_civ_lemon_man toggle to False
+[NML]: Set sp_species_civ_acid_gentleman toggle to False
+[NML]: Set sp_species_civ_crystal_golem toggle to False
+[NML]: Set sp_species_civ_candy_man toggle to False
+[NML]: Set sp_species_civ_beetle toggle to False
+[NML]: Set sp_species_civ_seal toggle to False
+[NML]: Set sp_species_civ_unicorn toggle to False
+[NML]: Set sp_species_greg toggle to False
+[NML]: Set sp_species_Yamato toggle to False
+[NML]: Set sp_category_kingdom toggle to True
+[NML]: Set sp_category_city toggle to True
+[NML]: Set sp_category_unit toggle to False
+<color=#0099bc><b>DOTWEEN ► </b></color>Target or field is missing/null () ► 
+
+  at (wrapper managed-to-native) UnityEngine.Transform.set_localScale_Injected(UnityEngine.Transform,UnityEngine.Vector3&)
+  at UnityEngine.Transform.set_localScale (UnityEngine.Vector3 value) [0x00000] in <4e632a45e81e4377a4c9056879e26a03>:0 
+  at DG.Tweening.ShortcutExtensions+<>c__DisplayClass44_0.<DOScale>b__1 (UnityEngine.Vector3 x) [0x00000] in D:\DG\_Develop\__UNITY_ASSETS\_Demigiant\__DOTween\_DOTween.Assembly\DOTween\ShortcutExtensions.cs:621 
+  at DG.Tweening.Plugins.Vector3Plugin.EvaluateAndApply (DG.Tweening.Plugins.Options.VectorOptions options, DG.Tweening.Tween t, System.Boolean isRelative, DG.Tweening.Core.DOGetter`1[T] getter, DG.Tweening.Core.DOSetter`1[T] setter, System.Single elapsed, UnityEngine.Vector3 startValue, UnityEngine.Vector3 changeValue, System.Single duration, System.Boolean usingInversePosition, System.Int32 newCompletedSteps, DG.Tweening.Core.Enums.UpdateNotice updateNotice) [0x0022b] in D:\DG\_Develop\__UNITY_ASSETS\_Demigiant\__DOTween\_DOTween.Assembly\DOTween\Plugins\Vector3Plugin.cs:159 
+  at DG.Tweening.Core.TweenerCore`3[T1,T2,TPlugOptions].ApplyTween (System.Single prevPosition, System.Int32 prevCompletedLoops, System.Int32 newCompletedSteps, System.Boolean useInversePosition, DG.Tweening.Core.Enums.UpdateMode updateMode, DG.Tweening.Core.Enums.UpdateNotice updateNotice) [0x00030] in D:\DG\_Develop\__UNITY_ASSETS\_Demigiant\__DOTween\_DOTween.Assembly\DOTween\Core\TweenerCore.cs:261 
+
+017: Init Mod 中文名                        = 0.0013
+018: Init Mod 趣玩增益FunBoost               = 0.0001
+019: Init Mod 天工技艺Supower                = 0.0000
+020: Init Mod 古典经济学                      = 0.0002
+021: Init Mod Bigger Maps                = 0.0000
+022: Init Mod 新战争艺术                      = 0.0000
+023: Init Mod 大和民族                       = 0.0000
+024: Init Mod 中文名 · 文化外称                 = 0.0000
+025: Init Mod 中文名 · 史书事件                 = 0.0000
+026: Init Mod 中文名 · 新支系开姓                = 0.0000
+027: Post-Init Mod 中文名                   = 0.0014
+028: Post-Init Mod 趣玩增益FunBoost          = 0.0000
+029: Post-Init Mod 天工技艺Supower           = 0.0000
+030: Post-Init Mod 古典经济学                 = 0.0000
+031: Post-Init Mod Bigger Maps           = 0.0000
+032: Post-Init Mod 新战争艺术                 = 0.0000
+[NML]: [大和民族]: 大和民族 PostInit 完成：人物贴图及生成按钮已接入。
+033: Post-Init Mod 大和民族                  = 0.0764
+034: Post-Init Mod 中文名 · 文化外称            = 0.0001
+035: Post-Init Mod 中文名 · 史书事件            = 0.0000
+036: Post-Init Mod 中文名 · 新支系开姓           = 0.0000
+LocalizedTextManager: total texts loaded: 73
+037: NeoModLoader Post Initialize        = 0.0884
+[NML]: -logFile
+[NML]: E:/code/new/工程/wb/ClassicalEconomics/backups/perf-distribution-isolation.log
+038: Check External Mods to Install      = 0.0039
+Total Preloaded Hand Renderer Sprites : 756 with colors 107
+039: Preload hand item textures...       = 0.0456
+Loaded unit related sprites: 14087
+040: Preload main unit textures...       = 0.3746
+Loaded unit related sprites: 15455
+041: Preload unit trait textures...      = 0.0546
+042: Preload building sprite lists...    = 0.0526
+043: Preload building sprites...         = 0.2376
+044: Preload boat animations...          = 0.0685
+045: Preload unit animations...          = 0.1185
+046: Preload pixel bags units...         = 0.1203
+047: Preload pixel bags buildings...     = 0.0925
+049: Close windows                       = 0.0118
+051: Quantum Clean                       = 0.0008
+052: Generate New Map (1/3)              = 0.0007
+054: Clearing World                      = 0.0354
+055: Clean old Tiles                     = 0.0009
+056: Generate New Map (2/3)              = 0.0001
+057: Generate New Map (3/3)              = 0.0008
+058: Recreate Sizes (1/4)                = 0.0089
+059: Recreate Sizes (2/4)                = 0.0008
+060: Prepare Tiles                       = 0.0005
+062: Create Tiles (65536)                = 0.1119
+064: Create Neighbours [65536] (1/3)     = 0.0002
+066: Create Neighbours [65536] (2/3)     = 0.0014
+068: Create Neighbours [65536] (3/3)     = 0.0616
+070: Create Zones                        = 0.0126
+072: Create Chunks                       = 0.0287
+074: Tile Manager                        = 0.0049
+075: Recreate Sizes (3/4) (1/13)         = 0.0042
+076: Recreate Sizes (3/4) (2/13)         = 0.0019
+077: Recreate Sizes (3/4) (3/13)         = 0.0018
+078: Recreate Sizes (3/4) (4/13)         = 0.0018
+079: Recreate Sizes (3/4) (5/13)         = 0.0018
+080: Recreate Sizes (3/4) (6/13)         = 0.0019
+081: Recreate Sizes (3/4) (7/13)         = 0.0019
+082: Recreate Sizes (3/4) (8/13)         = 0.0020
+083: Recreate Sizes (3/4) (9/13)         = 0.0018
+084: Recreate Sizes (3/4) (10/13)        = 0.0019
+085: Recreate Sizes (3/4) (11/13)        = 0.0018
+086: Recreate Sizes (3/4) (12/13)        = 0.0019
+087: Recreate Sizes (3/4) (13/13)        = 0.0019
+088: Recreate Sizes (4/4)                = 0.0067
+089: gen: World Laws                     = 0.0019
+090: gen: Generating Name                = 0.0890
+[SQLITE] new db C:/Users/Administrator/AppData/LocalLow/mkarpenko/WorldBox/stats.s3db
+[SQLITE] opening db 3044002
+091: Creating Stats DB                   = 0.0097
+092: Creating Stats                      = 0.0144
+093: Creating Stats (WorldTable)         = 0.0328
+094: Creating Stats (AllianceTable)      = 0.0093
+095: Creating Stats (ClanTable)          = 0.0098
+096: Creating Stats (CityTable)          = 0.0128
+097: Creating Stats (CultureTable)       = 0.0120
+Firebase Starting Check
+Firebase check continuing on thread
+098: Creating Stats (FamilyTable)        = 0.0280
+099: Creating Stats (ArmyTable)          = 0.0240
+100: Creating Stats (KingdomTable)       = 0.0413
+101: Creating Stats (LanguageTable)      = 0.0118
+Firebase check status
+Firebase is available
+Available
+102: Creating Stats (ReligionTable)      = 0.0094
+103: Creating Stats (SubspeciesTable)    = 0.0115
+104: Creating Stats (WarTable)           = 0.0100
+105: Creating Triggers                   = 0.1684
+107: Preloading windows (2/5)            = 0.0008
+109: Preloading windows (2/5)            = 0.0000
+111: Preloading windows (2/5)            = 0.0000
+113: Preloading windows (2/5)            = 0.0000
+115: Preloading windows (2/5)            = 0.0000
+117: Preloading windows (2/5)            = 0.0000
+119: Preloading windows (2/5)            = 0.0000
+121: Preloading windows (2/5)            = 0.0010
+123: Preloading windows (3/5)            = 0.1095
+124: Preloading windows (4/5) (1/39)     = 0.0057
+125: Preloading windows (4/5) (2/39)     = 0.1454
+126: Preloading windows (4/5) (3/39)     = 0.0012
+127: Preloading windows (4/5) (4/39)     = 0.0965
+128: Preloading windows (4/5) (5/39)     = 0.1039
+129: Preloading windows (4/5) (6/39)     = 0.0458
+130: Preloading windows (4/5) (7/39)     = 0.0530
+131: Preloading windows (4/5) (8/39)     = 0.0153
+132: Preloading windows (4/5) (9/39)     = 0.0652
+133: Preloading windows (4/5) (10/39)    = 0.0197
+134: Preloading windows (4/5) (11/39)    = 0.0517
+135: Preloading windows (4/5) (12/39)    = 0.0846
+136: Preloading windows (4/5) (13/39)    = 0.0287
+137: Preloading windows (4/5) (14/39)    = 0.0155
+138: Preloading windows (4/5) (15/39)    = 0.0190
+139: Preloading windows (4/5) (16/39)    = 0.0170
+140: Preloading windows (4/5) (17/39)    = 0.0205
+141: Preloading windows (4/5) (18/39)    = 0.0149
+142: Preloading windows (4/5) (19/39)    = 0.0179
+143: Preloading windows (4/5) (20/39)    = 0.0161
+144: Preloading windows (4/5) (21/39)    = 0.0173
+145: Preloading windows (4/5) (22/39)    = 0.0120
+146: Preloading windows (4/5) (23/39)    = 0.0193
+147: Preloading windows (4/5) (24/39)    = 0.0093
+148: Preloading windows (4/5) (25/39)    = 0.0155
+149: Preloading windows (4/5) (26/39)    = 0.0139
+150: Preloading windows (4/5) (27/39)    = 0.0105
+151: Preloading windows (4/5) (28/39)    = 0.0280
+152: Preloading windows (4/5) (29/39)    = 0.0068
+153: Preloading windows (4/5) (30/39)    = 0.0709
+154: Preloading windows (4/5) (31/39)    = 0.0370
+155: Preloading windows (4/5) (32/39)    = 0.0683
+156: Preloading windows (4/5) (33/39)    = 0.0189
+157: Preloading windows (4/5) (34/39)    = 0.0583
+158: Preloading windows (4/5) (35/39)    = 0.0203
+159: Preloading windows (4/5) (36/39)    = 0.0078
+160: Preloading windows (4/5) (37/39)    = 0.0024
+161: Preloading windows (4/5) (38/39)    = 0.0399
+162: Preloading windows (4/5) (39/39)    = 0.0195
+163: gen: World Ages                     = 0.0013
+165: Preparing Map                       = 0.0019
+166: Perlin Random Shapes (Init)         = 0.0007
+167: Perlin Random Shapes (1/5)          = 0.0054
+168: Perlin Random Shapes (2/5)          = 0.0033
+169: Perlin Random Shapes (3/5)          = 0.0048
+170: Perlin Random Shapes (4/5)          = 0.0021
+171: Perlin Random Shapes (5/5)          = 0.0023
+173: Perlin Noise                        = 0.0050
+174: Center Gradient                     = 0.0027
+175: Perlin Noise (1)                    = 0.0050
+176: Perlin Noise (2)                    = 0.0054
+177: Perlin Random Shapes (Init)         = 0.0000
+178: Perlin Random Shapes (1/5)          = 0.0026
+179: Perlin Random Shapes (2/5)          = 0.0011
+180: Perlin Random Shapes (3/5)          = 0.0017
+181: Perlin Random Shapes (4/5)          = 0.0037
+182: Perlin Random Shapes (5/5)          = 0.0031
+184: Perlin Ring                         = 0.0136
+186: Gradient Circle Edges               = 0.0040
+188: Generate Tiles (16384/65536)        = 0.0180
+190: Generate Tiles (32768/65536)        = 0.0146
+192: Generate Tiles (49152/65536)        = 0.0141
+194: Generate Tiles (65536/65536)        = 0.0135
+195: Perlin Random Shapes (Init)         = 0.0000
+196: Perlin Random Shapes (1/5)          = 0.0034
+197: Perlin Random Shapes (2/5)          = 0.0029
+198: Perlin Random Shapes (3/5)          = 0.0021
+199: Perlin Random Shapes (4/5)          = 0.0050
+200: Perlin Random Shapes (5/5)          = 0.0019
+201: Perlin Replace                      = 0.0103
+202: Map Chunk Manager (1/2)             = 0.0013
+203: Map Chunk Manager (2/2)             = 0.0900
+204: Add Random Biome                    = 0.0386
+205: Freeze Mountain Tops                = 0.0018
+206: Add Vegetation (1/12)               = 0.0156
+207: Add Vegetation (2/12)               = 0.0023
+208: Add Vegetation (3/12)               = 0.0021
+209: Add Vegetation (4/12)               = 0.0020
+210: Add Vegetation (5/12)               = 0.0017
+211: Add Vegetation (6/12)               = 0.0018
+212: Add Vegetation (7/12)               = 0.0019
+213: Add Vegetation (8/12)               = 0.0016
+214: Add Vegetation (9/12)               = 0.0014
+215: Add Vegetation (10/12)              = 0.0015
+216: Add Vegetation (11/12)              = 0.0015
+217: Add Vegetation (12/12)              = 0.0013
+218: Add Resources                       = 0.0004
+220: Cleaning Up The World               = 0.0523
+222: Drawing Up The World                = 0.1387
+223: Preload rendered sprites...         = 0.0121
+225: Tidying Up The World                = 0.0313
+227: Rewriting The World                 = 0.0928
+229: World Loaded                        = 0.0016
+230: Finishing up...                     = 0.0041
+231: add_volcano                         = 0.0010
+232: spawn_angles                        = 0.0820
+233: Prepare Game Launch                 = 0.0004
+235: Preloading windows (5/5)            = 0.0827
+LOAD TIME INIT: 6.902183
+LOAD TIME CREATE: 0.01376152
+LOAD TIME GENERATE: 25.64505
+236: Start the Game                      = 0.0025
+238: Loading finished                    = 25.6319
+Firebase init
+Firebase init continuing on thread
+Available
+Disabling Discord Integration (Discord not running, or game not run as Administrator)
+Discord.ResultException: InternalError
+  at Discord.Discord..ctor (System.Int64 clientId, System.UInt64 flags) [0x00328] in /github/workspace/Assets/Plugins/DiscordGameSDK/Core.cs:1017 
+  at DiscordTracker.Start () [0x00018] in /github/workspace/Assets/Scripts/tools/rich/DiscordTracker.cs:35 
+Firebase task status
+Firebase loaded
+Ver 0.51.2 0.51.2

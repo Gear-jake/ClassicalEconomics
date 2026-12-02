@@ -13,6 +13,8 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 | `difficulty_preset` | **Difficulty presets**: 0=easy / 1=standard / 2=harsh (Gini 0.95/0.90/0.85, grace 12/8/5 years, wealth tax 20/30/40%, debt rate 4/6/9%, monopoly cut 10/15/20%, pressure decay 4/2/1) |
 | `perf_preset` | Performance preset: 0=low / 1=standard / 2=high |
 | `ui_scale` | UI scale |
+| `hoi4_label_scale` | 1.0 | 0.5-3.0 | Country / alliance name size multiplier |
+| `hoi4_label_city_scale` | 0.42 | 0.2-2.0 | City name size multiplier |
 | `nation_claim_hotkey` | Hotkey to claim a nation (default G) |
 | `pause_on_panel_open` | Pause the game while a panel is open |
 | `log_worldlog` | World log (diagnostics) |

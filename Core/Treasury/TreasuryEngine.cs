@@ -91,7 +91,7 @@ namespace EconomyMod.Core.Treasury
                         // 若把日志塞在记账分支里就永远看不到"打折"这件事本身（2026-10-12 踩过）。
                         if (UnrestConfig.Instance.LogToWorldLog && control < 1f)
                         {
-                            Debug.Log("[经济] 进贡 城=" + GameHelpers.SafeCityName(city)
+                            Core.LogGate.V("[经济] 进贡 城=" + GameHelpers.SafeCityName(city)
                                 + " 年税基=" + inflow
                                 + " 贡率=" + tributeRate.ToString("F2")
                                 + " 控制力=" + control.ToString("F2")
@@ -140,7 +140,7 @@ namespace EconomyMod.Core.Treasury
 
                 if (UnrestConfig.Instance.LogToWorldLog && (tributeTotal > 0L || salaryTotal > 0L))
                 {
-                    Debug.Log("[经济] 金库结算 " + GameHelpers.SafeKingdomName(k)
+                    Core.LogGate.V("[经济] 金库结算 " + GameHelpers.SafeKingdomName(k)
                         + " 城市=" + cityCount
                         + " 进贡=" + tributeTotal
                         + " 工资=" + salaryTotal

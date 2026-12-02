@@ -273,7 +273,10 @@ namespace EconomyMod.Core
         /// </summary>
         public static void Notify(string msg)
         {
-            try { WorldTip.showNowTop(msg, false); } catch (System.Exception) { }
+            System.Exception sendError = null;
+            try { WorldTip.showNowTop(msg, false); }
+            catch (System.Exception e) { sendError = e; }
+            try { TipDiagnostics.Record(msg, sendError); } catch (System.Exception) { }
         }
 
         /// <summary>

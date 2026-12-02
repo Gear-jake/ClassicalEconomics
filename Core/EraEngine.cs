@@ -67,7 +67,8 @@ namespace EconomyMod.Core
             // 注意：不写原版王国特质（era_* 未在 KingdomTraitLibrary 注册，addTrait 静默无效），
             // 时代标记仅存于本模组字典，国民加成走已注册的 Actor 特质（真实生效）。
             GameHelpers.Log($"[ClassicalEconomics] {EventName(kingdomTrait)} <{GameHelpers.SafeKingdomName(kingdom)}> 时代开启（国民加成生效）");
-            GameHelpers.NotifyLocalized("toast_era_start", EventName(kingdomTrait), GameHelpers.SafeKingdomName(kingdom));
+            // 【2026-11-26 用户要求】不再弹"[时代] … 开启"的大横幅（文案里还带未替换的 <angle>），
+            // 时代开启只留日志与事件流，屏幕不再被打断。
             EventStreamService.Record(EventTypeOf(kingdomTrait), GameHelpers.SafeKingdomName(kingdom), 0);
         }
 

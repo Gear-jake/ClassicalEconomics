@@ -280,16 +280,49 @@ namespace EconomyMod.Core
                     if (!IsKingdomMode()) return null;           // 条件②③：只有国家模式
                     long gdpK = KingdomGdp(pKingdom);
                     if (gdpK <= 0L) return null;                 // 条件④
-                    return Compose(true, gdpK);
+                    return Cached(true, pKingdom.id, gdpK);
                 }
                 if (pCity == null) return null;
                 if (!IsCityMode()) return null;                  // 条件②③：只有城市模式
                 long gdpC = CityGdp(pCity);
                 if (gdpC <= 0L) return null;                     // 条件④
-                return Compose(false, gdpC);
+                return Cached(false, pCity.id, gdpC);
             }
             // 异常 ⇒ 不显示，绝不炸渲染（这一行必须独占：门禁用"绝不抛出"的锚点）
             catch (Exception) { return null; }
+        }
+
+        // ===== 后缀字符串缓存 =====
+        //
+        // 【2026-11-17 性能】拉近镜头时同屏名牌会从几十块涨到几百块，Compose 每块每帧都要拼一次字符串
+        // （装箱 + 数字格式化 + 拼接）⇒ 明显掉帧/卡顿。GDP 只在年度结算时变化，所以按 (类型, id) 缓存
+        // 上次拼好的字符串，GDP 没变就直接返回同一个引用：稳态零分配、零格式化。
+
+        private struct SuffixEntry
+        {
+            internal long Gdp;
+            internal string Text;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<long, SuffixEntry> _suffixCache
+            = new System.Collections.Generic.Dictionary<long, SuffixEntry>(256);
+        private const int SuffixCacheMax = 1024;
+
+        private static string Cached(bool pIsKingdom, long pId, long pGdp)
+        {
+            long key = pId | (pIsKingdom ? (1L << 62) : 0L);
+            SuffixEntry hit;
+            if (_suffixCache.TryGetValue(key, out hit) && hit.Gdp == pGdp) return hit.Text;
+            string text = Compose(pIsKingdom, pGdp);
+            if (_suffixCache.Count >= SuffixCacheMax) _suffixCache.Clear();
+            _suffixCache[key] = new SuffixEntry { Gdp = pGdp, Text = text };
+            return text;
+        }
+
+        /// <summary>换局/换语言时清空（文本随语言变）。</summary>
+        internal static void ClearSuffixCache()
+        {
+            try { _suffixCache.Clear(); } catch (Exception) { }
         }
 
         // ===== 本地化取词 + 后缀拼装（每帧路径：稳态零查表、零分配，见类头注释）=====
@@ -305,6 +338,7 @@ namespace EconomyMod.Core
                 string lang = Services.LocalizationService.CurrentLanguage;   // 自身已是缓存属性
                 if (lang == _locLang) return;
                 _locLang = lang;
+                ClearSuffixCache();   // 文本随语言变，旧缓存必须丢
                 _locLabel = Services.LocalizationService.Get("nameplate_gdp");
                 string fmt = Services.LocalizationService.Get("nameplate_gdp_fmt");
                 if (!SplitTemplate(fmt, out _locPrefix, out _locMid, out _locTail)) FallbackShape();

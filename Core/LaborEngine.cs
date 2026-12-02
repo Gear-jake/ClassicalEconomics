@@ -26,9 +26,25 @@ namespace EconomyMod.Core
         private static readonly Dictionary<long, float> _wageMultCache = new Dictionary<long, float>(8);
 
         /// <summary>每个采集周期清一次缓存（由 DataCollector.Collect 调用）。</summary>
-        public static void BeginCycle()
+        private static readonly int[] _cycleWages = new int[CodeOther + 1];
+
+        internal static bool BeginCycle(bool applySideEffects)
         {
-            if (_wageMultCache.Count > 0) _wageMultCache.Clear();
+            _wageMultCache.Clear();
+            if (!applySideEffects || Core.Compat.CompatMode.Active) return false;
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null || !cfg.LaborEnabled) return false;
+            float phaseMult = EconomyCycleModulator.IncomeMultiplier();
+            // 法典系统删除后 WageMult 恒为 1，按原公式顺序预先计算各职业工资。
+            for (byte code = 1; code <= CodeOther; code++)
+                _cycleWages[code] = Mathf.Max(1, Mathf.RoundToInt(cfg.LaborWageBase * ProductivityOf(code) * phaseMult));
+            return true;
+        }
+
+        internal static void PayCycleWage(Actor actor, byte code)
+        {
+            if (code == CodeNone || code > CodeOther) return;
+            try { actor.addMoney(_cycleWages[code]); } catch (System.Exception) { }
         }
 
         private static float WageMult(Actor actor)

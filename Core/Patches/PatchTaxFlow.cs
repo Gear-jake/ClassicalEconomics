@@ -158,7 +158,23 @@ namespace EconomyMod.Core.Patches
                     // 【2-C 逐城税制】税率来源：**该市民所在城 × 该市民所属阶层**（贵族/士兵/市民/平民）。
                     //   拿不到数据（无城扩展 / 未分层 / 配置未就绪）时回退原版 `kingdom.getTaxRateLocal()`，
                     //   改造前后在"无数据"路径上逐字一致（那条路径仍带 TaxCut/TaxUp 的 trait 效果）。
-                    float rate = ResolveCitizenTaxRate(city, kingdom, pActor);
+                    float rate = Num.Safe(ResolveCitizenTaxRate(city, kingdom, pActor), CityEconomy.VanillaDefaultTaxRate, "TaxFlow.baseRate");
+                    // 【A7 2026-11-19】科技效率接入税收：EfficiencyOf = 1 + 档位×TechEfficiencyPerStage。
+                    // 只放大**税率**，keep = loot - tax 的补数形式不变 ⇒ 守恒关系不破。
+                    try { rate = Num.Clamp(rate * Core.Tech.TechLine.EfficiencyOf(kingdom), 0f, 0.9f, rate, "TaxFlow.techRate"); } catch (System.Exception) { }
+                    // 【Wave6】实业工厂的**税基加成**：提高该城应税能力（税率乘子），
+                    //   keep = loot - tax 的补数形式不变 ⇒ 守恒不变。封顶 0.9 防超税率。
+                    try
+                    {
+                        float factoryBonus = Core.Industry.Factory.TaxBaseBonusOf(city)
+                            + Core.Tech.TechPolicy.TaxBaseBonusOf(kingdom);   // 工厂 + 关市之征
+                        if (Num.Safe(factoryBonus, 0f, "TaxFlow.factoryBonus") > 0f)
+                        {
+                            rate *= (1f + factoryBonus);
+                            if (rate > 0.9f) rate = 0.9f;
+                        }
+                    }
+                    catch (System.Exception) { }
                     int tax = (int)(loot * rate);
                     int keep = loot - tax;
                     int leaderCut = (int)(tax * LeaderCut());

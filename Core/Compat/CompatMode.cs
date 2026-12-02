@@ -147,7 +147,10 @@ namespace EconomyMod.Core.Compat
         /// <summary>外交大修是否在场（文件命中 **或** 运行时程序集命中）。**不含**帝盒优先判定。</summary>
         private static bool DujPresent
         {
-            get { Probe(false); return _hit[SigDuj] || DujAssemblyPresent(); }
+            // 【2026-11-16 实机修】只认**运行时程序集**：文件命中会被我们自己的源码注释误伤
+            // （我们部署的 Source\ 里到处写着“外交大修”，文件扫描把它当成了在场证据 ⇒
+            //   税链被让渡给一个根本没启用的模组，王国金库永远 0）。
+            get { Probe(false); return DujAssemblyPresent(); }
         }
 
         /// <summary>外交大修是否生效 —— 与帝盒冲突时恒 false（两个模组本身互不兼容，帝盒优先）。</summary>
@@ -403,7 +406,7 @@ namespace EconomyMod.Core.Compat
         // ───────────────────────── 程序集判据 ─────────────────────────
 
         /// <summary>帝盒程序集是否已在运行时加载（命中一次永久缓存；未命中每 2 秒重扫）。</summary>
-        private static bool EcAssemblyPresent()
+        internal static bool EcAssemblyPresent()
         {
             if (_ecAsm == 1) return true;
             if (_ecAsm == -1 && Time.realtimeSinceStartup < _ecAsmNextAt) return false;

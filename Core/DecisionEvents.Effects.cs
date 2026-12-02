@@ -55,7 +55,7 @@ namespace EconomyMod.Core
             //      税基流失、腐败漏损、央地分成）。它这套账拿不到 ⇒ **整段跳过**：不回退去扣我们的钱、不写 0。
             if (o.residentsTaxRatio > 0f && playerInvolved)
             {
-                if (compatMoneyOff) { long ecTax = 0L; if (Compat.CompatMetrics.TryCollectResidentTax(k, o.residentsTaxRatio, out ecTax)) goldMoved += ecTax; }
+                if (compatMoneyOff) { long ecTax = 0L; if (Compat.Capabilities.Residents.TryCollectTax(k, o.residentsTaxRatio, out ecTax)) goldMoved += ecTax; }
                 else
                 {
                     long target = (long)((stats?.ActorCount ?? 0) * (stats?.AvgWealth ?? 0f) * o.residentsTaxRatio);
@@ -72,7 +72,7 @@ namespace EconomyMod.Core
             if (o.poorReliefRatio > 0f && playerInvolved)
             {
                 long fund = (long)(NationEngine.Treasury * o.poorReliefRatio);
-                if (compatMoneyOff) { long ecGiven = 0L; if (fund > 0L) Compat.CompatMetrics.TryRelieveResidents(k, fund, out ecGiven); }
+                if (compatMoneyOff) { long ecGiven = 0L; if (fund > 0L) Compat.Capabilities.Residents.TryRelieve(k, fund, out ecGiven); }
                 else if (fund > 0 && NationEngine.TrySpend(fund))
                     NationEngine.DistributeToPoor(k, fund, stats);
             }

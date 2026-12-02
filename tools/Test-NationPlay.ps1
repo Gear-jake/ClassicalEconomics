@@ -111,7 +111,8 @@ if (-not (Test-Path -LiteralPath $integrationPath -PathType Leaf)) {
     Assert ($integration -match 'return;') 'integration must bail out before any patch work'
     Assert ($integration -match 'PowerButtonCreator\.CreateSimpleButton') 'integration must create the entry via NML PowerButtonCreator (PowerBox pattern)'
     Assert ($integration -match 'NationEngine\.Claim') 'integration entry must claim the shown kingdom'
-    Assert ($integration -match 'SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') 'integration entry must open the cabinet (via W6 sidebar single path)'
+    # 【2026-12-01 换锚点】旧内阁停用，入口改为信息栏 CabinetV6Window.OpenForRoleplay()；契约与强度不变（必须真开内阁）。
+    Assert ($integration -match 'CabinetV6Window\.OpenForRoleplay\(\)') 'integration entry must open the cabinet (via W6 sidebar single path)'
     Assert ($integration -match 'catch \(System\.Exception') 'integration must fail closed on reflection/unexpected errors'
     # 【W3 换锚点】补丁安装已统一到 PatchInstaller；契约不变：国家窗口集成必须被安装。
 $patchInstaller = Read-Source (Join-Path $Root 'Core\PatchInstaller.cs')

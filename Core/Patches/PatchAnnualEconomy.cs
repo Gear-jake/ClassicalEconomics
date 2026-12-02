@@ -62,7 +62,9 @@ namespace EconomyMod.Core.Patches
                 //   ⇒ 兼容模式下这条链路一行都不许进（管线那条链同理，见 AnnualPipeline.SkipInCompat）。
                 //   位置说明：必须排在 econ_rework 总开关门槛**之后**（Test-EconMirror 断言 try 块第一条就是它）。
                 if (Core.Compat.CompatMode.Active) return;
-                Treasury.AnnualEconomy.OnYear();
+                long stamp = FrameStallProbe.Begin();
+                try { Treasury.AnnualEconomy.OnYear(); }
+                finally { FrameStallProbe.End(stamp, 5); }
             }
             catch (System.Exception e)
             {

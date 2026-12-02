@@ -1,0 +1,76 @@
+using System;
+using System.Reflection;
+
+namespace EconomyMod.Core.Compat
+{
+    /// <summary>
+    /// 【2026-11-20 外交大修兼容】判断某个王国是否「附庸」，用于地图铭牌不显示附庸名。
+    /// 做法：反射扫描已加载程序集里名字含 Diplomacy 的类型，找 IsVassal / GetOverlord / Suzerain 之类成员；
+    /// 找到就调用，找不到就返回 false（等于不改变行为）。这样不硬编码对方 API，装不装都不炸。
+    /// </summary>
+    internal static class VassalProbe
+    {
+        private static bool _resolved;
+        private static MethodInfo _isVassal;
+        private static MethodInfo _getOverlord;
+
+        private static void Resolve()
+        {
+            if (_resolved) return;
+            _resolved = true;
+            try
+            {
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type[] types;
+                    try { types = asm.GetTypes(); } catch (Exception) { continue; }
+                    for (int i = 0; i < types.Length; i++)
+                    {
+                        var t = types[i];
+                        var n = t.FullName ?? "";
+                        // 【2026-11-20 读外交大修源码后确定】真正的入口是静态类 `Vassals`：
+                        //   Vassals.GetOverlord / IsVassal / GetVassals / HasVassals / Root
+                        bool isVassalsType = t.Name == "Vassals" || n.EndsWith(".Vassals");
+                        if (!isVassalsType &&
+                            n.IndexOf("Diplomacy", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            n.IndexOf("Duj", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        var ms = t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                        for (int m = 0; m < ms.Length; m++)
+                        {
+                            var mi = ms[m];
+                            if (mi.ReturnType != typeof(bool)) continue;
+                            var ps = mi.GetParameters();
+                            if (ps.Length != 1 || ps[0].ParameterType != typeof(Kingdom)) continue;
+                            // 【2026-11-20 修「附庸/宗主反了」】之前用 Contains("vassal") 匹配，
+                            // 把 `HasVassals(Kingdom)`（宗主为真）也当成判定方法 ⇒ 结果正好相反。
+                            // 现在只认精确的 IsVassal / IsSubject / IsTributary，并优先用 GetOverlord。
+                            var nm = mi.Name;
+                            if (nm == "IsVassal" || nm == "IsSubject" || nm == "IsTributary") _isVassal = mi;
+                            if (mi.ReturnType == typeof(Kingdom) && (nm == "GetOverlord" || nm == "GetSuzerain" || nm == "GetRoot")) _getOverlord = mi;
+                        }
+                        if (_isVassal != null) return;
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>true = 是附庸（铭牌应隐藏）。</summary>
+        internal static bool IsVassal(Kingdom k)
+        {
+            if (k == null) return false;
+            Resolve();
+            try
+            {
+
+                if (_getOverlord != null)
+                {
+                    var o = _getOverlord.Invoke(null, new object[] { k }) as Kingdom;
+                    return o != null && o != k;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+    }
+}

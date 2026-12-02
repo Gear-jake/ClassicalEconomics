@@ -101,7 +101,40 @@ namespace EconomyMod.UI
                 _wealthColumns, _rows,
                 i => i == 0 ? new Color(1f, 0.84f, 0.2f, 0.15f) : (Color?)null,
                 i => i == 0 ? GoldRow : TextColor);
-            if (table != null) _lines.Add(table);
+            if (table != null)
+            {
+                _lines.Add(table);
+                // 行点击跳转：表格行是 "Row" 子物体，默认底图不接收射线，这里补 Button。
+                int rowIndex = 0;
+                foreach (Transform child in table.transform)
+                {
+                    if (child == null || child.name != "Row") continue;
+                    int idx = rowIndex++;
+                    var img = child.GetComponent<UnityEngine.UI.Image>();
+                    if (img != null) img.raycastTarget = true;
+                    var btn = child.gameObject.AddComponent<UnityEngine.UI.Button>();
+                    if (img != null) btn.targetGraphic = img;
+                    btn.onClick.AddListener(() => { try { OpenRichActor(idx); } catch (System.Exception) { } });
+                }
+            }
+        }
+
+        /// <summary>点击榜单某一行：选中该人物并打开原版人物窗口（与面板里"点击查看"同一条路）。</summary>
+        private void OpenRichActor(int index)
+        {
+            try
+            {
+                var entries = DataCollector.TopRich;
+                if (entries == null || index < 0 || index >= entries.Count) return;
+                long id = entries[index].Id;
+                if (id == 0L) return;
+                Actor found = null;
+                try { if (World.world != null && World.world.units != null) found = World.world.units.get(id); } catch (System.Exception) { }
+                if (found == null || found.isRekt()) return;
+                try { SelectedUnit.select(found); } catch (System.Exception) { }
+                try { ScrollWindow.showWindow("unit", pSkipAnimation: true); } catch (System.Exception) { }
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>富豪榜表格列（静态缓存）。</summary>

@@ -107,7 +107,7 @@ namespace EconomyMod.Core
             LastShrunkCount = shrunk;
             LastCleanupRealtime = UnityEngine.Time.realtimeSinceStartup;
 
-            UnityEngine.Debug.Log(
+            if (Core.LogGate.Verbose) UnityEngine.Debug.Log(
                 $"[ClassicalEconomics] 自动内存清理：收缩 {shrunk} 个缓冲，托管堆 " +
                 $"{FormatMb(heapBefore)}→{FormatMb(heapAfter)} MB（{(forced ? "精确" : "估算")}释放 {FormatMb(LastFreedBytes)} MB），" +
                 $"Unity 已用 {FormatMb(UnityUsedBytes)} MB / 保留 {FormatMb(UnityReservedBytes)} MB");

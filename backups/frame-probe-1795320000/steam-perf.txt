@@ -1,0 +1,14 @@
+# 自动 A/B 体检：auto=1 后正常玩 45 秒即可，结果写 runtime.log 的「性能A/B」行
+auto=1
+enabled=1
+tick=1
+takeover=1
+capture=1
+estates=1
+refresh=1
+pipeline=1
+road=1
+updatecore=1
+fpslog=1
+corecadence=2
+label_simple=0

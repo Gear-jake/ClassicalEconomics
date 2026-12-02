@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 # ─────────────────────────────────────────────────────────────────────────────
 # R2 控制力门禁（结构）：
 #
-#   1. 首都恒 1.0；全部结果钳制在 [0.05, 1.0]（删任一 clamp → RED）；
+#   1. 首都和平时恒 1.0、战时只受半额惩罚；全部结果钳制在 [0.05, 1.0]（删任一 clamp → RED）；
 #   2. 公式 = **到首都的格距衰减**（不是 BFS 跳数 —— 实机验证 BFS 在同岛 80 格阈值下
 #      整张图一个颜色，经济新生已因此废弃 BFS；本工程直接采用距离衰减）；
 #   3. 数值全部来自 UnrestConfig（decay / base），源码不得写死；
@@ -46,7 +46,10 @@ function Get-ControlViolation {
     # ── 1) 首都恒 1.0 + 双向钳制 ──
     if (-not [regex]::IsMatch($Ctrl, 'internal const float MaxControl = 1\.0f'))     { return 'missing-max-control-const' }
     if (-not [regex]::IsMatch($Ctrl, 'internal const float MinControl = 0\.05f'))    { return 'missing-min-control-const' }
-    if (-not [regex]::IsMatch($Ctrl, 'SetControl\(c, MaxControl\)'))               { return 'capital-not-forced-to-max-control' }
+    if ($Ctrl -notmatch 'float warMul = WarControlMultiplier\(kingdom, cfg\);') { return 'war-multiplier-not-wired' }
+    if ($Ctrl -notmatch 'if\s*\(c == kingdom\.capital\)\s*\{\s*float capitalMul = 1f - \(1f - warMul\) \* 0\.5f;\s*SetControl\(c, MaxControl \* capitalMul\);\s*continue;') { return 'capital-must-use-half-war-penalty' }
+    if ($Ctrl -notmatch 'if \(wars <= 0\) return 1f;') { return 'peace-must-keep-capital-at-max' }
+    if ($Ctrl -notmatch 'v \*= warMul;\s*if \(v > MaxControl\) v = MaxControl;\s*if \(v < MinControl\) v = MinControl;\s*SetControl\(c, v\);') { return 'noncapital-must-apply-war-penalty-then-clamp' }
     if (-not [regex]::IsMatch($Ctrl, 'if \(control > MaxControl\) control = MaxControl')) { return 'missing-upper-clamp' }
     if (-not [regex]::IsMatch($Ctrl, 'if \(control < MinControl\) control = MinControl')) { return 'missing-lower-clamp' }
     # 【2026-10-19】线性 proximity 中间量已随指数曲线删除；改为断言"base 也要被钳进 [0,1]"（同一条不变量，
@@ -150,6 +153,11 @@ function Test-Mutation {
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
 
+Test-Mutation 'capital-ignores-war' ($ctrl -replace 'SetControl\(c, MaxControl \* capitalMul\)', 'SetControl(c, MaxControl)') $trea $ann $unre $pipe
+Test-Mutation 'capital-full-war-penalty' ($ctrl -replace '\(1f - warMul\) \* 0\.5f', '(1f - warMul)') $trea $ann $unre $pipe
+Test-Mutation 'peacetime-penalty' ($ctrl -replace 'if \(wars <= 0\) return 1f;', 'if (wars <= 0) return 0.9f;') $trea $ann $unre $pipe
+Test-Mutation 'noncapital-ignores-war' ($ctrl -replace 'v \*= warMul;', '') $trea $ann $unre $pipe
+
 # 变异 1：删下钳制（边疆城市控制力可跌破 0）
 Test-Mutation 'lower-clamp-removed' ($ctrl -replace 'if \(control < MinControl\) control = MinControl;', '') $trea $ann $unre $pipe
 
@@ -184,5 +192,5 @@ Test-Mutation 'unrest-shift-not-multiplicative' $ctrl $trea $ann ($unre -replace
 # 这正是实机静默失效的原因，R0/R1/R2 的年度日志会重新变成 0 行。
 Test-Mutation 'pipeline-rewired-away' $ctrl $trea $ann $unre ($pipe -replace 'case AnnualStage\.EconRework:', 'case AnnualStage\.NeverRuns:')
 
-Write-Host 'CONTROL_ENGINE_GREEN: 指数衰减（base→1 平滑收敛，永不饱和）+ λ 按本国跨度锚定（最远城≈0.50）+ 双钳制 + 年缓存 + 进贡因子 + 乘性动荡下移 + 管线接线（11 mutations RED）'
+Write-Host 'CONTROL_ENGINE_GREEN: 指数衰减（base→1 平滑收敛，永不饱和）+ λ 按本国跨度锚定（最远城≈0.50）+ 双钳制 + 年缓存 + 进贡因子 + 乘性动荡下移 + 管线接线（15 mutations RED）'
 exit 0

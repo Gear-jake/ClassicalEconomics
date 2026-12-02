@@ -30,38 +30,45 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>按文件名加载 9-slice Sprite（border 16px，正素材为 64~96px 圆角石板）。失败返回 null。</summary>
-        public static Sprite Get(string name)
+        /// <summary>默认 border 的 9-slice 素材入口，保持现有窗口调用不变。</summary>
+        public static Sprite Get(string name) => Get(name, Mathf.RoundToInt(WideKit.ArtSliceBorder));
+
+        /// <summary>按文件名加载自有 9-slice Sprite；不同底板可指定各自的固定边框厚度。</summary>
+        public static Sprite Get(string name, int border)
         {
-            if (_cache.TryGetValue(name, out var s)) return s;
-            if (_failed.Contains(name)) return null;
+            if (string.IsNullOrEmpty(name)) return null;
+            int slice = Mathf.Max(0, border);
+            string cacheKey = name + "#" + slice;
+            if (_cache.TryGetValue(cacheKey, out var s)) return s;
+            if (_failed.Contains(cacheKey)) return null;
             Texture2D tex = null;
             try
             {
                 string dir = ArtDir;
-                if (string.IsNullOrEmpty(dir)) { _failed.Add(name); return null; }
+                if (string.IsNullOrEmpty(dir)) { _failed.Add(cacheKey); return null; }
                 string path = Path.Combine(dir, name + ".png");
-                if (!File.Exists(path)) { _failed.Add(name); return null; }
+                if (!File.Exists(path)) { _failed.Add(cacheKey); return null; }
                 tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (!tex.LoadImage(File.ReadAllBytes(path)))
                 {
                     Object.Destroy(tex);
                     tex = null;
-                    _failed.Add(name);
+                    _failed.Add(cacheKey);
                     return null;
                 }
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Bilinear;
+                int safeBorder = Mathf.Clamp(slice, 0, Mathf.Min(tex.width, tex.height) / 2);
                 var spr = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
                     new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
-                    // 9-slice border：四边各 16px。参数唯一出处 = WideKit.ArtSliceBorder（2-A 收编）
-                    new Vector4(WideKit.ArtSliceBorder, WideKit.ArtSliceBorder,
-                                WideKit.ArtSliceBorder, WideKit.ArtSliceBorder));
-                _cache[name] = spr;
+                    new Vector4(safeBorder, safeBorder, safeBorder, safeBorder));
+                _cache[cacheKey] = spr;
                 return spr;
             }
             catch (System.Exception)
             {
                 if (tex != null) Object.Destroy(tex);
-                _failed.Add(name);
+                _failed.Add(cacheKey);
                 return null;
             }
         }

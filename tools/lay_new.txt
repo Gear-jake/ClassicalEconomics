@@ -1,0 +1,97 @@
+        private static bool Lay(Label label, Item item, float scaleMul, out Vector4 rect)
+        {
+            rect = default(Vector4);
+            var pts = item.Points;
+            int len = Mathf.Min(item.Text.Length, label.Glyphs.Count);
+            if (len <= 0) return false;
+
+            Vector2 center = Vector2.zero;
+            for (int i = 0; i < pts.Count; i++) center += pts[i];
+            center /= pts.Count;
+            if (pts.Count == 1) center = pts[0];
+
+            float xx = 0, yy = 0, xy = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float dx = pts[i].x - center.x, dy = pts[i].y - center.y;
+                xx += dx * dx; yy += dy * dy; xy += dx * dy;
+            }
+            float rad = 0.5f * Mathf.Atan2(2f * xy, xx - yy);
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            if (dir.x < 0f) dir = -dir;
+            float span = 0f;
+            for (int i = 0; i < pts.Count; i++) span = Mathf.Max(span, Mathf.Abs(Vector2.Dot(pts[i] - center, dir)));
+            float size = Mathf.Max(2f, span * 2f);
+
+            float perChar = size / Mathf.Max(1f, len);
+            float scBase = scaleMul >= 1f
+                ? Mathf.Clamp(perChar * 0.9f, 0.35f, 6f) * scaleMul * ScaleOf()
+                : 1.8f * scaleMul * ScaleOf();
+
+            // 【用户要求】所有国家/城市都要显示：冲突时先**逐级缩小**，缩到最小仍冲突也照样画（不再丢弃）
+            float[] shrinkSteps = { 1f, 0.8f, 0.66f, 0.55f, 0.46f, 0.38f };
+            float sc = scBase, spacing = _advance * sc, totalW = (len - 1) * spacing;
+            float halfW = 0f, halfH = 0f;
+            bool placed = false;
+            for (int step = 0; step < shrinkSteps.Length; step++)
+            {
+                sc = scBase * shrinkSteps[step];
+                spacing = _advance * sc;
+                totalW = (len - 1) * spacing;
+                halfW = Mathf.Max(totalW * 0.5f + _advance * sc * 0.7f, 1.1f);
+                halfH = Mathf.Max(sc * 0.82f, 0.9f);
+                bool clash = false;
+                for (int i = 0; i < _rects.Count; i++)
+                {
+                    var r = _rects[i];
+                    if (Mathf.Abs(r.x - center.x) < (r.z + halfW) * 0.92f &&
+                        Mathf.Abs(r.y - center.y) < (r.w + halfH) * 1.15f) { clash = true; break; }
+                }
+                if (!clash) { placed = true; break; }
+            }
+            if (!placed) { /* 全部缩级都冲突 ⇒ 仍以最小字号画出，保证「所有名字都有」 */ }
+            rect = new Vector4(center.x, center.y, halfW, halfH);
+
+            var outCol = OutlineFor(item.Color);
+            for (int i = 0; i < len; i++)
+            {
+                var g = label.Glyphs[i];
+                string letter = item.Text[i].ToString();
+                if (g.Main != null) { if (g.Main.text != letter) g.Main.text = letter; g.Main.color = item.Color; }
+                for (int o = 0; o < g.Outline.Length; o++)
+                {
+                    var om = g.Outline[o];
+                    if (om == null) continue;
+                    if (om.text != letter) om.text = letter;
+                    om.color = outCol;
+                }
+                g.Root.transform.localScale = new Vector3(sc, sc, 1f);
+            }
+
+            if (len <= 3)
+            {
+                for (int i = 0; i < len; i++)
+                {
+                    float x = (i - (len - 1) * 0.5f) * spacing;
+                    label.Glyphs[i].Root.transform.position = new Vector3(center.x + dir.x * x, center.y + dir.y * x, 0f);
+                    label.Glyphs[i].Root.transform.rotation = Quaternion.identity;
+                }
+            }
+            else
+            {
+                float half = Mathf.Max(totalW * 0.5f, spacing * 0.5f);
+                Vector2 p0 = center - dir * half;
+                Vector2 p1 = center;
+                Vector2 p2 = center + dir * half;
+                for (int i = 0; i < len; i++)
+                {
+                    float t = len == 1 ? 0.5f : (float)i / (len - 1);
+                    Vector2 p = (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * p1 + t * t * p2;
+                    Vector2 tg = 2 * (1 - t) * (p1 - p0) + 2 * t * (p2 - p1);
+                    float deg = Mathf.Atan2(tg.y, tg.x) * Mathf.Rad2Deg;
+                    label.Glyphs[i].Root.transform.position = new Vector3(p.x, p.y, 0f);
+                    label.Glyphs[i].Root.transform.rotation = Quaternion.Euler(0f, 0f, deg);
+                }
+            }
+            return true;
+        }

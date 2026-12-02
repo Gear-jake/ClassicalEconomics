@@ -1,0 +1,83 @@
+        /// <summary>
+        /// 照 HOI4 Country Names 的 ApplyCurvedTransform 逐行移植：
+        /// 点集（领土地格）→ PCA 主方向 → 二次贝塞尔弧 → 按弧长均分排字，
+        /// 字号 = (字距 × 0.72 / 1.55) × 用户倍率，钳在 [0.10, 2.5]（城市可用更大上限）。
+        /// 不做矩形避让、不做缩小躲闪 —— 字跟着自己的形状走，天然待在自己境内。
+        /// </summary>
+        private static bool Lay(Label label, Item item, float scaleMul, out Vector4 rect)
+        {
+            rect = default(Vector4);
+            var pts = item.Points;
+            int len = Mathf.Min(item.Text.Length, label.Glyphs.Count);
+            if (len <= 0 || pts.Count == 0) return false;
+
+            Vector2 center = Vector2.zero;
+            for (int i = 0; i < pts.Count; i++) center += pts[i];
+            center /= pts.Count;
+
+            float xx = 0, yy = 0, xy = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float dx = pts[i].x - center.x, dy = pts[i].y - center.y;
+                xx += dx * dx; yy += dy * dy; xy += dx * dy;
+            }
+            float rad = 0.5f * Mathf.Atan2(2f * xy, xx - yy);
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            if (dir.x < 0f) dir = -dir;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+
+            float minP = float.MaxValue, maxP = float.MinValue;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (pr < minP) minP = pr;
+                if (pr > maxP) maxP = pr;
+            }
+            float span = Mathf.Max(4f, maxP - minP);
+            float maxSpanForShort = len * 16f;
+            float effectiveSpan = Mathf.Min(span, maxSpanForShort);
+
+            float midPerpSum = 0f; int midCount = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (Mathf.Abs(pr) < span * 0.25f) { midPerpSum += Vector2.Dot(pts[i] - center, perp); midCount++; }
+            }
+            float rawBend = midCount > 0 ? (midPerpSum / midCount) * 1.1f : 0f;
+            float bend = Mathf.Clamp(rawBend, -effectiveSpan * 0.25f, effectiveSpan * 0.25f);
+
+            float halfText = effectiveSpan * 0.40f;
+            Vector2 p0 = center - dir * halfText - perp * (bend * 0.3f);
+            Vector2 p2 = center + dir * halfText - perp * (bend * 0.3f);
+            Vector2 p1 = center + perp * bend;
+
+            float curveLen = Vector2.Distance(p0, p1) * 0.5f + Vector2.Distance(p1, p2) * 0.5f + Vector2.Distance(p0, p2) * 0.5f;
+            float slotPerChar = len > 1 ? curveLen / (len - 1) : curveLen * 0.6f;
+            float userScaleMult = scaleMul * ScaleOf();
+            float sc = Mathf.Clamp((slotPerChar * 0.72f) / 1.55f * userScaleMult, 0.10f, scaleMul < 1f ? 3f : 2.5f);
+
+            var outCol = OutlineFor(item.Color);
+            for (int i = 0; i < len; i++)
+            {
+                float t = len == 1 ? 0.5f : (float)i / (len - 1);
+                Vector2 p = (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * p1 + t * t * p2;
+                Vector2 tang = 2 * (1 - t) * (p1 - p0) + 2 * t * (p2 - p1);
+                float deg = Mathf.Atan2(tang.y, tang.x) * Mathf.Rad2Deg;
+
+                var g = label.Glyphs[i];
+                string letter = item.Text[i].ToString();
+                if (g.Main != null) { if (g.Main.text != letter) g.Main.text = letter; g.Main.color = item.Color; }
+                for (int o = 0; o < g.Outline.Length; o++)
+                {
+                    var om = g.Outline[o];
+                    if (om == null) continue;
+                    if (om.text != letter) om.text = letter;
+                    om.color = outCol;
+                }
+                g.Root.transform.position = new Vector3(p.x, p.y, 0f);
+                g.Root.transform.rotation = Quaternion.Euler(0f, 0f, deg);
+                g.Root.transform.localScale = new Vector3(sc, sc, 1f);
+            }
+            rect = new Vector4(center.x, center.y, halfText + sc, Mathf.Abs(bend) + sc);
+            return true;
+        }

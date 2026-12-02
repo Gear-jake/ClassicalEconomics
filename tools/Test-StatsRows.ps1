@@ -59,6 +59,13 @@ if (-not (Test-Path -LiteralPath $kitPath)) { $bad.Add('缺 UI\CityPanelKit.cs')
 
 # ── 通用红线窄版：任何产品源码都不得出现原版窗口统计行方法名 ──
 function Get-StatRowViolation([string]$rel, [string]$code) {
+    # 【Wave6 · 2026-11-15】按帝盒 KingdomWindowPatch 的做法接管王国窗口统计行 —— 只放行这一个文件，并附三条硬约束。
+    if ($rel -eq 'Core\Patches\PatchTechKingdomWindow.cs') {
+        if ($code -notmatch 'TechKingdomWindowEnabled') { return ('王国窗口科技行必须由 TechKingdomWindowEnabled 开关门控：' + $rel) }
+        if ($code -match 'updateStatsRows\b') { return ('王国窗口科技行不得调用 updateStatsRows（重入源）：' + $rel) }
+        if ($code -notmatch 'HarmonyId') { return ('王国窗口科技行必须自带独立 HarmonyId：' + $rel) }
+        return ''
+    }
     if ($code -match 'showStatRow\b|showStatsRows\b|updateStatsRows\b') { return ('禁止触碰原版窗口统计行方法：' + $rel) }
     return ''
 }

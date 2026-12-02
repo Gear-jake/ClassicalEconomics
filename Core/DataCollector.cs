@@ -101,9 +101,12 @@ namespace EconomyMod.Core
             AllCivPool.Clear();
 
             TradeSimulationWorker.BeginCycle();
-            LaborEngine.BeginCycle();   // 【性能】每周期清一次"按王国的工资乘数"缓存
+            bool payWages = LaborEngine.BeginCycle(applySideEffects);
             GameHelpers.RefreshKingdomIndex();
 
+            long actorsStamp = PerfSections.Begin();
+            long wageTicks = 0;
+            int wageCalls = 0;
             var aliveList = World.world != null && World.world.units != null
                 ? World.world.units.units_only_alive : null;
             if (aliveList != null)
@@ -151,7 +154,17 @@ namespace EconomyMod.Core
                     if (wealth > SpendingEngine.WealthyThreshold) WealthyPool.Add(actor);
 
                     // 劳动分工：按职业发放工资（劳动创造财富）。实时刷新跳过此副作用。
-                    if (applySideEffects) LaborEngine.PayWage(actor, jobCode);
+                    if (payWages)
+                    {
+                        if (actorsStamp == 0) LaborEngine.PayCycleWage(actor, jobCode);
+                        else
+                        {
+                            long wageStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                            LaborEngine.PayCycleWage(actor, jobCode);
+                            wageTicks += System.Diagnostics.Stopwatch.GetTimestamp() - wageStart;
+                            wageCalls++;
+                        }
+                    }
 
                     // 实时刷新预算：单次最多记录 maxUnits 个已采集单位（默认 int.MaxValue，不截断）
                     if (++processed >= maxUnits)
@@ -164,6 +177,15 @@ namespace EconomyMod.Core
                 }
             }
 
+            if (actorsStamp != 0)
+            {
+                double ticksToMs = 1000d / System.Diagnostics.Stopwatch.Frequency;
+                double actorMs = (System.Diagnostics.Stopwatch.GetTimestamp() - actorsStamp) * ticksToMs;
+                if (actorMs >= 20)
+                    RuntimeLog.Log(System.FormattableString.Invariant($"性能·角色采集：耗时={actorMs:F1}ms 工资={wageTicks * ticksToMs:F1}ms 调用={wageCalls} 存活={aliveList?.Count ?? 0}"));
+            }
+            PerfSections.End("CollectActors", actorsStamp);
+            long kingdomsStamp = PerfSections.Begin();
             // 王国事实（人口/承载/食物/城市/船只/首都坐标）→ 纯数据，供后台统计（人口/生产函数/价格）
             var kingdoms = World.world != null ? World.world.kingdoms : null;
             if (kingdoms != null)
@@ -197,8 +219,11 @@ namespace EconomyMod.Core
 
             // 提交后台计算（主线程零计算；结果由 EconomyTickRunner 轮询消费）。
             // postCycle=false（按钮同步路径）时不投递后台任务，交由调用方同步计算。
+            PerfSections.End("CollectKingdoms", kingdomsStamp);
             if (!postCycle) return true;
-            return TradeSimulationWorker.PostCycle(true, _lastCollectComplete);
+            long queueStamp = PerfSections.Begin();
+            try { return TradeSimulationWorker.PostCycle(true, _lastCollectComplete); }
+            finally { PerfSections.End("CollectQueueWorker", queueStamp); }
         }
 
         /// <summary>【名牌 GDP】最近一次采集是否**完整**遍历了世界单位列表

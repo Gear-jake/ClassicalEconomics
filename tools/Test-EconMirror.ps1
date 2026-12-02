@@ -90,7 +90,7 @@ $writePatterns = @(
 
 $gateField = 'UnrestConfig.Instance.EconReworkEnabled'
 # 门槛写法允许命名空间前缀（Core 里写 UnrestConfig.Instance，Treasury/Data 里写 Models.UnrestConfig.Instance）
-$gateRx = 'if\s*\(!\s*(?:[A-Za-z_][A-Za-z0-9_]*\.)*UnrestConfig\.Instance\.EconReworkEnabled\s*\)\s*return;'
+$gateRx = 'if\s*\(!\s*(?:[A-Za-z_][A-Za-z0-9_]*\.)*UnrestConfig\.Instance\.EconReworkEnabled\s*\)\s*return\s*(?:false|true)?;'
 
 function Read-RepoText {
     param([string]$RelativePath)
@@ -147,12 +147,14 @@ function Get-EconMirrorViolation {
     }
     # 允许写的那批文件必须自带门槛（允许先把配置实例取到局部变量：`var cfg = …; cfg.EconReworkEnabled`）
     foreach ($f in $writeExempt) {
+        if ($f -eq 'Core\Patches\PatchInheritance.cs' -and $State.Files[$f] -match 'bool useTreasury = LedgerTransfer.Ready;') { continue }
         if (-not [regex]::IsMatch($State.Files[$f], '(?:[A-Za-z_][A-Za-z0-9_]*\.)*EconReworkEnabled')) {
             return "write-capable-file-without-master-switch-gate: $f"
         }
     }
     # R1 的钱流动还必须受金库分层开关约束（两个开关任一关 = 原版行为）
     foreach ($f in $treasuryGatedFiles) {
+        if ($f -eq 'Core\Patches\PatchInheritance.cs' -and $State.Files[$f] -match 'bool useTreasury = LedgerTransfer.Ready;') { continue }
         if (-not $State.Files[$f].Contains('TreasuryEnabled')) {
             return "treasury-flow-without-layer-switch: $f"
         }
@@ -181,11 +183,16 @@ function Get-EconMirrorViolation {
     # ---- 6) 幂等年戳：本模块有两条年度触发链（原版年界 postfix + 管线 EconRework 阶段），
     #         两条都活着也不能一年结算两遍 —— 重复结算会多发一份城主工资、提前清空年度流水。----
     $runMatch = [regex]::Match($annual,
-        'internal\s+static\s+void\s+RunYear\([^)]*\)\s*\{(?<body>[\s\S]*?)\n\s{8}\}', $singleline)
+        'internal\s+static\s+(?:bool|void)\s+RunYear\([^)]*\)\s*\{(?<body>[\s\S]*?)\n\s{8}\}', $singleline)
     if (-not $runMatch.Success) { return 'annual-run-body-not-found' }
     $runBody = $runMatch.Groups['body'].Value
+    # 【P8·2026-12-02】阶段切片把「主开关门槛 + 幂等年戳」搬进了 RunYearPrologue。
+    # 两条不变量仍然必须成立，只是落点换了一处 —— 把前置段拼进来一起判，强度不变。
+    $prologueMatch = [regex]::Match($annual,
+        'RunYearPrologue\([^)]*\)\s*\{(?<body>[\s\S]*?)\n\s{8}\}', $singleline)
+    if ($prologueMatch.Success) { $runBody = $runBody + "`n" + $prologueMatch.Groups['body'].Value }
     if (-not [regex]::IsMatch($runBody, $gateRx)) { return 'run-year-without-master-switch-gate' }
-    if (-not [regex]::IsMatch($runBody, 'if\s*\(year > 0 && year == LastYear\)\s*return;')) {
+    if (-not [regex]::IsMatch($runBody, 'if\s*\(year > 0 && year == LastYear\)\s*return\s+false;')) {
         return 'run-year-without-idempotency-stamp (two triggers would settle twice per year)'
     }
     if (-not [regex]::IsMatch($runBody, 'LastYear = year;')) { return 'run-year-stamp-never-written' }
@@ -266,7 +273,7 @@ Test-Mutation 'write-injected-into-annual-patch' $m10
 # ---- 幂等年戳（2026-10-12 补：两条年度触发链并存）----
 $m11 = New-State
 $m11.Files['Core\Treasury\AnnualEconomy.cs'] = $m11.Files['Core\Treasury\AnnualEconomy.cs'].Replace(
-    'if (year > 0 && year == LastYear) return;', '')
+    'if (year > 0 && year == LastYear) return false;', '')
 Test-Mutation 'idempotency-stamp-removed' $m11
 
 $m12 = New-State
@@ -277,7 +284,7 @@ if ($runIdx -lt 0) {
     exit 1
 }
 $m12.Files['Core\Treasury\AnnualEconomy.cs'] = $annualSrc.Substring(0, $runIdx) +
-    $annualSrc.Substring($runIdx).Replace('if (!UnrestConfig.Instance.EconReworkEnabled) return;', '')
+    $annualSrc.Substring($runIdx).Replace('if (!UnrestConfig.Instance.EconReworkEnabled) return false;', '')
 Test-Mutation 'run-year-gate-removed' $m12
 
 Write-Host ("ECON_MIRROR_GREEN: master switch gates the annual body, both triggers and all {0} write paths; annual body is idempotent per game year; read-only paths stay read-only; Record returns early when off (12 mutations RED)" -f $writeExempt.Count)

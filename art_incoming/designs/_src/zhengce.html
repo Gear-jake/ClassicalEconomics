@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div class="book">
+  <div class="gutter"><div class="sh"></div><div class="lt"></div></div>
+
+  <div class="topbar">
+    <div class="t-left">
+      <div class="mini-seal">凌</div>
+      <div class="ruler-name">闵帝 · 凌国</div>
+    </div>
+    <div class="t-right">
+      <div class="cell">第 <b>18</b> 年</div>
+      <div class="cell">金库<b>12,480</b>金</div>
+      <div class="cell">稳定<b>100</b></div>
+    </div>
+  </div>
+
+  <div class="page-head">
+    <h1>政策</h1>
+    <div class="title-seal">凌</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab">御前</div>
+    <div class="tab active">政策</div>
+    <div class="tab">法令</div>
+    <div class="tab">外交</div>
+    <div class="tab">经济线</div>
+  </div>
+
+  <!-- 左页 -->
+  <div class="page-left">
+    <div class="block">
+      <div class="block-title">政策槽位 <span class="hint">3 / 5 已用</span></div>
+      <div class="slot-row">
+        <div class="slot">盐铁</div>
+        <div class="slot">均输</div>
+        <div class="slot">市舶</div>
+        <div class="slot empty">空</div>
+        <div class="slot empty">空</div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">稳定度</div>
+      <div class="progress"><div class="bar" style="width:100%;"></div></div>
+      <div class="note11" style="margin-top:8px;">当前 100 / 100。升档或停用政策会改变稳定度。</div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">本年挪用</div>
+      <div class="ledger"><span class="l-label">临时拨款</span><span class="l-dots"></span><span class="l-val gold">0 金</span></div>
+      <div class="note11" style="margin-top:8px;">启用新政策若需启动金，在此一并结算。</div>
+    </div>
+  </div>
+
+  <!-- 右页 -->
+  <div class="page-right">
+    <div class="block">
+      <div class="block-title">现行政策</div>
+
+      <div style="border-bottom:1px solid var(--ink);padding:10px 0;">
+        <div class="btn-row" style="justify-content:space-between;">
+          <span style="font-size:13px;">盐铁官营 · 第 2 档 · <span style="font-family:var(--font-num);color:var(--teal);">120/年</span></span>
+          <span class="btn-row">
+            <button class="btn btn-line btn-sm">升档</button>
+            <button class="btn btn-line btn-sm">停用</button>
+          </span>
+        </div>
+      </div>
+
+      <div style="border-bottom:1px solid var(--ink);padding:10px 0;">
+        <div class="btn-row" style="justify-content:space-between;">
+          <span style="font-size:13px;">均输平准 · 第 2 档 · <span style="font-family:var(--font-num);color:var(--teal);">120/年</span></span>
+          <span class="btn-row">
+            <button class="btn btn-line btn-sm">升档</button>
+            <button class="btn btn-line btn-sm">停用</button>
+          </span>
+        </div>
+      </div>
+
+      <div style="border-bottom:1px solid var(--ink);padding:10px 0;">
+        <div class="btn-row" style="justify-content:space-between;">
+          <span style="font-size:13px;">市舶通商 · 第 2 档 · <span style="font-family:var(--font-num);color:var(--teal);">120/年</span></span>
+          <span class="btn-row">
+            <button class="btn btn-line btn-sm">升档</button>
+            <button class="btn btn-line btn-sm">停用</button>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">可启用</div>
+      <div class="ledger">
+        <span class="l-label">海贸（远洋通商）</span><span class="l-dots"></span>
+        <button class="btn btn-sm">启用</button>
+      </div>
+      <div class="ledger">
+        <span class="l-label">科举（取士任官）</span><span class="l-dots"></span>
+        <button class="btn btn-sm">启用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>政策 · 第 18 年账册</span>
+    <span>第 2 页 / 共 5 页</span>
+  </div>
+</div>
+<script>if(new URLSearchParams(location.search).get('t')==='b')document.body.classList.add('theme-b');</script>
+</body>
+</html>

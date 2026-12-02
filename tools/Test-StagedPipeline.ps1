@@ -44,8 +44,14 @@ function Test-Anchor([string]$haystack, [string]$pattern, [string]$label) {
 #    （R0/R1/R2 年度路径搬离失效的 Harmony postfix，改挂本管线）。
 #    契约本质仍是三件事：EraEvaluate 在 EraTick 之前 · Snapshot 紧邻 Done 倒数第一 ·
 #    EconRework 排在 Snapshot 之前（否则 MoneyFlow 年界滚动会先于金库结算，内帑基数归零）。
-$stageOrder = 'enum AnnualStage\s*\{[^}]*WealthTax,\s*CycleModulator,\s*Unrest,\s*Policy,\s*KingdomMonitor,\s*SocialCrisis,\s*Population,\s*Spending,\s*EraEvaluate,\s*EraTick,\s*Disaster,\s*Banking,\s*Bank,\s*Nation,\s*Events,\s*EconRework,\s*Snapshot,\s*Done'
-Test-Anchor $pipeline $stageOrder 'AnnualStage enum must declare the closeout order (WealthTax..Banking, Bank, Nation, Events, EconRework, Snapshot, Done)'
+function Test-StageOrder([string]$source) {
+    $expectedStages = 'WealthTax,CycleModulator,Unrest,Policy,KingdomMonitor,SocialCrisis,Population,Spending,EraEvaluate,EraTick,Disaster,Banking,Bank,Nation,Events,EconRework,Snapshot,Done'
+    $match = [regex]::Match($source, '(?m)^\s*public enum AnnualStage\s*\{([^}]+)\}')
+    if (-not $match.Success) { return $false }
+    $actual = ($match.Groups[1].Value -replace '\s+', '').TrimEnd(',')
+    return ($actual -ceq $expectedStages)
+}
+if (-not (Test-StageOrder $pipeline)) { Fail 'AnnualStage enum must retain the exact closeout order' }
 
 # 1b) EconRework 阶段必须真正接进 RunStage，且总开关门控 + try/catch ——
 #     否则枚举里排了序但 Tick 推进到它时什么都不做（这正是 R0 死占位的原样）。
@@ -78,7 +84,7 @@ Test-Anchor $main 'HistoryService\.AppendSnapshot\(snapshot\)' 'WriteCycleSnapsh
 # ---- green anchors: pipeline wiring in EconomyModMain ----
 
 Test-Anchor $pipeline 'public static bool IsSettling' 'AnnualPipeline must expose IsSettling'
-Test-Anchor $main 'if \(AnnualPipeline\.IsSettling\)\s*\{?\s*AnnualPipeline\.Tick\(\)' 'Update must tick the pipeline while IsSettling'
+Test-Anchor $main 'if \(AnnualPipeline\.IsSettling\)\s*\{?\s*long annualStamp = Core\.PerfSections\.Begin\(\);\s*try\s*\{\s*if \(Core\.PerfSwitches\.On\("pipeline"\)\)\s*AnnualPipeline\.Tick\(\)' 'Update must tick the pipeline while IsSettling'
 Test-Anchor $main '!TradeSimulationWorker\.IsBusy\(\) && !AnnualPipeline\.IsSettling' 'ManualCollect must guard against in-flight settlement'
 Test-Anchor $main 'TradeSimulationWorker\.IsBusy\(\) \|\| AnnualPipeline\.IsSettling' 'RealTimeRefresh must guard against in-flight settlement'
 Test-Anchor $main '!AnnualPipeline\.IsSettling\s+&& World\.world != null' 'Update realtime path must skip during in-flight settlement'
@@ -122,7 +128,7 @@ Write-Host 'STAGED_PIPELINE_GREEN: all anchors match'
 # ---- mutation suite: every mutation must turn RED ----
 
 function Test-PipelineContent([string]$content) {
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, $stageOrder, $singleline)) { return $false }
+    if (-not (Test-StageOrder $content)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'int budgetMs = cfg\.FrameBudgetMs', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'ranAny && ElapsedMs\(frameStart\) >= budgetMs', $singleline)) { return $false }
     if (-not [System.Text.RegularExpressions.Regex]::IsMatch($content, 'bool ranAny = false;', $singleline)) { return $false }   # 【W4.6】活性保底
@@ -146,7 +152,10 @@ if (-not (Test-PipelineContent $pipeline)) {
 }
 
 # M1: stage order broken (Banking and Disaster swapped in the enum)
-Test-Mutation 'stage-order' ($pipeline -replace 'Disaster,\s*Banking,', 'Banking, Disaster,')
+$orderMutation = [regex]::Replace($pipeline, '(?m)^([ \t]*)Disaster,\r?\n[ \t]*Banking,', '$1Banking, Disaster,')
+if ($orderMutation -ceq $pipeline) { Fail 'stage-order fixture did not change' }
+if (-not ($orderMutation -match 'Banking, Disaster,')) { Fail 'stage-order fixture did not swap' }
+Test-Mutation 'stage-order' $orderMutation
 
 # M2: frame budget removed (per-frame slice condition dropped)
 Test-Mutation 'frame-budget' ($pipeline -replace 'ranAny && ElapsedMs\(frameStart\) >= budgetMs', 'ElapsedMs(frameStart) >= budgetMs')
@@ -163,5 +172,5 @@ Test-Mutation 'snapshot-not-last' ($pipeline -replace 'case AnnualStage\.Snapsho
 $m5 = $pipeline -replace 'if \(!_reduced\) SpendingEngine\.RunOncePerYear\(\);', 'SpendingEngine.RunOncePerYear();'
 Test-Mutation 'fallback-reduction' $m5
 
-Write-Host 'STAGED_PIPELINE_OK: green anchors + 5 mutations RED'
+Write-Host 'STAGED_PIPELINE_OK: green anchors + 7 mutations RED'
 exit 0

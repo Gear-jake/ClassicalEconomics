@@ -11,7 +11,7 @@
 # 升级为下面三条**通用断言**（这才是不变量本来的形状）：
 #   A) 任何产品源码都不得出现原版窗口统计行方法名：`showStatRow` / `showStatsRows` / `updateStatsRows`；
 #   B) 任何产品源码都不得把 `CityWindow` / `KingdomWindow` / `StatsWindow` 当作 Harmony 目标类型；
-#   C) 不得出现特性式补丁 `[HarmonyPatch]`（会绕过 TryInstall 的停用开关）。
+#   C) 只允许通过门控且按类型手动安装的 CityBorderMap 声明已批准的地图钩子。
 # 末段带**变异自证**：A/B 各喂一个合成违规样例，必须全部报红 —— 否则新规则在空守。
 $root = Split-Path -Parent $PSScriptRoot
 $enc  = New-Object System.Text.UTF8Encoding($false)
@@ -37,6 +37,13 @@ if ($w1 -eq $null) { $bad.Add('缺 KingdomWindowIntegration.cs') } elseif ($w1 -
 
 # ===== 2) 通用断言 A/B（不依赖任何具体文件存在）=====
 function Get-WindowTouchViolation([string]$rel, [string]$code) {
+    # 【Wave6 · 2026-11-15】按帝盒 KingdomWindowPatch 的做法接管王国窗口统计行 —— 只放行这一个文件，并附三条硬约束。
+    if ($rel -eq 'Core\Patches\PatchTechKingdomWindow.cs') {
+        if ($code -notmatch 'TechKingdomWindowEnabled') { return ('王国窗口科技行必须由 TechKingdomWindowEnabled 开关门控：' + $rel) }
+        if ($code -match 'updateStatsRows\b') { return ('王国窗口科技行不得调用 updateStatsRows（重入源）：' + $rel) }
+        if ($code -notmatch 'HarmonyId') { return ('王国窗口科技行必须自带独立 HarmonyId：' + $rel) }
+        return ''
+    }
     # 三个真实名字都要拦：`showStatRow`（单行 API）、`showStatsRows`（CityWindow 那个方法）、`updateStatsRows`（重入源）
     if ($code -match 'showStatRow\b|showStatsRows\b|updateStatsRows\b') {
         return ('禁止触碰原版窗口统计行方法（showStatRow/showStatsRows/updateStatsRows）：' + $rel)
@@ -56,9 +63,37 @@ foreach ($f in $productCs) {
     if ($v -ne '') { $bad.Add($v) }
 }
 
-# ===== 3) 特性式补丁（会绕过 TryInstall 的停用开关）=====
-$attr = Get-ChildItem (Join-Path $root 'Core') -Recurse -File -Filter '*.cs' -ErrorAction SilentlyContinue | Select-String -Pattern '^\s*\[HarmonyPatch' -Encoding UTF8
-foreach ($a in $attr) { $bad.Add('禁止特性式补丁（会绕过 TryInstall 的停用开关）：' + (Split-Path $a.Path -Leaf) + ':' + $a.LineNumber) }
+# ===== 3) 仅允许地图类型在明确门控入口通过 PatchAll(Type) 安装 =====
+$mapPath = 'Core\Map\CityBorderMap.cs'
+$installerPath = 'Core\Map\SmoothBorderMapInstaller.cs'
+$mapInstall = 'new\s+Harmony\("com\.classicaleconomics\.smoothborder\.map"\)\.PatchAll\(typeof\(CityBorderMap\)\);'
+function Get-AttributeViolation([string]$rel, [string]$code) {
+    if ($rel -eq $mapPath) {
+        $code = [regex]::Replace($code, '\[HarmonyPatch\]\s*(?=internal static class CityBorderMap\b)', '')
+        # Exact types and method names only. A future map hook requires an explicit review.
+        $target = 'ZoneCalculator\s*,\s*(?:nameof\(ZoneCalculator\.(?:redrawZones|updateAnimationsAndSelections|clearCurrentDrawnZones)\)|"(?:applyMetaColorsToZone|applyMetaColorsToZoneFull|drawZoneClear)")|QuantumSpriteLibrary\s*,\s*nameof\(QuantumSpriteLibrary\.(?:drawCapturingZones|colorZones)\)|ActionLibrary\s*,\s*nameof\(ActionLibrary\.inspectCity\)'
+        $code = [regex]::Replace($code, '\[Harmony(?:Prefix|Postfix)\s*,\s*HarmonyPatch\(typeof\((ZoneCalculator|QuantumSpriteLibrary|ActionLibrary)\),\s*(nameof\([^)]*\)|"[^"]*")(?=\s*[,\)])', {
+            param($m)
+            if (($m.Groups[1].Value + ', ' + $m.Groups[2].Value) -cmatch ('^(?:' + $target + ')$')) { return '[ReviewedMapHook' }
+            return $m.Value
+        })
+    }
+    if ($rel -eq $installerPath) { $code = [regex]::Replace($code, $mapInstall, '') }
+    if ($code -match '\b(?:HarmonyPatch(?:Attribute)?|PatchAll(?:Uncategorized)?|CreateAndPatchAll|CreateClassProcessor)\b') {
+        return ('禁止绕开登记或扩大类型限定补丁：' + $rel)
+    }
+    return ''
+}
+$installerCode = Get-Code (Join-Path $root $installerPath)
+$mapGuard = 'if\s*\(cfg == null \|\| !cfg\.SmoothBorderEnabled\)\s*\{[^}]*\breturn;\s*\}\s*if\s*\(EconomyMod\.Core\.Compat\.FirstPersonProbe\.InFirstPersonMode\(\)\)\s*\{[^}]*\breturn;\s*\}\s*'
+if ([regex]::Matches($installerCode, $mapInstall).Count -ne 1 -or $installerCode -notmatch ($mapGuard + $mapInstall)) {
+    $bad.Add('地图特性式补丁必须只通过经过配置与第一人称门控的类型限定安装')
+}
+foreach ($f in $productCs) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    $v = Get-AttributeViolation $rel (Get-Code $f.FullName)
+    if ($v -ne '') { $bad.Add($v) }
+}
 
 # ===== 【2026-10-16 §5.4 细化】允许"只读监听原版窗口"，禁止任何形态的原版窗口改动 =====
 # 两个侧面板（城市/王国）走的是原版**自带查询口** + 只读选中目标：
@@ -97,7 +132,7 @@ foreach ($sp in $sidePanels) {
 }
 
 if ($bad.Count -gt 0) { foreach ($b in $bad) { Write-Host ('NO_VANILLA_WINDOW_FAIL: ' + $b) }; Write-Host ('NO_VANILLA_WINDOW_RED: ' + $bad.Count); exit 1 }
-Write-Host 'NO_VANILLA_WINDOW_GREEN: 无任何源码触碰原版窗口（通用断言：禁统计行方法名 / 禁把原版窗口类型当 Harmony 目标 / 禁特性式补丁；KingdomWindowIntegration 首行 return）+ 两个侧面板只读查询 ScrollWindow（不驱动原版窗口）'
+Write-Host 'NO_VANILLA_WINDOW_GREEN: 无任何源码触碰原版窗口（通用断言：禁统计行方法名 / 禁把原版窗口类型当 Harmony 目标 / 特性式补丁仅允许门控后的地图钩子；KingdomWindowIntegration 首行 return）+ 两个侧面板只读查询 ScrollWindow（不驱动原版窗口）'
 
 # ── 变异自证：新规则必须能变红（否则等于空守）──
 $mutations = @(
@@ -113,5 +148,17 @@ foreach ($mu in $mutations) {
     }
     Write-Host ('MUTATION_RED_OK: ' + $mu.Name + ' -> ' + (Get-WindowTouchViolation $mu.Rel $mu.Code))
 }
-Write-Host ("NO_VANILLA_WINDOW_OK: green anchors + {0} mutations RED" -f $mutations.Count)
+$attrMutations = @(
+    @{ Name = 'outside-map-attribute'; Rel = 'Core\Patches\X.cs'; Code = '[HarmonyPatch] class X {}' },
+    @{ Name = 'window-target-in-map'; Rel = $mapPath; Code = '[HarmonyPrefix, HarmonyPatch(typeof(CityWindow), "OnEnable")]' },
+    @{ Name = 'unapproved-map-method'; Rel = $mapPath; Code = '[HarmonyPrefix, HarmonyPatch(typeof(ZoneCalculator), "update")]' },
+    @{ Name = 'assembly-patch-all'; Rel = $installerPath; Code = 'new Harmony("com.classicaleconomics.smoothborder.map").PatchAll();' },
+    @{ Name = 'unregistered-map-patch-all'; Rel = 'Core\Patches\X.cs'; Code = 'new Harmony("com.classicaleconomics.smoothborder.map").PatchAll(typeof(CityBorderMap));' }
+)
+foreach ($mu in $attrMutations) {
+    $v = Get-AttributeViolation $mu.Rel $mu.Code
+    if ($v -eq '') { throw ('NO_VANILLA_WINDOW_RED: mutation did not turn RED: ' + $mu.Name) }
+    Write-Host ('MUTATION_RED_OK: ' + $mu.Name + ' -> ' + $v)
+}
+Write-Host ("NO_VANILLA_WINDOW_OK: green anchors + {0} mutations RED" -f ($mutations.Count + $attrMutations.Count))
 exit 0

@@ -61,6 +61,8 @@ namespace EconomyMod.UI
 
         /// <summary>标题下划线颜色（自绘皮肤下才绘制；子类可覆盖）。</summary>
         protected virtual Color TitleRuleColor => UIStyles.AccentGold;
+        protected virtual RectTransform DragTarget => _panelRect;
+        protected virtual bool AllowResizeHandles => true;
 
         /// <summary>本体皮肤下内容的顶部避让量（0 = 自绘皮肤不避让）。</summary>
         protected float SkinTopInset  => UseVanillaSkin ? VanillaSkin.TopInset  : 0f;
@@ -76,17 +78,20 @@ namespace EconomyMod.UI
         protected CanvasGroup _canvasGroup;   // 【W6.2】动画用
         protected float _restingX;             // 【2026-10-18】面板停靠位置（滑入滑出的终点/起点，与动画状态无关）
         protected readonly List<GameObject> _lines = new List<GameObject>();
-        /// <summary>【W4-UI 池化】回收行对象，避免每次刷新销毁重建（原实现每年销毁重建约 250 个 GO）。</summary>
-        protected readonly List<GameObject> _linePool = new List<GameObject>();
+        /// <summary>【W4-UI 池化 / P5 分桶】回收行对象，避免每次刷新销毁重建（原实现每年销毁重建约 250 个 GO）。
+        /// 【P5】池改为按行键分桶（键 = GameObject.name，即 "Line"/"Divider"/滑条行名这类现有行标识）：
+        ///   旧实现取行是「池内线性扫描 + List.RemoveAt」，重建 N 行就是 O(N^2)；
+        ///   现在归还/取用/摘除都是 O(1)，所有窗口共用的这条路径降为 O(N)。
+        ///   匹配语义与旧的 `go.name == name` 逐字一致，不引入第二套键。</summary>
+        protected readonly LinePool _linePool = new LinePool();
         private const int LinePoolCap = 512;
         protected Font _gameFont;
         protected bool _visible;
         protected Text _titleText;
         protected Button _closeButton;
-        private float _contentTopInset;    // 内容区顶部内缩（供自适应高度换算）
-        private float _skinInset;      // 本体窗口顶部边框厚度（UI 单位）
-        private float _skinInsetSide;  // 本体窗口左右边框厚度（UI 单位）
-
+        private float _contentTopInset;
+        private float _skinInset;
+        private float _skinInsetSide;
         protected static T CreateWindow<T>(string goName) where T : FloatingWindow
         {
             var go = new GameObject(goName, typeof(RectTransform), typeof(Canvas),
@@ -95,15 +100,36 @@ namespace EconomyMod.UI
             return go.AddComponent<T>();
         }
 
+        /// <summary>Creates a Canvas child of an existing native window; it is not registered as another ScrollWindow.</summary>
+        protected static T CreateHostedWindow<T>(string goName, Transform host, System.Action<T> configure) where T : FloatingWindow
+        {
+            if (host == null) return null;
+            var go = new GameObject(goName, typeof(RectTransform));
+            go.SetActive(false);
+            go.transform.SetParent(host, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.overrideSorting = true;
+            go.AddComponent<CanvasScaler>();
+            go.AddComponent<GraphicRaycaster>();
+            var view = go.AddComponent<T>();
+            if (configure != null) configure(view);
+            go.SetActive(true);
+            return view;
+        }
+
         public virtual void Toggle()
         {
             bool was = _visible;
             _visible = !_visible;
             if (_visible) RefreshNow();
             if (_panelRoot != null) _panelRoot.SetActive(_visible);
-            if (_visible) UIFx.SlideInFromRight(_panelRect, _restingX); else SlideOutThenHide();   // 【2026-10-18】一律右侧滑入滑出
+            if (_visible) UIFx.SlideInFromRight(_panelRect, _restingX); else SlideOutThenHide();
             OnVisibilityChanged(_visible);
-            try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
+            try { StateButton.Refresh(); } catch (System.Exception) { }
             NotifyPauseCoordinator(was, _visible);
         }
 
@@ -238,7 +264,7 @@ namespace EconomyMod.UI
                 }
             }
             else if (UseVanillaSkin) ApplyVanillaSkin();
-            UIHelpers.CreateDragArea(_panelRect, _panelRect, Padding + 36);
+            UIHelpers.CreateDragArea(_panelRect, DragTarget ?? _panelRect, Padding + 36);
             _titleText = UIHelpers.CreateWindowTitle(_panelRect, UIHelpers.L(TitleKey), _gameFont,
                 // 标题位置**只用 TitleTopOffset**（它已包含标题栏带的对齐）；
                 // 绝不能再加 SkinTopInset —— 那是给内容避让用的，加到标题上会把标题推到带子下面。
@@ -253,7 +279,7 @@ namespace EconomyMod.UI
             // 标题仍由 `RefreshAllTexts()` 里那句 `UIHelpers.L(TitleKey)` 重写（见本文件下方），
             // 与 9 个窗口标题的既有行为一致。详见 docs/patches.md §13 的"回退"行。
             if (_titleText != null) _titleText.text = UIHelpers.L(TitleKey);
-            if (!UseVanillaSkin)
+            if (!UseVanillaSkin && customPanel == null)
             {
             var titleLine = new GameObject("TitleUnderline", typeof(RectTransform), typeof(Image));
             titleLine.transform.SetParent(_panelRect, false);
@@ -266,8 +292,8 @@ namespace EconomyMod.UI
             titleLine.GetComponent<Image>().raycastTarget = false;
             }
             // 面板内边框（细金描边）—— 本体皮肤下由本体边框自带，不再叠加
-            if (!UseVanillaSkin) UIHelpers.CreateInnerBorder(_panelRect, UIStyles.InnerBorder, 1.5f);
-            UIHelpers.CreateResizeHandles(_panelRect, OnPanelResized);
+            if (!UseVanillaSkin && customPanel == null) UIHelpers.CreateInnerBorder(_panelRect, UIStyles.InnerBorder, 1.5f);
+            if (AllowResizeHandles) UIHelpers.CreateResizeHandles(_panelRect, OnPanelResized);
             _closeButton = UIHelpers.CreateCloseButton(_panelRect, _gameFont, Hide);
             // 本体皮肤：关闭按钮需避让厚边框（实测原位置会落在边框之外）
             if (UseVanillaSkin && _closeButton != null)
@@ -279,7 +305,7 @@ namespace EconomyMod.UI
             // 【实机反馈修正】左右不再额外避让：原先每边多占 ~43，内容只剩窗口宽度的一半（用户反馈"太小"）。
             // 本体边框的左右已由 Padding 覆盖，只有顶部标题栏必须避让。
             _contentTopInset = BelowTitleOffset;
-            _content = UIHelpers.CreateScrollContent(_panelRect, Padding, _contentTopInset, UseVanillaSkin, SkinBottomInset).gameObject;
+            _content = UIHelpers.CreateScrollContent(_panelRect, Padding, _contentTopInset, UseVanillaSkin || customPanel != null, SkinBottomInset).gameObject;
         }
 
         /// <summary>
@@ -457,6 +483,9 @@ namespace EconomyMod.UI
         {
             // 【W4-UI 池化】改为回收复用，不再 Destroy。
             // 注意：VerticalLayoutGroup 按 sibling index 排序，复用时必须 SetAsLastSibling 复位顺序。
+            // 【P5】容量不够时先清一次池里的引擎残骸（每次重建只清一次，不逐行扫池）：
+            // 与旧实现「取行时顺手 RemoveAt 残骸」的容量口径等价。
+            if (_linePool.Count + _lines.Count > LinePoolCap) _linePool.PruneNulls();
             for (int i = 0; i < _lines.Count; i++)
             {
                 var go = _lines[i];
@@ -475,17 +504,8 @@ namespace EconomyMod.UI
             _lines.Clear();
         }
 
-        /// <summary>从池中取一个指定名字的行对象；没有可用则返回 null。</summary>
-        private GameObject RentLine(string name)
-        {
-            for (int i = _linePool.Count - 1; i >= 0; i--)
-            {
-                var go = _linePool[i];
-                if (go == null) { _linePool.RemoveAt(i); continue; }
-                if (go.name == name) { _linePool.RemoveAt(i); return go; }
-            }
-            return null;
-        }
+        /// <summary>按行键从池中取一个行对象（桶内 LIFO，O(1)）；该键没有可用对象则返回 null。</summary>
+        private GameObject RentLine(string name) => _linePool.Take(name);
 
         protected void AddLine(string text, Color color, float size)
         {
@@ -524,6 +544,116 @@ namespace EconomyMod.UI
                 PerfCounters.AddUiCreated(1);
             }
             _lines.Add(go);
+        }
+
+        /// <summary>
+        /// 【P5】按行键分桶的行对象池。
+        /// · 桶键 = GameObject.name（沿用现有行标识："Line" / "Divider" / "TaxRateSliderRow0" …），
+        ///   与旧实现 `go.name == name` 的匹配语义逐字对应，不新造键；
+        /// · 每桶是 Stack：取行 O(1)，且保持旧实现「从表尾往前扫、取最后一个同名对象」的 LIFO 顺序；
+        /// · _keyOf 是「对象 → 桶键」反查表，让子类的 `_linePool.Remove(go)`（CitySidePanel 认领自己的滑条行）同样 O(1)；
+        /// · Count = 全局在池对象数，LinePoolCap 的溢出丢弃口径与旧 List 实现完全一致。
+        /// </summary>
+        protected sealed class LinePool
+        {
+            private const int BucketInit = 32;
+            private const int BucketDepth = 4;
+
+            private readonly Dictionary<string, Stack<GameObject>> _buckets =
+                new Dictionary<string, Stack<GameObject>>(BucketInit, System.StringComparer.Ordinal);
+            private readonly Dictionary<GameObject, string> _keyOf =
+                new Dictionary<GameObject, string>(BucketInit * 2);
+            private readonly List<GameObject> _scratch = new List<GameObject>(BucketDepth);
+            private readonly List<string> _keys = new List<string>(BucketInit);
+
+            /// <summary>在池对象总数（跨全部桶）。</summary>
+            public int Count { get { return _keyOf.Count; } }
+
+            /// <summary>归还一行，键取对象入池时的名字。已在池里的对象不重复入池——否则同一行会被租两次，表现为重复行。</summary>
+            public void Add(GameObject go)
+            {
+                if (go == null) return;
+                if (_keyOf.ContainsKey(go)) return;
+                string key = go.name;
+                if (key == null) key = string.Empty;
+                Stack<GameObject> bucket;
+                if (!_buckets.TryGetValue(key, out bucket))
+                {
+                    bucket = new Stack<GameObject>(BucketDepth);
+                    _buckets.Add(key, bucket);
+                }
+                bucket.Push(go);
+                _keyOf[go] = key;
+            }
+
+            /// <summary>按行键取一行（桶内 LIFO，O(1)）；取不到返回 null。已被引擎销毁的残骸顺手剔掉。</summary>
+            public GameObject Take(string key)
+            {
+                if (key == null) key = string.Empty;
+                Stack<GameObject> bucket;
+                if (!_buckets.TryGetValue(key, out bucket)) return null;
+                while (bucket.Count > 0)
+                {
+                    var go = bucket.Pop();
+                    _keyOf.Remove(go);
+                    if (go != null) return go;
+                }
+                _buckets.Remove(key);
+                return null;
+            }
+
+            /// <summary>把对象从池里摘掉（不销毁、不激活）：池里没有它返回 false。</summary>
+            public bool Remove(GameObject go)
+            {
+                if (ReferenceEquals(go, null)) return false;
+                string key;
+                if (!_keyOf.TryGetValue(go, out key)) return false;
+                Stack<GameObject> bucket;
+                if (_buckets.TryGetValue(key, out bucket) && bucket.Count > 0)
+                {
+                    // 栈只能从顶取：整体倒出来、跳过目标、再按原序压回。
+                    // 同键深度通常 = 1（滑条行按索引各自一桶），代价可忽略。
+                    _scratch.Clear();
+                    while (bucket.Count > 0)
+                    {
+                        var cur = bucket.Pop();
+                        if (ReferenceEquals(cur, go)) break;
+                        _scratch.Add(cur);
+                    }
+                    while (bucket.Count > 0) _scratch.Add(bucket.Pop());
+                    for (int i = _scratch.Count - 1; i >= 0; i--) bucket.Push(_scratch[i]);
+                    if (bucket.Count == 0) _buckets.Remove(key);
+                }
+                _keyOf.Remove(go);
+                return true;
+            }
+
+            /// <summary>清掉池里已被引擎销毁的残骸（只改池内记账，不碰存活对象）。</summary>
+            public void PruneNulls()
+            {
+                if (_keyOf.Count == 0) return;
+                _keys.Clear();
+                foreach (var kv in _buckets) _keys.Add(kv.Key);
+                for (int k = 0; k < _keys.Count; k++)
+                {
+                    string key = _keys[k];
+                    Stack<GameObject> bucket;
+                    if (!_buckets.TryGetValue(key, out bucket)) continue;
+                    _scratch.Clear();
+                    while (bucket.Count > 0)
+                    {
+                        var go = bucket.Pop();
+                        _keyOf.Remove(go);            // 先全部销账，存活的再按原序登记回来
+                        if (go != null) _scratch.Add(go);
+                    }
+                    for (int i = _scratch.Count - 1; i >= 0; i--)
+                    {
+                        bucket.Push(_scratch[i]);
+                        _keyOf[_scratch[i]] = key;
+                    }
+                    if (bucket.Count == 0) _buckets.Remove(key);
+                }
+            }
         }
     }
 }

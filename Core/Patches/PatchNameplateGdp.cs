@@ -132,6 +132,13 @@ namespace EconomyMod.Core.Patches
 
                 // 原版"只显示旗帜"模式（map_names = 1）：文本本来就是空串，塞 GDP 会变成
                 // 光秃秃一个数字；空串也说明这块牌子不该有文字。
+                // 【2026-11-18】我们的 HOI4 名牌接管时，原版铭牌文字一律清空 ——
+                // 否则两层文字会互相重叠（用户截图里的「国名+数字」糊在一起就是这样来的）。
+                if (Core.Map.Hoi4Labels.SuppressVanillaNameplates)
+                {
+                    pNewText = string.Empty;
+                    return;
+                }
                 if (__instance.is_mini) return;
                 if (string.IsNullOrEmpty(pNewText)) return;
 

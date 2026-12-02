@@ -88,8 +88,7 @@ namespace EconomyMod.UI
                 // ① 面板类
                 new Entry { Id = "hud", Icon = "vanilla:ui/Icons/iconResPie", LabelKey = "sidebar_hud",
                     DescKey = "sidebar_hud_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Hud },
-                new Entry { Id = "cabinet", Icon = "vanilla:ui/Icons/iconKings", LabelKey = "sidebar_cabinet",
-                    DescKey = "sidebar_cabinet_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.Cabinet },
+                // 【2026-11-29 用户要求】「内阁」按钮删除：新内阁直接从王国面板进入，不再占侧栏一格。
                 new Entry { Id = "richlist", Icon = "vanilla:ui/Icons/iconCrown", LabelKey = "sidebar_rich",
                     DescKey = "sidebar_rich_desc", Group = 0, Kind = SideBarKind.Panel, Panel = SideBarPanel.RichList },
                 new Entry { Id = "events", Icon = "vanilla:ui/Icons/iconPlotList", LabelKey = "sidebar_events",
@@ -111,6 +110,8 @@ namespace EconomyMod.UI
                 // ② 国家类
                 new Entry { Id = "nation", Icon = "vanilla:ui/Icons/iconKingdomList", LabelKey = "sidebar_nation",
                     DescKey = "sidebar_nation_desc", Group = 1, Kind = SideBarKind.Panel, Panel = SideBarPanel.NationPick,
+                    // 【2026-11-30 用户要求】点这个按钮进入"点选国家"模式，不再弹选择框
+                    Fire = () => NationPickMode.Toggle(),
                     Visible = () => UnrestConfig.Instance == null || UnrestConfig.Instance.NationPlayEnabled },
                 new Entry { Id = "citypanel", Icon = "vanilla:ui/Icons/iconCity", LabelKey = "sidebar_city_panel",
                     DescKey = "sidebar_city_panel_desc", Group = 1, Kind = SideBarKind.Switch,
@@ -122,15 +123,20 @@ namespace EconomyMod.UI
                         UiPrefs.Save();
                     },
                     IsOn = () => CitySidePanel.AutoMode },
-                new Entry { Id = "kingdompanel", Icon = "vanilla:ui/Icons/iconKingdom", LabelKey = "sidebar_kingdom_panel",
-                    DescKey = "sidebar_kingdom_panel_desc", Group = 1, Kind = SideBarKind.Switch,
+                // 【2026-11-29 用户要求】「王国面板」开关按钮删除（原版窗口自己会出现，按钮多余）。
+                new Entry { Id = "kingdompanel_disabled", Icon = "vanilla:ui/Icons/iconKingdom", LabelKey = "sidebar_kingdom_panel",
+                    DescKey = "sidebar_kingdom_panel_desc", Group = 1, Kind = SideBarKind.Switch, Visible = () => false,
                     Fire = () =>
                     {
-                        KingdomSidePanel.ToggleAuto();
-                        UiPrefs.KingdomPanelAuto = KingdomSidePanel.AutoMode;
-                        UiPrefs.Save();
+                        if (ScrollWindow.isCurrentWindow("kingdom"))
+                        {
+                            var current = ScrollWindow.getCurrentWindow();
+                            if (current != null) current.setActive(false, "right", "right", false, false);
+                        }
+                        else if (SelectedMetas.selected_kingdom != null) ScrollWindow.showWindow("kingdom");
+
                     },
-                    IsOn = () => KingdomSidePanel.AutoMode },
+                    IsOn = () => ScrollWindow.isCurrentWindow("kingdom") },
 
                 // ③ 系统类（原 tab 上的按钮全部搬到这里 —— 用户：tab 只留权能和模组设置）
                 // 【0-E】四个系统动作全部改走 NationCommand（统一命令门 + 回执）；
@@ -395,6 +401,7 @@ namespace EconomyMod.UI
             var go = new GameObject("EconomySideBar", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
             UIHelpers.SetupCanvas(go.GetComponent<Canvas>(), 32500f);
+            try { go.AddComponent<KingdomAutoOpen>(); } catch (System.Exception) { }   // 单击王国即开面板
             _root = go.GetComponent<RectTransform>();
             _root.SetParent(null, false);
             // 【单位诊断·2026-10-19】ui_scale=3.0 实机看到"布局单位 135 的行距在屏幕上占 181 px"
@@ -1078,7 +1085,7 @@ namespace EconomyMod.UI
             switch (pId)
             {
                 case SideBarPanel.Hud: return EconomyHUD.Instance;
-                case SideBarPanel.Cabinet: return CabinetWindow.Instance;
+                case SideBarPanel.Cabinet: return null;   // 旧内阁已停用（改左上角信息栏）
                 case SideBarPanel.RichList: return RichListWindow.Instance;
                 case SideBarPanel.Events: return EventWindow.Instance;
                 case SideBarPanel.NationPick: return NationPickWindow.Instance;

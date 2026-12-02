@@ -52,10 +52,10 @@ namespace EconomyMod.Core
         /// </summary>
         public static void PublishResult(TradeSimulationWorker.CycleResult res)
         {
-            GlobalGDP = res.GlobalGDP;
-            AvgWealth = res.AvgWealth;
+            GlobalGDP = Num.Safe(res.GlobalGDP, 0f, "Economy.globalGDP");
+            AvgWealth = Num.Safe(res.AvgWealth, 0f, "Economy.averageWealth");
             AliveActorCount = res.AliveActorCount;
-            GiniCoefficient = res.GiniCoefficient;
+            GiniCoefficient = Num.Safe(res.GiniCoefficient, 0f, "Economy.gini");
             CycleIndex = res.CycleIndex;
             TotalProduction = res.TotalProduction;
 

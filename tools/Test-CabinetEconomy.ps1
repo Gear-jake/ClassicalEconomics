@@ -85,9 +85,15 @@ function Get-Violation {
     # ── 3) 接线：位置 / try-catch / 阶段名 ──
     if ($annualCode -notmatch 'CabinetEconomy\.MirrorAll\(') { return 'annual-must-run-the-cabinet-mirror' }
     $idxMirror = $annualCode.IndexOf('CabinetEconomy.MirrorAll(')
-    $idxBoundary = $annualCode.IndexOf('MoneyFlow.OnYearBoundary();')
-    if ($idxBoundary -lt 0) { return 'annual-boundary-call-not-found' }
-    if ($idxMirror -gt $idxBoundary) { return 'mirror-must-run-before-year-boundary' }
+    if ($idxMirror -lt 0) { return 'annual-must-run-the-cabinet-mirror' }
+    # 【P8·2026-12-02】阶段切片后「年界滚动」搬进 RunYearFinish（定义在阶段块之前），文件序不再等于运行时序。
+    # 改为钉住真正的不变量：年界只在阶段组跑完之后才允许清（RunYearFinish 里必须先判 GroupActive）。
+    $finishMatch = [regex]::Match($annualCode,
+        'internal\s+static\s+void\s+RunYearFinish\(\)\s*\{(?<body>[\s\S]*?)\n\s{8}\}')
+    if (-not $finishMatch.Success) { return 'annual-finish-body-not-found' }
+    $finishBody = $finishMatch.Groups['body'].Value
+    if ($finishBody -notmatch 'GroupActive') { return 'mirror-must-run-before-year-boundary' }
+    if ($finishBody -notmatch 'OnYearBoundary\(\)') { return 'annual-boundary-call-not-found' }
     if ($annualCode -notmatch 'try\s*\{[^{}]{0,200}CabinetEconomy\.MirrorAll\([^{}]{0,400}\}\s*catch') {
         return 'mirror-call-must-be-wrapped-in-try-catch'
     }

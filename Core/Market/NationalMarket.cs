@@ -347,7 +347,8 @@ namespace EconomyMod.Core.Market
                 if (_demand.Count == 0) continue;                        // 无买家 → 库存累积（次年稀缺度自然下降 → 价降）
 
                 float mult = SpecialtyCatalog.ScarcityMultiplier(_demand.Count, _supply.Count, factor, maxMult);
-                int price = SpecialtyCatalog.PriceOf(def, mult);
+                // 【2026-11-27】基础价 × 稀缺度 × 物价指数（价格革命：货币变多则特产整体变贵）
+                int price = PriceLevel.Apply(SpecialtyCatalog.PriceOf(def, mult));
                 if (price <= 0) continue;
 
                 // 【D6 · 2026-11-12】原「R5.4 王室专营：皇店优先卖家」分支随 RoyalVenture 一起移除

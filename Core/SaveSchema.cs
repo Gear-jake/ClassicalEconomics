@@ -108,6 +108,35 @@ namespace EconomyMod.Core
         /// <summary>城市特产 id（`city.data.custom_data_string`，R4 用；R0 仅占位，不写入）。</summary>
         public const string CitySpecialty = "rb_city_specialty";
 
+        // ===== 科技线路（Wave6）=====
+
+        /// <summary>王国科技档位（0 中世纪 / 1 文艺复兴 / 2 资本主义萌芽；缺失 = 0）。纯追加键。</summary>
+        public const string TechStage = "rb_tech_stage";
+
+        /// <summary>未花的研究点（研发制）。纯追加键。</summary>
+        public const string TechPoints = "rb_tech_points";
+
+        /// <summary>已解锁科技节点位掩码（bit = 节点序号，12 位）。纯追加键。</summary>
+        public const string TechUnlocked = "rb_tech_unlocked";
+
+        /// <summary>【2026-11-27】城邦公债（city.data.custom_data_string：本金;年息;剩余年;已付息;违约）。</summary>
+        public const string CityBond = "rb_city_bond";
+
+        // ===== 实业工厂（Wave6 · 抽象工厂，city.data.custom_data_long，1 = 已建）=====
+        public const string FactoryMetal = "rb_factory_metal";
+
+        /// <summary>【M2】航海法案位掩码（kingdom.data.custom_data_long，bit0 = 航海法案）。</summary>
+        public const string SeaTradePolicy = "rb_seatrade_policy";
+
+        /// <summary>【M3】宗教政策位掩码（bit0 宽容 / bit1 迫害）。</summary>
+        public const string ReligionPolicy = "rb_relig_policy";
+        public const string FactoryArmory = "rb_factory_armory";
+        public const string FactoryFood = "rb_factory_food";
+
+        /// <summary>已开启的商业政策位掩码（Wave6，bit = TechPolicyKind）。</summary>
+        public const string TechPolicy = "rb_tech_policy";
+
+
         /// <summary>
         /// 【2026-10-17】城市特产**分配规则版本**（`city.data.custom_data_int`）。
         /// 旧规则（biome 关键词包含匹配 + 只看城市中心一格）在实机上把整张图的城市判成同一种特产，
@@ -213,6 +242,27 @@ namespace EconomyMod.Core
             return CityTaxPrefix + suffix;
         }
 
+        // ===== 宰相信任度 / 经济史序列（2026-11-30 接线收口）=====
+
+        /// <summary>国家经济史年度序列（<c>Core.Nation.EconHistory.SaveSection</c>）。
+        /// <para>此前该键以字面量写在自己的引擎里，Test-SaveSchema 的"字面量收口"因此常红；
+        /// 收口过来后**键值冻结**（它是纯追加键，老档里已有数据，改值 = 折线静默丢历史）。</para></summary>
+        public const string EconHistory = "rb_econ_hist";
+
+        /// <summary>宰相信任度（<c>Core.Trust.TrustEngine.SaveSection</c>；分号串，节版本 1）。
+        /// <para>纯追加键：老档缺它就是"还没有信任数据"，读侧回落到初值 50，无迁移成本。</para></summary>
+        public const string RoyalTrust = "rb_trust";
+
+        /// <summary>律条施行位掩码（<c>Core.Nation.LawEngine.SaveSection</c>；整数位掩码串，bit = 律条序号）。
+        /// <para>纯追加键；此前以字面量写在 LawEngine 里（门禁"字面量收口"因此常红）。</para></summary>
+        public const string LawSet = "rb_laws";
+
+        /// <summary>存档 envelope 自己的结构版本（<c>Core.Save.SaveEnvelope</c> 写进王国 data 的那个键）。
+        /// <para>与 <see cref="SchemaVersion"/>（rb_schema_ver，本模组整体档龄诊断）**不是同一个键**，别合并：
+        /// 合并会同时破坏"档龄判定"与老档里已有的节版本号。之所以另起名字而不是也叫 SchemaVersion —— 
+        /// 同名会与上面那个既有常量直接冲突（CS0102），且 `rb_schema_ver` 的值已被门禁逐字冻结、不能改。</para></summary>
+        public const string EnvelopeSchemaVersion = "rb_schema_version";
+
         // ===== 键清单（供门禁/审计：新增键必须同时登记，否则门禁 RED）=====
 
         /// <summary>全部**固定键**。</summary>
@@ -239,10 +289,29 @@ namespace EconomyMod.Core
             KingTreasury,
             CitySpecialty,
             CitySpecialtyVersion,
+            TechStage,
+            TechPoints,
+            TechUnlocked,
+            FactoryMetal,
+            FactoryArmory,
+            FactoryFood,
+            TechPolicy,
+            SeaTradePolicy,
+            ReligionPolicy,
+            // 【2026-11-18 code-review】两个仍在写入的键此前没登记（门禁自带白名单所以照不出）：
+            NationPressure,
+            NationMonopoly,
             FlowTrend,
             // 【1-B】v3 新增：迁移标记 + 换国冷却基准年（纯追加键）
             W1TreasuryMigrated,
             NationSwitchYear,
+            CityBond,
+            // 【2026-11-30 收口】经济史 + 宰相信任：此前以字面量散在各自引擎（门禁常红），现在纳入固定键清单
+            EconHistory,
+            RoyalTrust,
+            // 【2026-11-30 收口】律条位掩码 + envelope 节版本：同样是散落在引擎里的字面量
+            LawSet,
+            EnvelopeSchemaVersion,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>

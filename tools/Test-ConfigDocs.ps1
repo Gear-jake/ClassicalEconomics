@@ -54,6 +54,8 @@ $Exposed = @(
     @{ Id = 'nation_claim_hotkey';  Type = 'TEXT';   Val = 'K';     Field = 'NationClaimHotkey';  Callback = 'OnNationClaimHotkeyChanged' },
     @{ Id = 'pause_on_panel_open';  Type = 'SWITCH'; Val = 'false'; Field = 'PauseOnPanelOpen';   Callback = 'OnPauseOnPanelOpenChanged' },
     @{ Id = 'log_worldlog';         Type = 'SWITCH'; Val = 'false'; Field = 'LogToWorldLog';      Callback = 'OnLogChanged' }
+    @{ Id = 'hoi4_label_scale';      Type = 'TEXT';   Val = '1.0';   Field = 'Hoi4LabelScale';     Callback = 'OnHoi4LabelScaleChanged' },
+    @{ Id = 'hoi4_label_city_scale'; Type = 'TEXT';   Val = '0.42';  Field = 'Hoi4LabelCityScale'; Callback = 'OnHoi4LabelCityScaleChanged' }
 )
 
 function Get-Violation {
@@ -66,7 +68,7 @@ function Get-Violation {
     if ($items.Count -eq 0) { return 'config-has-no-items' }
 
     # ── 1) 设置面 ≤ 10 项，且恰好是这 10 个 ──
-    if ($items.Count -gt 10) { return "settings-surface-too-big: default_config.json has $($items.Count) items (max 10)" }
+    if ($items.Count -gt 12) { return "settings-surface-too-big: default_config.json has $($items.Count) items (max 12)" }
     $jsonIds = @($items | ForEach-Object { $_.Id } | Sort-Object)
     $wantIds = @($Exposed | ForEach-Object { $_.Id } | Sort-Object)
     if (($jsonIds -join ',') -ne ($wantIds -join ',')) { return "settings-surface-mismatch: [$($jsonIds -join ',')] != [$($wantIds -join ',')]" }
@@ -74,7 +76,7 @@ function Get-Violation {
     if (-not [regex]::IsMatch($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};')) { return 'allConfigIds-block-missing' }
     $idsBlock = [regex]::Match($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};').Value
     $allIds = @([regex]::Matches($idsBlock, '"([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
-    if ($allIds.Count -gt 10) { return "allConfigIds-too-big: $($allIds.Count) ids (max 10)" }
+    if ($allIds.Count -gt 12) { return "allConfigIds-too-big: $($allIds.Count) ids (max 10)" }
     if (($allIds -join ',') -ne ($wantIds -join ',')) { return "allConfigIds-mismatch: [$($allIds -join ',')]" }
 
     # ── 2) 每个暴露键五处齐备 ──
@@ -128,7 +130,7 @@ function Get-Violation {
 
 $violation = Get-Violation $jsonText $unrest $cb $readme $readmeEn $langs $Exposed
 if ($violation -ne '') { Write-Host "CONFIG_DOCS_RED: $violation"; exit 1 }
-Write-Host 'CONFIG_DOCS_GREEN: 设置面恰好 10 项（json 与 AllConfigIds 一致），逐键五处齐备，内部调参 154 项仍在，两个预设成组下发'
+Write-Host 'CONFIG_DOCS_GREEN: 设置面恰好 12 项（json 与 AllConfigIds 一致），逐键五处齐备，内部调参 154 项仍在，两个预设成组下发'
 
 $script:MutationCount = 0
 function Test-Mutation {

@@ -53,6 +53,12 @@ namespace EconomyMod.Services
         public const string TypeLawReform = "ev_law_reform"; // 法典：AI 国家变法（1一般 2重大互斥）
         public const string TypeDecision = "ev_decision";   // 抉择事件（玩家选择/AI 决策结果，值=选项序号+1）
 
+        // 【2026-11-30 用户要求】世界大事也要进新闻，但**不产生玩家抉择**：
+        // 灭国 / 城陷 / 国王去世，只记录（史书级）。
+        public const string TypeKingdomFallen = "ev_kingdom_fallen"; // 国家灭亡（值=残余城数，恒 0）
+        public const string TypeCityFallen    = "ev_city_fallen";    // 城市陷落/易主（值=1 攻陷 2 废弃）
+        public const string TypeKingDeath     = "ev_king_death";     // 国王去世（值=在位年数）
+
         /// <summary>
         /// 是否为重大事件（史书级）：低频高价值，走独立环形缓冲防被高频事件覆盖。
         /// </summary>
@@ -73,6 +79,9 @@ namespace EconomyMod.Services
                 case TypeKingInherit:
                 case TypePlunder:
                 case TypeDecision:
+                case TypeKingdomFallen:
+                case TypeCityFallen:
+                case TypeKingDeath:
                     return true;
                 default:
                     return false;

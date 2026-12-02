@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<style>
+  :root{
+    --gold:#F3C34A; --cyan:#7FD8EA; --muted:#B3B3B3; --grey:#8FA0A8;
+    --value:#F2EEE2; --green:#65D66E; --red:#FF6666; --orange:#E9A85B;
+    --bg:rgba(31,33,41,0.97); --bg2:#23262F; --line:#4A4E5A; --tab:#474B57;
+  }
+  body{margin:0;background:#101216;font-family:"Microsoft YaHei",sans-serif;color:var(--value)}
+  .wrap{display:flex;gap:18px;padding:18px;align-items:flex-start}
+  .panel{width:420px;background:var(--bg);border:2px solid #6b6f7a;border-radius:8px;box-shadow:0 0 0 3px #3a3d46 inset;overflow:hidden}
+  .title{height:34px;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:14px;border-bottom:2px solid #6b6f7a;letter-spacing:2px}
+  .tabs{display:flex;gap:3px;padding:8px 8px 0}
+  .tab{flex:1;text-align:center;font-size:12px;padding:5px 0;background:var(--tab);color:#cfd3da;border-radius:3px}
+  .tab.on{background:#3f6b4d;color:#fff}
+  .body{padding:10px 12px 16px;font-size:12px;line-height:1.65}
+  .hd{color:var(--gold);font-size:13px;margin:6px 0 2px}
+  .sep{height:1px;background:var(--line);margin:8px 0}
+  .row{display:flex;justify-content:space-between;gap:8px}
+  .k{color:var(--grey)} .v{color:var(--value)} .c{color:var(--cyan)} .g{color:var(--green)} .r{color:var(--red)} .o{color:var(--orange)}
+  table{width:100%;border-collapse:collapse;font-size:11px;color:#cfd3da}
+  th{color:var(--grey);font-weight:400;text-align:left;border-bottom:1px solid var(--line);padding:2px 0}
+  td{padding:1px 0;border-bottom:1px solid #2b2e36}
+  .note{color:var(--grey);font-size:10px}
+  .tag{font-size:11px;color:var(--gold)}
+  svg{display:block;margin:4px 0 2px}
+</style></head><body>
+<div class="wrap">
+
+<!-- 概览 -->
+<div class="panel">
+  <div class="title">王 国 面 板</div>
+  <div class="tabs"><div class="tab on">概览</div><div class="tab">经济</div><div class="tab">科技</div><div class="tab">城市</div></div>
+  <div class="body">
+    <div class="hd">丹波国</div>
+    <div class="row"><span class="k">国王</span><span class="v">岛田渡芸</span></div>
+    <div class="row"><span class="k">建国</span><span class="v">185年10月4日</span></div>
+    <div class="row"><span class="k">疆域</span><span class="v">城市 1 · 兵 10/13</span></div>
+    <div class="sep"></div>
+    <div class="row"><span class="k">王室金库</span><span class="c">0 金</span></div>
+    <div class="row"><span class="k">上年收支</span><span class="v">+0 / −0</span></div>
+    <div class="row"><span class="k">财富 · 兵 · 人均</span><span class="v">2,772 · 10 · 36.0</span></div>
+    <div class="row"><span class="k">贫富差距</span><span class="r">0.746</span></div>
+    <div class="row"><span class="k">民怨</span><span class="o">12</span></div>
+    <div class="sep"></div>
+    <div class="row"><span class="k">军队</span><span class="v">1 支 · 共 10 人：丹波国 V</span></div>
+    <div class="row"><span class="k">政治</span><span class="v">外交大修</span></div>
+    <div class="sep"></div>
+    <div class="hd">总规划</div>
+    <div class="row"><span class="k">持续政策档位</span><span class="v">2 / 3</span></div>
+    <div class="row"><span class="k">减税刺激</span><span class="k">未启用</span></div>
+    <div class="row"><span class="k">加税充实</span><span class="k">未启用</span></div>
+  </div>
+</div>
+
+<!-- 经济 -->
+<div class="panel">
+  <div class="title">王 国 面 板</div>
+  <div class="tabs"><div class="tab">概览</div><div class="tab on">经济</div><div class="tab">科技</div><div class="tab">城市</div></div>
+  <div class="body">
+    <div class="hd">丹波国</div>
+    <div class="sep"></div>
+    <div class="hd">趋势</div>
+    <svg width="380" height="96" viewBox="0 0 380 96">
+      <rect x="0" y="0" width="380" height="96" fill="#1a1d24"/>
+      <polyline fill="none" stroke="#7FD8EA" stroke-width="2"
+        points="6,74 46,70 86,62 126,64 166,52 206,48 246,38 286,34 326,26 366,20"/>
+      <polyline fill="none" stroke="#F3C34A" stroke-width="1.2" stroke-dasharray="3 3"
+        points="6,84 46,80 86,76 126,72 166,68 206,62 246,58 286,52 326,46 366,40"/>
+      <text x="6" y="12" fill="#8FA0A8" font-size="9">GDP（青）· 人均（金虚线）</text>
+    </svg>
+    <div class="hd">特产分布</div>
+    <div class="note">商品 · 需求城 · 供给城 · 库存 · 满足率 · 价格</div>
+    <table>
+      <tr><th>商品</th><th>需求城</th><th>供给城</th><th>库存</th><th>满足</th><th>价格</th></tr>
+      <tr><td>毛皮</td><td>1</td><td>0</td><td>0</td><td>0%</td><td>12</td></tr>
+      <tr><td>药材</td><td>1</td><td>0</td><td>0</td><td>0%</td><td>14</td></tr>
+      <tr><td>蜜</td><td>1</td><td>0</td><td>0</td><td>0%</td><td>6</td></tr>
+      <tr><td>铁器</td><td>1</td><td>0</td><td>0</td><td>0%</td><td>15</td></tr>
+      <tr><td>麦酒</td><td>0</td><td>0</td><td>0</td><td>100%</td><td>8</td></tr>
+    </table>
+    <div class="note">本页只读展示，不写入任何游戏状态</div>
+  </div>
+</div>
+
+<!-- 科技 -->
+<div class="panel">
+  <div class="title">王 国 面 板</div>
+  <div class="tabs"><div class="tab">概览</div><div class="tab">经济</div><div class="tab on">科技</div><div class="tab">城市</div></div>
+  <div class="body">
+    <div class="hd">时代与研发</div>
+    <div class="row"><span class="k">时代</span><span class="c">文艺复兴 · 节点 4/12 · 研究点 37</span></div>
+    <div class="sep"></div>
+    <div class="row"><span class="k">实业</span><span class="v">2/4 → 分工生产（97 点）</span></div>
+    <div class="row"><span class="k">财计</span><span class="v">1/4 → 银号汇兑（44 点）</span></div>
+    <div class="row"><span class="k">军备</span><span class="v">3/4 → 线列战术（213 点）</span></div>
+    <div class="sep"></div>
+    <div class="note">研发与解锁在 内阁（K）→ 时代 页操作</div>
+  </div>
+</div>
+
+<!-- 城市 -->
+<div class="panel">
+  <div class="title">王 国 面 板</div>
+  <div class="tabs"><div class="tab">概览</div><div class="tab">经济</div><div class="tab">科技</div><div class="tab on">城市</div></div>
+  <div class="body">
+    <div class="hd">城市一览（人口 · 金库 · 特产）</div>
+    <div class="tag">★ 玉野府 · 79 人 · 0 金 · 毛皮</div>
+    <div>松本城 · 42 人 · 120 金 · 药材</div>
+    <div>萩藩 · 28 人 · 60 金 · 蜜</div>
+    <div>出石藩 · 19 人 · 15 金 · 铁器</div>
+    <div class="sep"></div>
+    <div class="note">首都带 ★；每城一行，取自 CityTreasury / CityEconomy / SpecialtyCatalog</div>
+  </div>
+</div>
+
+</div>
+</body></html>

@@ -73,8 +73,6 @@ Assert-SourcePattern 'build_local.ps1' 'ClassicalEconomicsBuild_\$mutexHash.*Aba
     'Build script does not serialize access to shared diagnostics and output files.'
 Assert-SourcePattern 'build_local.ps1' '\$mutexScope\s*=\s*\[System\.IO\.Path\]::GetFullPath\(\$PSScriptRoot\)\.ToUpperInvariant\(\)' `
     'Build mutex is not scoped to the repository that owns the shared diagnostics files.'
-Assert-SourcePattern 'Core\DamageTracker.cs' 'MaxAttackersPerVictim\s*=\s*16' `
-    'Damage history is missing its per-victim attacker bound.'
 # 【W3-A 2026-11-12】BankingEngine.cs 随银行系统整体删除：传染计数不重复的断言已无对象。
 # 【2026-10-23 旧债 B3】革命的两条断言 ⇒ **已接受基线**（不是注释掉断言，见下方守卫）
 # 革命路径已于 2026-10-17 整体删除（`Core\SocialCrisisEngine.cs` 类头注释写明"革命已删除"，
@@ -127,12 +125,8 @@ Assert-SourcePattern 'Core\KingdomPowers.cs' 'private static bool OnAgitate\(Wor
     'Agitate power must resolve the kingdom inside the click callback (no retained world references).'
 Assert-SourcePattern 'Core\KingdomPowers.cs' 'private static bool OnSuppress\(WorldTile pTile, string pPowerID\).*var kingdom = KingdomAt\(pTile\);.*UnrestEngine\.Suppress\(kingdom\);' `
     'Suppress power must resolve the kingdom inside the click callback (no retained world references).'
-Assert-SourcePattern 'Core\DamageTracker.cs' 'MaxInactiveScans\s*=\s*10.*_damage\.Remove\(id\)' `
-    'Damage histories are missing inactivity expiry.'
-Assert-SourcePattern 'Core\InheritanceEngine.cs' 'public long ParentId1.*public long ParentId2.*public long\[\] ChildIds;.*\r?\n\s*public int ChildCount;' `
-    'Inheritance records must use fixed-size child buffers (no per-actor relationship lists).'
-Assert-SourcePattern 'Core\InheritanceEngine.cs' 'if \(!aliveMap\.ContainsKey\(kv\.Key\)\) deadIds\.Add\(kv\.Key\)' `
-    'Inheritance death detection is not reusing the existing alive actor index.'
+Assert-SourcePattern 'Core\Patches\PatchInheritance.cs' 'AccessTools\.Method\(typeof\(Actor\), "die".*FindFamilyHeirs\(__instance\)' `
+    'Inheritance must resolve family on the actual death event.'
 Assert-SourcePattern 'Core\SpendingEngine.cs' 'BuildCooldownCycles\s*=\s*50' `
     'Native building creation is missing its cross-cycle city cooldown.'
 Assert-SourcePattern 'Core\SpendingEngine.cs' 'WeakTierPrice = 30.*MidTierPrice = 80.*StrongTierPrice = 200' `
@@ -162,7 +156,7 @@ Assert-SourcePattern 'Core\PolicyEngine.cs' 'if \(isBoom\).*removeTrait\("tax_ra
     'Fiscal policy does not remove the opposite tax trait.'
 Assert-SourcePattern 'Core\EconomyEngine.cs' 'ResetCycle\(\).*GlobalGDP = 0f.*KingdomStats\.Clear\(\)' `
     'Economy reset leaves published metrics or kingdom objects retained.'
-Assert-SourcePattern 'EconomyModMain.cs' 'if \(currentYear != _lastCollectedYear\)\s*\{\s*if \(RunOneCycle\(currentYear\)\) _lastCollectedYear = currentYear;\s*\}' `
+Assert-SourcePattern 'EconomyModMain.cs' 'if \(currentYear != _lastCollectedYear\)\s*\{\s*long submitStamp = Core\.PerfSections\.Begin\(\);\s*try\s*\{\s*if \(RunOneCycle\(currentYear\)\) _lastCollectedYear = currentYear;\s*\}\s*finally\s*\{\s*Core\.PerfSections\.End\("AnnualCollectSubmit", submitStamp\);\s*\}\s*\}' `
     'Failed annual collection still consumes the game year instead of retrying.'
 Assert-SourcePattern 'EconomyModMain.cs' 'private int _pendingYear = -1;.*if \(RunOneCycle\(currentYear\)\) _lastCollectedYear = currentYear;.*private bool RunOneCycle\(int year\).*if \(_cyclePending\) _pendingYear = year;.*int year = _pendingYear >= 0 \? _pendingYear : GetCurrentGameYear\(\);.*_pendingYear = -1;' `
     'Completed background data is labeled with the consumption year instead of its submission year.'

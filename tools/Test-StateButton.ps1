@@ -84,7 +84,10 @@ if ($refreshCount -lt 1) { return "each-toggle-must-refresh-its-light (found $re
 
     # ── 3) 状态源唯一 ──
     if ($side -notmatch 'IsOn = \(\) => CitySidePanel\.AutoMode') { return 'city-panel-state-must-come-from-auto-mode' }
-    if ($side -notmatch 'IsOn = \(\) => KingdomSidePanel\.AutoMode') { return 'kingdom-panel-state-must-come-from-auto-mode' }
+    # 【2026-12-01 换锚点】「王国面板」开关按钮已按用户要求删除（原版窗口自己会出现）；保留的退役条目
+    # 状态必须读真实来源（原版王国窗口是否打开），不许写死。契约不变：状态源唯一、不从按钮自己猜。
+    if ($side -notmatch 'Id = "kingdompanel_disabled"') { return 'kingdom-panel-state-must-come-from-auto-mode' }
+    if ($side -notmatch 'IsOn = \(\) => ScrollWindow\.isCurrentWindow\("kingdom"\)') { return 'kingdom-panel-state-must-come-from-auto-mode' }
     if ($Ui -notmatch 'EconomyHUD\.Instance\.IsVisible') { return 'hud-state-must-come-from-hud-visibility' }
     if ($Ui -notmatch 'StateButton\.Clear\(\);') { return 'registration-must-be-cleared-on-rebuild' }
 
@@ -116,7 +119,7 @@ Test-Mutation 'off-color-also-green'     ($state -replace 'OffColor = new Color\
 Test-Mutation 'paint-removed'            ($state -replace 'icon\.color = on \? OnColor : OffColor;', '') $ui $fw
 Test-Mutation 'unchanged-guard-removed'  ($state -replace 'if \(pEntry\.HasApplied && pEntry\.LastApplied == on\) return;', '') $ui $fw
 Test-Mutation 'city-panel-unregistered'  $state $ui $fw -Side ($side -replace 'IsOn = \(\) => CitySidePanel\.AutoMode', 'IsOn = () => false')
-Test-Mutation 'kingdom-state-faked'     $state $ui $fw -Side ($side -replace 'IsOn = \(\) => KingdomSidePanel\.AutoMode', 'IsOn = () => true')
+Test-Mutation 'kingdom-state-faked'     $state $ui $fw -Side ($side -replace 'IsOn = \(\) => ScrollWindow\.isCurrentWindow\("kingdom"\)', 'IsOn = () => true')
 Test-Mutation 'power-button-marked'      $state ($ui -replace 'var btnSettings', 'StateButton.Mark(btnSuppress, () => true); var btnSettings') $fw
 Test-Mutation 'toggle-stops-refreshing'  $state ($ui -replace 'StateButton\.Refresh\(\);', '') $fw
 Test-Mutation 'close-x-leaves-light-on'  $state $ui ($fw -replace 'try \{ StateButton\.Refresh\(\); \} catch \(System\.Exception\) \{ \}', '')

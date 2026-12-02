@@ -89,11 +89,17 @@ namespace EconomyMod.Core
             _windowStartTicks = 0L;
             _windowExtended = false;
             _reduced = false;
+            // 【P8】阶段组在途时被中止（世界卸载 / 年份回退两条路径都调本方法）：先丢弃组，
+            //   再补一次年尾收口 —— 保证 SeaTrade/CityBond 经 LedgerTransfer 记的流水在同一年、
+            //   下一次 RunYear 之前一定被 MoneyFlow 年界清掉。RunYearFinish 幂等：没有欠着年尾时只是一次布尔判断。
+            try { NewSystems.AnnualDispatcher.AbortGroup(); } catch (System.Exception) { }
+            try { Treasury.AnnualEconomy.RunYearFinish(); } catch (System.Exception) { }
         }
 
         /// <summary>
         /// 每帧推进一次：先处理窗口超时（延窗→削减），再在帧预算内执行阶段。
-        /// 快照阶段豁免帧切片：全部经济阶段完成后同帧完成快照/UI（原子收尾）。
+            // 【P7·2026-12-02】快照与 UI 已拆成两段：数据在本帧 Snapshot 阶段提交，UI 重建由 EconomyModMain.FlushSnapshotUi
+            //   在后续帧逐格推进。本阶段仍保证「所有 NewSystems 阶段完成后才进 Snapshot」。
         /// </summary>
         public static void Tick()
         {
@@ -129,12 +135,20 @@ namespace EconomyMod.Core
                 long stageStart = PerfCounters.IsEnabled ? Stopwatch.GetTimestamp() : 0L;
                 PerfCounters.NoteContext(PerfCounters.IsEnabled ? "stage:" + _cursor : null);
                 PerfDiagnostics.BeginStage();
-                RunStage(_cursor);
+                long traceStart = FrameStallProbe.Begin();
+                bool stay = false;   // 【P8】本阶段是否"停在原地"（EconRework 阶段组未完成时不前进）
+                try { stay = RunStage(_cursor); }
+                finally
+                {
+                    if (traceStart != 0)
+                        FrameStallProbe.Section(_cursor.ToString(),
+                            (Stopwatch.GetTimestamp() - traceStart) * 1000d / Stopwatch.Frequency);
+                }
                 PerfDiagnostics.EndStage(PerfDiagnostics.IsEnabled ? _cursor.ToString() : null);
                 PerfCounters.EndStage(stageStart, budgetMs);
                 PerfCounters.NoteContext("idle");   // 观测修正：阶段结束后复位，避免慢帧被算到上一阶段头上
                 ranAny = true;   // 【W4.6】本帧已推进过阶段 ⇒ 活性保证
-                _cursor = (AnnualStage)((int)_cursor + 1);
+                if (!stay) _cursor = (AnnualStage)((int)_cursor + 1);   // 【P8】阶段组未完成 ⇒ 停在本阶段，下一帧/本帧下一轮继续
             }
             if (_cursor == AnnualStage.Done)
             {
@@ -180,7 +194,7 @@ namespace EconomyMod.Core
             }
             catch (System.Exception) { }
         }
-        private static void RunStage(AnnualStage stage)
+        private static bool RunStage(AnnualStage stage)
         {
             // 【兼容模式 P1-a · 2026-10-22】与「帝盒/外交大修/近代战争」共存时让位：
             //   这些阶段是**纯写钱/纯造钱**的干预机制（富豪税、消费批次、灾害蒸发、银行、商业税、金库结算）。
@@ -189,7 +203,7 @@ namespace EconomyMod.Core
             if (CompatMode.Active && SkipInCompat(stage))
             {
                 LogCompatSkip(stage);
-                return;   // 早退即可：Tick 在 RunStage 之后无条件推进 _cursor（见上方 :135），顺序契约不变
+                return false;   // 早退即可：Tick 在 RunStage 之后按返回值推进 _cursor，顺序契约不变
             }
             switch (stage)
             {
@@ -244,26 +258,63 @@ namespace EconomyMod.Core
                     DecisionEvents.EvaluateYear(_year);
                     break;
                 case AnnualStage.EconRework:
-                    // 【R0/R1/R2】经济重构年度阶段（R0 死占位复活）：
-                    //   控制力 → 阶层 → 金库结算（进贡/工资/内帑）→ 只读镜像日志 → MoneyFlow 年界滚动。
-                    // 本阶段是"两条年度触发链"之一（另一条是原版年界 MapBox.updateObjectAge 的 postfix）；
-                    // RunYear 自带总开关门槛 + **幂等年戳**，所以两条链并存也只会结算一次/年。
-                    // 整体 try/catch：绝不炸游戏。
-                    try
-                    {
-                        if (UnrestConfig.Instance.EconReworkEnabled)
-                            Treasury.AnnualEconomy.RunYear("管线阶段");
-                    }
-                    catch (System.Exception e)
-                    {
-                        UnityEngine.Debug.LogWarning("[经济] 年度结算异常: " + e);
-                    }
-                    break;
+                    // 【P8 · 2026-12-02】原来是"一帧跑完 12 个 NewSystems 阶段"，现在改成
+                    //   首次进入只开组、之后每帧推进一个阶段（详见 RunEconReworkStage）。
+                    return RunEconReworkStage();
                 case AnnualStage.Snapshot:
                     // 全部经济阶段完成后才写快照/刷 UI（唯一完成钩子）
                     EconomyMod.EconomyModMain.WriteCycleSnapshot(_year);
                     break;
             }
+            return false;   // 除 EconRework 外，所有阶段都是"跑完即前进"
+        }
+
+        /// <summary>
+        /// 【P8 · 2026-12-02】EconRework = NewSystems 阶段组（12 个，Order 60→200）。
+        ///
+        /// 改动前：本阶段调 <c>AnnualEconomy.RunYear</c> → <c>AnnualDispatcher</c> → <c>AnnualStages.RunAll</c>，
+        /// 12 个阶段在同一帧里一次跑完，完全绕过 4ms 帧预算。
+        /// 改动后：首次进入只开组（BeginYear），之后每帧推进一个阶段，阶段之间回到 Tick 的 while
+        /// 循环顶部重新检查预算 —— 12 个阶段与其它阶段共用同一个 FrameBudgetMs。
+        /// 全部完成才收年尾（遗产日志 + MoneyFlow 年界）并允许游标前进到 Snapshot（DataCollector 依赖该顺序）。
+        ///
+        /// 顺序/门控/逐阶段异常隔离逐字未变：仍然只由 AnnualStages 的 Order 排序与 RunAll 同款 try/catch 决定。
+        /// 返回 true = 本帧停在本阶段（阶段组未完成）。
+        /// </summary>
+        private static bool RunEconReworkStage()
+        {
+            if (NewSystems.AnnualDispatcher.GroupActive)
+            {
+                if (NewSystems.AnnualDispatcher.StepGroup()) return true;   // 组未完成 ⇒ 游标不前进
+                FinishStageGroupYear();                                          // 组完成 ⇒ 收年尾，允许进 Snapshot
+                return false;
+            }
+
+            // 首次进入：切片模式下 RunYear 只跑到阶段组入口（BeginYear），尾段留给 FinishStageGroupYear。
+            Core.Treasury.AnnualEconomy.SliceStagesForPipeline = true;
+            try
+            {
+                if (UnrestConfig.Instance.EconReworkEnabled)
+                    Treasury.AnnualEconomy.RunYear("管线阶段");
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[经济] 年度结算异常: " + e);
+            }
+            finally
+            {
+                Core.Treasury.AnnualEconomy.SliceStagesForPipeline = false;
+            }
+
+            // 组已开 ⇒ 本帧停住；否则照旧前进（兼容模式 / 无城市 / 年戳已被年界钩子用掉）。
+            return NewSystems.AnnualDispatcher.GroupActive;
+        }
+
+        /// <summary>阶段组全部完成后的年尾（遗产日志 + MoneyFlow 年界），语义与 RunYear 尾段逐字一致。</summary>
+        private static void FinishStageGroupYear()
+        {
+            try { Treasury.AnnualEconomy.RunYearFinish(); }
+            catch (System.Exception e) { UnityEngine.Debug.LogWarning("[经济] 年度结算异常: " + e); }
         }
 
         private static long ElapsedMs(long startTicks)

@@ -108,6 +108,8 @@ if (-not [string]::IsNullOrEmpty($env:CLASSICALECONOMICS_PUBLICIZED)) {
     $publicizedCandidates += $env:CLASSICALECONOMICS_PUBLICIZED
 }
 $publicizedCandidates += @(
+    # 【2026-11-19 回退】OWL 安装里的那份 publicized 对应旧版 Assembly-CSharp（2.15MB），
+    # 与我们的 4.5MB 版本不匹配（缺 StatsWindow）⇒ 不能用，只保留 Steam 路径。
     'D:\Program Files (x86)\Steam\steamapps\common\worldbox\worldbox_Data\StreamingAssets\mods\NML\Assembly-CSharp-Publicized.dll',
     (Join-Path $root '..\共用游戏源码\libs\Assembly-CSharp-Publicized.dll')
 )

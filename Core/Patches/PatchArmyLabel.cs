@@ -49,6 +49,16 @@ namespace EconomyMod.Core.Patches
         {
             if (_installed) return;
             _installed = true;
+            // 【2026-11-17 排障】默认关闭：王国/军队列表出现「所有行重复最后一行」时，用来隔离
+            // 本补丁（它接管 DebugConfig.isOn 与 drawArmies，属于会进 UI 预览渲染的链路）。
+            // 配置缺失时**按关闭**处理：本补丁接管 DebugConfig.isOn，宁可少显示也不要误伤
+            bool enabled = false;
+            try { var c = Models.UnrestConfig.Instance; enabled = c != null && c.ArmyLabelEnabled; } catch (Exception) { }
+            if (!enabled)
+            {
+                Debug.Log("[ClassicalEconomics] 军队标签补丁：配置已关闭（ArmyLabelEnabled=false），不安装");
+                return;
+            }
             try
             {
                 // ① 拆掉"开发者模式"门槛：让军队旁数字与国家/城市兵力行默认可见

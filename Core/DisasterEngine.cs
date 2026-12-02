@@ -113,6 +113,18 @@ namespace EconomyMod.Core
                                 try { city.takeResource("gold", loss); } catch { }
                                 LastWealthLost += loss;
                                 LastDisasterCityCount++;
+                                // 【补账 2026-11-30】原版 takeResource 把钱直接抽走、没有接收方，也不经过 LedgerTransfer，
+                                // 于是年度审计的「销毁」侧收不到这一笔 ⇒ 期末必然比「期初+铸币−销毁」少这一截。
+                                // 只补「真动过的钱」：takeResource 会按库存截断，故用取前/取后余额差计量；
+                                // 读不到余额时退回意图额 loss（与上面 LastWealthLost 同口径，不另立第二套口径）。
+                                long sunk = loss;
+                                try
+                                {
+                                    int real = gold - city.getResourcesAmount("gold");
+                                    if (real >= 0 && real < sunk) sunk = real;
+                                }
+                                catch { }
+                                if (sunk > 0) EconomyMod.Core.Treasury.LedgerTransfer.RecordSink(k, sunk, "disaster");
                                 // 中央银行家：灾害可摧毁本国市场/粮仓建筑（无赔偿，风险真实）
                                 NationEngine.DestroyCityBuildings(cityId, "toast_nation_destroyed_disaster");
 

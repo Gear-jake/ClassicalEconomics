@@ -103,14 +103,26 @@ namespace EconomyMod.Core.Compat
         /// ⚠️ 这里刻意**不调用 `Resolve()`**：判据要极轻，不能被完整反射解析拖慢（`Active` 在补丁里是热点读）。
         /// 命中一次即由调用方缓存，故此处每次扫一遍可接受；失败一律当"不在"。
         /// </summary>
+        private static int _presenceGeneration;
+        private static int _lastPresenceGeneration = -1;
+        private static bool _present;
+
+        static CompatMetrics()
+        {
+            AppDomain.CurrentDomain.AssemblyLoad += (_, __) =>
+                System.Threading.Interlocked.Increment(ref _presenceGeneration);
+        }
+
         internal static bool Present()
         {
+            int generation = System.Threading.Volatile.Read(ref _presenceGeneration);
+            if (_lastPresenceGeneration == generation) return _present;
             try
             {
-                if (FindType(EcKingdomExtType) != null) return true;
-                if (FindType(EcCityExtType) != null) return true;
-                if (FindType(EcPopulationType) != null) return true;
-                return FindTypeBySimpleName("KingdomExtension") != null;
+                _present = FindType(EcKingdomExtType) != null || FindType(EcCityExtType) != null ||
+                    FindType(EcPopulationType) != null || FindTypeBySimpleName("KingdomExtension") != null;
+                _lastPresenceGeneration = generation;
+                return _present;
             }
             catch (Exception) { return false; }
         }

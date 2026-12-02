@@ -52,19 +52,21 @@ function Get-Violation {
 
     $kx = Strip-Comments $Kit
 
-    # 1) 王国侧栏段：必须走 DujMetrics 的四个口
+    # 1) 王国侧栏段：必须走能力门面 Capabilities（它内部只转发 DujMetrics 的反射口）
     if ($kx -notmatch 'internal static void BuildDujPolitics\(long pKingdomId, PanelText into\)') { return 'kingdom-politics-block-missing' }
     if ($kx -notmatch 'if \(!Core\.Compat\.CompatMode\.DujActive\) return;') { return 'panels-must-be-gated-on-DujActive' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryGovernment\(k, out form, out republic\)') { return 'government-must-come-from-DujMetrics' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryCycle\(k, out phase, out mandate, out damage\)') { return 'mandate-must-come-from-DujMetrics' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryVassalOf\(k, out lord, out hasVassals, out root\)') { return 'overlord-must-come-from-DujMetrics' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryVassalCount\(k, out count\)') { return 'vassal-count-must-come-from-DujMetrics' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryTreasury\(k, out treasury\)') { return 'treasury-must-come-from-DujMetrics' }
+    # 【2026-12-01 换锚点】调用点已从 DujMetrics.TryXxx 上移到能力门面 Capabilities.TryXxx（门面内部仍只调 DujMetrics，
+    # 且不直连第三方类型）。契约不变：数据只走反射层、不直连第三方、不写它的存档键。
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Government\.TryForm\(k, out form, out republic\)') { return 'government-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Government\.TryCycle\(k, out phase, out mandate, out damage\)') { return 'mandate-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Vassal\.TryOf\(k, out lord, out hasVassals, out root\)') { return 'overlord-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Vassal\.TryCount\(k, out count\)') { return 'vassal-count-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Treasury\.TryKingdomDuj\(k, out treasury\)') { return 'treasury-must-come-from-DujMetrics' }
 
     # 2) 城市段：归心 + 去年上缴
     if ($kx -notmatch 'internal static void BuildDujCity\(City pCity, PanelText into\)') { return 'city-block-missing' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryCityLoyalty\(pCity, out loyalty\)') { return 'city-loyalty-must-come-from-DujMetrics' }
-    if ($kx -notmatch 'Core\.Compat\.DujMetrics\.TryCityLedgerLastYear\(pCity, out lastTax\)') { return 'city-tax-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.Loyalty\.TryCity\(pCity, out loyalty\)') { return 'city-loyalty-must-come-from-DujMetrics' }
+    if ($kx -notmatch 'Core\.Compat\.Capabilities\.CityLedger\.TryLastYearTax\(pCity, out lastTax\)') { return 'city-tax-must-come-from-DujMetrics' }
 
     # 3) 两个面板都必须真的调用
     if ($ksp -notmatch 'CityPanelKit\.BuildDujPolitics\(kid, _panelText\);') { return 'kingdom-panel-must-call-the-politics-block' }
@@ -107,14 +109,14 @@ function Test-Mutation {
 
 Test-Mutation -Name 'kingdom-block-dropped' -Kit2 ($kit.Replace('internal static void BuildDujPolitics(long pKingdomId, PanelText into)', 'internal static void BuildDujPoliticsGone(long pKingdomId, PanelText into)'))
 Test-Mutation -Name 'gate-dropped' -Kit2 ($kit.Replace('if (!Core.Compat.CompatMode.DujActive) return;', ''))
-Test-Mutation -Name 'government-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryGovernment(k, out form, out republic)', 'false'))
-Test-Mutation -Name 'mandate-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryCycle(k, out phase, out mandate, out damage)', 'false'))
-Test-Mutation -Name 'overlord-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryVassalOf(k, out lord, out hasVassals, out root)', 'false'))
-Test-Mutation -Name 'vassal-count-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryVassalCount(k, out count)', 'false'))
-Test-Mutation -Name 'treasury-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryTreasury(k, out treasury)', 'false'))
+Test-Mutation -Name 'government-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Government.TryForm(k, out form, out republic)', 'false'))
+Test-Mutation -Name 'mandate-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Government.TryCycle(k, out phase, out mandate, out damage)', 'false'))
+Test-Mutation -Name 'overlord-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Vassal.TryOf(k, out lord, out hasVassals, out root)', 'false'))
+Test-Mutation -Name 'vassal-count-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Vassal.TryCount(k, out count)', 'false'))
+Test-Mutation -Name 'treasury-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Treasury.TryKingdomDuj(k, out treasury)', 'false'))
 Test-Mutation -Name 'city-block-dropped' -Kit2 ($kit.Replace('internal static void BuildDujCity(City pCity, PanelText into)', 'internal static void BuildDujCityGone(City pCity, PanelText into)'))
-Test-Mutation -Name 'city-loyalty-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryCityLoyalty(pCity, out loyalty)', 'false'))
-Test-Mutation -Name 'city-tax-bypassed' -Kit2 ($kit.Replace('Core.Compat.DujMetrics.TryCityLedgerLastYear(pCity, out lastTax)', 'false'))
+Test-Mutation -Name 'city-loyalty-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.Loyalty.TryCity(pCity, out loyalty)', 'false'))
+Test-Mutation -Name 'city-tax-bypassed' -Kit2 ($kit.Replace('Core.Compat.Capabilities.CityLedger.TryLastYearTax(pCity, out lastTax)', 'false'))
 Test-Mutation -Name 'kingdom-panel-not-wired' -Ksp2 ($ksp.Replace('CityPanelKit.BuildDujPolitics(kid, _panelText);', ''))
 Test-Mutation -Name 'city-panel-not-wired' -Csp2 ($csp.Replace('CityPanelKit.BuildDujCity(city, _panelText);', ''))
 Test-Mutation -Name 'third-party-type-referenced' -Kit2 ($kit.Replace('internal static void BuildDujPolitics(long pKingdomId, PanelText into)', 'internal static void BuildDujPolitics(long pKingdomId, PanelText into)' + [string][char]10 + '        { DiplomacyOverhaul.Treasury.Get(null); }' + [string][char]10 + '        internal static void BuildDujPoliticsGone(long pKingdomId, PanelText into)'))

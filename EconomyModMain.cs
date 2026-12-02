@@ -13,25 +13,29 @@ namespace EconomyMod
     {
         protected override void OnModLoad()
         {
-            Debug.Log("[ClassicalEconomics] Economy Mod 已加载");
-            // 【兼容模式 P0·2026-10-22】启动就探一次盘并留一行日志：
-            //   「兼容模式：开启/关闭（模式=自动/强制开/强制关；检测到…/未检测到…）」。
-            //   ⚠️ P0 只写日志不改变行为（真正禁用经济引擎是 P1，必须与阶段禁用一起改）。
-            try { Core.Compat.CompatMode.LogOnce(); } catch (System.Exception) { }
-            // 配置全部由 NML 模组设置管理：先注册本地化（设置窗口标签）+ 同步初始值，再初始化 UI
-            Services.EconomyConfigCallbacks.RegisterLocales();
-            Services.EconomyConfigCallbacks.SyncFromModConfig();
-
-            // 注册时代事件国民特质（盛世/复兴/强盛期/经济崩溃），供 EraEngine 国民加成使用
-            RegisterEraTraits();
-            // 抉择事件：解析 events.json（一次，fail-open 空池）
-            DecisionEvents.Load();
-
-            if (gameObject.GetComponent<EconomyTickRunner>() == null)
-                gameObject.AddComponent<EconomyTickRunner>();
-            // 每次打开游戏都清空历史，图表从本局从头绘制（避免残留上局数据）
-            HistoryService.ClearHistory();
-            EconomyUI.Initialize();
+            var startup = new StartupSteps("OnModLoad");
+            startup.Step("RuntimeLog", Core.RuntimeLog.Init);
+            if (Core.PerfSwitches.On("baseline", false))
+            {
+                startup.Step("FrameDiagnostics", Core.FrameStallProbe.InstallNativeProbe);
+                startup.Skip("GameplayAndUI");
+                startup.Report();
+                return;
+            }
+            startup.Step("Compatibility", () => Core.Compat.CompatMode.LogOnce());
+            startup.Step("ConfigLocales", Services.EconomyConfigCallbacks.RegisterLocales);
+            startup.Step("ConfigSync", Services.EconomyConfigCallbacks.SyncFromModConfig);
+            startup.Step("EraTraits", RegisterEraTraits);
+            // 【2026-11-26 用户决定】宗教 / 书籍 / 科技军械 三块整块移除（与其他模组冲突），不再初始化。
+            startup.Step("DecisionEvents", () => DecisionEvents.Load());
+            startup.Step("TickRunner", () =>
+            {
+                if (gameObject.GetComponent<EconomyTickRunner>() == null)
+                    gameObject.AddComponent<EconomyTickRunner>();
+            });
+            startup.Step("History", HistoryService.ClearHistory);
+            startup.Step("UI", EconomyUI.Initialize);
+            startup.Report();
         }
 
         /// <summary>
@@ -41,6 +45,7 @@ namespace EconomyMod
         [Hotfixable]
         public void Reload()
         {
+            if (gameObject.GetComponent<EconomyTickRunner>() == null) return; // 启动基线须重启切换。
             Debug.Log("[ClassicalEconomics] === 开始热重载 ===");
             // 重置全部经济引擎状态（新代码从干净状态运行）
             ResetAllEngines();
@@ -55,6 +60,7 @@ namespace EconomyMod
         /// internal：由 NationSave.LoadWorldReady（新世界锚点）调用。</summary>
         internal static void ResetAllEngines()
         {
+            Core.Telemetry.EconomyObservation.Reset();
             TradeSimulationWorker.Reset();
             EconomyEngine.ResetCycle();
             EconomyCycleModulator.Reset();
@@ -70,15 +76,21 @@ namespace EconomyMod
             NationEngine.Reset(); // 中央银行家：清空国家绑定/金库/政策（新地图从零开始）
             RulerEngine.Reset(); // 统治者性格：清画像缓存（原版数据自持久化）
             NationPowerEngine.Reset(); // 富国强兵：清空档位与国民特质
+            Core.Trust.TrustEngine.Reset(); // 信任度：清信任/王命/年度观察窗口（否则换图后王命与连续盈余会残留）
             HistoryService.ClearHistory();
             EventStreamService.Clear();
             DecisionEvents.Reset(); // 抉择事件：清空挂起/冷却（事件定义保留）
             Core.Treasury.AnnualEconomy.Reset(); // 【R0】经济重构年度状态：金库流水缓存 + 每城扩展表（新地图从零开始）
+            Core.NewSystems.AnnualDispatcher.Reset(); // 【Wave5 接缝】新系统调度器 + 六个模块空壳的年度状态（新地图从零开始）
+            // 【P7】新地图/读档：丢掉未执行的年度快照 UI 待办，并把 HUD 内容版本判脏（换世界后版本号可能撞值）
+            _pendingSnapshotUiStep = SnapshotUiStepIdle;
+            EconomyUI.InvalidateHudContent();
         }
 
         /// <summary>
         /// 年度收尾完成钩子（AnnualPipeline 最后一个阶段调用）：
-        /// 全部经济阶段完成后才执行周期日志 + 写快照 + 刷新 UI（快照时机不变量）。
+        /// 全部经济阶段完成后才执行周期日志 + 写快照（快照时机不变量）。UI 重建不在本帧做，
+        /// 排到下一帧的 <see cref="FlushSnapshotUi"/>（数据先落、UI 后建，两段由一个显式待办标志串接）。
         /// </summary>
         public static void WriteCycleSnapshot(int year)
         {
@@ -116,23 +128,67 @@ namespace EconomyMod
             // 【2026-10-26 · 财政走势】年度采样：把外交大修的十类钱流折叠成四条净值存进我们自己的历史。
             // 幂等键是年份（服务层内部早退），所以这里重复进入也不会一年采两次；无外交大修时整段是 no-op。
             try { FlowTrendService.SampleYear(year); } catch (System.Exception) { }
-            // 【W4·instrumentation】UI 年度重建单独计时。理由：SubStagesMs 原先只覆盖 AnnualEconomy
-            //   的子阶段，`Snapshot` 阶段里的这一整段（面板 + 事件窗 + 抉择窗重建，会新建/销毁 GameObject）
-            //   一直**没有名字**，而它恰恰是最可能造成单帧几十~几百 ms 的部分。
-            //   只在诊断开关打开时计时（关闭时 BeginSub 返回 0、EndSub 立刻返回）。
-            long subUi = PerfCounters.BeginSub();
-            EconomyUI.RefreshOverview(refreshCabinet: true);
-            // 抉择事件：Events 阶段排队的弹窗延后到快照尾（管线中途不造 UI）
-            if (DecisionEvents.PopupQueued)
+            Core.Telemetry.EconomyObservation.OnSnapshot(year);
+            // 【W4·instrumentation】UI 年度重建的计时（阶段名 UI.Snapshot）随重建一起搬到了 FlushSnapshotUi：
+            //   名字不变（SubStagesMs 仍按同一个名字看到这块耗时），只是落到数据帧的下一帧。
+            // 【P7 · 2026-12-02】**两段式第一段：本帧只做数据快照**。下面的 UI 重建（HUD 整包 + 抉择弹窗 +
+            //   事件窗/抉择窗的年度重建）整段搬到下一帧的 FlushSnapshotUi()，逐帧推进。
+            //   串接靠一个显式待办标志：它只在"数据已提交"（AppendSnapshot / SampleYear / OnSnapshot 之后）
+            //   才置位 ⇒ 不可能早于数据；Snapshot 阶段每年只跑到一次、只在这里置位 ⇒ 不丢；
+            //   FlushSnapshotUi 先取步再清零 ⇒ 不重。
+            _pendingSnapshotUiStep = SnapshotUiStepHud;
+        }
+
+        // ===== 【P7 · 2026-12-02】年度快照 / UI 重建两段式 =====
+        // 第一段（Snapshot 阶段，本帧）：只落数据（Stats 列表 / SampleYear / proj / HistoryService）。
+        // 第二段（后续帧，FlushSnapshotUi）：整包 UI 重建，每帧只做一格。
+        private const int SnapshotUiStepIdle = 0;
+        private const int SnapshotUiStepHud  = 1;   // 下一帧：HUD 整包重建 + 抉择弹窗
+        private const int SnapshotUiStepRest = 2;   // 再下一帧：事件窗 / 抉择窗的年度重建
+        private static int _pendingSnapshotUiStep = SnapshotUiStepIdle;
+
+        /// <summary>
+        /// 年度快照的第二段：数据已在 Snapshot 阶段提交，这里逐帧推进 UI 重建（每帧一格）。
+        /// 无待办时只把"内容版本变了"的 HUD 追平 —— 版本没变就是零重建
+        /// （大地图熔断分支每秒调用这条路径时，不再无数据也全量重造整包内容）。
+        /// </summary>
+        internal static void FlushSnapshotUi()
+        {
+            int step = _pendingSnapshotUiStep;
+            if (step == SnapshotUiStepIdle)
             {
-                DecisionEvents.ClearPopupQueued();
-                UI.EventChoiceWindow.Instance?.ShowPending();
+                EconomyUI.RefreshOverviewIfStale();
+                return;
             }
-            // 事件窗年度重建：常开窗口每个游戏年最多重建一次（打开时与用户操作另有触发）
-            UI.EventWindow.Instance?.OnYearBoundary();
-            // 抉择小窗年度倒计时刷新：挂起事件"剩余 X 年"逐年递减（可见且有待决才重建）
-            UI.EventChoiceWindow.Instance?.OnYearBoundary();
-            PerfCounters.EndSub("UI.Snapshot", subUi);
+            // 先取步再清零：执行中途异常也只会少做一格，不会重复做（"不重"）。
+            _pendingSnapshotUiStep = SnapshotUiStepIdle;
+            long subUi = PerfCounters.BeginSub();
+            try
+            {
+                if (step == SnapshotUiStepHud)
+                {
+                    EconomyUI.RefreshOverview(refreshCabinet: true);
+                    // 抉择事件：Events 阶段排队的弹窗延后到快照尾（管线中途不造 UI）
+                    if (DecisionEvents.PopupQueued)
+                    {
+                        DecisionEvents.ClearPopupQueued();
+                        UI.EventChoiceWindow.Instance?.ShowPending();
+                    }
+                    // 事件窗/抉择窗的年度重建留给下一帧：不把这一整包重新并回同一帧
+                    _pendingSnapshotUiStep = SnapshotUiStepRest;
+                }
+                else
+                {
+                    // 事件窗年度重建：常开窗口每个游戏年最多重建一次（打开时与用户操作另有触发）
+                    UI.EventWindow.Instance?.OnYearBoundary();
+                    // 抉择小窗年度倒计时刷新：挂起事件"剩余 X 年"逐年递减（可见且有待决才重建）
+                    UI.EventChoiceWindow.Instance?.OnYearBoundary();
+                }
+            }
+            finally
+            {
+                PerfCounters.EndSub("UI.Snapshot", subUi);
+            }
         }
 
         // ===== 时代事件国民特质注册（EraEngine 国民加成用，替换原 cultural_awakening）=====
@@ -167,14 +223,15 @@ namespace EconomyMod
                 // 由 RegisterTrait 按当前语言取词，六语统一走语言包。
                 // 键名 = 特质 id / id + "_info"，与下面写进游戏本地化表的键**同键**，
                 // 便于切语言时按 id 直接重灌（见 RefreshTraitLocale）。
-                RegisterTrait(Core.EraEngine.ActorTraitGolden,   "ui/Icons/iconEraGolden",    30f, 0f, 0f, 10, "trait_golden_age", "trait_golden_age_info");
-                RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconEraRevival",   35f, 10f, 0f, 10, "trait_revival", "trait_revival_info");
-                RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconEraFlourish",  20f, 5f, 5f, 0, "trait_flourishing", "trait_flourishing_info");
-                RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconEraCollapse",  -15f, 30f, 20f, 0, "trait_collapse", "trait_collapse_info");
+                RegisterTrait(Core.EraEngine.ActorTraitGolden,   "ui/Icons/iconResGold",    30f, 0f, 0f, 10, "trait_golden_age", "trait_golden_age_info");
+                RegisterTrait(Core.EraEngine.ActorTraitRevival,  "ui/Icons/iconKnowledge",   35f, 10f, 0f, 10, "trait_revival", "trait_revival_info");
+                RegisterTrait(Core.EraEngine.ActorTraitFlourish, "ui/Icons/iconResPie",  20f, 5f, 5f, 0, "trait_flourishing", "trait_flourishing_info");
+                RegisterTrait(Core.EraEngine.ActorTraitCollapse, "ui/Icons/iconSkulls",  -15f, 30f, 20f, 0, "trait_collapse", "trait_collapse_info");
                 // 【W3-A 2026-11-12】四条法典国民特质（LawTraitEdu/Welfare/Mil/Austerity）随法典系统删除。
-                RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconEraFlourish", 0f, 25f, 15f, 0, "nat_power_1", "nat_power_1_info");
-                RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconEraFlourish", 0f, 50f, 30f, 0, "nat_power_2", "nat_power_2_info");
-                RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconEraGolden",   0f, 90f, 55f, 0, "nat_power_3", "nat_power_3_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier1, "ui/Icons/iconHumans", 0f, 25f, 15f, 0, "nat_power_1", "nat_power_1_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier2, "ui/Icons/iconLeaders", 0f, 50f, 30f, 0, "nat_power_2", "nat_power_2_info");
+                RegisterTrait(Core.NationPowerEngine.TraitTier3, "ui/Icons/iconKingdom",   0f, 90f, 55f, 0, "nat_power_3", "nat_power_3_info");
+                // 【2026-11-26】科技兵种特质已移除（科技树整块删除）。
             }
             catch (System.Exception e)
             {
@@ -384,7 +441,7 @@ namespace EconomyMod
                 ? World.world.units.units_only_alive : null;
             if (aliveList != null && aliveList.Count >= cfg.RealTimeRefreshThreshold)
             {
-                EconomyUI.RefreshOverview(); // 仅刷新UI，不重算（内阁不参与每秒重建）
+                EconomyUI.RefreshOverviewIfStale(); // 仅刷新UI，不重算（内阁不参与每秒重建）；内容没变则零重建
                 return false;
             }
             // 在途周期/分帧收尾存在时跳过（避免与年度周期抢同一个 worker 槽位；S2 防护）
@@ -448,17 +505,33 @@ namespace EconomyMod
             /// <summary>【1-C】G→K 迁移提示只弹一次。</summary>
             private static bool _hotkeyMigrationNotified;
 
+            private void OnApplicationQuit() => Core.Telemetry.EconomyObservation.Reset();
+
             private void Update()
             {
+                long stamp = Core.FrameStallProbe.Begin();
+                try { RunFrame(); }
+                finally { Core.FrameStallProbe.End(stamp, 0); }
+            }
+
+            private void RunFrame()
+            {
                 PerfCounters.SampleFrame(Time.deltaTime);
+                // 【P7】年度快照的 UI 重建在"数据帧的下一帧"这里执行（放在管线推进之前，
+                //   保证同一帧内不会被提前消费 —— 这是"不早于数据"的帧序保证）。
+                try { FlushSnapshotUi(); } catch (System.Exception) { }
+                Core.Telemetry.EconomyObservation.Tick();
+                long labelStamp = Core.FrameStallProbe.Begin();
+                try { Core.Map.Hoi4Labels.Poll(); }
+                finally { Core.FrameStallProbe.End(labelStamp, 2); }
             // 【W4.8】把年度消费批次按每帧小预算续做（消掉"单年 Spending.Apply 1005ms"的卡顿）
             try { Core.SpendingEngine.TickFrame(); } catch (System.Exception) { }
             // 【W4②(b)】阶层分类批次跨帧续做（年度入口只启动，约 900 单位/帧）。
             //   Update 里不许抛 ⇒ 必须 try/catch；未启动批次时方法内部第一行就返回。
-            try { Core.Estates.EstateClassifier.TickFrame(); } catch (System.Exception) { }
+            if (Core.PerfSwitches.On("estates")) { try { Core.Estates.EstateClassifier.TickFrame(); } catch (System.Exception) { } }
             // 【道路连接 · 兜底建路】照抄 Frontiers 的 tick 驱动：内部自带节流（PlanEvery/Relay/每次≤6格），
             //   绝大多数帧在第一步时间戳比较处早退；检测到 Frontiers 时整套不跑（RoadBuilder.Tick 第一行）。
-            try { Core.Control.RoadBuilder.Tick(); } catch (System.Exception) { }
+            if (Core.PerfSwitches.On("road")) { try { Core.Control.RoadBuilder.Tick(); } catch (System.Exception) { } }
                 // 【性能诊断】测量模组自身一帧的主线程耗时 —— 直接回答"卡顿是不是模组造成的"。
                 // 诊断关闭时只多一次布尔判断；开启时开销仅两次 Stopwatch 读数。
                 if (!PerfCounters.IsEnabled)
@@ -471,8 +544,54 @@ namespace EconomyMod
                 finally { PerfCounters.SampleModFrame(PerfCounters.ElapsedMsPrecise(modFrameStart)); }
             }
 
+            // 【2026-11-20 诊断】把我们自己的每帧开销量出来：卡顿到底是不是模组造成的。
+            private static double _coreMsSum;
+            private static int _coreFrames;
+            private static float _coreLogAt;
+
             private void UpdateCore()
             {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                // 【2026-11-20 修死锁】A/B 驱动放这里（UpdateCoreInner 之外）：
+                // 否则 updatecore=0 阶段会把它一起关掉，永远停在「全关」。
+                try { Core.PerfAutoProbe.Drive(); } catch (System.Exception) { }
+                // 【2026-11-20 性能】每帧主逻辑按 cadence 降频（perf.txt: corecadence=2 表示每 2 帧跑一次）。
+                // 面板打开或刚进世界时强制每帧跑，避免交互迟钝。
+                int cadence = Core.PerfSwitches.Int("corecadence", 2);
+                if (cadence > 1 && (Time.frameCount % cadence) != 0)
+                {
+                    return;
+                }
+                if (!Core.PerfSwitches.On("fpslog", false))
+                {
+                    _coreMsSum = 0; _coreFrames = 0;
+                    UpdateCoreInner();
+                    return;
+                }
+                try { UpdateCoreInner(); }
+                finally
+                {
+                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    _coreMsSum += ms;
+                    _coreFrames++;
+                    if (UnityEngine.Time.unscaledTime >= _coreLogAt)
+                    {
+                        _coreLogAt = UnityEngine.Time.unscaledTime + 5f;
+                        try
+                        {
+                            double avg = _coreFrames > 0 ? _coreMsSum / _coreFrames : 0;
+                            float fps = 1f / Mathf.Max(0.0001f, UnityEngine.Time.unscaledDeltaTime);
+                            Core.RuntimeLog.Log("性能：FPS≈" + fps.ToString("F0") + " 模组每帧≈" + avg.ToString("F2") + "ms（" + _coreFrames + " 帧样本）");
+                        }
+                        catch (System.Exception) { }
+                        _coreMsSum = 0; _coreFrames = 0;
+                    }
+                }
+            }
+
+            private void UpdateCoreInner()
+            {
+                if (!Core.PerfSwitches.On("updatecore")) return;   // perf.txt: updatecore=0 → 整个每帧逻辑跳过
                 // Optime 兼容兜底：首帧安装（此时所有模组已加载，能可靠检测到 Optime）
                 if (!_optimeGuardChecked)
                 {
@@ -480,6 +599,39 @@ namespace EconomyMod
                     OnSaveLoaded += AlignYearAfterLoad; // 读档恢复后对齐年份基线（防误判新地图清历史）
                     // 【W3】4 处补丁统一由 PatchInstaller 安装（一处登记/安装/报告，清单见 docs/patches.md）
                     PatchInstaller.InstallAll();
+        // 【2026-11-29】商队独立生物：注册资产 + 无头补丁（帧里没有 *_head.png）
+        try { Core.Trade.CaravanCreature.Init(); } catch (System.Exception) { }
+        // 【2026-11-30 架构①】外部模组 adapter 注册 + 探测（能力查询唯一边界）
+        try
+        {
+            Core.Compat.ExternalMods.Register(new Core.Compat.DibaAdapter());
+            Core.Compat.ExternalMods.Register(new Core.Compat.DiploOverhaulAdapter());
+            Core.Compat.ExternalMods.ProbeAll();
+            Core.RuntimeLog.Log("[兼容] 外部模组：" + Core.Compat.ExternalMods.HealthLine());
+        }
+        catch (System.Exception) { }
+
+        // 【2026-11-30 架构②】补丁全部登记进注册表，统一安装并输出健康表
+        // 补丁统一由 Core.PatchInstaller 安装（一张表、一份健康报告）；
+        // 这里只把它的最终健康表打出来，供排查"某条补丁没装上"。
+        try { Core.RuntimeLog.Log("[补丁] " + Core.Patches.PatchRegistry.HealthLine()); } catch (System.Exception) { }
+        // 【2026-11-30 规范审查】新加的静态状态必须进重置序列，否则换世界残留
+        try { Core.Nation.LawEngine.Reset(); } catch (System.Exception) { }
+        // 【架构④】行渲染提供者登记（城市名册已从面板搬出）
+        try { UI.RowsProviders.Register(new UI.CitiesRowsProvider()); } catch (System.Exception) { }
+        // 【架构④】外框皮肤登记（默认=现有铜带，行为不变）
+        try { UI.FrameSkins.Register(UI.BronzeFrameSkin.Instance, true); } catch (System.Exception) { }
+        // 【架构④】国土渲染器登记（面板只依赖 ITerritoryRenderer）
+        try { UI.TerritoryRenderers.Register(new UI.HostedTerritoryRenderer(), true); } catch (System.Exception) { }
+        // 【架构⑤】存档节登记（envelope 统一版本与迁移）
+        try { Core.Save.SaveEnvelope.Register(new Core.Nation.LawEngine.SaveSection()); } catch (System.Exception) { }
+        // 【架构⑤】经济增长序列也进 envelope（读档不再丢折线）
+        try { Core.Save.SaveEnvelope.Register(new Core.Nation.EconHistory.SaveSection()); } catch (System.Exception) { }
+        // 【架构⑤ · 信任度】宰相信任 + 王命也进 envelope（键 rb_trust，节版本 1；不注册等于读档必回 50）
+        try { Core.Save.SaveEnvelope.Register(new Core.Trust.TrustEngine.SaveSection()); } catch (System.Exception) { }
+        try { Core.Military.BoatLootSweep.Reset(); } catch (System.Exception) { }
+        try { Core.Nation.EconHistory.Reset(); } catch (System.Exception) { }
+                    Core.FrameStallProbe.InstallNativeProbe();
 
                     // 【2026-10-25 实机修】启动那行探针写得太早 —— 我们的 `OnModLoad` 早于外交大修
                     //   的程序集加载，于是 `DujMetrics` 首次解析全军覆没，探针/日志里永远停在
@@ -489,6 +641,7 @@ namespace EconomyMod
                     try
                     {
                         Core.Compat.CompatMode.Probe(true);
+                        Core.Integration.Integration.Refresh();   // 【兼容架构】按在场模组装配端口并打一行诊断
                         Core.Compat.CompatMode.WriteProbe();
                         Debug.Log("[ClassicalEconomics] " + Core.Compat.CompatMode.BuildLine());
                         // 【2026-10-26】财政走势跟随外交大修的国库窗口：此刻所有模组已加载，挂一次即可
@@ -556,11 +709,17 @@ namespace EconomyMod
                 catch (System.Exception) { }
 
                 // 原版建筑放置模式（RulerBox 式）：左键放置/右键取消
-                try { NationEngine.TickNativePlacement(); } catch (System.Exception) { }
+                long _s1 = Core.PerfSections.Begin();
+            try { NationEngine.TickNativePlacement(); } catch (System.Exception) { }
+            Core.PerfSections.End("NationPlacement", _s1);
 
+                long inheritanceStart = Core.PerfSections.Begin();
                 InheritanceEngine.Tick(Time.deltaTime);
+                Core.PerfSections.End("Inheritance", inheritanceStart);
                 // 每帧维持收复战争（内部 1 秒节流）：和谈后立即重新宣战，直到收回叛乱城市
+                long _s2 = Core.PerfSections.Begin();
                 UnrestEngine.SustainRebelWars();
+                Core.PerfSections.End("RebelWars", _s2);
 
                 // 后台统计完成 → 消费并执行周期收尾（评估/效果/快照/UI）
                 if (_cyclePending && TradeSimulationWorker.TryConsume())
@@ -573,7 +732,9 @@ namespace EconomyMod
                 else if (!_cyclePending && _rtCyclePending && TradeSimulationWorker.TryConsume())
                 {
                     _rtCyclePending = false;
+                    long _s3 = Core.PerfSections.Begin();
                     EconomyUI.RefreshOverview();
+                    Core.PerfSections.End("RefreshOverview", _s3);
                 }
                 // 自愈：后台结果已就绪但两个标志都未置位（历史遗留/工具按钮路径遗漏的 PostCycle），
                 // 兜底置位走年度消费分支，避免 _posting 永久滞留导致年度周期停摆（S2）。
@@ -585,7 +746,9 @@ namespace EconomyMod
                 // 分帧收尾推进：管线在途时每帧推进，直到全部阶段完成（快照/UI 最后才写）
                 if (AnnualPipeline.IsSettling)
                 {
-                    AnnualPipeline.Tick();
+                    long annualStamp = Core.PerfSections.Begin();
+                    try { if (Core.PerfSwitches.On("pipeline")) AnnualPipeline.Tick(); }
+                    finally { Core.PerfSections.End("AnnualPipeline", annualStamp); }
                 }
                 // 自动内存清理（空闲期缩容静态 scratch/缓存；内部按配置间隔节流）
                 MemoryCleanupEngine.Tick(Time.deltaTime);
@@ -619,8 +782,13 @@ namespace EconomyMod
                     if (_realtimeTimer >= rtInterval)
                     {
                         _realtimeTimer = 0f;
-                        try { if (RealTimeRefresh()) _rtCyclePending = true; }
-                        catch (System.Exception e) { Debug.LogWarning("[ClassicalEconomics] 实时刷新失败: " + e.Message); }
+                        if (Core.PerfSwitches.On("refresh"))
+                        {
+                            long collectStart = Core.PerfSections.Begin();
+                            try { if (RealTimeRefresh()) _rtCyclePending = true; }
+                            catch (System.Exception e) { Debug.LogWarning("[ClassicalEconomics] 实时刷新失败: " + e.Message); }
+                            finally { Core.PerfSections.End("RealtimeCollect", collectStart); }
+                        }
                     }
                 }
 
@@ -729,8 +897,16 @@ if (World.world == null)
                 }
                 if (currentYear != _lastCollectedYear)
                 {
-                    if (RunOneCycle(currentYear)) _lastCollectedYear = currentYear;
+                    long submitStamp = Core.PerfSections.Begin();
+                    try { if (RunOneCycle(currentYear)) _lastCollectedYear = currentYear; }
+                    finally { Core.PerfSections.End("AnnualCollectSubmit", submitStamp); }
                 }
+
+                // 【接缝】新系统每帧轮询（目前只有商队用；Poll 内部自带早退，常态开销为一次布尔判断）。
+                try { Core.NewSystems.AnnualDispatcher.Poll(); } catch (System.Exception) { }
+
+            // 【2026-11-26】科技军械轮询已移除。
+
             }
 
 private bool RunOneCycle(int year)

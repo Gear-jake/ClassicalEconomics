@@ -37,7 +37,8 @@ namespace EconomyMod.UI
         /// <summary>【W2】套用本体窗口皮肤（不注册为 ScrollWindow，游戏不暂停）。</summary>
         protected override bool UseVanillaSkin => true;
 
-        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine }
+        private enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine, Tech }
+        // 【2026-11-26】科技页随科技树整块移除（与其他模组冲突），页签 6 → 5
         private const int PageCount = 5;
         private static readonly string[] PageKeys = { "cabinet_tab_finance", "cabinet_tab_policy", "cabinet_tab_decree", "cabinet_tab_diplomacy", "cabinet_tab_economyline" };
 
@@ -231,6 +232,7 @@ namespace EconomyMod.UI
                 // 【W3-A 2026-11-12】CabinetPage.Law / BuildLawPage / CabinetPage.Bank / BuildBankPage
                 //   随法典与银行系统整体删除（页签 7 → 5）。
                     case CabinetPage.EconomyLine: BuildEconomyLinePage(); break;
+                // case CabinetPage.Tech：科技页已整块移除
             }
         }
 

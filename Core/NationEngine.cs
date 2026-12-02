@@ -47,6 +47,8 @@ namespace EconomyMod.Core
         /// 每次都白拿「城市仓库 20% + 居民财富 0.5%」当启动资金（可反复套利）。
         /// 只在 <see cref="Reset"/>（新世界/新游戏/热重载）里清回 false。</summary>
         internal static bool _hasEverClaimed;
+        /// <summary>【2026-11-30】认领前的时间流速 id，退出扮演时还原。</summary>
+        private static string _speedBeforeClaim;
 
         // ===== 金库 =====
         /// <summary>【1-A · D1-C】原 W1（v0.95「中央银行家」的旁支钱包）—— **已降级，不再权威**。
@@ -118,7 +120,7 @@ namespace EconomyMod.Core
                     {
                         var _kT = GameHelpers.FindKingdom(NationKingdomId);
                         long _bal;
-                        if (_kT != null && Compat.CompatMetrics.TryKingdomTreasury(_kT, out _bal)) return _bal;
+                        if (_kT != null && Compat.Capabilities.Treasury.TryKingdom(_kT, out _bal)) return _bal;
                     }
                 }
                 catch (System.Exception) { }
@@ -218,6 +220,15 @@ namespace EconomyMod.Core
             AddTreasury(start + carried);
 
             long balanceAfterClaim = Treasury;   // 读权威钱包（不再直接读 _treasury）
+            // 【2026-11-30 用户要求】开始扮演后把时间流速切到 2 速
+            try
+            {
+                if (string.IsNullOrEmpty(_speedBeforeClaim))
+                    _speedBeforeClaim = Config.time_scale_asset != null ? Config.time_scale_asset.id : "x1";
+                Config.setWorldSpeed("x2", false);
+            }
+            catch (System.Exception) { }
+
             EventStreamService.Record(EventStreamService.TypeNationClaim, _nationName, balanceAfterClaim > int.MaxValue ? int.MaxValue : (int)balanceAfterClaim);
             GameHelpers.NotifyLocalized("toast_nation_claim", _nationName, FormatGold(balanceAfterClaim));
             AddRecord(currentYear, "nation_claim", start); // 记录实际转入的启动资金
@@ -242,6 +253,14 @@ namespace EconomyMod.Core
             _treasury = 0;
             _lastIncome = 0;
             _lastExpense = 0;
+            // 【2026-11-30】退出扮演时还原认领前的时间流速
+            try
+            {
+                if (!string.IsNullOrEmpty(_speedBeforeClaim)) Config.setWorldSpeed(_speedBeforeClaim, false);
+                _speedBeforeClaim = null;
+            }
+            catch (System.Exception) { }
+
             GameHelpers.NotifyLocalized(reasonKey, name);
         }
 
@@ -371,6 +390,93 @@ namespace EconomyMod.Core
                 case PolicyKind.TradePact: return gdp * 0.003f * mult;
                 default: return gdp * 0.004f * mult;                   // 关税：收入
             }
+        }
+
+        // ===== 信任门控（gate-hooks · docs/royal-trust-design.md §4）=====
+        // 分工边界：本块**只给查询与钳制**，不画 UI、也不改信任值。
+        // 税率滑条的"量程 + 禁用态"与律条的"实际扣款额"都从这里取，
+        // 这样全模组只有一处上限口径 —— 不会出现"上限 15% 但按钮还能点 / 提示 300 实扣 450"的自相矛盾。
+
+        /// <summary>税率量程的硬上限（经济口径 50%）。UI 里原来的 <c>Mathf.Clamp(..., 0f, 0.5f)</c> 就是它。</summary>
+        internal const float TaxRateCeiling = 0.5f;
+
+        /// <summary>
+        /// 本档允许的最高税率 = min(<see cref="TaxRateCeiling"/>, 信任档上限)，0~1 比例。
+        /// 总开关关闭 / 信任线未启用 → 0.5（= 完全旧行为）。
+        /// 注意疑相档：<c>TrustEngine.CanRaiseTax</c> 返回 false，但 out 里仍是 0.15 ——
+        /// 这里只取"上限"，"根本不许加"由 <c>TaxHikeAllowed</c> 单独表达，两件事不能压成一个数
+        /// （否则要么量程错、要么按钮态错）。
+        /// </summary>
+        internal static float TaxRateCap()
+        {
+            float cap = TaxRateCeiling;
+            try
+            {
+                float trustCap;
+                Core.Trust.TrustEngine.CanRaiseTax(out trustCap);
+                if (trustCap > 0f && trustCap < cap) cap = trustCap;
+            }
+            catch (System.Exception) { }            // 门控自己出错 ⇒ 退回经济口径：不能让滑条凭空锁死
+            return cap;
+        }
+
+        /// <summary>是否允许"加税"动作（疑相档 false；总开关关闭恒 true）。</summary>
+        internal static bool TaxHikeAllowed
+        {
+            get
+            {
+                try
+                {
+                    float ignored;
+                    return Core.Trust.TrustEngine.CanRaiseTax(out ignored);
+                }
+                catch (System.Exception) { return true; }   // fail-open：查询失败也要让玩家能调税
+            }
+        }
+
+        /// <summary>
+        /// 税率的**唯一钳制口径**。UI 的 AdjustNationTax / AdjustCityTax 应改一行：
+        /// <c>next = NationEngine.ClampTaxRate(cur, cur + delta)</c>，替换原来的
+        /// <c>Mathf.Clamp(cur + delta, 0f, 0.5f)</c> —— 新上限就是 min(0.5f, 档位上限)。
+        ///
+        /// 为什么还要比较 <paramref name="current"/>：疑相档"不许加税"必须是按钮禁用之外的**第二道闸**，
+        /// UI 万一漏了禁用，引擎侧也不让税率偷跑（只许降不许升）。
+        ///
+        /// 没有"只钳上限"的单参重载是故意的：<c>CityEconomy.ClampTaxRate(float)</c> 已经存在
+        /// （那是逐城滑条的 [0, 0.6] 量程帽），同名同签名分居两类极易接错线 —— 需要量程请直接读
+        /// <see cref="TaxRateCap"/>（调用方若某一侧量程更窄，自己再取一次 min）。
+        /// </summary>
+        internal static float ClampTaxRate(float current, float desired)
+        {
+            float cap = TaxRateCap();
+            float next = desired;
+            if (next < 0f) next = 0f;
+            else if (next > cap) next = cap;
+            if (!TaxHikeAllowed && next > current) next = current > 0f ? current : 0f;
+            return next;
+        }
+
+        /// <summary>
+        /// 律条（成文法）颁布费用 = LawEngine 基准 300 金 × 信任倍率（信任 &lt; 40 时 ×1.5，设计稿 §4）。
+        ///
+        /// 为什么放在 NationEngine 而不是 LawEngine：加价必须落在**实际扣款额**上，
+        /// 而 <c>LawEngine.Enact</c> 是"扣款 + 生效"一体的，且 LawEngine 不在本线可改范围（分工边界）。
+        /// 所以这里先给出唯一权威算法，后续 LawEngine 侧只需改两行：
+        ///   ① 扣款：<c>TrySpend(EnactCost, "law_enact")</c> → <c>TrySpend(NationEngine.LawEnactCost(), "law_enact")</c>；
+        ///   ② 失败提示：提示串里的 <c>EnactCost</c> 也换成它（否则"需 300 金"与实际扣 450 不一致）。
+        /// 基准直接读 <c>LawEngine.EnactCost</c>（const，编译期内联）：不复制魔法数字，两边就不会漂移。
+        /// </summary>
+        internal static long LawEnactCost()
+        {
+            long baseCost = Core.Nation.LawEngine.EnactCost;
+            try
+            {
+                float mul = Core.Trust.TrustGate.LawCostMultiplier;   // 1.0 正常 / 1.5 需国王批准
+                if (mul <= 0f) return baseCost;
+                long cost = (long)System.Math.Round(baseCost * (double)mul, System.MidpointRounding.AwayFromZero);
+                return cost < baseCost ? baseCost : cost;             // 加价只向上取，绝不低于基准
+            }
+            catch (System.Exception) { return baseCost; }
         }
 
         /// <summary>政策的世界侧状态（王国税率特质）。启用时施加，取消/清空时移除。</summary>
@@ -854,8 +960,18 @@ namespace EconomyMod.Core
                 }
             }
 
+            // 【2026-11-30】律条修正：税制类律条按乘数调整年度收入
+            // 【架构③】引擎不再直接认识 LawEngine：只问财政修正聚合器
+            try { income = (long)(income * EconomyMod.Core.Nation.FiscalModifiers.TaxMul); } catch (System.Exception) { }
             _lastIncome = income;
-            _lastExpense = expense;
+            // 【2026-11-30】支出取"政策年费"与"金库真实出账"的较大值：
+            // 后者覆盖建造/诏令/赠礼/律条等一次性支出，避免面板长期显示 -0。
+            long realExpense = 0L;
+            try { realExpense = EconomyMod.Core.Treasury.NationTreasury.AnnualExpense; } catch (System.Exception) { }
+            _lastExpense = realExpense > expense ? realExpense : expense;
+            try { EconomyMod.Core.Treasury.NationTreasury.ResetAnnualCounters(); } catch (System.Exception) { }
+            // 【2026-11-30】记入年度序列，供经济页折线使用
+            try { EconomyMod.Core.Nation.EconHistory.Record(year, income, expense); } catch (System.Exception) { }
             // 【W3-A 2026-11-12】商业税（BankEngine.LastCommerceTax）随银行系统整体删除，不再记这条政绩。
             NationDiplomacy.RunAnnual(year); // 双边经济协定年费（金库不足自动解除）
         }
@@ -916,7 +1032,10 @@ namespace EconomyMod.Core
             // 【B2 修复】负数（退款）在兼容模式下也必须**真退回帝盒那本账**：
             //   原实现把负数塞给 TrySpendKingdomTreasury，它第一行 `pAmount <= 0 ⇒ return false`
             //   （CompatMetrics.cs:353）⇒ 赠礼失败的钱在两本账里都不见了。
-            if (Compat.CompatMode.Active)
+            // 【兼容架构 · 2026-11-15】改走国库端口：钱在谁账上由 Integration.Treasury 决定，
+            //   再接新模组只需在 Core\Integration\ 里加一个适配器，这里不再出现任何 CompatMetrics 直连。
+            var _port = Core.Integration.Integration.Treasury;
+            if (_port.External)
             {
                 var _kk = GameHelpers.FindKingdom(NationKingdomId);
                 if (_kk == null) return false;
@@ -924,9 +1043,9 @@ namespace EconomyMod.Core
                 if (amount < 0L)
                 {
                     long refund = NegateAmountSafe(amount);
-                    return refund > 0L && Compat.CompatMetrics.TryAddKingdomTreasury(_kk, refund, out _af);
+                    return refund > 0L && _port.TryAdd(_kk, refund, out _af);
                 }
-                return Compat.CompatMetrics.TrySpendKingdomTreasury(_kk, amount, out _af);
+                return _port.TrySpend(_kk, amount, out _af);
             }
             return TryPay(amount);
         }
@@ -940,12 +1059,13 @@ namespace EconomyMod.Core
         {
             if (amount <= 0L) return;   // 只进不出（退款由调用方传正数）
 
-            // 【2026-10-24 用户口径】帝盒的国家有国库 ⇒ 兼容模式把入账写进帝盒那本账。
-            if (Compat.CompatMode.Active)
+            // 【兼容架构 · 2026-11-15】外部账本由端口决定：接新模组只加适配器，这里不再出现 CompatMetrics。
+            var _portA = Core.Integration.Integration.Treasury;
+            if (_portA.External)
             {
                 var _kkA = GameHelpers.FindKingdom(NationKingdomId);
                 long _afA;
-                if (_kkA != null) Compat.CompatMetrics.TryAddKingdomTreasury(_kkA, amount, out _afA);
+                if (_kkA != null) _portA.TryAdd(_kkA, amount, out _afA);
                 return;
             }
 

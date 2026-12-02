@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:900px; overflow:hidden; }
+  body {
+    background:#2E3A34;
+    --paper:#EEE7D2; --paper-dk:#E0D7C0; --ink:#2E2A24; --ink-lt:#5b544b;
+    --ink-hov:#48423a; --seal:#A82824; --muted:#7a7166;
+    --font-kai:"STKaiti","KaiTi","SimSun",serif;
+    --font-song:"STSong","SimSun",serif;
+    font-family:var(--font-song); color:var(--ink);
+  }
+  body.theme-b { --paper:#E2D8BF; --paper-dk:#D3C8AB; --ink-lt:#4c463e; --ink-hov:#3f3a32; }
+  .canvas { position:absolute; left:24px; top:24px; width:1232px; height:852px;
+            background:var(--paper); border-radius:8px; padding:32px 40px; }
+  h2 { font-size:22px; font-family:var(--font-kai); font-weight:normal; color:#841E1C;
+       margin-bottom:4px; letter-spacing:4px; }
+  .group { margin-bottom:22px; }
+  .row { display:flex; gap:40px; align-items:flex-end; }
+  .item { text-align:center; }
+  .item .cap { font-size:13px; margin-top:12px; }
+  .item .spec { font-size:11px; color:var(--muted); margin-top:2px; }
+
+  /* 2x 主按钮（实际44高→88） */
+  .mbtn { width:160px; height:88px; border:4px solid var(--ink);
+          border-top-color:var(--ink-lt); border-left-color:var(--ink-lt);
+          background:var(--ink); color:var(--paper); font-family:var(--font-song);
+          font-size:26px; display:flex; align-items:center; justify-content:center; }
+  .mbtn.hov { background:var(--ink-hov); }
+  .mbtn.dis { background:var(--paper-dk); color:var(--muted); border-color:var(--muted);
+              border-top-color:var(--muted); border-left-color:var(--muted); }
+
+  /* 2x 朱印（46→92） */
+  .mseal { width:92px; height:92px; border-radius:50%; border:4px solid var(--seal);
+           color:var(--seal); background:transparent; font-family:var(--font-kai);
+           font-size:36px; display:flex; align-items:center; justify-content:center; }
+  .mseal.pressed { background:var(--seal); color:var(--paper); }
+
+  /* 2x 页签（46x78→92x156） */
+  .mtab { width:92px; height:156px; border:4px solid var(--ink); background:var(--paper-dk);
+          writing-mode:vertical-rl; font-size:28px; letter-spacing:8px; color:var(--ink);
+          display:flex; align-items:center; justify-content:center; }
+  .mtab.hov { background:var(--paper); }
+  .mtab.active { background:var(--paper); border-left:6px solid var(--seal); color:#841E1C; }
+
+  /* 2x 危险按钮 */
+  .mdanger { width:180px; height:88px; border:4px solid var(--seal); background:transparent;
+             color:var(--seal); font-family:var(--font-song); font-size:26px;
+             display:flex; align-items:center; justify-content:center; }
+  .mdanger.confirm { background:var(--seal); color:var(--paper); }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="group">
+    <h2>主按钮</h2>
+    <div class="row">
+      <div class="item"><div class="mbtn">确认</div><div class="cap">常态</div><div class="spec">88 高 · 4px 硬边 · 左上亮</div></div>
+      <div class="item"><div class="mbtn hov">确认</div><div class="cap">悬停</div><div class="spec">底色提亮一档</div></div>
+      <div class="item"><div class="mbtn dis">确认</div><div class="cap">禁用</div><div class="spec">灰底灰字 · 不可点</div></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>朱印按钮</h2>
+    <div class="row">
+      <div class="item"><div class="mseal">凌</div><div class="cap">常态</div><div class="spec">92 圆 · 中空红圈</div></div>
+      <div class="item"><div class="mseal pressed">凌</div><div class="cap">按下</div><div class="spec">实心红 · 纸色字</div></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>页签</h2>
+    <div class="row">
+      <div class="item"><div class="mtab active">御前</div><div class="cap">选中</div><div class="spec">6px 朱红竖线</div></div>
+      <div class="item"><div class="mtab">政策</div><div class="cap">未选中</div><div class="spec">深纸底</div></div>
+      <div class="item"><div class="mtab hov">政策</div><div class="cap">悬停</div><div class="spec">纸色底</div></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>危险按钮</h2>
+    <div class="row">
+      <div class="item"><div class="mdanger">退出扮演</div><div class="cap">常态</div><div class="spec">4px 朱红描边</div></div>
+      <div class="item"><div class="mdanger confirm">确认退出</div><div class="cap">确认态</div><div class="spec">实心红 · 需二次确认</div></div>
+    </div>
+  </div>
+
+</div>
+<script>if(new URLSearchParams(location.search).get('t')==='b')document.body.classList.add('theme-b');</script>
+</body>
+</html>

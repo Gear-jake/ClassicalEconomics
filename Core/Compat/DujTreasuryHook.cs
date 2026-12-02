@@ -37,7 +37,9 @@ namespace EconomyMod.Core.Compat
         internal static void TryBind()
         {
             if (_bound) return;
-            if (!CompatMode.DujActive) return;
+            // 只读窗口不使用经济让位的磁盘扫描结果；真正加载帝盒时仍保留互斥。
+            if (CompatMode.DujState == CompatMode.State.ForceOff ||
+                (CompatMode.DujState != CompatMode.State.ForceOn && CompatMode.EcAssemblyPresent())) return;
             try
             {
                 Type t = FindType(TypeName);

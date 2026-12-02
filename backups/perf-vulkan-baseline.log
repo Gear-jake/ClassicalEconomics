@@ -1,0 +1,12 @@
+Mono path[0] = 'D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/Managed'
+Mono config path = 'D:/Program Files (x86)/Steam/steamapps/common/worldbox/./MonoBleedingEdge/etc'
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-00000000654068A0.dll
+Fallback handler could not load library D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/MonoBleedingEdge/data-000000006A3F5040.dll
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 24 workers.
+Initialize engine version: 2022.3.60f1 (5f63fdee6d95)
+[Subsystems] Discovering subsystems at path D:/Program Files (x86)/Steam/steamapps/common/worldbox/./worldbox_Data/UnitySubsystems
+Forcing GfxDevice: Vulkan
+Forced GfxDevice 'Vulkan' was not built from editor, shaders will not be available
+InitializeEngineGraphics failed
+PlayerInitEngineGraphics: InitializeEngineGraphics failed

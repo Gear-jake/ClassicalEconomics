@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div class="book">
+  <div class="gutter"><div class="sh"></div><div class="lt"></div></div>
+
+  <div class="topbar">
+    <div class="t-left">
+      <div class="mini-seal">凌</div>
+      <div class="ruler-name">闵帝 · 凌国</div>
+    </div>
+    <div class="t-right">
+      <div class="cell">第 <b>18</b> 年</div>
+      <div class="cell">金库<b>12,480</b>金</div>
+      <div class="cell">稳定<b>100</b></div>
+    </div>
+  </div>
+
+  <div class="page-head">
+    <h1>外交</h1>
+    <div class="title-seal">凌</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab">御前</div>
+    <div class="tab">政策</div>
+    <div class="tab">法令</div>
+    <div class="tab active">外交</div>
+    <div class="tab">经济线</div>
+  </div>
+
+  <!-- 左页：概览表 -->
+  <div class="page-left">
+    <div class="block">
+      <div class="block-title">各国概览</div>
+      <table class="table">
+        <thead>
+          <tr><th>国名</th><th>关系</th><th class="num">金库</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>齐国</td><td><span class="pill">敌对</span></td><td class="num">8,420</td></tr>
+          <tr><td>楚国</td><td><span class="pill">中立</span></td><td class="num">15,300</td></tr>
+          <tr><td>燕国</td><td><span class="pill">友好</span></td><td class="num">6,180</td></tr>
+          <tr><td>韩国</td><td><span class="pill">同盟</span></td><td class="num">9,760</td></tr>
+          <tr><td>赵国</td><td><span class="pill">中立</span></td><td class="num">11,240</td></tr>
+          <tr><td>吴国</td><td><span class="pill">敌对</span></td><td class="num">4,900</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 右页：目标国详情 -->
+  <div class="page-right">
+    <div class="block">
+      <div class="block-title">目标国 · 齐国</div>
+      <div class="stat-inline" style="margin-bottom:14px;">
+        <div>关系<b style="color:var(--seal);">敌对</b></div>
+        <div>军力<b>6</b>支军团</div>
+        <div>条约<b>第 1 档</b></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger btn-sm">宣战</button>
+        <button class="btn btn-line btn-sm">求和</button>
+        <button class="btn btn-line btn-sm">结盟</button>
+        <button class="btn btn-line btn-sm">提升条约</button>
+      </div>
+      <div class="consequence" style="margin-top:10px;">宣战将立即进入战争状态，军费与稳定度同步变化。</div>
+    </div>
+
+    <div class="block">
+      <div class="block-title">赠礼</div>
+      <div class="btn-row">
+        <button class="btn btn-line">赠 200 金</button>
+        <button class="btn btn-line">赠 500 金</button>
+      </div>
+      <div class="note11" style="margin-top:10px;">赠礼可小幅改善关系，金额从本年金库扣除。</div>
+    </div>
+
+    <div class="block">
+      <button class="btn btn-line">返回</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>外交 · 第 18 年账册</span>
+    <span>第 4 页 / 共 5 页</span>
+  </div>
+</div>
+<script>if(new URLSearchParams(location.search).get('t')==='b')document.body.classList.add('theme-b');</script>
+</body>
+</html>

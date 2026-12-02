@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -124,7 +124,7 @@ namespace EconomyMod.Core
                     // 【2026-10-25 · 已核实第三方源码】`Ledger.LastYear` 在第一次 `CloseYear` 之前**全是 0**
                     //   （`Code/Economy/Ledger.cs:50-60`：先看 `KeyClosed` 才写去年那格；`LastYear` 读不到时返回 0）。
                     //   不先问 `HasLastYear` 就会把「还没结过年账」记成一整年 0 ⇒ 曲线上多一个假的零点。
-                    if (!DujMetrics.TryLedgerReady(k)) continue;
+                    if (!Core.Compat.Capabilities.Ledger.TryReady(k)) continue;
                     Sample s;
                     // 逐国 fail-soft：它的账本还没就绪（或没有外交大修）⇒ 这一国今年不记，不写 0 冒充
                     if (!TryMap(k, out s)) continue;
@@ -149,19 +149,19 @@ namespace EconomyMod.Core
             pSample = new Sample();
             if (pKingdom == null) return false;
             // 0.11.0 才有 Works（第 10 类）；类别数不够 ⇒ 宁可这一国不画，也不按旧口径错位
-            if (DujMetrics.FlowCount < FlowWorks + 1) return false;
+            if (Core.Compat.Capabilities.Ledger.FlowCount < FlowWorks + 1) return false;
 
             int tax, tribute, reparations, king, overlord, guard, arms, plots, paid, works;
-            if (!DujMetrics.TryLedger(pKingdom, FlowTax, UseLastYear, out tax)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowTribute, UseLastYear, out tribute)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowReparations, UseLastYear, out reparations)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowKing, UseLastYear, out king)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowOverlord, UseLastYear, out overlord)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowGuard, UseLastYear, out guard)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowArms, UseLastYear, out arms)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowPlots, UseLastYear, out plots)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowReparationsPaid, UseLastYear, out paid)) return false;
-            if (!DujMetrics.TryLedger(pKingdom, FlowWorks, UseLastYear, out works)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowTax, UseLastYear, out tax)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowTribute, UseLastYear, out tribute)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowReparations, UseLastYear, out reparations)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowKing, UseLastYear, out king)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowOverlord, UseLastYear, out overlord)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowGuard, UseLastYear, out guard)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowArms, UseLastYear, out arms)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowPlots, UseLastYear, out plots)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowReparationsPaid, UseLastYear, out paid)) return false;
+            if (!Core.Compat.Capabilities.Ledger.TryFlow(pKingdom, FlowWorks, UseLastYear, out works)) return false;
 
             // 四条净值（减项见文件头映射表；不要自己发明新公式）
             pSample.Tax = tax - king;
@@ -324,7 +324,7 @@ namespace EconomyMod.Core
         internal static string Describe()
         {
             return "年=" + _diagYear + " 上次采到国=" + _sampled + " 缓存国=" + _byKingdom.Count
-                 + " 账本=" + (DujMetrics.FlowCount > 0 ? ("OK(" + DujMetrics.FlowCount + " 类)") : "缺");
+                 + " 账本=" + (Core.Compat.Capabilities.Ledger.FlowCount > 0 ? ("OK(" + Core.Compat.Capabilities.Ledger.FlowCount + " 类)") : "缺");
         }
 
         /// <summary>世界切换 / 读档：清掉对旧世界的全部引用（历史从各自存档键懒加载回来）。</summary>

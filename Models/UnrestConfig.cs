@@ -73,6 +73,12 @@ namespace EconomyMod.Models
         /// <summary>【设置精简】难度预设：0=宽松/1=标准/2=严苛。改这里会连带改民怨门槛、税率、债务利率、专营抽成等一整组数值。</summary>
         public int DifficultyPreset = 1;
 
+        // 【2026-11-30 用户要求】宰相的"国王信任度"开关 + 难易度。
+        // 0=宽松（涨得快跌得慢、王命宽松）1=标准 2=严厉（跌得快、王命苛刻、低信任惩罚更重）
+        // 关掉时整套信任/王命/罢相都不参与运行（等同旧行为）。
+        public bool RoyalTrustEnabled = true;
+        public int RoyalTrustDifficulty = 1;
+
         /// <summary>繁荣期每期注入硬币占 GDP 比例（信用扩张）。</summary>
         public float BoomStimulusRatio = 0.015f; // 繁荣刺激比例：v2.0.4 从 3% 下调到 1.5%（长局复利翻倍过快）
 
@@ -402,6 +408,208 @@ namespace EconomyMod.Models
         public float EnforceStabilityW = 0.35f;
         public float PressureDecay = 2f;
         public float PressureFull = 100f;
+
+        // ===== 【Wave5 · 接缝冻结】五条线的新系统参数（2026-11-14，照 HANDOFF-接缝冻结 §3⑨）=====
+        // 这些是**内部调参**，刻意不进设置界面（Test-ConfigDocs 的「设置面 ≤ 10 项」契约）：
+        // 不要加 locale 键、不要动 default_config.json。空壳阶段打开这些开关也零行为变化。
+
+        // ===== AI 税率 =====
+        /// <summary>AI 国家是否自动调逐城税率（线 P0）。</summary>
+        public bool TaxAiEnabled = true;
+
+        /// <summary>税 AI 调整强度系数（线 P0）。</summary>
+        public float TaxAiStrength = 1.0f;
+
+        /// <summary>玩家手动改过该城税率后，AI 几年内不再碰它（线 P0）。</summary>
+        public int TaxAiHoldYears = 3;
+
+        // ===== 贡率 =====
+        /// <summary>城→国基准贡率（对齐原版 base_tax_rate_tribute）。</summary>
+        public float TributeRateBase = 0.5f;
+
+        /// <summary>true = 回退原版 getTaxRateTribute()，不用我们的贡率。</summary>
+        public bool TributeUseVanilla = false;
+
+        // ===== 贪污 =====
+        /// <summary>贪污模块开关（线 P2a）。</summary>
+        public bool CorruptionEnabled = true;
+
+        /// <summary>市长每年从城账划走的私比例（线 P2a，默认 5%）。</summary>
+        public float CorruptionMayorRate = 0.05f;
+
+        /// <summary>国王每年从国库划走的私比例（线 P2a，默认 10%）。</summary>
+        public float CorruptionKingRate = 0.10f;
+
+        // ===== 稳定度 =====
+        /// <summary>稳定度模块开关（线 P2b）。</summary>
+        public bool StabilityEnabled = true;
+
+        /// <summary>稳定度对动荡阈值的影响权重（线 P2b）。</summary>
+        public float StabilityUnrestWeight = 1.0f;
+
+        // ===== 贸易政策 / 贸易战 =====
+        /// <summary>贸易政策开关（线 P3，关税/禁运）。</summary>
+        public bool TradePolicyEnabled = true;
+
+        /// <summary>贸易战开关（线 P3，敌意累积/宣战理由）。</summary>
+        public bool TradeWarEnabled = true;
+
+        // ===== 商队 =====
+        /// <summary>商队开关（线 P4，往返制）。</summary>
+        public bool CaravanEnabled = true;
+
+        // ===== 【M2 航海贸易】内部调参（不进 default_config.json）=====
+        /// <summary>海运贸易模块总开关。</summary>
+        public bool SeaTradeEnabled = true;
+
+        /// <summary>物价水平（价格革命）开关：影响特产结算价，默认开。</summary>
+        public bool PriceLevelEnabled = true;
+        /// <summary>每条航线年收益基数（金币）。</summary>
+        public int SeaTradeRouteIncome = 40;
+        /// <summary>每国最大航线数（受港口数量限制）。</summary>
+        public int SeaTradeMaxRoutes = 3;
+        /// <summary>每船遇险概率（千分比），遇险损失一半收益。</summary>
+        public int SeaTradeRiskPermille = 120;
+
+        // ===== 【B4】海贸风险：风暴 / 海盗（千分比，逐年按航线判定）=====
+        /// <summary>风暴概率（‰）：损货，当条收益减半。</summary>
+        public int SeaTradeStormPermille = 60;
+        /// <summary>海盗概率（‰）：当条收益归零，并向日志记一笔。</summary>
+        public int SeaTradePiratePermille = 40;
+
+        /// <summary>宗教改革：改奉多数派信仰时一次性增加的民怨压力。</summary>
+        public int ReligionReformPressure = 15;
+
+        /// <summary>【平滑边境】渲染层开关（默认关：它是本包唯一会碰地图重绘的改动）。</summary>
+        public bool SmoothBorderEnabled = true;
+
+        /// <summary>【A1/内部调参】整图画布渲染开关（帝盒式）。默认 false：先用现有像素路径，B1 上线后再开。</summary>
+        public bool BorderCanvasEnabled = false;   // 【2026-11-19 回退】画布路径导致画面变成方块边界（写到 _canvas 后再 Publish 没生效），先关掉恢复原平滑路径，等定位后再开
+
+        /// <summary>【HOI4 风格地图名】王国/城市世界空间大字（默认开）。</summary>
+        public bool Hoi4LabelsEnabled = true;
+
+        // ===== 【2026-11-18 用户决定】装备与书籍两条线从计划中删除：
+        // 实机里看不到任何影响（装备进不了手持渲染、书的四维加成也不明显），先关掉，不再产出。
+        /// <summary>自定义装备（6 火器 + 7 护甲）是否注册。默认关。</summary>
+        public bool TechArmoryEnabled = false;
+        /// <summary>自定义书籍类型是否注册。默认关。</summary>
+        public bool ClassicalBooksEnabled = false;
+
+        /// <summary>【HOI4 名牌字体】0=游戏当前字体 1=微软雅黑 2=黑体 3=楷体 4=宋体 5=Arial。</summary>
+        public int Hoi4LabelFontIndex = 0;
+
+        /// <summary>【名牌字号倍率】玩家可在文化页 +/- 调整；0.5~3.0，默认 1.0。</summary>
+        public float Hoi4LabelScale = 1f;
+
+        /// <summary>【城市名字号倍率】默认 0.42（城名比国名小一号）；模组设置里可调。</summary>
+        public float Hoi4LabelCityScale = 0.42f;   // 默认开：v1 只接管城市着色且异常自动回退；要恢复原版把它改 false
+
+        // ===== 【M3 宗教】内部调参（不进 default_config.json）=====
+        /// <summary>宗教模块总开关。</summary>
+        public bool ReligionEnabled = true;
+        /// <summary>每座神殿提供的凝聚力。</summary>
+        public float ReligionCohesionPerTemple = 8f;
+
+        // ===== 【日志】默认只留年度摘要；逐人/逐城明细需手动打开 =====
+        /// <summary>明细日志开关（逐市民消费、逐城市价/进贡、金库结算、锻造失败、死亡遗产）。默认 false。</summary>
+        public bool LogVerbose = false;
+
+        /// <summary>【排障开关】军队名牌/兵力数字接管（PatchArmyLabel）。默认 false：一旦它和原版列表窗口打架，关掉即可排除。</summary>
+        public bool ArmyLabelEnabled = true;   // 【2026-11-20】恢复默认开启（之前默认 false 导致「地图军队名牌」设置看起来失效）
+
+        // ===== 【战乱 · 控制力】每一场进行中的战争给非首都城市控制力的惩罚 =====
+        /// <summary>每多一场进行中的战争，非首都城市控制力 ×(1 − 该值)。</summary>
+        public float WarControlPenaltyPerWar = 0.06f;
+        /// <summary>战乱惩罚总上限（0.30 ⇒ 最多打到 70%）。</summary>
+        public float WarControlPenaltyMax = 0.30f;
+
+        /// <summary>每国最多同时存在的商队数（线 P4）。</summary>
+        public int CaravanPerKingdom = 2;
+
+        /// <summary>全图商队上限，防单位爆掉（线 P4）。</summary>
+        public int CaravanGlobalMax = 12;
+
+        // ===== 科技线路（Wave6 · 三序列科技树：实业 / 财计 / 军备）=====
+        // 用户口径（2026-11-14）：① 科技线是研发出来的，不看人口；② 学帝盒与近代战争的科技线。
+        //   帝盒 = 数据驱动节点树（Technology/*.json + TechGraphView 节点图）；
+        //   近代战争 = 序列 × 阶位（config/sequences/*.json，每阶绑一个可观测状态）；
+        //   本模组取交集：三条序列 × 四阶 的节点树（结构在 Core\Tech\TechStage.cs）+ 研发投入换点数 + 点数买节点。
+        // 内部调参：不进 default_config.json（设置面 ≤ 10 项契约），不开 locale 键。
+
+        /// <summary>科技线路总开关。</summary>
+        public bool TechEnabled = true;
+
+        /// <summary>节点基础花费（研究点，第 1 阶）。</summary>
+        public int TechNodeBaseCost = 20;
+
+        /// <summary>同一序列每上一阶的花费倍增（千分比，默认 2200 = ×2.2）。</summary>
+        public int TechNodeCostGrowthPermille = 2200;
+
+        /// <summary>实业序列每阶的税基加成（0.03 = +3%/阶）。</summary>
+        public float TechIndustryBonusPerTier = 0.03f;
+
+        /// <summary>财计序列每阶的贸易加成。</summary>
+        public float TechFinanceBonusPerTier = 0.04f;
+
+        /// <summary>军备序列每阶的军饷效率加成（省钱幅度）。</summary>
+        public float TechMilitaryBonusPerTier = 0.05f;
+
+        /// <summary>任一序列达到该阶即进入「文艺复兴」。</summary>
+        public int TechRenaissanceTier = 2;
+
+        /// <summary>进入「文艺复兴」还需要的已解锁节点数下限。</summary>
+        public int TechRenaissanceMinNodes = 2;
+
+        /// <summary>任一序列达到该阶即进入「资本主义萌芽」。</summary>
+        public int TechCapitalismTier = 4;
+
+        /// <summary>进入「资本主义萌芽」还需要的已解锁节点数下限。</summary>
+        public int TechCapitalismMinNodes = 6;
+
+        /// <summary>每年研发预算 = 国库余额 × 本千分比（默认 100‰ = 10%）。</summary>
+        public int TechInvestPermille = 100;
+
+        /// <summary>每年研发预算上限（枚金币），防一次性掏空国库。</summary>
+        public int TechInvestCapPerYear = 200;
+
+        /// <summary>多少枚金币折 1 点研究点（默认 10）。</summary>
+        public int TechCoinsPerPoint = 10;
+
+        /// <summary>研发执行度下限（0~1；其余部分由控制力补足，控制力低的边地钱花不到位）。</summary>
+        public float TechExecutionFloor = 0.5f;
+
+        /// <summary>时代晋级的民怨缓解量（走 CabinetPressure.Add，负数）。</summary>
+        public int TechPromoteRelief = 20;
+
+        /// <summary>每档时代带来的效率加成（1.0 + 档位 × 本值）。</summary>
+        public float TechEfficiencyPerStage = 0.05f;
+
+        /// <summary>每年每城最多给多少名士兵换装（0 = 关闭换装）。</summary>
+        public int TechModernizePerCity = 8;
+
+        /// <summary>是否在原版王国窗口里加「时代」行 + 科技页签（**默认关**）。
+        /// 打开 = 采用帝盒 KingdomWindowPatch 的接管式做法；代价是与帝盒类模组抢同一个方法，
+        /// 且本项目 2026-10-15 掩码实证过"给原版窗口行方法打补丁会让国家面板城市列表点不动"。</summary>
+        public bool TechKingdomWindowEnabled = true;
+
+        /// <summary>城市自身产研：每城每年产出的研究点（帝盒 base_per_city 口径）。</summary>
+        public int TechResearchPerCity = 1;
+
+        /// <summary>每 100 人口每年额外产出的研究点。</summary>
+        public int TechResearchPer100Pop = 1;
+
+        /// <summary>战争对产研的打折（0.25 = 战中产出 ×0.75）。</summary>
+        public float TechWarPenalty = 0.25f;
+
+        /// <summary>技术扩散：已掌握该节点的其它王国，每国让费用降多少（0.10 = -10%）。</summary>
+        public float TechDiffusionPerKingdom = 0.10f;
+
+        /// <summary>技术扩散折扣上限（0.50 = 最多打五折）。</summary>
+        public float TechDiffusionMax = 0.50f;
+
+        /// <summary>超时代惩罚：节点档次高于本国时代 1 档以上时的费用倍率（10 = ×10）。</summary>
+        public float TechBeyondEraCostMultiplier = 10f;
 
 
         /// <summary>【R1】自然死亡遗产的家人份额（其余入金库；无家人则全部入金库）。默认 0.7。</summary>

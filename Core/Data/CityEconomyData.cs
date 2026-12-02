@@ -247,11 +247,12 @@ namespace EconomyMod.Core.Data
             float cur = StoredRate(data, estate);
             if (cur == next) return false;
             if (next >= 0f) _anyCityTaxSet = true;   // 有城设过 ⇒ 关掉税链的热路径短路
-            switch (estate)
+            switch (Estates.EstateProfile.SetOf(estate))
             {
-                case Estates.EstateProfile.Noble: data.TaxRateNoble = next; break;
-                case Estates.EstateProfile.Soldier: data.TaxRateSoldier = next; break;
-                case Estates.EstateProfile.Burgher: data.TaxRateBurgher = next; break;
+                case Estates.EstateSet.Noble: data.TaxRateNoble = next; break;
+                case Estates.EstateSet.Soldier: data.TaxRateSoldier = next; break;
+                case Estates.EstateSet.Merchant: data.TaxRateBurgher = next; break;
+                case Estates.EstateSet.Peasant:
                 default: data.TaxRateCommoner = next; break;
             }
             return true;
@@ -281,11 +282,12 @@ namespace EconomyMod.Core.Data
         /// <summary>按下标取逐城已存值（未设置返回 <see cref="TaxRateUnset"/>）。</summary>
         private static float StoredRate(CityEconomyData data, int estate)
         {
-            switch (estate)
+            switch (Estates.EstateProfile.SetOf(estate))
             {
-                case Estates.EstateProfile.Noble: return data.TaxRateNoble;
-                case Estates.EstateProfile.Soldier: return data.TaxRateSoldier;
-                case Estates.EstateProfile.Burgher: return data.TaxRateBurgher;
+                case Estates.EstateSet.Noble: return data.TaxRateNoble;
+                case Estates.EstateSet.Soldier: return data.TaxRateSoldier;
+                case Estates.EstateSet.Merchant: return data.TaxRateBurgher;
+                case Estates.EstateSet.Peasant:
                 default: return data.TaxRateCommoner;
             }
         }

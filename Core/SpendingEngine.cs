@@ -171,7 +171,7 @@ namespace EconomyMod.Core
                 }
                 if (spent && log)
                 {
-                    Debug.Log($"[ClassicalEconomics] 消费 {GameHelpers.SafeName(actor)} 花费={spend} {note}");
+                    if (Core.LogGate.Verbose) Debug.Log($"[ClassicalEconomics] 消费 {GameHelpers.SafeName(actor)} 花费={spend} {note}");
                 }
             }
             _applyKindCounts = kindCounts;
@@ -646,7 +646,7 @@ namespace EconomyMod.Core
                 if (GenerateAndEquip(actor, asset)) success++;
             }
             if (failures > 0)
-                GameHelpers.Log($"[ClassicalEconomics] 打造军械：{failures} 件锻件烧毁（材料已耗，无装备入账）");
+                Core.LogGate.V($"[ClassicalEconomics] 打造军械：{failures} 件锻件烧毁（材料已耗，无装备入账）");
             return success;
         }
 

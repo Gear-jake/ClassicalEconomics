@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Core.Data;
 using EconomyMod.Core.Estates;
@@ -110,10 +110,19 @@ namespace EconomyMod.UI
         /// 4 根滑条的标签键 —— 顺序**必须**跟 <c>CityEconomyData.TaxRate*</c> / <see cref="EstateProfile"/>
         /// 的下标一致（0 贵族 / 1 士兵 / 2 市民 / 3 平民），否则会出现"拖贵族条、改市民税"。
         /// </summary>
-        private static readonly string[] TaxLabelKeys =
+        private static readonly string[] TaxLabelKeys = BuildTaxLabelKeys();
+
+        /// <summary>按 <see cref="EstateSet"/> 下标落位（0 贵族 / 1 士兵 / 2 市民 / 3 平民），
+        /// 顺序不再靠字面量排列对齐 —— 与 <see cref="EstateProfile"/> 同源。</summary>
+        private static string[] BuildTaxLabelKeys()
         {
-            "estate_rate_noble", "estate_rate_soldier", "estate_rate_burgher", "estate_rate_commoner"
-        };
+            var keys = new string[EstateProfile.Count];
+            keys[(int)EstateSet.Noble] = "estate_rate_noble";
+            keys[(int)EstateSet.Soldier] = "estate_rate_soldier";
+            keys[(int)EstateSet.Merchant] = "estate_rate_burgher";
+            keys[(int)EstateSet.Peasant] = "estate_rate_commoner";
+            return keys;
+        }
 
         /// <summary>轮询"原版城市窗口是否在展示"，据此显示/隐藏并跟随切换的城市。</summary>
         private void Update()

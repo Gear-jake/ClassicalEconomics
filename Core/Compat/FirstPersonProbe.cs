@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+
+namespace EconomyMod.Core.Compat
+{
+    /// <summary>
+    /// Worldfall（3D 模组）状态探测。供地图渲染类功能判断「现在是 3D，不要接管 2D 图层」。
+    ///
+    /// 【2026-11-20 兼容 New Worldfall 加固】
+    ///   旧版只认 `FirstPerson.WorldSteps.InFirstPerson / in_first_person` 两个名字；
+    ///   新版 Worldfall 可能改名/换类型/换字段，于是这里改成**多候选扫描**：
+    ///     1) 类型名候选：FirstPerson.WorldSteps、Worldfall.*3D*、*FirstPerson*
+    ///     2) 成员候选：InFirstPerson / in_first_person / IsFirstPerson / ThreeDMode / In3D / is_3d
+    ///   任一枚举到 bool 就采用；全都找不到时返回 false（= 按 2D 处理，保持旧行为）。
+    ///   另提供 <see cref="WorldfallPresent"/> 供渲染层做降级决策。
+    /// </summary>
+    internal static class FirstPersonProbe
+    {
+        private static int _presentFrame = -1;
+        private static bool _present;
+
+        /// <summary>是否安装了 Worldfall 系（名字含 worldfall 的程序集）。每帧只算一次。</summary>
+        internal static bool WorldfallPresent
+        {
+            get
+            {
+                int f = UnityEngine.Time.frameCount;
+                if (f == _presentFrame) return _present;
+                _presentFrame = f;
+                _present = false;
+                try
+                {
+                    foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        try
+                        {
+                            var n = asm.GetName().Name;
+                            if (n != null && n.IndexOf("worldfall", StringComparison.OrdinalIgnoreCase) >= 0)
+                            { _present = true; break; }
+                        }
+                        catch (Exception) { }
+                    }
+                }
+                catch (Exception) { }
+                return _present;
+            }
+        }
+
+        private static readonly string[] TypeNames =
+        {
+            "FirstPerson.WorldSteps",
+            "Worldfall.FirstPerson",
+            "Worldfall.ThreeD",
+            "Worldfall.Worldfall3D",
+            "FirstPerson.FirstPerson"
+        };
+
+        private static readonly string[] MemberNames =
+        {
+            "InFirstPerson", "in_first_person", "IsFirstPerson", "is_first_person",
+            "ThreeDMode", "In3D", "is_3d", "Is3D"
+        };
+
+        private static int _assemblyGeneration;
+        private static int _resolvedGeneration = -1;
+        private static readonly List<MemberInfo> _modeMembers = new List<MemberInfo>();
+
+        static FirstPersonProbe()
+        {
+            AppDomain.CurrentDomain.AssemblyLoad += (_, __) =>
+                System.Threading.Interlocked.Increment(ref _assemblyGeneration);
+        }
+
+        internal static bool InFirstPersonMode()
+        {
+            int generation = System.Threading.Volatile.Read(ref _assemblyGeneration);
+            if (_resolvedGeneration != generation)
+            {
+                _resolvedGeneration = generation;
+                ResolveMembers();
+            }
+            foreach (var member in _modeMembers)
+            {
+                try
+                {
+                    if (member is PropertyInfo property) return (bool)property.GetValue(null);
+                    return (bool)((FieldInfo)member).GetValue(null);
+                }
+                catch (Exception) { }
+            }
+            return false;
+        }
+
+        private static void ResolveMembers()
+        {
+            _modeMembers.Clear();
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            var seen = new HashSet<Type>();
+            foreach (string name in TypeNames)
+            {
+                foreach (var assembly in assemblies)
+                {
+                    Type type;
+                    try { type = assembly.GetType(name, false); } catch (Exception) { continue; }
+                    if (type == null) continue;
+                    if (seen.Add(type)) AddMembers(type);
+                    break;
+                }
+            }
+            // 已知入口存在时不做全域类型扫描；未知入口的正、负结果同样缓存。
+            if (_modeMembers.Count != 0) return;
+            foreach (var assembly in assemblies)
+            {
+                Type[] types;
+                try { types = assembly.GetTypes(); }
+                catch (ReflectionTypeLoadException e) { types = e.Types; }
+                catch (Exception) { continue; }
+                foreach (var type in types)
+                {
+                    string name = type?.FullName;
+                    if (name == null || name.IndexOf("FirstPerson", StringComparison.OrdinalIgnoreCase) < 0 &&
+                        name.IndexOf("Worldfall", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (seen.Add(type)) AddMembers(type);
+                }
+            }
+        }
+
+        private static void AddMembers(Type type)
+        {
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (string name in MemberNames)
+            {
+                try
+                {
+                    var property = type.GetProperty(name, flags);
+                    if (property?.PropertyType == typeof(bool) && property.CanRead) _modeMembers.Add(property);
+                    var field = type.GetField(name, flags);
+                    if (field?.FieldType == typeof(bool)) _modeMembers.Add(field);
+                }
+                catch (Exception) { }
+            }
+        }
+    }
+}

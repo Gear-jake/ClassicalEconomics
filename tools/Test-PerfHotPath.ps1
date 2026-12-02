@@ -79,8 +79,8 @@ function Get-Violation {
     # ── 3) 工资乘数按王国缓存 + 每周期清 ──
     if ($Labor -notmatch 'private static readonly Dictionary<long, float> _wageMultCache') { return 'wage-mult-cache-missing' }
     if ($Labor -notmatch 'if \(_wageMultCache\.TryGetValue\(kid, out cached\)\) return cached;') { return 'wage-mult-must-use-the-cache' }
-    if ($Labor -notmatch 'public static void BeginCycle\(\)') { return 'wage-mult-cache-must-have-a-cycle-reset' }
-    if ($Collect -notmatch 'LaborEngine\.BeginCycle\(\);') { return 'collector-must-reset-the-wage-cache-each-cycle' }
+    if ($Labor -notmatch 'internal static bool BeginCycle\(bool applySideEffects\)') { return 'wage-mult-cache-must-have-a-cycle-reset' }
+    if ($Collect -notmatch 'bool payWages = LaborEngine\.BeginCycle\(applySideEffects\);') { return 'collector-must-reset-the-wage-cache-each-cycle' }
 
     # ── 4) 职业码：字典查表 ──
     if ($Labor -notmatch 'private static readonly Dictionary<string, byte> _jobCodes') { return 'job-code-table-missing' }
@@ -119,8 +119,8 @@ Test-Mutation 'kind-counts-dropped'         ($spend -replace 'int\[\] kindCounts
 Test-Mutation 'consume-cache-dropped'       ($spend -replace 'float consumeMult = ConsumeMult\(actor\.kingdom\);', 'float consumeMult = actor.kingdom != null ? LawEngine.GetMods(actor.kingdom.data.id).Consumer : 1f;') $labor $cycle $worker $helpers $collect
 Test-Mutation 'consume-cache-not-cleared'   ($spend -replace '_consumeMultCache\.Clear\(\);', '') $labor $cycle $worker $helpers $collect
 Test-Mutation 'wage-cache-dropped'          $spend ($labor -replace 'if \(_wageMultCache\.TryGetValue\(kid, out cached\)\) return cached;', '') $cycle $worker $helpers $collect
-Test-Mutation 'wage-cache-no-reset'         $spend ($labor -replace 'public static void BeginCycle\(\)\r?\n\s*\{', 'public static void BeginCycleX() {') $cycle $worker $helpers $collect
-Test-Mutation 'collector-skips-reset'       $spend $labor $cycle $worker $helpers ($collect -replace 'LaborEngine\.BeginCycle\(\);', '')
+Test-Mutation 'wage-cache-no-reset'         $spend ($labor -replace 'internal static bool BeginCycle\(bool applySideEffects\)\r?\n\s*\{', 'public static void BeginCycleX() {') $cycle $worker $helpers $collect
+Test-Mutation 'collector-skips-reset'       $spend $labor $cycle $worker $helpers ($collect -replace 'bool payWages = LaborEngine\.BeginCycle\(applySideEffects\);', '')
 Test-Mutation 'job-code-switch-back'        $spend ($labor -replace 'return _jobCodes\.TryGetValue\(job\.id, out code\) \? code : CodeOther;', 'switch (job.id) { default: return CodeOther; }') $cycle $worker $helpers $collect
 Test-Mutation 'civilized-recheck-back'      $spend $labor ($cycle -replace 'var actors = DataCollector\.AllCivPool;', 'var actors = DataCollector.AllCivPool; foreach (var actor in actors) { if (!GameHelpers.IsCivilizedActor(actor)) continue; }') $worker $helpers $collect
 Test-Mutation 'actorrecord-becomes-class'   $spend $labor $cycle ($worker -replace 'public struct ActorRecord', 'public class ActorRecord') $helpers $collect

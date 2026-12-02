@@ -61,10 +61,10 @@ function Get-Violation {
     if ($Main -notmatch 'KingdomWindowIntegration\.TryHotkeyOpen\(\)') { return 'hotkey-entry-lost' }
     if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)') { return 'TryHotkeyOpen-missing' }
     if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1400}?NationEngine\.Claim\(') { return 'hotkey-must-still-claim-the-hovered-nation' }
-    # 【W6 · 2026-10-18】内阁入口统一走侧栏（SideBar.ShowPanel）：意图不变（快捷键仍能打开内阁），
-    # 但路径唯一 —— 保证侧栏高亮与「当前面板」状态单一来源。
-    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'hotkey-must-still-open-the-cabinet' }
-    if ($Np -notmatch 'SideBar\.ShowPanel\((?:UI\.)?SideBarPanel\.Cabinet\)') { return 'nation-picker-must-still-open-the-cabinet' }
+    # 【2026-12-01 换锚点】旧内阁（CabinetWindow）已停用，入口改为「国家信息栏」CabinetV6Window.OpenForRoleplay()。
+    # 契约不变（快捷键 / 选国家行都必须真的打开内阁），只是被测符号换了；路径仍要求唯一（只认这一个入口）。
+    if ($Kw -notmatch 'public static void TryHotkeyOpen\(\)[\s\S]{0,1600}?UI\.CabinetV6Window\.OpenForRoleplay\(\)') { return 'hotkey-must-still-open-the-cabinet' }
+    if ($Np -notmatch 'CabinetV6Window\.OpenForRoleplay\(\)') { return 'nation-picker-must-still-open-the-cabinet' }
     if ($Ui -notmatch 'CabinetWindow\.Create\(\)') { return 'cabinet-window-must-still-be-created' }
     # 【W6.2 · 2026-10-18】选国家入口从 tab 搬到侧栏（用户：tab 只留权能和模组设置）。
     # 契约不变：必须存在选国家入口，且它打开的是 NationPick 面板。
@@ -97,9 +97,9 @@ Test-Mutation 'tooltip-key-came-back'     ($ui -replace 'var btnSettings', 'var 
 Test-Mutation 'entry-point-came-back'     $ui ($kw -replace 'public static void TryHotkeyOpen\(\)', 'public static void TryHotkeyOpen() { } public static void TryToolbarOpen()') $np $main
 Test-Mutation 'hotkey-wiring-removed'     $ui $kw $np ($main -replace 'KingdomWindowIntegration\.TryHotkeyOpen\(\)', '')
 Test-Mutation 'hotkey-stops-claiming'     $ui ($kw -replace 'if \(NationEngine\.Claim\(kingdom, year, out _\)\)', 'if (false)') $np $main
-Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'SideBar\.ShowPanel\(SideBarPanel\.Cabinet\)', '') $main
+Test-Mutation 'picker-stops-opening'      $ui $kw ($np -replace 'CabinetV6Window\.OpenForRoleplay\(\)', '') $main
 Test-Mutation 'cabinet-window-not-created' ($ui -replace 'CabinetWindow\.Create\(\);', '') $kw $np $main
-Test-Mutation 'picker-button-removed'     $ui $kw ($np -replace 'SideBar\.ShowPanel\(SideBarPanel\.Cabinet\)', '') $main
+Test-Mutation 'picker-button-removed'     $ui $kw ($np -replace 'CabinetV6Window\.OpenForRoleplay\(\)', '') $main
 
 # 变异：语言里残留死键
 $deadLocales = @{}

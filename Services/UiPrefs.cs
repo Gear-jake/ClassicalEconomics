@@ -28,6 +28,30 @@ namespace EconomyMod.Services
         /// <summary>【2026-10-18】控制力地图是否开启（用户点一次就长期生效，重启后自动恢复）。</summary>
         internal static bool ControlMapOn;
 
+        /// <summary>【2026-11-29】左上角「国家信息栏」的缩放倍数（等比，默认 1）。滚轮在其上滚动即可调。</summary>
+        internal static float InfoBarScale = 1f;
+
+        // ── 【2026-12-01 用户要求「记住我拖到的位置」】三个扮演窗口的位置 ──────────────
+        // 锚点统一是左上（AnchorMin=AnchorMax=(0,1)、Pivot=(0,1)），所以值就是「距屏幕左上多少」。
+        // ⚠️ 哨兵用 NaN 而不是 0：0 是合法坐标（贴边），而 Newtonsoft 对 JSON 里**缺失的键不赋值**，
+        // 老玩家的 ui_prefs.json 没有这几个键 ⇒ 反序列化后保持 NaN ⇒ 窗口回落到新的默认布局；
+        // 一旦玩家拖动过就写实数，此后优先用他亲手拖到的位置。
+        internal static float InfoBarX = float.NaN;
+        internal static float InfoBarY = float.NaN;
+        internal static float RailX = float.NaN;
+        internal static float RailY = float.NaN;
+        internal static float PaperX = float.NaN;
+        internal static float PaperY = float.NaN;
+
+        /// <summary>信息栏是否已记住位置（false ⇒ 用默认坐标）。</summary>
+        internal static bool HasInfoBarPos { get { return !float.IsNaN(InfoBarX) && !float.IsNaN(InfoBarY); } }
+
+        /// <summary>侧栏是否已记住位置。</summary>
+        internal static bool HasRailPos { get { return !float.IsNaN(RailX) && !float.IsNaN(RailY); } }
+
+        /// <summary>纸本页是否已记住位置。</summary>
+        internal static bool HasPaperPos { get { return !float.IsNaN(PaperX) && !float.IsNaN(PaperY); } }
+
         // ── 【2-B 2026-11】常驻类面板的"常开"状态 ──────────────────────────────
         // 用户第 7 条需求：「那就允许并存」—— 侧栏从"同一时刻至多一个面板"改成
         // **面板类互斥 + 常驻类可并存**（见 UI\SideBar.cs 的 ExclusivePanels / ResidentPanels）。
@@ -40,8 +64,11 @@ namespace EconomyMod.Services
         /// <summary>城市侧面板是否自动跟随原版城市窗口（SideBar 的 citypanel 开关）。默认开。</summary>
         internal static bool CityPanelAuto = true;
 
-        /// <summary>王国侧面板是否自动跟随原版国家面板（SideBar 的 kingdompanel 开关）。默认开。</summary>
+        /// <summary>Legacy preference retained for existing ui_prefs.json files; the v5 SideBar opens the native window.</summary>
         internal static bool KingdomPanelAuto = true;
+
+        /// <summary>Show registered third-party Kingdom panel jump buttons; UI preference only.</summary>
+        internal static bool KingdomPanelLinksEnabled = true;
 
         /// <summary>
         /// 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
@@ -112,6 +139,14 @@ namespace EconomyMod.Services
                 Animations = dto.Animations;
                 SideBarCollapsed = dto.Collapsed;
                 ControlMapOn = dto.ControlMapOn;   // 【2026-10-18 实机修】这一行原先漏了：文件里是 true、内存里永远 false
+                InfoBarScale = dto.InfoBarScale <= 0.05f ? 1f : dto.InfoBarScale;
+                // 【2026-12-01】位置：老文件缺键 ⇒ DTO 初值 NaN ⇒ 这里原样保留 NaN（= 没设过）
+                InfoBarX = dto.InfoBarX;
+                InfoBarY = dto.InfoBarY;
+                RailX = dto.RailX;
+                RailY = dto.RailY;
+                PaperX = dto.PaperX;
+                PaperY = dto.PaperY;
                 ArmyMapLabel = dto.ArmyMapLabel;   // 【2026-10-20】老文件缺这个键 ⇒ DTO 初值 true ⇒ 默认开（见 PrefsDto 注释）
                 CompatMode = dto.CompatMode;
                 RankMode = dto.RankMode;       // 【2026-10-22】老文件缺键 ⇒ DTO 初值 0 = 自动
@@ -120,6 +155,7 @@ namespace EconomyMod.Services
                 ResidentHud = dto.ResidentHud;
                 CityPanelAuto = dto.CityPanelAuto;
                 KingdomPanelAuto = dto.KingdomPanelAuto;
+                KingdomPanelLinksEnabled = dto.KingdomPanelLinksEnabled;
                 _hasStoredCollapsed = true;
                 EconomyMod.UI.UIFx.AnimationsEnabled = Animations;
             }
@@ -143,6 +179,14 @@ namespace EconomyMod.Services
                     Animations = Animations,
                     Collapsed = SideBarCollapsed,
                     ControlMapOn = ControlMapOn,   // 【2026-10-18 实机修】这一行原先也漏了：Save 不写 ⇒ 重启后偏好丢失
+                    InfoBarScale = InfoBarScale,
+                    // 【2026-12-01】位置读写**必须成对**，否则玩家拖一次重启就丢（本项目踩过 InfoBarScale 的同一个坑）
+                    InfoBarX = InfoBarX,
+                    InfoBarY = InfoBarY,
+                    RailX = RailX,
+                    RailY = RailY,
+                    PaperX = PaperX,
+                    PaperY = PaperY,
                     ArmyMapLabel = ArmyMapLabel,   // 【2026-10-20】同上：读写必须成对，否则"军队名牌"关一次重启又开了
                     CompatMode = CompatMode,
                     RankMode = RankMode,       // 【2026-10-22】兼容模式位：读写同样必须成对
@@ -151,6 +195,7 @@ namespace EconomyMod.Services
                     ResidentHud = ResidentHud,
                     CityPanelAuto = CityPanelAuto,
                     KingdomPanelAuto = KingdomPanelAuto,
+                    KingdomPanelLinksEnabled = KingdomPanelLinksEnabled,
                 };
                 System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -163,6 +208,18 @@ namespace EconomyMod.Services
             public bool Animations { get; set; }
             public bool Collapsed { get; set; }
             public bool ControlMapOn { get; set; }
+
+            /// <summary>信息栏缩放（老文件缺键 ⇒ Newtonsoft 不赋值 ⇒ 保持初值 1）。</summary>
+            public float InfoBarScale { get; set; } = 1f;
+
+            // 【2026-12-01】三个扮演窗口的位置。初值必须是 NaN 哨兵：
+            // 老玩家文件里没有这些键 ⇒ 不赋值 ⇒ 仍是 NaN ⇒ 窗口用默认布局（而不是被 0 拽到左上角）。
+            public float InfoBarX { get; set; } = float.NaN;
+            public float InfoBarY { get; set; } = float.NaN;
+            public float RailX { get; set; } = float.NaN;
+            public float RailY { get; set; } = float.NaN;
+            public float PaperX { get; set; } = float.NaN;
+            public float PaperY { get; set; } = float.NaN;
 
             /// <summary>
             /// ⚠️ 初值 **必须** 是 `true`：Newtonsoft 对 JSON 里**缺失的键不赋值**，
@@ -200,6 +257,7 @@ namespace EconomyMod.Services
             public bool ResidentHud { get; set; } = true;
             public bool CityPanelAuto { get; set; } = true;
             public bool KingdomPanelAuto { get; set; } = true;
+            public bool KingdomPanelLinksEnabled { get; set; } = true;
         }
     }
 }

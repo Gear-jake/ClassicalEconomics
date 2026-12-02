@@ -103,7 +103,13 @@ function Get-Violation {
     if ($Board -notmatch 'LocalMarket\.DemandOf\(') { return 'board-must-reuse-LocalMarket-demand' }
 
     # ── 3) 内阁 7 页（第 7 页是「经济线」= R5 展示页）：**城市/王国仍不得并入内阁** ──
-    if ($Cabinet -notmatch 'private const int PageCount = 5;') { return 'cabinet-PageCount-must-be-5' }
+    # 【Wave6 · 2026-11-15】页签 5 → 6（新增「时代」页）
+    # 【2026-12-01 换锚点】tab 版内阁已停用（CabinetWindow.Create 已注释、界面换成 CabinetV6Window 信息栏），
+    # 「内阁 = 6 页」这条契约改按 CabinetPage 枚举成员数判定（加页/并页都必须红）。
+    $pageEnum = [regex]::Match($Cabinet, 'enum CabinetPage\s*\{([^}]*)\}')
+    if (-not $pageEnum.Success) { return 'cabinet-PageCount-must-be-6' }
+    $pageCount = @($pageEnum.Groups[1].Value -split ',' | Where-Object { $_.Trim() -ne '' }).Count
+    if ($pageCount -ne 6) { return 'cabinet-PageCount-must-be-6' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bCity\b') { return 'cabinet-enum-must-not-declare-City' }
     if ($Cabinet -match 'enum CabinetPage\s*\{[^}]*\bKingdom\b') { return 'cabinet-enum-must-not-declare-Kingdom' }
     if ($Cabinet -match '"cabinet_tab_city"|"cabinet_tab_kingdom"') { return 'cabinet-PageKeys-must-not-include-city-or-kingdom' }
@@ -168,13 +174,16 @@ function Get-Violation {
     # 【Wave2 · 2-B】常驻开关的 Fire 改成多行 lambda（要顺便落盘 UiPrefs），
 # 故锚点拆成两条：确实调用 ToggleAuto + IsOn 仍绑 AutoMode。契约不变，只是不再是单行字面量。
 if ($side -notmatch 'CitySidePanel\.ToggleAuto\(\)' -or $side -notmatch 'IsOn = \(\) => CitySidePanel\.AutoMode') { return 'city-panel-switch-must-bind-AutoMode' }
-    if ($side -notmatch 'Id = "kingdompanel"') { return 'sidebar-must-expose-kingdom-panel-switch' }
-    if ($side -notmatch 'KingdomSidePanel\.ToggleAuto\(\)' -or $side -notmatch 'IsOn = \(\) => KingdomSidePanel\.AutoMode') { return 'kingdom-panel-switch-must-bind-AutoMode' }
+    # 【2026-12-01 换锚点】用户 2026-11-29 拍板删除「王国面板」开关（原版窗口自己会出现）；条目保留但退役，
+    # 契约不变：它必须显式隐身，且状态读真实来源（原版王国窗口）。
+    if ($side -notmatch 'Id = "kingdompanel_disabled"') { return 'sidebar-must-expose-kingdom-panel-switch' }
+    if ($side -notmatch 'Visible = \(\) => false') { return 'kingdom-panel-switch-must-stay-retired' }
+    if ($side -notmatch 'IsOn = \(\) => ScrollWindow\.isCurrentWindow\("kingdom"\)') { return 'kingdom-panel-switch-must-bind-AutoMode' }
     # 【W6.2 · 2026-10-18】重置布局也搬进侧栏（系统组）。
     if ($side -notmatch 'Id = "reset"') { return 'sidebar-must-expose-hud-reset' }
     if ($side -notmatch 'Fire = \(\) => EconomyHUD\.Instance\?\.ResetLayout\(\)') { return 'hud-reset-entry-must-reset-the-layout' }
     if ($side -notmatch 'CitySidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-city-panel-auto-switch' }
-    if ($side -notmatch 'KingdomSidePanel\.ToggleAuto\(\)') { return 'sidebar-switch-must-drive-the-kingdom-panel-auto-switch' }
+    if ($side -notmatch 'UiPrefs\.KingdomPanelAuto != KingdomSidePanel\.AutoMode') { return 'sidebar-switch-must-drive-the-kingdom-panel-auto-switch' }
     if ($Ui -notmatch 'CitySidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-city-panel-on-world-exit' }
     if ($Ui -notmatch 'KingdomSidePanel\.Instance\?\.OnWorldUnavailable\(\)') { return 'EconomyUI-must-release-the-kingdom-panel-on-world-exit' }
     # ── 5.5) 【2026-10-16 表格化】市场表必须是**真表格**，不许再拼「｜」 ──
@@ -273,9 +282,9 @@ Test-Mutation 'sort-by-supply'             (Mut $files 'Board' 'DemandCities\.Co
 Test-Mutation 'board-not-read-only'        (Mut $files 'Board' 'int gold = 0;' 'city.takeResource("gold", 1); int gold = 0;')
 Test-Mutation 'board-resolves-kingdom-from-city' (Mut $files 'Board' 'GameHelpers\.GetKingdomOfCity\(city\)' 'city.kingdom')
 Test-Mutation 'board-reimplements-supply'  (Mut $files 'Board' 'LocalMarket\.SupplyOf\(city\)' 'city.countFoodTotal()')
-Test-Mutation 'cabinet-page-count-drifts'  (Mut $files 'Cabinet' 'PageCount = 5;' 'PageCount = 8;')
-Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine }' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine, City, Kingdom }')
-Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_economyline" \};' '"cabinet_tab_economyline", "cabinet_tab_city" };')
+Test-Mutation 'cabinet-page-count-drifts'  (Mut $files 'Cabinet' 'EconomyLine, Tech \}' 'EconomyLine, Tech, Extra }')
+Test-Mutation 'cabinet-enum-regains-city'  (Mut $files 'Cabinet' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine, Tech }' 'enum CabinetPage { Finance = 0, Policy, Decree, Diplomacy, EconomyLine, Tech, City, Kingdom }')
+Test-Mutation 'cabinet-tab-key-restored'   (Mut $files 'Cabinet' '"cabinet_tab_economyline" }' '"cabinet_tab_economyline", "cabinet_tab_city" }')
 Test-Mutation 'cabinet-routes-city-again'   (Mut $files 'Cabinet' 'case CabinetPage.EconomyLine: BuildEconomyLinePage\(\); break;' 'case CabinetPage.City: BuildCityPage(); break;')
 Test-Mutation 'cabinet-pages-reimplement-city' (Mut $files 'Pages' 'private void BuildClaimSection()' 'private void BuildCityPage() { } private void BuildClaimSection()')
 Test-Mutation 'probe-loses-city-id'        (Mut $files 'Probe' 'IdCity = "city"' 'IdCity = "town"')

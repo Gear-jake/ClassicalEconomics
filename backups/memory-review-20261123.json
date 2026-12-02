@@ -1,0 +1,309 @@
+{
+  "generatedAt": "2026-11-23T01:03:02.394Z",
+  "dir": "C:/Users/Administrator/.dsh/memories",
+  "threshold": 0.42,
+  "stats": {
+    "files": 20,
+    "entries": 707,
+    "archivedContext": 0,
+    "clusters": 8,
+    "hints": {
+      "supersede": 2,
+      "duplicate": 0,
+      "conflict": 0,
+      "similar": 6
+    }
+  },
+  "clusters": [
+    {
+      "id": "cluster-6",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "7f4b962f",
+          "file": "projects\\708304aab3ba\\MEMORY.md",
+          "track": "project-log",
+          "project": "708304aab3ba",
+          "date": "2026-11-15",
+          "protected": false,
+          "excerpt": "整理并回答“APK 打包能否把 NeoModLoader.dll 放进 Android/data/com.mkarpenko.worldbox/files/mods/”：结论是不能，给出三条路径（OWL 桥分发 / ContentProvider 首次启动复制 / adb·MT管理器手动），并指出 NML 要求 0.5"
+        },
+        {
+          "id": "64286333",
+          "file": "projects\\708304aab3ba\\MEMORY.md",
+          "track": "project-log",
+          "project": "708304aab3ba",
+          "date": "2026-11-15",
+          "protected": false,
+          "excerpt": "回答“APK 打包能否把 NeoModLoader.dll 放进 Android/data/com.mkarpenko.worldbox/files/mods/”：不能；给出三条路径（OWL 桥分发 / ContentProvider 首次启动自动复制 / adb 或 MT管理器手动），并提示 NML 需 0.51.+"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "7f4b962f",
+          "b": "64286333",
+          "sim": 0.732,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-8",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "7e6a8760",
+          "file": "projects\\abdecc683233\\KEY.md",
+          "track": "key",
+          "project": "abdecc683233",
+          "date": "2026-11-17",
+          "protected": false,
+          "excerpt": "[summary:实验三数字口径：8143/2665/9752，未剪枝 113 节点 57 叶深 14，ccp=0.000511 剪到 15/8/5，两测试集表现]\n实验三（决策树 / UCI Occupancy Detection）权威口径：datatraining 8143（无人 6414 / 有人 1729）、d"
+        },
+        {
+          "id": "0c1b0a9d",
+          "file": "projects\\abdecc683233\\MEMORY.md",
+          "track": "project-log",
+          "project": "abdecc683233",
+          "date": "2026-11-17",
+          "protected": false,
+          "excerpt": "实验三口径定稿：训练 8143（无人 6414 / 有人 1729，21.23%）；未剪枝 113 节点 / 57 叶 / 深 14、训练准确率 1.0、根节点 Light<=365.125、重要性 Light 0.9388 / CO2 0.0288；后剪枝 ccp_alpha=0.000511 → 15 / 8 / "
+        }
+      ],
+      "pairs": [
+        {
+          "a": "7e6a8760",
+          "b": "0c1b0a9d",
+          "sim": 0.622,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-1",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "fbb524e0",
+          "file": "MEMORY.md",
+          "track": "memory",
+          "project": null,
+          "date": "2026-11-19",
+          "protected": false,
+          "excerpt": "MuMu 模拟器调试通道：SDK 的 adb（platform-tools）连 MuMu 会一直显示 emulator-5554 offline，连不上也装不了。改用 MuMuManager 自带通道即可：`MuMuManager.exe adb -v 0 -c \"shell ...\"`、`-c \"install -r"
+        },
+        {
+          "id": "87f3e9cf",
+          "file": "projects\\708304aab3ba\\MEMORY.md",
+          "track": "project-log",
+          "project": "708304aab3ba",
+          "date": "2026-11-19",
+          "protected": false,
+          "excerpt": "重要工具知识：SDK adb 连 MuMu 会一直 emulator-5554 offline，改用 MuMuManager 自带通道即可：`MuMuManager.exe adb -v 0 -c \"shell ...\"` / `-c \"install -r <Windows路径>\"` / `-c \"pull /sdc"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "fbb524e0",
+          "b": "87f3e9cf",
+          "sim": 0.544,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-7",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "0264f030",
+          "file": "projects\\708304aab3ba\\MEMORY.md",
+          "track": "project-log",
+          "project": "708304aab3ba",
+          "date": "2026-11-20",
+          "protected": false,
+          "excerpt": "攒批待发版的改动累计：打开目录接文件管理器、下载产物改 Download/OWL、多源测速框架、后台安装提示、慢速提示。未做：QQ 目录扫不到时的说明（scanArchives 已返回 scanned/denied，前端未用）。"
+        },
+        {
+          "id": "fd664c6a",
+          "file": "projects\\708304aab3ba\\MEMORY.md",
+          "track": "project-log",
+          "project": "708304aab3ba",
+          "date": "2026-11-20",
+          "protected": false,
+          "excerpt": "待发版清单（已完成 6 项）：打开目录接文件管理器、下载产物改 Download/OWL、多源测速框架（等 mirrors 上线）、后台安装提示、慢速下载提示、QQ 目录说明。按作者要求攒批发布，尚未发版（当前线上仍是 1.3.8）。"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "0264f030",
+          "b": "fd664c6a",
+          "sim": 0.505,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-2",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "daa9c966",
+          "file": "projects\\523cd707ea30\\KEY.md",
+          "track": "key",
+          "project": "523cd707ea30",
+          "date": "2026-11-12",
+          "protected": false,
+          "excerpt": "[summary:国家扮演基线：叠加层而非接管、五本账且W1↔W2无桥、内阁7页、原版窗口入口已TOTAL_OFF、抉择事件选项错位bug、Claim冷却可绕等必知缺陷]\n[branch:main] 古典经济学「国家扮演」专项基线（2026-11-12 审计确认，后续改扮演前必读）：\n1. 定位：nation_play"
+        },
+        {
+          "id": "42786faa",
+          "file": "projects\\523cd707ea30\\MEMORY.md",
+          "track": "project-log",
+          "project": "523cd707ea30",
+          "date": "2026-11-12",
+          "protected": false,
+          "excerpt": "[git main] 国家扮演（Nation Play）结构与缺陷（2026-11-12 专项审计）：①定位是「叠加层」不是接管（NationEngine.cs:8-10 自称中央银行家，AI 仍治理认领国）；②内阁 7 页 CabinetPage{Finance,Policy,Decree,Diplomacy,Law"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "daa9c966",
+          "b": "42786faa",
+          "sim": 0.49,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-4",
+      "hint": "supersede",
+      "members": [
+        {
+          "id": "fc698728",
+          "file": "projects\\523cd707ea30\\KEY.md",
+          "track": "key",
+          "project": "523cd707ea30",
+          "date": "2026-11-14",
+          "protected": false,
+          "excerpt": "[summary:科技线路 v0.2 研发制（取代 v0.1 的人口门槛版）：研究点=国库每年拨款给首都换点，累计 60/240 晋级，键 rb_tech_stage+rb_tech_points]\n[branch:main] 古典经济学「科技线路」v0.2 定稿（2026-11-14，取代此前 v0.1 的人口/城市"
+        },
+        {
+          "id": "0cb48e90",
+          "file": "projects\\523cd707ea30\\KEY.md",
+          "track": "key",
+          "project": "523cd707ea30",
+          "date": "2026-11-15",
+          "protected": false,
+          "excerpt": "[summary:科技线路 v0.3 最终形态：三序列(实业/财计/军备)×四阶节点树 + 研发点买节点 + 位掩码存档 rb_tech_unlocked，取代 v0.2 两点门槛版]\n[branch:main] 古典经济学「科技线路」v0.3 定稿（2026-11-15，取代 v0.2 的「文艺复兴 60 点 / 资"
+        },
+        {
+          "id": "018b41ec",
+          "file": "projects\\523cd707ea30\\MEMORY.md",
+          "track": "project-log",
+          "project": "523cd707ea30",
+          "date": "2026-11-15",
+          "protected": false,
+          "excerpt": "[git main] 科技线路 v0.3 落点：Core\\Tech\\TechStage.cs = TechStage 枚举 + TechBranch{Industry,Finance,Military} + TechEffect{TaxBase,TradeVolume,ArmyUpkeep} + TechCatalog"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "fc698728",
+          "b": "0cb48e90",
+          "sim": 0.314,
+          "reasons": [
+            "supersede"
+          ]
+        },
+        {
+          "a": "0cb48e90",
+          "b": "018b41ec",
+          "sim": 0.442,
+          "reasons": [
+            "similar",
+            "supersede"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-5",
+      "hint": "similar",
+      "members": [
+        {
+          "id": "0d39edf9",
+          "file": "projects\\523cd707ea30\\MEMORY.md",
+          "track": "project-log",
+          "project": "523cd707ea30",
+          "date": "2026-11-19",
+          "protected": false,
+          "excerpt": "[git main] 联盟层三级分割（B4 2026-11-19）：Edge（跨联盟）→ KingdomLine（同联盟跨国，alpha 205）→ CityLine（同国跨城，alpha 185）。三者在 Paint 里按 CityRelation 的 rel 值选择；CityRelation 依赖 Shape 里为"
+        },
+        {
+          "id": "a571e358",
+          "file": "projects\\523cd707ea30\\MEMORY.md",
+          "track": "project-log",
+          "project": "523cd707ea30",
+          "date": "2026-11-20",
+          "protected": false,
+          "excerpt": "[git main] 联盟层边框最终口径（2026-11-20）：Edge 外缘 → Internal（同联盟跨国，与王国层同款虚线）→ CityLine（同国跨城，更淡）。CityRelation 依赖 Shape 里为联盟层采样的 cityOwner[]；若改这块务必三个层级都检验，别只删分支。"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "0d39edf9",
+          "b": "a571e358",
+          "sim": 0.423,
+          "reasons": [
+            "similar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-3",
+      "hint": "supersede",
+      "members": [
+        {
+          "id": "1cc91e52",
+          "file": "projects\\523cd707ea30\\KEY.md",
+          "track": "key",
+          "project": "523cd707ea30",
+          "date": "2026-11-14",
+          "protected": false,
+          "excerpt": "[summary:接缝冻结契约：新系统一律经 LedgerTransfer.Move 过账 + AnnualDispatcher 年度调度 + 6 个内部开关默认关，不许新增 AnnualStage]\n[branch:main] 古典经济学「五条线接缝」契约（2026-11-14 冻结，后续新系统必须遵守）：\n1. 过"
+        },
+        {
+          "id": "70e52485",
+          "file": "projects\\523cd707ea30\\KEY.md",
+          "track": "key",
+          "project": "523cd707ea30",
+          "date": "2026-11-14",
+          "protected": false,
+          "excerpt": "[summary:五条线接缝最终契约（以 HANDOFF-接缝冻结为准，覆盖此前 Move/6 开关 的旧版描述）：LedgerTransfer.Transfer + AnnualDispatcher.RunYear/Poll + 15 个 UnrestCo]\n[branch:main] 古典经济学「五条线接缝」最终契"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "1cc91e52",
+          "b": "70e52485",
+          "sim": 0.323,
+          "reasons": [
+            "supersede"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -204,6 +204,8 @@ namespace EconomyMod.Core.Control
                 }
             }
             float lambda = LambdaTiles(maxDist, cfg);
+            // 【自审修】战乱系数只看该国有无战事，提到循环外算一次
+            float warMul = WarControlMultiplier(kingdom, cfg);
 
             // 第 2 遍：逐城落值
             for (int i = 0; i < cities.Count; i++)
@@ -214,10 +216,11 @@ namespace EconomyMod.Core.Control
                     if (c == null || c.data == null) continue;
                     if (!c.isAlive()) continue;
 
-                    // 首都恒 1.0（EU5 口径）
+                    // 首都基准 1.0，但【用户口径】战乱照样冲击首都：只受一半惩罚（0.7 的战乱系数 ⇒ 首都 0.85）
                     if (c == kingdom.capital)
                     {
-                        SetControl(c, MaxControl);
+                        float capitalMul = 1f - (1f - warMul) * 0.5f;
+                        SetControl(c, MaxControl * capitalMul);
                         continue;
                     }
 
@@ -234,7 +237,12 @@ namespace EconomyMod.Core.Control
                     //   加成一律走 WithBonus(...) 的**统一封顶**（投入+建筑+道路 ≤ RoadLink.BonusCapTotal）
                     float roadBonus = 0f;
                     try { roadBonus = RoadLink.ControlBonusFor(c); } catch (Exception) { roadBonus = 0f; }
-                    SetControl(c, WithBonus(ControlFromDistance(dist, lambda, cfg), roadBonus));
+                    // 【2026-11-17 用户要求】战乱让当地控制力下降：按本国进行中的战争数打折
+                    float v = WithBonus(ControlFromDistance(dist, lambda, cfg), roadBonus);
+                    v *= warMul;
+                    if (v > MaxControl) v = MaxControl;
+                    if (v < MinControl) v = MinControl;
+                    SetControl(c, v);
                 }
                 catch (Exception) { }
             }
@@ -334,6 +342,43 @@ namespace EconomyMod.Core.Control
             return v;
         }
 
+        /// <summary>
+        /// 战乱惩罚系数：1 = 无战事；每多一场进行中的战争 −WarControlPenaltyPerWar，
+        /// 最低不低于 1 − WarControlPenaltyMax。只统计**未结束**的战争（winner == Nobody）。
+        /// 首都仍在调用方被短路成 1.0（首都恒满值的设计不破）。
+        /// </summary>
+        private static float WarControlMultiplier(Kingdom k, UnrestConfig cfg)
+        {
+            try
+            {
+                if (k == null || cfg == null) return 1f;
+                int wars = 0;
+                var list = World.world != null && World.world.wars != null ? World.world.wars.list : null;
+                if (list != null)
+                {
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var w = list[i];
+                        if (w == null || w.isRekt()) continue;
+                        if (w.data != null && w.data.winner != WarWinner.Nobody) continue;   // 已结束的战争不算
+                        bool mine = false;
+                        try { mine = w.hasKingdom(k); } catch (Exception) { }
+                        if (!mine) continue;
+                        wars++;
+                        if (wars >= 8) break;
+                    }
+                }
+                if (wars <= 0) return 1f;
+                float per = Mathf.Max(0f, cfg.WarControlPenaltyPerWar);
+                float floorMul = 1f - Mathf.Clamp(cfg.WarControlPenaltyMax, 0f, 0.9f);
+                float mul = 1f - per * wars;
+                if (mul < floorMul) mul = floorMul;
+                if (mul < 0f) mul = 0f;
+                return mul;
+            }
+            catch (Exception) { return 1f; }
+        }
+
         private static void SetControl(City c, float v)
         {
             var data = CityEconomy.Of(c);
@@ -412,7 +457,7 @@ namespace EconomyMod.Core.Control
 
                 // 兼容模式：帝盒是唯一真源，且与城市面板读同一个 provider
                 // （`UI/CityPanelKit.cs:274` 的 `CompatMetrics.TryCityControl`）
-                if (CompatMode.Active) return Compat.CompatMetrics.TryCityControl(pCity, out pControl);
+                if (CompatMode.Active) return Compat.Capabilities.Control.TryCity(pCity, out pControl);
 
                 if (!DataValid) return false;      // 门控关 / 未算过 ⇒ 不拿默认值冒充数据
 

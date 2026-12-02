@@ -1,0 +1,105 @@
+        private static bool ApplyCurve(Label label, string text, Color color, List<Vector2> pts, float scaleMul = 1f)
+        {
+            if (label == null || string.IsNullOrEmpty(text) || pts == null || pts.Count == 0) return false;
+            int len = Math.Min(text.Length, label.Chars.Count);
+
+            Vector2 center = Vector2.zero;
+            for (int i = 0; i < pts.Count; i++) center += pts[i];
+            center /= pts.Count;
+
+            float xx = 0, yy = 0, xy = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float dx = pts[i].x - center.x, dy = pts[i].y - center.y;
+                xx += dx * dx; yy += dy * dy; xy += dx * dy;
+            }
+            float rad = 0.5f * Mathf.Atan2(2f * xy, xx - yy);
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            if (dir.x < 0f) dir = -dir;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+
+            float minP = float.MaxValue, maxP = float.MinValue;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (pr < minP) minP = pr;
+                if (pr > maxP) maxP = pr;
+            }
+            float span = Mathf.Max(4f, maxP - minP);
+            float effectiveSpan = Mathf.Min(span, len * 14f);
+
+            float midSum = 0f; int midCount = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (Mathf.Abs(pr) < span * 0.25f) { midSum += Vector2.Dot(pts[i] - center, perp); midCount++; }
+            }
+            float bend = midCount > 0 ? Mathf.Clamp(midSum / midCount * 1.1f, -effectiveSpan * 0.25f, effectiveSpan * 0.25f) : 0f;
+
+            // 【2026-11-19 关键修】字号先定，**字距由字号推导**：
+            // 之前字距写死 0.9~2.2 而字号受玩家设置放大 ⇒ 设置一大，字就互相压住。
+            float perChar = len > 1 ? effectiveSpan / len : effectiveSpan;
+            float sc = Mathf.Clamp(perChar * 1.05f, 0.35f, 6f) * scaleMul * ScaleOf();
+            float spacing = sc * 1.05f;                 // 每字前进距离 = 字号 × 1.05 ⇒ 永不叠
+            float totalW = Mathf.Max(0f, (len - 1) * spacing);
+
+            bool horizontal = len <= 3 || effectiveSpan < 7f;
+            Vector2 p0, p1, p2;
+            if (horizontal)
+            {
+                p0 = center - new Vector2(totalW * 0.5f, 0f);
+                p1 = center;
+                p2 = center + new Vector2(totalW * 0.5f, 0f);
+            }
+            else
+            {
+                float halfText = totalW * 0.5f;
+                p0 = center - dir * halfText - perp * (bend * 0.3f);
+                p2 = center + dir * halfText - perp * (bend * 0.3f);
+                p1 = center + perp * bend;
+            }
+
+            // 矩形避让：相交就不画（绝不叠）
+            float ex = (horizontal ? totalW * 0.5f : Mathf.Abs(dir.x) * totalW * 0.5f + Mathf.Abs(perp.x) * Mathf.Abs(bend)) + sc * 0.7f;
+            float ey = (horizontal ? 0f : Mathf.Abs(dir.y) * totalW * 0.5f + Mathf.Abs(perp.y) * Mathf.Abs(bend)) + sc * 0.7f;
+            for (int i = 0; i < _labelRects.Count; i++)
+            {
+                var rr = _labelRects[i];
+                if (Mathf.Abs(rr.x - center.x) < (rr.z + ex) * 0.90f &&
+                    Mathf.Abs(rr.y - center.y) < (rr.w + ey) * 1.05f) return false;
+            }
+            _labelRects.Add(new Vector4(center.x, center.y, ex, ey));
+
+            var outCol = OutlineColorFor(color);
+            for (int i = 0; i < len; i++)
+            {
+                var ch = label.Chars[i];
+                string letter = text[i].ToString();
+                Vector3 pos;
+                float deg = 0f;
+                if (horizontal)
+                {
+                    pos = new Vector3(center.x + (i - (len - 1) * 0.5f) * spacing, center.y, 0f);
+                }
+                else
+                {
+                    float t = len == 1 ? 0.5f : (float)i / (len - 1);
+                    Vector2 p = (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * p1 + t * t * p2;
+                    Vector2 tang = 2 * (1 - t) * (p1 - p0) + 2 * t * (p2 - p1);
+                    deg = Mathf.Atan2(tang.y, tang.x) * Mathf.Rad2Deg;
+                    pos = new Vector3(p.x, p.y, 0f);
+                }
+                if (ch.Main != null) { if (ch.Main.text != letter) ch.Main.text = letter; ch.Main.color = color; }
+                for (int o = 0; o < ch.Outlines.Length; o++)
+                {
+                    var om = ch.Outlines[o];
+                    if (om == null) continue;
+                    if (om.text != letter) om.text = letter;
+                    om.color = outCol;
+                }
+                ch.Root.transform.position = pos;
+                ch.Root.transform.rotation = horizontal ? Quaternion.identity : Quaternion.Euler(0f, 0f, deg);
+                ch.Root.transform.localScale = new Vector3(sc, sc, 1f);
+            }
+            return true;
+        }

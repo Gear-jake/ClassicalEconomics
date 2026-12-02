@@ -35,7 +35,7 @@ $AddedPrefixes = @('rb_nat_debt_city_')   # R5.1 单城持债（前缀 + 城市 
 # 【W3-A 2026-11-12】以下常量的**键值**仍被冻结（历史键只增不改），但对应系统已删除 ⇒ 不再要求有调用点。
 $DeprecatedConsts = @('BankSettings', 'BankLedger', 'BankAi', 'LawStyle')
 
-$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_royal_stock', 'rb_nat_royal_good', 'rb_nat_debt_arrears', 'rb_nat_pressure', 'rb_flow_trend')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）   # 2026-10-26 财政走势年度采样
+$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_royal_stock', 'rb_nat_royal_good', 'rb_nat_debt_arrears', 'rb_nat_pressure', 'rb_flow_trend', 'rb_tech_stage', 'rb_tech_points', 'rb_tech_unlocked', 'rb_factory_metal', 'rb_factory_armory', 'rb_factory_food', 'rb_tech_policy', 'rb_seatrade_policy', 'rb_relig_policy')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）   # 2026-10-26 财政走势年度采样
 
 function Get-CodeText([string]$path) {
     # 去掉整行注释与行尾注释后再做字面量扫描：文档注释里提到键名是允许的
@@ -49,8 +49,23 @@ function Get-CodeText([string]$path) {
     return ($kept -join "`n")
 }
 
+function Get-FixedKeyLiterals([string]$schema) {
+    # 【A6 2026-11-19】直接从 SaveSchema.cs 的 FixedKeys 数组推导键值清单，
+    # 不再依赖脚本自带的硬编码白名单 —— 否则漏登记 FixedKeys 也照不出（门禁盲区）。
+    $out = New-Object System.Collections.Generic.List[string]
+    $m = [Regex]::Match($schema, 'FixedKeys\s*=\s*\{(?<body>[^}]*)\}', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $m.Success) { return $out }
+    foreach ($nm in [Regex]::Matches($m.Groups['body'].Value, '(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*,')) {
+        $name = $nm.Groups[1].Value
+        $lit = [Regex]::Match($schema, 'const\s+string\s+' + $name + '\s*=\s*"([^"]+)"')
+        if ($lit.Success) { $out.Add($lit.Groups[1].Value) }
+    }
+    return $out
+}
+
 function Get-SaveSchemaViolation([string]$schema, [string]$repoCode, [string]$nation) {
     $sl = [System.Text.RegularExpressions.RegexOptions]::Singleline
+    $derivedKeys = Get-FixedKeyLiterals $schema
 
     # 1) 键值冻结：历史键值必须逐字仍在 SaveSchema.cs 中
     foreach ($k in $FrozenKeys) {
@@ -62,7 +77,7 @@ function Get-SaveSchemaViolation([string]$schema, [string]$repoCode, [string]$na
     foreach ($k in $AddedPrefixes) {
     if (-not $schema.Contains('"' + $k + '"')) { return "added-prefix-missing: $k" }
 }
-foreach ($k in $AddedKeys) {
+foreach ($k in ($AddedKeys + $derivedKeys)) {
         if (-not $schema.Contains('"' + $k + '"')) { return "added-key-missing: $k" }
     }
 
@@ -72,7 +87,7 @@ foreach ($k in $AddedKeys) {
     }
 
     # 3) 每个固定键都必须被真正使用（≥1 处引用）
-    foreach ($k in ($FrozenKeys + $AddedKeys)) {
+    foreach ($k in ($FrozenKeys + $AddedKeys + $derivedKeys)) {
         $constName = [Regex]::Match($schema, 'public const string ([A-Za-z_][A-Za-z0-9_]*) = "' + [Regex]::Escape($k) + '";')
         if (-not $constName.Success) { return "no-const-for-key: $k" }
         $name = $constName.Groups[1].Value

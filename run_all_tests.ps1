@@ -86,7 +86,12 @@ Write-Host ('RUN_ALL_TESTS: {0} test(s) discovered, {1} selected (layer={2}, fil
 $rows = New-Object System.Collections.Generic.List[object]
 
 foreach ($test in $tests) {
-    $run = Invoke-PsFile -Path $test.FullName
+    $run = $null
+    try {
+        $run = Invoke-PsFile -Path $test.FullName
+    } catch {
+        $run = [pscustomobject]@{ ExitCode = -1; Output = ('GATE_CRASH: ' + $_.Exception.Message) }
+    }
     $isGreen = ($run.ExitCode -eq 0) -and [System.Text.RegularExpressions.Regex]::IsMatch(
         $run.Output, $verdictPattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
     $verdict = if ($isGreen) { 'GREEN' } else { 'RED' }

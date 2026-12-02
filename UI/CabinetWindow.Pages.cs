@@ -84,7 +84,7 @@ namespace EconomyMod.UI
                 {
                     long _ecT;
                     var _kRef = GameHelpers.FindKingdom(NationEngine.NationKingdomId);
-                    if (_kRef != null && Core.Compat.CompatMetrics.TryKingdomTreasury(_kRef, out _ecT)) _showTreasury = _ecT;
+                    if (_kRef != null && Core.Compat.Capabilities.Treasury.TryKingdom(_kRef, out _ecT)) _showTreasury = _ecT;
                 }
             }
             catch (System.Exception) { }
@@ -98,7 +98,7 @@ namespace EconomyMod.UI
                 {
                     var _kF = GameHelpers.FindKingdom(NationEngine.NationKingdomId);
                     long _i2, _e2, _b2;
-                    if (_kF != null && Core.Compat.CompatMetrics.TryKingdomFiscal(_kF, out _i2, out _e2, out _b2)) { _inc = _i2; _exp = _e2; }
+                    if (_kF != null && Core.Compat.Capabilities.Income.TryFiscal(_kF, out _i2, out _e2, out _b2)) { _inc = _i2; _exp = _e2; }
                 }
             }
             catch (System.Exception) { }

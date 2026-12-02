@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 #                                                      ⇒ 变异去年号 → RED
 #   5. **不许每帧扫**：RoadLink.ComputeAll( 只能出现在 NationalMarket.RunYear 里一次
 #                                                      ⇒ 变异加进 Update/OnGUI → RED
-#   6. **不加存档键 / 不加对外设置**：SaveSchema 无 road；default_config.json 仍 10 项
+#   6. **不加存档键 / 不加对外设置**：SaveSchema 无 road；default_config.json 仅允许已有设置 ID
 #                                                      ⇒ 变异各加一项 → RED
 #
 #   全部为源码形态断言（不需要跑游戏）。
@@ -42,6 +42,7 @@ $road   = [System.IO.File]::ReadAllText($roadPath,   $utf8)
 $market = [System.IO.File]::ReadAllText($marketPath, $utf8)
 $ctl    = [System.IO.File]::ReadAllText($ctlPath, $utf8)
 $builder = [System.IO.File]::ReadAllText($builderPath, $utf8)
+$configText = [System.IO.File]::ReadAllText($configPath, $utf8)
 
 # 全部产品 C# 源码（只读纪律要全仓库扫）
 $srcRoot = $Root
@@ -63,7 +64,7 @@ function Get-RoadViolation {
         [string]$Road, [string]$Market, [string[]]$Sources,
         [string]$Ctl,
         [string]$Builder,
-        [string]$SchemaPath, [string]$ConfigPath
+        [string]$SchemaPath, [string]$ConfigText
     )
 
     if ([string]::IsNullOrWhiteSpace($Road))   { return 'road-source-missing' }
@@ -233,10 +234,15 @@ function Get-RoadViolation {
     $schema = [System.IO.File]::ReadAllText($SchemaPath, $utf8)
     if ($schema -match '(?i)road') { return 'no-new-save-key-allowed' }
 
-    $cfgRaw = [System.IO.File]::ReadAllText($ConfigPath, $utf8)
-    $cfg = $cfgRaw | ConvertFrom-Json
+    $cfg = $ConfigText | ConvertFrom-Json
     $ids = @($cfg.PSObject.Properties.Value | ForEach-Object { $_.Id })
-    if ($ids.Count -ne 10) { return ('external-settings-must-stay-10 (got ' + $ids.Count + ')') }
+    $approvedIds = @('econ_rework_enabled', 'nation_play_enabled', 'market_takeover', 'pace_preset',
+        'difficulty_preset', 'perf_preset', 'ui_scale', 'nation_claim_hotkey', 'pause_on_panel_open',
+        'log_worldlog', 'hoi4_label_scale', 'hoi4_label_city_scale')
+    $different = @(Compare-Object ($approvedIds | Sort-Object -CaseSensitive) ($ids | Sort-Object -CaseSensitive) -CaseSensitive)
+    if ($ids.Count -ne $approvedIds.Count -or $different.Count -ne 0) {
+        return 'external-settings-must-match-approved-ids'
+    }
 
     # ── 7) ② 控制力加成：+0.05，且并入**统一封顶** 0.60（不许另开上限）──
     if ($Road -notmatch 'internal const float ControlBonus = 0\.05f')     { return 'road-control-bonus-must-be-0.05' }
@@ -244,7 +250,7 @@ function Get-RoadViolation {
     if ($Road -notmatch 'internal static float ControlBonusFor\(City pCity\)') { return 'control-bonus-entry-missing' }
     # 加成必须真的接进控制力（走 WithBonus，而不是直接加）
     if ($Ctl -notmatch 'RoadLink\.ControlBonusFor\(c\)')                  { return 'road-bonus-not-wired-into-control' }
-    if ($Ctl -notmatch 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)') { return 'road-bonus-must-go-through-withbonus' }
+    if ($Ctl -notmatch 'float v = WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\);\s*v \*= warMul;\s*if \(v > MaxControl\) v = MaxControl;\s*if \(v < MinControl\) v = MinControl;\s*SetControl\(c, v\);') { return 'road-bonus-must-go-through-withbonus' }
     if ($Ctl -notmatch 'if \(bonus > RoadLink\.BonusCapTotal\) bonus = RoadLink\.BonusCapTotal;') { return 'withbonus-must-clamp-to-unified-cap' }
     # 「没有加成时远端可到 0」：WithBonus 不得引入地板（只允许 MinControl 那一道既有钳制）
     if ($Ctl -match 'bonus\s*\?\?\s*0\.05f')                              { return 'no-hidden-default-bonus' }
@@ -279,21 +285,24 @@ function Get-RoadViolation {
     return ''
 }
 
-$violation = Get-RoadViolation $road $market $sources $ctl $builder $schemaPath $configPath
+$violation = Get-RoadViolation $road $market $sources $ctl $builder $schemaPath $configText
 if ($violation -ne '') {
     Write-Host "ROAD_LINK_RED: $violation"
     exit 1
 }
 
 function Test-Mutation {
-    param([string]$Name, [string]$Road, [string]$Market, [string]$CtlText = $ctl, [string]$BuilderText = $builder)
-    $v = Get-RoadViolation $Road $Market $sources $CtlText $BuilderText $schemaPath $configPath
+    param([string]$Name, [string]$Road, [string]$Market, [string]$CtlText = $ctl, [string]$BuilderText = $builder, [string]$ConfigText = $configText)
+    $v = Get-RoadViolation $Road $Market $sources $CtlText $BuilderText $schemaPath $ConfigText
     if ($v -eq '') {
         Write-Host "ROAD_LINK_RED: mutation '$Name' did not turn RED (gate not sensitive)"
         exit 1
     }
     Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
+
+# 同条数替换也必须失败，防止新增 road 设置顶替已有设置。
+Test-Mutation 'road-setting-replaces-approved-setting' $road $market -ConfigText ($configText -replace '"hoi4_label_scale"', '"road_enabled"')
 
 # 变异 1：只读纪律 —— 我们自己去铺路（最严重的越界）
 Test-Mutation 'tile-laying-outside-guard' $road $market $ctl ($builder -replace [regex]::Escape('if (RoadLink.FrontiersDetected) return;'), 'MapAction.createRoadTile(null); if (RoadLink.FrontiersDetected) return;')
@@ -320,13 +329,13 @@ Test-Mutation 'year-cache-key-dropped' ($road -replace 'if \(year == _lastYear\)
 Test-Mutation 'per-frame-scan-added' ($road -replace '(?s)(internal static float TradeFactor)', 'internal static void Update() { RoadLink.ComputeAll(); }`n`n        $1') $market
 
 # 变异 6【②】：控制力加成没接进控制力（远端永远拿不到道路加成）
-Test-Mutation 'road-bonus-unwired' $road $market ($ctl -replace 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)', 'SetControl(c, ControlFromDistance(dist, lambda, cfg))')
+Test-Mutation 'road-bonus-unwired' $road $market ($ctl -replace 'WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)', 'ControlFromDistance(dist, lambda, cfg)')
 
 # 变异 7【②】：绕过统一封顶（另开一个上限 = 可以叠满 1.0）
 Test-Mutation 'cap-0.60-bypassed' ($road -replace 'internal const float BonusCapTotal = 0\.60f', 'internal const float BonusCapTotal = 1.00f') $market
 
 # 变异 7b【②】：加成改成"直接相加"，跳过 WithBonus 的封顶与钳制
-Test-Mutation 'bonus-added-directly' $road $market ($ctl -replace 'SetControl\(c, WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)\)', 'SetControl(c, ControlFromDistance(dist, lambda, cfg) + roadBonus)')
+Test-Mutation 'bonus-added-directly' $road $market ($ctl -replace 'WithBonus\(ControlFromDistance\(dist, lambda, cfg\), roadBonus\)', 'ControlFromDistance(dist, lambda, cfg) + roadBonus')
 
 # 变异 8【③】：检测结果被拿去改数值（弱检测只许影响文案，不许影响行为）
 Test-Mutation 'frontiers-detection-changed-behavior' ($road -replace 'if \(year == _lastYear\) return true;', 'if (FrontiersDetected && year == _lastYear) return true;') $market
@@ -391,5 +400,5 @@ Test-Mutation 'yearly-log-must-use-takeyearly' ($road -replace [regex]::Escape('
 Test-Mutation 'frontiers-probe-must-use-mod-json' ($road -replace [regex]::Escape('if (System.IO.File.Exists(modJson))'), 'if (System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.Combine(roots[i], "Frontiers"), "Frontiers.dll")))') $market $ctl
 Test-Mutation 'frontiers-probe-second-root-dropped' ($road -replace [regex]::Escape('System.IO.Path.Combine(System.IO.Path.Combine(System.IO.Path.Combine(gameRoot, "worldbox_Data"), "StreamingAssets"), "mods")'), 'System.IO.Path.Combine(gameRoot, "Mods2")') $market $ctl
 
-Write-Host 'ROAD_LINK_GREEN: ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers(mod.json) 决定铺不铺 + RoadBuilder 逐行照抄原件（carry/48上限/轮转/暂停闸/map_stats/世界时间/isInDanger/Heur0.4/Door回落/先砍后铺/五计数）+ 年度缓存 + 不加存档键/对外设置（60 mutations RED）'
+Write-Host 'ROAD_LINK_GREEN: ①贸易运力因子 0.80 + ②控制力 +0.05 并入统一封顶 0.60 + ③Frontiers(mod.json) 决定铺不铺 + RoadBuilder 逐行照抄原件（carry/48上限/轮转/暂停闸/map_stats/世界时间/isInDanger/Heur0.4/Door回落/先砍后铺/五计数）+ 年度缓存 + 不加存档键/对外设置（64 mutations RED）'
 exit 0

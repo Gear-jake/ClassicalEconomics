@@ -95,11 +95,11 @@ namespace EconomyMod.UI
                         {
                             if (kk == null || kk.data == null) continue;
                             string en; long em; int mem;
-                            if (!Core.Compat.CompatMetrics.TryKingdomEmpire(kk, out en, out em, out mem)) continue;
+                            if (!Core.Compat.Capabilities.Empire.TryKingdom(kk, out en, out em, out mem)) continue;
                             if (string.IsNullOrEmpty(en)) en = "Empire";
                             if (!seen.Add(en)) continue;
                             float rp;
-                            Core.Compat.CompatMetrics.TryKingdomPopulation(kk, out rp);
+                            Core.Compat.Capabilities.Population.TryKingdom(kk, out rp);
                             rows.Add((en, em, rp));
                         }
                     }

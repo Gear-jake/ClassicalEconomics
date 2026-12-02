@@ -157,7 +157,8 @@ function Get-Violation {
     if ($Side -notmatch 'UiPrefs\.ResidentHud = pOn;') { return 'sidebar-must-persist-the-resident-toggle' }
     if ($Side -notmatch 'UiPrefs\.ResidentHud != hud\.IsVisible') { return 'sidebar-must-restore-the-resident-state' }
     if ($Side -notmatch 'UiPrefs\.CityPanelAuto = CitySidePanel\.AutoMode;') { return 'sidebar-must-persist-city-panel-auto' }
-    if ($Side -notmatch 'UiPrefs\.KingdomPanelAuto = KingdomSidePanel\.AutoMode;') { return 'sidebar-must-persist-kingdom-panel-auto' }
+    if (-not $Side.Contains('ScrollWindow.showWindow("kingdom")')) { return 'kingdom-panel-button-must-open-native-window' }
+    if (-not $Side.Contains('ScrollWindow.isCurrentWindow("kingdom")')) { return 'kingdom-panel-button-state-must-follow-native-window' }
 
     # ── ② 右侧锚点（用户：竖列贴屏幕右侧）──
     if ($Side -notmatch 'rt\.anchorMin = new Vector2\(1f, 0\.5f\);') { return 'sidebar-must-anchor-right' }
@@ -184,7 +185,9 @@ function Get-Violation {
     if ($Ui -match 'Instance\?\.Toggle\(\)') { return 'panels-must-not-be-toggled-directly' }
     if ($Ui -notmatch 'SideBar\.EnsureBuilt\(\);') { return 'sidebar-must-be-built' }
     if ($Ui -notmatch 'SideBar\.Clear\(\);') { return 'sidebar-must-be-cleared-on-world-unload' }
-    if ($Kw -notmatch 'UI\.SideBar\.ShowPanel\(UI\.SideBarPanel\.Cabinet\);') { return 'cabinet-entry-must-route-through-sidebar' }
+    # 【2026-12-01 换锚点】旧内阁停用（SideBarPanel.Cabinet → null），入口统一为 CabinetV6Window.OpenForRoleplay()。
+    # 契约不变：快捷键/国家窗口集成打开内阁必须走**唯一入口**，不许各自 new 一个窗口。
+    if ($Kw -notmatch 'UI\.CabinetV6Window\.OpenForRoleplay\(\);') { return 'cabinet-entry-must-route-through-sidebar' }
     foreach ($gone in @('economy_toggle', 'economy_collect', 'economy_clear', 'economy_rich',
                         'economy_nation_pick', 'economy_city_panel', 'economy_kingdom_panel',
                         'economy_hud_reset', 'economy_events', 'economy_cycle_phase')) {
@@ -449,7 +452,7 @@ Test-Mutation -Name 'no-highlight-on-external-close' -Side2 ([regex]::Replace($s
 Test-Mutation -Name 'hide-does-not-notify' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UI\.SideBar\.NotifyClosed\(this\);', '') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'panel-direct-toggle' -Side2 $side -Ui2 ($ui -replace 'SideBar\.TogglePanel\(SideBarPanel\.Settings\);', 'SettingsWindow.Instance?.Toggle();') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'cabinet-entry-bypasses-sidebar' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs `
-    -Kw2 ($kw -replace 'UI\.SideBar\.ShowPanel\(UI\.SideBarPanel\.Cabinet\);', 'if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();') -Langs2 $langs -IconDir2 $IconDir
+    -Kw2 ($kw -replace 'UI\.CabinetV6Window\.OpenForRoleplay\(\);', 'if (UI.CabinetWindow.Instance != null) UI.CabinetWindow.Instance.Show();') -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'no-clear-on-unload' -Side2 $side -Ui2 ($ui -replace 'SideBar\.Clear\(\);', '') -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 
 Test-Mutation -Name 'entry-without-icon' -Side2 ($side -replace 'Icon = "vanilla:ui/Icons/iconResPie",', '') `

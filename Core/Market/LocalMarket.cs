@@ -167,7 +167,7 @@ namespace EconomyMod.Core.Market
                     if (city == null || city.data == null || !city.isAlive()) continue;
                     var data = CityEconomy.Of(city);
                     if (data == null || data.LocalPriceFood <= 0f) continue;
-                    Debug.Log("[经济] 市价 城=" + GameHelpers.SafeCityName(city)
+                    Core.LogGate.V("[经济] 市价 城=" + GameHelpers.SafeCityName(city)
                         + " 供给=" + SupplyOf(city).ToString("F0")
                         + " 需求=" + DemandOf(city, cfg).ToString("F0")
                         + " 价格=" + data.LocalPriceFood.ToString("F2"));

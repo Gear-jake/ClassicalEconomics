@@ -1,0 +1,119 @@
+        private static bool ApplyCurve(Label label, string text, Color color, List<Vector2> pts, float scaleMul = 1f)
+        {
+            if (label == null || string.IsNullOrEmpty(text) || pts == null || pts.Count == 0) return false;
+            int len = Math.Min(text.Length, label.Chars.Count);
+
+            Vector2 center = Vector2.zero;
+            for (int i = 0; i < pts.Count; i++) center += pts[i];
+            center /= pts.Count;
+
+            float xx = 0, yy = 0, xy = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float dx = pts[i].x - center.x, dy = pts[i].y - center.y;
+                xx += dx * dx; yy += dy * dy; xy += dx * dy;
+            }
+            float rad = 0.5f * Mathf.Atan2(2f * xy, xx - yy);
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            if (dir.x < 0f) dir = -dir;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+
+            float minP = float.MaxValue, maxP = float.MinValue;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (pr < minP) minP = pr;
+                if (pr > maxP) maxP = pr;
+            }
+            float span = Mathf.Max(4f, maxP - minP);
+            float effectiveSpan = Mathf.Min(span, len * 14f);
+
+            float midSum = 0f; int midCount = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float pr = Vector2.Dot(pts[i] - center, dir);
+                if (Mathf.Abs(pr) < span * 0.25f) { midSum += Vector2.Dot(pts[i] - center, perp); midCount++; }
+            }
+            float bend = midCount > 0 ? Mathf.Clamp(midSum / midCount * 1.1f, -effectiveSpan * 0.25f, effectiveSpan * 0.25f) : 0f;
+
+            float perChar = len > 1 ? effectiveSpan / len : effectiveSpan;
+            float sc = Mathf.Clamp(perChar * 1.05f, 0.35f, 6f) * scaleMul * ScaleOf();
+
+            // ===== 第一步：写文本 + 设定缩放，然后**实测**每个字的真实宽度 =====
+            var outCol = OutlineColorFor(color);
+            for (int i = 0; i < len; i++)
+            {
+                var ch = label.Chars[i];
+                string letter = text[i].ToString();
+                if (ch.Main != null) { if (ch.Main.text != letter) ch.Main.text = letter; ch.Main.color = color; }
+                for (int o = 0; o < ch.Outlines.Length; o++)
+                {
+                    var om = ch.Outlines[o];
+                    if (om == null) continue;
+                    if (om.text != letter) om.text = letter;
+                    om.color = outCol;
+                }
+                ch.Root.transform.position = new Vector3(center.x, center.y, 0f);
+                ch.Root.transform.rotation = Quaternion.identity;
+                ch.Root.transform.localScale = new Vector3(sc, sc, 1f);
+            }
+
+            // 实测宽度（世界单位）：TextMesh 的字宽随字体/字号变化，硬编码系数永远会压字
+            var widths = _widthBuf;
+            widths.Clear();
+            float sumW = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float w = 0f;
+                try
+                {
+                    var rend = label.Chars[i].Root.GetComponentInChildren<Renderer>();
+                    if (rend != null) w = rend.bounds.size.x;
+                }
+                catch (Exception) { }
+                if (w <= 0.0001f) w = Mathf.Max(0.6f, sc * 1.2f);
+                widths.Add(w);
+                sumW += w;
+            }
+            float gap = Mathf.Max(0.12f, sc * 0.12f) * Mathf.Max(1, len - 1);
+            float totalW = sumW + gap;
+            float halfW = totalW * 0.5f;
+
+            // ===== 第二步：矩形避让（相交就不画） =====
+            float ex = halfW + Mathf.Max(sc * 0.7f, 1f);
+            float ey = Mathf.Max(sc * 0.7f, 1f) + (Mathf.Abs(bend) * 0.5f);
+            for (int i = 0; i < _labelRects.Count; i++)
+            {
+                var rr = _labelRects[i];
+                if (Mathf.Abs(rr.x - center.x) < (rr.z + ex) * 0.90f &&
+                    Mathf.Abs(rr.y - center.y) < (rr.w + ey) * 1.10f) return false;
+            }
+            _labelRects.Add(new Vector4(center.x, center.y, ex, ey));
+
+            // ===== 第三步：按实测累进宽度摆字（横排或沿弧线） =====
+            bool horizontal = len <= 3 || Mathf.Abs(bend) < 1.2f;
+            float cursor = -halfW;
+            for (int i = 0; i < len; i++)
+            {
+                float w = widths[i];
+                float cxOff = cursor + w * 0.5f;      // 本字中心相对标签中心的水平偏移（沿 dir）
+                cursor += w + Mathf.Max(0.12f, sc * 0.12f);
+                var ch = label.Chars[i];
+                if (horizontal)
+                {
+                    ch.Root.transform.position = new Vector3(center.x + dir.x * cxOff, center.y + dir.y * cxOff, 0f);
+                    ch.Root.transform.rotation = Quaternion.identity;
+                    continue;
+                }
+                float t = Mathf.Clamp01((cxOff + halfW) / Mathf.Max(0.001f, totalW));
+                Vector2 q0 = center - dir * halfW - perp * (bend * 0.3f);
+                Vector2 q2 = center + dir * halfW - perp * (bend * 0.3f);
+                Vector2 q1 = center + perp * bend;
+                Vector2 p = (1 - t) * (1 - t) * q0 + 2 * (1 - t) * t * q1 + t * t * q2;
+                Vector2 tang = 2 * (1 - t) * (q1 - q0) + 2 * t * (q2 - q1);
+                float deg = Mathf.Atan2(tang.y, tang.x) * Mathf.Rad2Deg;
+                ch.Root.transform.position = new Vector3(p.x, p.y, 0f);
+                ch.Root.transform.rotation = Quaternion.Euler(0f, 0f, deg);
+            }
+            return true;
+        }

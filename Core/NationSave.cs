@@ -162,6 +162,8 @@ namespace EconomyMod.Core
                           .Append(r.AvgAfter.ToString("F2", inv)).Append('|')
                           .Append(r.Closed ? '1' : '0').Append(';');
                     }
+                    // 【架构⑤】统一 envelope（版本号 + 各注册节）
+                    try { Save.SaveEnvelope.Save(nation.data); } catch (System.Exception) { }
                     try { nation.data.set(SaveSchema.NationRecords, sb.ToString()); }
                     catch (System.Exception) { }
                 }
@@ -235,6 +237,7 @@ namespace EconomyMod.Core
             try
             {
                 if (World.world == null) return;
+                Core.Telemetry.EconomyObservation.Reset();
                 UnityEngine.Debug.Log("[ClassicalEconomics] 世界就绪锚点触发（finishingUpLoading）");
 
                 // 【2026-10-18】军队命名（城市名+军，数量由面板统计）：读档/新世界立刻生效（不必等第一次年度结算）。
@@ -468,6 +471,8 @@ namespace EconomyMod.Core
             NationEngine._recordHead = 0;
             NationEngine._recordCount = 0;
             for (int i = 0; i < NationEngine._records.Length; i++) NationEngine._records[i] = null;
+            // 【架构⑤】先过 envelope（版本 + 各注册节），再读旧的 records 键
+            try { Save.SaveEnvelope.Load(data); } catch (System.Exception) { }
             try { data.get(SaveSchema.NationRecords, out v); } catch (System.Exception) { v = null; }
             if (!string.IsNullOrEmpty(v))
             {

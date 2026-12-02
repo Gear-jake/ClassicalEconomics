@@ -338,7 +338,7 @@ namespace EconomyMod.UI
             // 国库 + 去年净额（净额来自我们记的四条线之和，不另算一套口径）
             int treasury = 0;
             bool hasTreasury = false;
-            try { hasTreasury = DujMetrics.TryTreasury(k, out treasury); } catch (System.Exception) { }
+            try { hasTreasury = Core.Compat.Capabilities.Treasury.TryKingdomDuj(k, out treasury); } catch (System.Exception) { }
 
             int years = 0;
             int lastNet = 0;

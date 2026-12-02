@@ -36,3 +36,22 @@ docs/audit-report/*.docx
 # 根目录临时截图/图片（避免 git add -A 误提交）
 /*.png
 /*.jpg
+
+# 门禁/构建过程输出（临时）
+gate_*.txt
+gate_*.err.txt
+wave*_gates.txt
+w*_gates.txt
+smoke.out.txt
+
+# 构建产物目录（每次编译一个新的时间戳目录）
+build-out/
+
+# 归档（2026-12-01 死代码与 evidence 移出仓库，体积大不入库）
+backups/archive-20261201/
+backups/archive-evidence-20261201/
+
+# 门禁与诊断日志（临时）
+gates-contract*.log
+eco*.log
+gates-*.log

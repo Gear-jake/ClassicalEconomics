@@ -97,6 +97,9 @@ $AllowedActiveReaders = @(
     'Core\NameplateGdp.cs',
     'Core\EraEngine.cs',
     'UI\CityPanelKit.cs',
+    # 【P7·2026-12-02】EconomyUI.ContentVersion 把兼容开关折进 HUD 内容指纹（只用于判脏，不做任何分支）；
+    # 与上面 EconomyHUD.Overview / CityPanelKit 同类：读是为了显示，不是为了改变玩法。
+    'UI\EconomyUI.cs',
     'Core\Patches\PatchAnnualEconomy.cs',
     'Core\LawAi.cs',
     'Core\Control\RoadBuilder.cs',
@@ -115,7 +118,16 @@ $AllowedActiveReaders = @(
     # 【2026-10-23 A4】趋势图标题下的口径标注要读 Active（只加一行文案，不动曲线/历史存储）。
     'UI\EconomyHUD.Charts.cs',
     # 【Wave1 · 0-E】统一命令门的让位/reasonKey 装配需要读 Active（纯否决与文案，不动钱）。
-    'Core\Nation\NationCommand.cs'
+    'Core\Nation\NationCommand.cs',
+    # 【兼容架构 · 2026-11-15】端口适配层：按"谁在场"选端口，是唯一允许读 Active 的兼容装配点。
+    'Core\Integration\IntegrationRegistry.cs',
+    # 【2026-12-01】外部模组 adapter 层（IExternalMod 的 Present 探测，见 Core\Compat\Adapters.cs）：
+    # 与 IntegrationRegistry 同类，是"谁在场"的唯一装配点、不承载业务规则 ⇒ 按文件名登记。
+    'Core\Compat\Adapters.cs',
+    'Core\Integration\ITreasuryPort.cs',
+    # 【2026-11-16】两个自建面板要在「经济」页标注税链归属（外部接管 / 本模组），只读一行文案。
+    'UI\KingdomPanelWindow.cs',
+    'UI\CityPanelWindow.cs'
 )
 
 # P1-a 允许跳过的阶段 / 必须**不**跳过的阶段（后半段是事件层与扮演层，动了就是违背用户口径）
@@ -231,10 +243,13 @@ function Get-Violation {
     if ($Hud -notmatch 'hud_label_fiscal') { return 'hud-label-must-switch-to-fiscal-in-compat' }
     if ($Hud -notmatch 'CompatMode\.Active \?') { return 'hud-label-switch-must-be-gated' }
     foreach ($lf3 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { if ($Langs[$lf3] -notmatch '"hud_label_fiscal"\s*:\s*"[^"]+') { return ('locale-hud-label-missing:' + $lf3) } }
-    if ($Pg -notmatch 'CompatMetrics\.TryKingdomTreasury') { return 'cabinet-panel-must-read-ec-treasury' }
+    # 【2026-12-01 换锚点】兼容取数统一走能力门面 Capabilities.Treasury（它内部调 CompatMetrics.TryKingdomTreasury）；
+    # 契约不变：兼容模式下内阁必须读帝盒国库，不许显示我们自己的账。
+    if ($Pg -notmatch 'Core\.Compat\.Capabilities\.Treasury\.TryKingdom') { return 'cabinet-panel-must-read-ec-treasury' }
     if ($Pg -notmatch 'if \(Core\.Compat\.CompatMode\.Active\)') { return 'cabinet-panel-override-must-be-gated' }
-    if ($Ne -notmatch 'TrySpendKingdomTreasury') { return 'nation-treasury-spend-must-bridge-to-ec' }
-    if ($Ne -notmatch 'TryAddKingdomTreasury') { return 'nation-treasury-income-must-bridge-to-ec' }
+    # 【兼容架构 · 2026-11-15】国库直连上移到端口适配层：NationEngine 只许通过 Integration.Treasury 路由，
+    #   真正的帝盒桥接搬进 Core\Integration\ 的适配器（由 Test-IntegrationPorts 守）。
+    if ($Ne -notmatch 'Integration\.Treasury') { return 'nation-treasury-must-use-port' }
     if (([regex]::Matches($Ne, 'if \(!Compat\.CompatMode\.Active\) cities\[')).Count -lt 3) { return 'nation-direct-gold-writes-must-be-gated' }
     if ($Met -notmatch 'CurrentMoney') { return 'empire-ranking-must-read-ec-currentmoney' }
     if ($Met -notmatch 'TryKingdomEmpire') { return 'empire-reader-missing' }
@@ -242,12 +257,16 @@ function Get-Violation {
     if ($Prefs -notmatch 'internal static int RankMode;') { return 'pref-rankmode-missing' }
     if ($Prefs -notmatch 'RankMode = dto\.RankMode;') { return 'load-must-read-rankmode' }
     if ($Prefs -notmatch 'RankMode = RankMode,') { return 'save-must-write-rankmode' }
-    if ($Hud -notmatch 'TryKingdomEmpire') { return 'hud-empire-ranking-must-read-ec' }
+    # 【2026-12-01 换锚点】帝国榜读数上移到能力门面 Capabilities.Empire（内部仍调 CompatMetrics.TryKingdomEmpire）；契约不变：兼容模式读帝盒 Empire。
+    if ($Hud -notmatch 'Capabilities\.Empire\.TryKingdom') { return 'hud-empire-ranking-must-read-ec' }
     if ($Hud -notmatch 'overview_empires') { return 'hud-must-switch-empire-header' }
     if ($Set -notmatch 'settings_rankmode') { return 'settings-must-expose-rankmode' }
     if ($Set -notmatch 'UiPrefs\.RankMode') { return 'settings-rankmode-must-be-wired' }
     foreach ($lf4 in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) { if ($Langs[$lf4] -notmatch '"settings_rankmode"\s*:') { return ('locale-rankmode-missing:' + $lf4) } if ($Langs[$lf4] -notmatch '"overview_empires"\s*:') { return ('locale-empires-missing:' + $lf4) } }
-    if ($Inh -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'inheritance-must-yield-in-compat' }
+    if ($PInh -notmatch 'if \(Compat\.CompatMode\.Active \|\| __instance == null \|\| pDestroy\) return;' -or
+        $PInh -notmatch 'if \(!__state\.Active \|\| Compat\.CompatMode\.Active\) return;' -or
+        $PInh -notmatch 'if \(Compat\.CompatMode\.Active \|\| !__instance\.isAlive\(\) \|\| pDeadUnit == null\) return;' -or
+        $PInh -notmatch 'if \(__state\.Estate <= 0L \|\| Compat\.CompatMode\.Active\) return;') { return 'inheritance-must-yield-in-compat' }
     if ($Lab -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;') { return 'labor-must-yield-in-compat' }
     if ($Met -notmatch 'TryCityIncome') { return 'city-income-reader-missing' }
     if ($Met -notmatch 'GetOrCreate') { return 'city-income-must-use-ec-getorcreate' }
@@ -258,7 +277,7 @@ function Get-Violation {
     # ── 6d) 城市面板市场区换源：兼容模式下读**帝盒四商品**（TryMarketSlot），且必须被 Active 闸住 ──
     # 口径来源：帝盒 `MarketSystem.Goods = {Food, Wood, Stone, Metal}`（已核实其源码），
     # 我们那 24 种商品它没有 ⇒ 两块分开画，我们的表保留但标注「本模组口径，帝盒无对应」。
-    if ($Kp -notmatch 'CompatMetrics\.TryMarketSlot\(city, i') { return 'city-panel-must-read-ec-market-slot' }
+    if ($Kp -notmatch 'Capabilities\.Market\.TrySlot\(city, i') { return 'city-panel-must-read-ec-market-slot' }
     if ($Kp -notmatch 'MarketGoodCount') { return 'city-panel-ec-market-must-read-good-count' }
     if ($Kp -notmatch 'if \(!any\) return;') { return 'city-panel-ec-market-must-hide-when-unavailable' }
     if ($Kp -notmatch '(?s)if \(Core\.Compat\.CompatMode\.Active\)\s*BuildEcMarket\(city, into\);') { return 'city-panel-ec-market-block-must-be-gated' }
@@ -279,11 +298,11 @@ function Get-Violation {
     # 闸门必须写成**短路** `ec && Try…(…)`：CompatMode.Active 为假时一次反射都不发起
     #   ⇒ 未开兼容的输出与改动前逐字相同（这条是可被变异打红的机器证明）。
     if ($Kp -notmatch 'bool ec = Core\.Compat\.CompatMode\.Active && city != null;') { return 'city-panel-ec-gate-must-be-CompatMode.Active' }
-    if ($Kp -notmatch 'bool hasEcControl = ec && Core\.Compat\.CompatMetrics\.TryCityControl\(city, out ecControl\);') { return 'city-panel-ec-control-read-must-be-gated' }
-    if ($Kp -notmatch 'bool hasEcIncome = ec && Core\.Compat\.CompatMetrics\.TryCityIncome\(city, out ecIncome\);') { return 'city-panel-ec-taxbase-read-must-be-gated' }
-    if ($Kp -notmatch 'bool hasEcTreasury = ec && Core\.Compat\.CompatMetrics\.TryCityTreasury\(city, out ecTreasury\);') { return 'city-panel-ec-wealth-read-must-be-gated' }
-    if ($Kp -notmatch 'bool hasEcBuckets = ec && Core\.Compat\.CompatMetrics\.TryCityClassBuckets\(city, out ecNoble') { return 'city-panel-ec-estates-read-must-be-gated' }
-    if ($Kp -notmatch 'bool hasEcPop = ec && Core\.Compat\.CompatMetrics\.TryCityPopulation\(city, out ecPop\);') { return 'city-panel-ec-estates-total-read-must-be-gated' }
+    if ($Kp -notmatch 'bool hasEcControl = ec && Core\.Compat\.Capabilities\.Control\.TryCity\(city, out ecControl\);') { return 'city-panel-ec-control-read-must-be-gated' }
+    if ($Kp -notmatch 'bool hasEcIncome = ec && Core\.Compat\.Capabilities\.Income\.TryCity\(city, out ecIncome\);') { return 'city-panel-ec-taxbase-read-must-be-gated' }
+    if ($Kp -notmatch 'bool hasEcTreasury = ec && Core\.Compat\.Capabilities\.Treasury\.TryCity\(city, out ecTreasury\);') { return 'city-panel-ec-wealth-read-must-be-gated' }
+    if ($Kp -notmatch 'bool hasEcBuckets = ec && Core\.Compat\.Capabilities\.Classes\.TryBuckets\(city, out ecNoble') { return 'city-panel-ec-estates-read-must-be-gated' }
+    if ($Kp -notmatch 'bool hasEcPop = ec && Core\.Compat\.Capabilities\.Population\.TryCity\(city, out ecPop\);') { return 'city-panel-ec-estates-total-read-must-be-gated' }
     if ($Kp -notmatch 'if \(hasEcControl\)') { return 'city-panel-ec-control-must-drop-the-row-when-missing' }
     if ($Kp -notmatch 'UIHelpers\.L\("compat_value_na"\)') { return 'city-panel-missing-value-must-render-the-dash' }
     if ($Kp -notmatch 'if \(hasEcBuckets\)') { return 'city-panel-ec-estates-must-fall-back-when-groups-missing' }
@@ -468,18 +487,18 @@ Test-Mutation -Name 'treasury-fallback-dropped' -Prefs2 $prefs -Compat2 $compat 
 Test-Mutation -Name 'globals-not-recomputed' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Ctl2 $ctl -Nd2 $nd -Met2 $met -Col2 $col -Eng2 ($eng.Replace('GlobalGDP = gGdp;', '')) -Langs2 $langs -Illegal2 $empty
 
 # ── 城市面板市场区换源（帝盒四商品）──
-Test-Mutation -Name 'city-panel-market-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('TryMarketSlot(city, i', 'TryMarketSlot(city, 0'))
+Test-Mutation -Name 'city-panel-market-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('Capabilities.Market.TrySlot(city, i', 'Capabilities.Market.TrySlot(city, 0'))
 Test-Mutation -Name 'city-panel-ec-market-ungated' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (Core.Compat.CompatMode.Active) BuildEcMarket(city, into);', 'BuildEcMarket(city, into);'))
 Test-Mutation -Name 'city-panel-ec-market-zero-on-miss' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (!any) return;', 'if (false) return;'))
 Test-Mutation -Name 'locale-market-ours-note-missing' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langsNoNote -Illegal2 $empty
 
 # ── 城市面板数值换源（控制力 / 税基 / 财富 / 阶层 ← 帝盒）──
 Test-Mutation -Name 'city-panel-ec-gate-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool ec = Core.Compat.CompatMode.Active && city != null;', 'bool ec = city != null;'))
-Test-Mutation -Name 'city-panel-ec-control-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcControl = ec && Core.Compat.CompatMetrics.TryCityControl(city, out ecControl);', 'bool hasEcControl = false;'))
-Test-Mutation -Name 'city-panel-ec-taxbase-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcIncome = ec && Core.Compat.CompatMetrics.TryCityIncome(city, out ecIncome);', 'bool hasEcIncome = false;'))
-Test-Mutation -Name 'city-panel-ec-wealth-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcTreasury = ec && Core.Compat.CompatMetrics.TryCityTreasury(city, out ecTreasury);', 'bool hasEcTreasury = false;'))
-Test-Mutation -Name 'city-panel-ec-estates-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcBuckets = ec && Core.Compat.CompatMetrics.TryCityClassBuckets(city, out ecNoble, out ecSoldier, out ecCitizen, out ecCommon);', 'bool hasEcBuckets = false;'))
-Test-Mutation -Name 'city-panel-ec-estates-total-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcPop = ec && Core.Compat.CompatMetrics.TryCityPopulation(city, out ecPop);', 'bool hasEcPop = false;'))
+Test-Mutation -Name 'city-panel-ec-control-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcControl = ec && Core.Compat.Capabilities.Control.TryCity(city, out ecControl);', 'bool hasEcControl = false;'))
+Test-Mutation -Name 'city-panel-ec-taxbase-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcIncome = ec && Core.Compat.Capabilities.Income.TryCity(city, out ecIncome);', 'bool hasEcIncome = false;'))
+Test-Mutation -Name 'city-panel-ec-wealth-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcTreasury = ec && Core.Compat.Capabilities.Treasury.TryCity(city, out ecTreasury);', 'bool hasEcTreasury = false;'))
+Test-Mutation -Name 'city-panel-ec-estates-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcBuckets = ec && Core.Compat.Capabilities.Classes.TryBuckets(city, out ecNoble, out ecSoldier, out ecCitizen, out ecCommon);', 'bool hasEcBuckets = false;'))
+Test-Mutation -Name 'city-panel-ec-estates-total-read-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('bool hasEcPop = ec && Core.Compat.Capabilities.Population.TryCity(city, out ecPop);', 'bool hasEcPop = false;'))
 Test-Mutation -Name 'city-panel-ec-control-zero-on-miss' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (hasEcControl)', 'if (true)'))
 Test-Mutation -Name 'city-panel-ec-estates-fallback-dropped' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('if (hasEcBuckets)', 'if (true)'))
 Test-Mutation -Name 'city-panel-missing-value-zero-on-miss' -Prefs2 $prefs -Compat2 $compat -Main2 $main -Set2 $set -Pipe2 $pipe -PTax2 $patchTax -PFood2 $patchFood -PInh2 $patchInh -Langs2 $langs -Illegal2 $empty -Kp2 ($kpk.Replace('UIHelpers.L("compat_value_na")', '"0"'))

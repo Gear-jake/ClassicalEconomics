@@ -72,6 +72,8 @@ namespace EconomyMod.Services
             "difficulty_preset",        // 难度预设 0=宽松 / 1=标准 / 2=严苛（民怨/税/债务/专营成组可调）
             "perf_preset",              // 性能预设 0=省 / 1=标准 / 2=高（帧预算与批量上限）
             "ui_scale",                 // 界面缩放
+            "hoi4_label_scale",         // 国家/联盟名字号倍率
+            "hoi4_label_city_scale",    // 城市名字号倍率
             "nation_claim_hotkey",      // 认领国家快捷键
             "pause_on_panel_open",      // 打开面板时自动暂停
             "log_worldlog",             // 世界日志（诊断）
@@ -362,6 +364,8 @@ namespace EconomyMod.Services
                     case "treasury_income_ratio": u.TreasuryIncomeRatio = ParseInt(v.TextVal, u.TreasuryIncomeRatio, 1, 20); break;
                     case "policy_slots": u.PolicySlots = ParseInt(v.TextVal, u.PolicySlots, 1, 5); break;
                     case "ui_scale": u.UiScale = ParseFloat(v.TextVal, u.UiScale, 0.8f, 3.0f); break;
+                    case "hoi4_label_scale": u.Hoi4LabelScale = ParseFloat(v.TextVal, u.Hoi4LabelScale, 0.5f, 8.0f); break;
+                    case "hoi4_label_city_scale": u.Hoi4LabelCityScale = ParseFloat(v.TextVal, u.Hoi4LabelCityScale, 0.2f, 4.0f); break;
                     case "pause_on_panel_open": u.PauseOnPanelOpen = v.BoolVal; break;
                     case "event_chance_player": u.EventChancePlayer = ParseFloat(v.TextVal, u.EventChancePlayer, 0f, 1f); break;
                     case "event_chance_ai": u.EventChanceAi = ParseFloat(v.TextVal, u.EventChanceAi, 0f, 1f); break;
@@ -1245,6 +1249,18 @@ namespace EconomyMod.Services
         }
 
         /// <summary>UI 缩放：改后即时重建可见的内阁面板与原版窗口法典摘要卡。</summary>
+        public static void OnHoi4LabelScaleChanged(string pValue)
+        {
+            UnrestConfig.Instance.Hoi4LabelScale = ParseFloat(pValue, UnrestConfig.Instance.Hoi4LabelScale, 0.5f, 8.0f);
+            try { Core.Map.Hoi4Labels.ApplyScales(); } catch (System.Exception) { }
+        }
+
+        public static void OnHoi4LabelCityScaleChanged(string pValue)
+        {
+            UnrestConfig.Instance.Hoi4LabelCityScale = ParseFloat(pValue, UnrestConfig.Instance.Hoi4LabelCityScale, 0.2f, 4.0f);
+            try { Core.Map.Hoi4Labels.ApplyScales(); } catch (System.Exception) { }
+        }
+
         public static void OnUiScaleChanged(string pValue)
         {
             // 【W6】侧栏按新比例重建（EnsureBuilt 内部检测比例变化）

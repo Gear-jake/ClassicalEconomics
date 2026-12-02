@@ -79,10 +79,10 @@ function Get-ConservationViolation {
     }
     # 遗产：给家人的那一份不经过金库封装，必须由补丁自己记 —— 但只能记"家人份额"；
     # 记整笔遗产会把入金库的那一份重复计入金库年流入（进而多提内帑）
-    if (-not [regex]::IsMatch($State.Inheritance, 'MoneyFlow\.Record\(__instance, heir, toFamily, FlowKind\.Inheritance,')) {
+    if (-not [regex]::IsMatch($State.Inheritance, 'MoneyFlow\.Record\(deceased, heir, paid, FlowKind\.Inheritance,')) {
         return 'inheritance-family-share-not-recorded'
     }
-    if ([regex]::IsMatch($State.Inheritance, ', estate, FlowKind\.Inheritance')) {
+    if ([regex]::IsMatch($State.Inheritance, ', (estate|share|toFamily), FlowKind\.Inheritance')) {
         return 'inheritance-records-whole-estate (double counts the treasury share)'
     }
     # 三条流动都必须真的把收入交给金库封装
@@ -178,8 +178,8 @@ Test-Mutation 'flow-recorded-twice' $m5
 # M7：遗产把"整笔遗产"记进流水（金库那一份被重复计入金库年流入）
 $m7 = New-State
 $m7.Inheritance = $m7.Inheritance.Replace(
-    'MoneyFlow.Record(__instance, heir, toFamily, FlowKind.Inheritance,',
-    'MoneyFlow.Record(__instance, heir, estate, FlowKind.Inheritance,')
+    'MoneyFlow.Record(deceased, heir, paid, FlowKind.Inheritance,',
+    'MoneyFlow.Record(deceased, heir, share, FlowKind.Inheritance,')
 Test-Mutation 'inheritance-records-whole-estate' $m7
 
 # M6：进贡基数改成城库余额（抽干存量）

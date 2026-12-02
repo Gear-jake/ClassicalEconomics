@@ -98,12 +98,14 @@ function Get-Violation {
     if ($sx -notmatch 'FlowWorks = 9;') { return 'flow-index-works-must-be-9' }
 
     # ── 3) 只走 DujMetrics（不直连第三方类型、不自己加载程序集）──
-    if ($sx -notmatch 'DujMetrics\.TryLedger\(') { return 'ledger-must-be-read-through-DujMetrics' }
+    # 【2026-12-01 换锚点】账本读取上移到能力门面 Capabilities.Ledger（内部仍只调 DujMetrics.TryLedger）；
+    # 契约不变：只走反射层，不直连第三方类型、不自己加载程序集。
+    if ($sx -notmatch 'Core\.Compat\.Capabilities\.Ledger\.TryFlow\(') { return 'ledger-must-be-read-through-DujMetrics' }
     if ($sx -match 'DiplomacyOverhaul') { return 'service-must-not-name-third-party-types' }
     if ($sx -match 'Assembly\.Load|Type\.GetType\(') { return 'service-must-not-load-assemblies' }
 
     # ── 4) 采样幂等 + 同年不覆盖 + 环形上限 ──
-    if ($sx -notmatch 'if \(!DujMetrics\.TryLedgerReady\(k\)\) continue;') { return 'sampling-must-wait-for-a-closed-year-book' }
+    if ($sx -notmatch 'if \(!Core\.Compat\.Capabilities\.Ledger\.TryReady\(k\)\) continue;') { return 'sampling-must-wait-for-a-closed-year-book' }
     if ($sx -notmatch 'if \(year == _lastSampleYear\) return;') { return 'sampling-must-be-year-idempotent' }
     if ($sx -notmatch '_lastSampleYear = year;') { return 'sampling-must-record-the-year-key' }
     if ($sx -notmatch 'Year >= pSample\.Year\) return false;') { return 'same-year-must-not-be-overwritten' }
@@ -172,7 +174,7 @@ function Get-Violation {
     if ($wx -notmatch 'UIHelpers\.L\("flowtrend_no_data"\)') { return 'window-must-degrade-to-one-line' }
     if ($wx -match 'throw ') { return 'window-must-not-throw' }
     if ($wx -match 'DiplomacyOverhaul|TreasuryWindow|KingdomTabWindow') { return 'window-must-not-touch-third-party-types-or-windows' }
-    if ($wx -notmatch 'DujMetrics\.TryTreasury\(') { return 'window-treasury-must-come-from-DujMetrics' }
+    if ($wx -notmatch 'Capabilities\.Treasury\.TryKingdomDuj\(') { return 'window-treasury-must-come-from-DujMetrics' }
     if ($wx -notmatch 'if \(id == _shownKingdomId && year == _shownYear\) return;') { return 'window-must-follow-the-selected-kingdom' }
     foreach ($k in @('flowtrend_series_tax', 'flowtrend_series_tribute', 'flowtrend_series_army', 'flowtrend_series_other')) {
         if ($wx -notmatch ('"' + $k + '"')) { return ("window-series-key-missing:" + $k) }
@@ -231,12 +233,12 @@ Test-Mutation -Name 'works-dropped' -Svc2 ($svc.Replace('pSample.Other = plots +
 
 # 序号 / 反射纪律
 Test-Mutation -Name 'flow-index-drifted' -Svc2 ($svc.Replace('private const int FlowWorks = 9;', 'private const int FlowWorks = 10;'))
-Test-Mutation -Name 'ledger-bypasses-DujMetrics' -Svc2 ($svc.Replace('DujMetrics.TryLedger(', 'TryLedgerDirect('))
+Test-Mutation -Name 'ledger-bypasses-DujMetrics' -Svc2 ($svc.Replace('Capabilities.Ledger.TryFlow(', 'TryFlowDirect('))
 Test-Mutation -Name 'service-loads-assembly' -Svc2 ($svc.Replace('private const bool UseLastYear = false;', 'private const bool UseLastYear = false;' + $nl + '        private static void Bad() { System.Reflection.Assembly.Load("SomeThirdPartyAssembly"); }'))
 
 # 幂等 / 环形 / 键
 Test-Mutation -Name 'year-idempotency-dropped' -Svc2 ($svc.Replace('if (year == _lastSampleYear) return;', 'if (false) return;'))
-Test-Mutation -Name 'fake-zero-year-recorded' -Svc2 ($svc.Replace('if (!DujMetrics.TryLedgerReady(k)) continue;', 'if (false) continue;'))
+Test-Mutation -Name 'fake-zero-year-recorded' -Svc2 ($svc.Replace('if (!Core.Compat.Capabilities.Ledger.TryReady(k)) continue;', 'if (false) continue;'))
 Test-Mutation -Name 'same-year-overwritten' -Svc2 ($svc.Replace('Year >= pSample.Year) return false;', 'Year < 0) return false;'))
 Test-Mutation -Name 'ring-cap-raised' -Svc2 ($svc.Replace('MaxYears = 120;', 'MaxYears = 1200;'))
 Test-Mutation -Name 'schema-key-dropped' -Schema2 ($schema.Replace('public const string FlowTrend = "rb_flow_trend";', ''))

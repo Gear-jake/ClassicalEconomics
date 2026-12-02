@@ -33,6 +33,17 @@ namespace EconomyMod.Core.Treasury
         /// </summary>
         internal static int LastYear { get; private set; }
 
+        /// <summary>【P8】由 <see cref="Core.AnnualPipeline"/> 在 EconRework 阶段置位：本次 RunYear 只跑到
+        /// 阶段组入口（BeginYear），12 个 NewSystems 阶段由管线逐帧推进，年尾由 <see cref="RunYearFinish"/> 收口。
+        /// 年界钩子（<see cref="OnYear"/>）路径恒为 false ⇒ 一帧跑完，与改动前逐字一致。</summary>
+        internal static bool SliceStagesForPipeline;
+
+        /// <summary>本年是否还欠一段年尾（遗产日志收口 + MoneyFlow 年界）；幂等收口的唯一凭据。</summary>
+        private static bool _tailPending;
+
+        /// <summary>本次结算的游戏年（RunYearPrologue 落，RunYear 主体用）。</summary>
+        private static int _runningYear;
+
         /// <summary>
         /// 年度入口（由 <see cref="Patches.PatchAnnualEconomy"/> 的 postfix 调用）。
         /// **第一行必须是总开关门槛** —— 总开关关闭时本方法立刻返回，
@@ -67,17 +78,73 @@ namespace EconomyMod.Core.Treasury
         /// </summary>
         internal static void RunYear(string pTrigger)
         {
-            if (!UnrestConfig.Instance.EconReworkEnabled) return;
+            if (!RunYearPrologue(pTrigger)) return;   // 门槛 + 年戳 + 前置段（控制力→…→军队命名）
+
+            // 【接缝】新系统年度入口（AI税率 / 贪污 / 稳定度 / 贸易政策·战 / 商队）
+            // 位置契约：本年度一切钱流已结算完、MoneyFlow.OnYearBoundary() 之前 ⇒ 模块本年的流水仍算本年。
+            // 严禁新增 AnnualStage（Test-StagedPipeline 用正则冻结了枚举顺序）。
+            // 【P8】管线驱动时只开组（BeginYear），12 个阶段由 AnnualPipeline 逐帧推进；
+            //   年尾（遗产日志 + MoneyFlow 年界）延后到 RunYearFinish。年界钩子路径照旧一帧跑完。
+            long subNewSys = PerfCounters.BeginSub();
+            _tailPending = true;   // 从这一刻起"本年欠一段年尾"：Finish 或 Abort 收，且只收一次
+            try
+            {
+                if (SliceStagesForPipeline) Core.NewSystems.AnnualDispatcher.BeginYear(_runningYear);
+                else Core.NewSystems.AnnualDispatcher.RunYear(_runningYear);
+            }
+            catch (System.Exception) { }
+            PerfCounters.EndSub("NewSystems", subNewSys);
+
+            // 阶段组还没跑完 ⇒ 尾段由管线（AnnualPipeline）在组完成时接上；否则当场收尾。
+            if (SliceStagesForPipeline && Core.NewSystems.AnnualDispatcher.GroupActive) return;
+            RunYearFinish();
+        }
+
+        /// <summary>
+        /// 年尾收口：遗产日志聚合 + MoneyFlow 年界滚动（**顺序与改动前逐字一致**）。
+        ///
+        /// **幂等**：只有 RunYear 真的"欠着"年尾时才执行一次 —— 管线在阶段组跑完后调用，
+        /// <c>AnnualPipeline.Abort()</c>（世界卸载 / 年份回退两条路径都走它）也补一次，重复调用只读一个布尔。
+        /// 于是"SeaTrade / CityBond 经 LedgerTransfer 记的流水必须在同一年、下一次 RunYear 之前被年界清掉"
+        /// 这条硬约束在切片路径上依然成立。
+        /// </summary>
+        internal static void RunYearFinish()
+        {
+            if (!_tailPending) return;
+            if (Core.NewSystems.AnnualDispatcher.GroupActive) return;   // 阶段组没跑完 ⇒ 年界不许先清（等管线收口）
+            _tailPending = false;
+
+            // 【W3-B①】遗产日志年度收口：一条聚合行替代"每死一人一行"。
+            // 位置：本年度一切钱流已结算完、年界滚动之前（计数只在本年内累加，滚动后归零语义一致）。
+            // 只做"取计数 + 最多一次 Debug.Log"，开关走 log_worldlog；关掉时零字符串分配。
+            try { Core.InheritanceEngine.FlushAnnualEstateLog(); }
+            catch (System.Exception) { /* 日志收口失败绝不影响年度结算 */ }
+
+            MoneyFlow.OnYearBoundary();
+        }
+
+        /// <summary>
+        /// 年度前置段（门槛 + 年戳 + 控制力 / 阶层 / 市价 / 金库结算 / 内阁 / 国家市场 / 军队命名）。
+        /// 返回 false = 本年不该跑（开关关 / 世界未就绪 / 年戳已用）；true = 阶段块该跑。
+        /// </summary>
+        private static bool RunYearPrologue(string pTrigger)
+        {
+            if (!UnrestConfig.Instance.EconReworkEnabled) return false;
 
             var world = World.world;
-            if (world == null || world.kingdoms == null || world.cities == null) return;
-            if (world.cities.Count < 1) return;   // 无城市 = 还没成局，不做快照
+            if (world == null || world.kingdoms == null || world.cities == null) return false;
+            if (world.cities.Count < 1) return false;   // 无城市 = 还没成局，不做快照
+
+            // 【P8】阶段组在途 ⇒ 上一年的年度链还没走完：本次跨年触发让位（不落年戳），
+            //   等管线把组推完并由 RunYearFinish 收掉年尾后，新一年的结算仍会照常发生。
+            if (Core.NewSystems.AnnualDispatcher.GroupActive) return false;
 
             int year = EconomyMod.EconomyModMain.GetCurrentGameYear();
             // 【幂等】先落年戳再干活：本年是"至多一次"语义 —— 中途异常也不重试，
             // 因为重试可能把已经发出去的工资再发一遍（钱只许转移一次）。
-            if (year > 0 && year == LastYear) return;
+            if (year > 0 && year == LastYear) return false;
             LastYear = year;
+            _runningYear = year;
 
             if (UnrestConfig.Instance.LogToWorldLog)
             {
@@ -115,20 +182,20 @@ namespace EconomyMod.Core.Treasury
             TreasuryEngine.Settle(controlComputed);
             PerfCounters.EndSub("Treasury", subTreasury);
 
-            int kingdomCount = 0;
-            long treasuryTotal = 0L;
-            // 复用静态快照缓冲：零分配，且避免"边遍历边被原版改集合"抛异常
-            var kingdoms = GameHelpers.KingdomSnapshot();
-            for (int i = 0; i < kingdoms.Count; i++)
-            {
-                var k = kingdoms[i];
-                if (k == null || k.data == null) continue;
-                kingdomCount++;
-                treasuryTotal += KingdomTreasury.Get(k);   // 纯读
-            }
-
             if (UnrestConfig.Instance.LogToWorldLog)
             {
+                int kingdomCount = 0;
+                long treasuryTotal = 0L;
+                // 复用静态快照缓冲：零分配，且避免"边遍历边被原版改集合"抛异常
+                var kingdoms = GameHelpers.KingdomSnapshot();
+                for (int i = 0; i < kingdoms.Count; i++)
+                {
+                    var k = kingdoms[i];
+                    if (k == null || k.data == null) continue;
+                    kingdomCount++;
+                    treasuryTotal += KingdomTreasury.Get(k);   // 纯读
+                }
+
                 // 玩家可读的一行只读快照（verbose 才打；关闭时零字符串分配）
                 Debug.Log("[经济] 年度只读快照 年=" + year
                     + " 王国=" + kingdomCount
@@ -189,19 +256,16 @@ namespace EconomyMod.Core.Treasury
             catch (System.Exception) { /* 军队命名失败绝不影响年度结算 */ }
             PerfCounters.EndSub("ArmyNaming", subArmy);
 
-            // 【W3-B①】遗产日志年度收口：一条聚合行替代"每死一人一行"。
-            // 位置：本年度一切钱流已结算完、年界滚动之前（计数只在本年内累加，滚动后归零语义一致）。
-            // 只做"取计数 + 最多一次 Debug.Log"，开关走 log_worldlog；关掉时零字符串分配。
-            try { Core.InheritanceEngine.FlushAnnualEstateLog(); }
-            catch (System.Exception) { /* 日志收口失败绝不影响年度结算 */ }
-
-                        MoneyFlow.OnYearBoundary();
+            // 阶段块（12 个 NewSystems 阶段）与年尾在 RunYear / RunYearFinish（P8）：前置段到此交回。
+            return true;
         }
 
         /// <summary>世界卸载 / 新地图 / 热重载：清空本模块的年度状态。</summary>
         internal static void Reset()
         {
             LastYear = 0;
+            _runningYear = 0;
+            _tailPending = false;   // 世界已失效：年尾义务由同帧的 Abort / 下一行 MoneyFlow.Clear() 兜住，不再延后
             MoneyFlow.Clear();
             Data.CityEconomy.Clear();
             // 【名牌 GDP】城市 GDP 登记表随世界一起清（城市扩展表已被上一行整体换掉，

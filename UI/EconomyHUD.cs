@@ -29,6 +29,30 @@ namespace EconomyMod.UI
         private enum Section { Overview, Chart }
         private Section _currentSection = Section.Overview;
 
+        // ===== 【P7 · 2026-12-02】内容脏标记 =====
+        // 记下上一次整包重建时对应的内容版本（EconomyUI.ContentVersion()）。版本没变且未被标脏 ⇒ 不重建：
+        // 大地图熔断分支原先每秒都 ClearContent + BuildOverview 整包重造，但数据其实没变。
+        private long _builtContentVersion;
+        private bool _contentVersionValid;
+
+        /// <summary>内容版本变了吗（从未建过 / 被标脏 ⇒ 一定算变）。算不出指纹时按"变"处理：宁重建不显示旧数据。</summary>
+        internal bool ContentVersionChanged()
+        {
+            if (!_contentVersionValid) return true;
+            try { return _builtContentVersion != EconomyUI.ContentVersion(); }
+            catch (System.Exception) { return true; }
+        }
+
+        /// <summary>把内容判脏（本帧不重建）：下一次 RefreshCurrentSectionIfStale 必定重建。</summary>
+        public void MarkContentStale() => _contentVersionValid = false;
+
+        /// <summary>只重建"内容版本变了"的当前页（熔断分支 / 每帧追平走这条；用户操作仍走强制重建）。</summary>
+        public void RefreshCurrentSectionIfStale()
+        {
+            if (!ContentVersionChanged()) return;
+            RefreshCurrentSection();
+        }
+
         private static readonly Color Bg           = UIStyles.PanelBg;
         private static readonly Color BtnNormal    = UIStyles.CardBgAlt;
         private static readonly Color BtnActive    = UIStyles.Gold;
@@ -225,6 +249,7 @@ namespace EconomyMod.UI
             ReleaseChartHosts();   // 【W2.6】常驻图表宿主跨世界复用：只收起，不销毁
             _currentSection = Section.Overview;
             UpdateTabButtons();
+            _contentVersionValid = false;   // 【P7】换世界后版本号可能撞值：判脏，重开面板必重建
         }
 
         private static void ClearWorldCaches()
@@ -384,6 +409,15 @@ namespace EconomyMod.UI
             EnsurePanelScale();          // 【task-7】ui_scale 变了先重算面板尺寸（否则卡片宽度跟不上字号）
             ClearContent();
             // 非图表页：收起常驻图表宿主（不销毁，切回来直接用）
+            // 【2026-11-26】科技线路已删除，HUD 不再显示时代行。
+            try
+            {
+                if (false)
+                {
+                }
+            }
+            catch (System.Exception) { }
+
             if (_currentSection != Section.Chart) HideChartHosts();
             // 结算期标记：年度收尾在途时面板顶部固定提示行（完成后随刷新消失）
             if (AnnualPipeline.IsSettling)
@@ -396,6 +430,14 @@ namespace EconomyMod.UI
                 case Section.Overview: BuildOverview(); break;
                 case Section.Chart:    BuildChart();    break;
             }
+            // 【P7】记下这次渲染对应的内容版本：下次 RefreshCurrentSectionIfStale 用它判脏。
+            //   指纹算不出来时保持"未记录" ⇒ 下次仍会重建（安全侧）。
+            try
+            {
+                _builtContentVersion = EconomyUI.ContentVersion();
+                _contentVersionValid = true;
+            }
+            catch (System.Exception) { _contentVersionValid = false; }
         }
 
         /// <summary>基类 Toggle/Show 通过 RefreshNow 触发刷新，等价于原实现按当前 Section 重建。</summary>

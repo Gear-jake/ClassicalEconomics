@@ -1,0 +1,41 @@
+using System.Diagnostics;
+using System.Globalization;
+using UnityEngine;
+
+namespace EconomyMod.Core
+{
+    // Unity delta describes the previous frame. Keep its own timings, not the current UpdateCore sample.
+    internal static class FrameStallProbe
+    {
+        private static int _frame = -1;
+        private static double _runner, _map, _labels;
+        private static bool _foreground, _loading;
+        private static float _nextLog;
+        internal static long Begin() => PerfSwitches.On("fpslog", false) ? Stopwatch.GetTimestamp() : 0;
+
+        internal static void End(long start, int section)
+        {
+            if (start == 0) return;
+            double ms = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
+            int frame = Time.frameCount;
+            if (_frame != frame)
+            {
+                float elapsed = Time.unscaledDeltaTime * 1000f;
+                if (_frame == frame - 1 && elapsed >= 50f && Time.unscaledTime >= _nextLog)
+                {
+                    _nextLog = Time.unscaledTime + 2f;
+                    RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+                        "性能·低帧：帧={0:F1}ms runner={1:F1}ms 地图={2:F1}ms 铭牌={3:F1}ms 前台={4} 加载={5}",
+                        elapsed, _runner, _map, _labels, _foreground, _loading));
+                }
+                _frame = frame;
+                _runner = _map = _labels = 0;
+                _foreground = Application.isFocused;
+                _loading = SmoothLoader.isLoading();
+            }
+            if (section == 0) _runner += ms;
+            else if (section == 1) _map += ms;
+            else _labels += ms;
+        }
+    }
+}

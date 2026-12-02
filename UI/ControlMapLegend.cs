@@ -32,7 +32,9 @@ namespace EconomyMod.UI
 
                 var panel = UIHelpers.CreatePanelRoot(_canvas.transform, "ControlMapLegend",
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(12f, -12f), new Vector2(214f, 108f), UIStyles.PanelBg);
+                    // 【2026-11-17 修】面板原本 108 高放不下 6 行图例（标题 20 + 6×22 = 152），
+                    // 会溢出并压住左上角 FPS / Minimap 调试文本；高度按内容算到 176，并下移 34px 避开。
+                    new Vector2(12f, -46f), new Vector2(214f, 176f), UIStyles.PanelBg);
                 if (panel == null) return;
 
                 var title = UIHelpers.CreateText(UIHelpers.L("controlmap_title"), panel, 13f,

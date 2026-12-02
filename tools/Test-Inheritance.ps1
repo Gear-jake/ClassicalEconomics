@@ -1,149 +1,106 @@
-﻿param(
-    [string]$Root = (Split-Path -Parent $PSScriptRoot)
-)
-
+param([string]$Root = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 
-# ─────────────────────────────────────────────────────────────────────────────
-# R1 遗产门禁（结构 + 分工）：
-#
-# 保护的不变量：
-#   1. 挂点是 `Actor.die`（private），prefix + postfix 成对；
-#   2. **自然死亡清单完整**（与原版 `die()` 里置空 attackedBy 的 switch 逐项一致）：
-#      Plague / Infection / Tumor / Divine / AshFever / Metamorphosis / Starvation /
-#      Age / None / Poison / Gravity / Drowning —— 漏一项就有一种死法的钱凭空消失；
-#   3. 排除被杀：自然死亡清单本身就是"被杀"的排除条件 —— `die()` 里把 `attackedBy` 置空的
-#      那个 switch 与本清单**逐项相同**，所以"类型在清单里"等价于"attackedBy == null"；
-#      又因为 `Actor.attackedBy` / `Actor.data` 是游戏装配集的 **internal** 成员（跨装配集读不到、
-#      写了会编译失败），补丁必须走公开 API：`money` / `loot` 只读属性 + `giveAllLootAndMoney()` 清算；
-#   4. **prefix 必须捕获 city / isKing**：`die()` 内部会 `setCity(null)` 与 `removeKing()`，
-#      只写 postfix 会让 30% 的金库份额静默丢失；
-#   5. 比例来自配置（`inherit_family_rate`），分配用补数形式；无家人 → 全部入金库；
-#   6. **与旧引擎分工**：经济重构开启时旧 `InheritanceEngine` 的自然死亡分支必须提前 return，
-#      否则同一笔遗产被两条路径各派一次 = 造钱。
-#
-# 含变异测试：漏 Age / 比例硬编码 / 删 city 捕获 / 删旧引擎门槛 / 不排除被杀 → 必须 RED。
-# ─────────────────────────────────────────────────────────────────────────────
-
-$utf8 = New-Object System.Text.UTF8Encoding($false)
-
-function Read-RepoText {
-    param([string]$RelativePath)
-    $path = Join-Path $Root $RelativePath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
-    return [System.IO.File]::ReadAllText($path, $utf8)
-}
-
-$naturalTypes = @(
-    'Plague', 'Infection', 'Tumor', 'Divine', 'AshFever', 'Metamorphosis',
-    'Starvation', 'Age', 'None', 'Poison', 'Gravity', 'Drowning'
-)
-
-function New-State {
-    return @{
-        Patch     = Read-RepoText 'Core\Patches\PatchInheritance.cs'
-        Legacy    = Read-RepoText 'Core\InheritanceEngine.cs'
-    }
-}
-
-function Get-InheritanceViolation {
-    param($State)
-
-    if ([string]::IsNullOrWhiteSpace($State.Patch)) { return 'missing-file: Core\Patches\PatchInheritance.cs' }
-    if ([string]::IsNullOrWhiteSpace($State.Legacy)) { return 'missing-file: Core\InheritanceEngine.cs' }
-    $p = $State.Patch
-
-    # 1) 挂点与成对补丁
-    if (-not [regex]::IsMatch($p, 'AccessTools\.Method\(typeof\(Actor\), "die"\)')) { return 'not-hooked-on-Actor-die' }
-    if (-not [regex]::IsMatch($p, 'prefix: new HarmonyMethod')) { return 'missing-prefix' }
-    if (-not [regex]::IsMatch($p, 'postfix: new HarmonyMethod')) { return 'missing-postfix' }
-
-    # 2) 自然死亡清单完整
-    foreach ($t in $naturalTypes) {
-        if (-not [regex]::IsMatch($p, 'case AttackType\.' + $t + ':')) { return "natural-death-list-incomplete: $t" }
-    }
-
-    # 4) prefix 捕获 city / isKing
-    if (-not [regex]::IsMatch($p, '__state\.City = __instance\.city;')) { return 'prefix-does-not-capture-city' }
-    if (-not [regex]::IsMatch($p, '__state\.WasKing = __instance\.isKing\(\);')) { return 'prefix-does-not-capture-kingship' }
-
-    # 3.5) 烙守装配集边界：`Actor.data` / `Actor.attackedBy` 在游戏装配集里是 internal，
-    #      跨装配集访问会**编译失败** —— 必须走公开 API。
-    #      （先剥掉整行注释：注释里说明"为什么不能碰 attackedBy"是允许的。）
-    $code = (($p -split "`n") | Where-Object {
-            $s = $_.TrimStart()
-            -not ($s.StartsWith('//') -or $s.StartsWith('*'))
-        }) -join "`n"
-    if ([regex]::IsMatch($code, 'attackedBy')) { return 'accesses-internal-member: Actor.attackedBy' }
-    if ([regex]::IsMatch($code, '__instance\.data\.|\.data\.money|\.data\.loot')) {
-        return 'accesses-internal-member: Actor.data (use public money/loot/giveAllLootAndMoney)'
-    }
-
-    # 4) 自然死亡门槛 + 清算走公开 API
-    if (-not [regex]::IsMatch($p, 'if \(!IsNaturalDeath\(pType\)\) return;')) { return 'missing-natural-death-gate' }
-    if (-not [regex]::IsMatch($p, 'long estate = __instance\.giveAllLootAndMoney\(\);')) {
-        return 'estate-not-taken-via-public-api (giveAllLootAndMoney)'
-    }
-
-    # 5) 配置比例 + 补数形式 + 无家人全归金库
-    if (-not [regex]::IsMatch($p, 'UnrestConfig\.Instance\.InheritFamilyRate')) { return 'inherit-rate-not-from-config' }
-    if (-not [regex]::IsMatch($p, 'long toFamily = heir != null \? \(long\)\(estate \* FamilyRate\(\)\) : 0L;')) {
-        return 'family-share-not-gated-on-heir'
-    }
-    if (-not [regex]::IsMatch($p, 'long toTreasury = estate - toFamily;')) { return 'estate-split-not-complementary' }
-
-    # 6) 旧引擎分工（经济重构开启时不走自然死亡分支）
-    if (-not [regex]::IsMatch($State.Legacy,
-            'if \(UnrestConfig\.Instance\.EconReworkEnabled && UnrestConfig\.Instance\.TreasuryEnabled\) return;')) {
-        return 'legacy-engine-not-gated (double payout risk)'
-    }
-
-    return ''
-}
-
-$state = New-State
-$violation = Get-InheritanceViolation $state
-if ($violation -ne '') {
-    Write-Host "INHERITANCE_RED: $violation"
-    exit 1
-}
-
-function Test-Mutation {
-    param([string]$Name, $Mutated)
-    $v = Get-InheritanceViolation $Mutated
-    if ($v -eq '') {
-        Write-Host "INHERITANCE_RED: mutation '$Name' did not turn RED (gate not sensitive)"
+# Contract checks for the two Harmony death hooks and one non-kill settlement.
+$patch = [IO.File]::ReadAllText((Join-Path $Root 'Core/Patches/PatchInheritance.cs'))
+$engine = [IO.File]::ReadAllText((Join-Path $Root 'Core/InheritanceEngine.cs'))
+foreach ($entry in @(
+    @{ Name = 'hook-die'; Source = $patch; Required = 'AccessTools.Method(typeof(Actor), "die",' }
+    @{ Name = 'hook-kill'; Source = $patch; Required = 'AccessTools.Method(typeof(Actor), "newKillAction",' }
+    @{ Name = 'no-false-death'; Source = $patch; Required = 'if (__instance.isAlive()) return;' }
+    @{ Name = 'no-duplicate-kill-award'; Source = $patch; Required = 'if (pDeadUnit.money != 0 || pDeadUnit.loot != 0) return;' }
+    @{ Name = 'only-overflow'; Source = $patch; Required = 'long overflow = __state.Estate - looted;' }
+    @{ Name = 'city-snapshot'; Source = $patch; Required = '__state.City = __instance.city;' }
+    @{ Name = 'king-snapshot'; Source = $patch; Required = '__state.WasKing = __instance.isKing();' }
+    @{ Name = 'family-snapshot'; Source = $patch; Required = '__state.Heirs = InheritanceEngine.FindFamilyHeirs(__instance);' }
+    @{ Name = 'real-estate'; Source = $patch; Required = '(long)__instance.giveAllMoney() + __instance.giveAllLoot()' }
+    @{ Name = 'configured-share'; Source = $patch; Required = 'UnrestConfig.Instance.InheritFamilyRate' }
+    @{ Name = 'complement'; Source = $patch; Required = 'long toTreasury = estate - toFamily;' }
+    @{ Name = 'king-treasury'; Source = $patch; Required = 'KingdomTreasury.Deposit(' }
+    @{ Name = 'city-treasury'; Source = $patch; Required = 'CityTreasury.Deposit(' }
+    @{ Name = 'legacy-leader'; Source = $patch; Required = 'var leader = __state.City?.leader;' }
+    @{ Name = 'parent'; Source = $engine; Required = 'foreach (var parent in deceased.getParents()) AddHeir(heirs, deceased, parent);' }
+    @{ Name = 'spouse'; Source = $engine; Required = 'AddHeir(heirs, deceased, deceased.lover);' }
+    @{ Name = 'child'; Source = $engine; Required = 'foreach (var child in deceased.getChildren(false)) AddHeir(heirs, deceased, child);' }
+    @{ Name = 'no-self-or-dead'; Source = $engine; Required = 'candidate == deceased || !candidate.isAlive()' }
+    @{ Name = 'unique'; Source = $engine; Required = 'if (!heirs.Contains(candidate))' }
+    @{ Name = 'integer-split'; Source = $engine; Required = 'pool / count + (index < pool % count ? 1L : 0L)' }
+)) {
+    if (-not $entry.Source.Contains($entry.Required)) {
+        Write-Host "INHERITANCE_RED: $($entry.Name)"
         exit 1
     }
-    Write-Host "MUTATION_RED_OK: $Name -> $v"
 }
-
-$m1 = New-State; $m1.Patch = $m1.Patch.Replace('case AttackType.Age:', 'case AttackType.OldAge:')
-Test-Mutation 'natural-death-type-dropped' $m1
-
-$m2 = New-State; $m2.Patch = $m2.Patch.Replace('UnrestConfig.Instance.InheritFamilyRate', '0.7f')
-Test-Mutation 'inherit-rate-hardcoded' $m2
-
-$m3 = New-State; $m3.Patch = $m3.Patch.Replace('__state.City = __instance.city;', '')
-Test-Mutation 'prefix-city-capture-removed' $m3
-
-$m4 = New-State
-$m4.Legacy = $m4.Legacy.Replace('if (UnrestConfig.Instance.EconReworkEnabled && UnrestConfig.Instance.TreasuryEnabled) return;', '')
-Test-Mutation 'legacy-engine-gate-removed' $m4
-
-$m5 = New-State
-$m5.Patch = $m5.Patch.Replace('if (!IsNaturalDeath(pType)) return;', '')
-Test-Mutation 'natural-death-gate-removed' $m5
-
-$m7 = New-State
-$m7.Patch = $m7.Patch.Replace('if (__instance.money + __instance.loot <= 0) return;',
-    'if (__instance.money + __instance.loot <= 0) return;`n                if (__instance.attackedBy != null) return;')
-Test-Mutation 'internal-member-accessed' $m7
-
-$m6 = New-State
-$m6.Patch = $m6.Patch.Replace('long toFamily = heir != null ? (long)(estate * FamilyRate()) : 0L;',
-    'long toFamily = (long)(estate * FamilyRate());')
-Test-Mutation 'heir-gate-removed' $m6
-
-Write-Host 'INHERITANCE_GREEN: die hook + complete natural list + assembly-boundary respected (public API only) + city/kingship captured in prefix + config rate + legacy engine de-conflicted (7 mutations RED)'
-exit 0
+# Compile the real policy file with actor/config stubs. No Unity session or game install writes.
+$imports = 'using System; using System.Collections.Generic; using EconomyMod.Models; using UnityEngine;'
+$body = $engine -replace '(?m)^\s*using [^;]+;\s*', ([string][char]10)
+$stubs = @'
+public class Actor {
+    public long id;
+    public bool alive = true;
+    public Actor lover;
+    public Actor[] Parents = new Actor[0], Children = new Actor[0];
+    public bool isAlive() { return alive; }
+    public IEnumerable<Actor> getParents() { return Parents; }
+    public IEnumerable<Actor> getChildren(bool currentFamilyOnly) {
+        if (currentFamilyOnly) throw new Exception("must include children living in a different family");
+        return Children;
+    }
+}
+namespace EconomyMod.Models {
+    public class UnrestConfig {
+        public static UnrestConfig Instance;
+        public bool LogToWorldLog;
+    }
+}
+namespace UnityEngine {
+    public static class Debug { public static void Log(string text) {} }
+    public static class Mathf { public static int RoundToInt(float f) { return (int)Math.Round(f); } }
+}
+public static class EstatePolicyTest {
+    static void Check(bool pass, string test) { if (!pass) throw new Exception(test); }
+    public static void Run() {
+        var parent = new Actor { id = 3 };
+        var spouse = new Actor { id = 1 };
+        var child = new Actor { id = 2 };
+        var dead = new Actor { id = 4, alive = false };
+        var victim = new Actor { id = 5, lover = spouse };
+        victim.Parents = new[] { parent, dead, victim };
+        victim.Children = new[] { child, parent };
+        var heirs = EconomyMod.Core.InheritanceEngine.FindFamilyHeirs(victim);
+        Check(heirs.Length == 3 && heirs[0] == spouse && heirs[1] == child && heirs[2] == parent,
+            "three classes merged and sorted, duplicate/dead/self excluded");
+        var family = EconomyMod.Core.InheritanceEngine.FamilyPortion(101, 3, 0.7f, true);
+        Check(family == 70 && 101 - family == 31, "existing configured treasury proportion");
+        Check(EconomyMod.Core.InheritanceEngine.FamilyPortion(101, 0, 0.7f, true) == 0, "no heir");
+        Check(EconomyMod.Core.InheritanceEngine.FamilyPortion(101, 3, 0.7f, false) == 40, "legacy rate");
+        Check(EconomyMod.Core.InheritanceEngine.FamilyPortion(101, 3, 1.5f, true) == 101, "upper clamp");
+        Check(EconomyMod.Core.InheritanceEngine.FamilyPortion(101, 3, -0.5f, true) == 0, "lower clamp");
+        for (int n = 1; n <= 16; n++) {
+            for (long pool = 0; pool <= 200; pool++) {
+                long sum = 0;
+                for (int i = 0; i < n; i++) {
+                    long share = EconomyMod.Core.InheritanceEngine.EqualShare(pool, n, i);
+                    Check(share >= pool / n && share <= pool / n + 1, "each share is equal within one coin");
+                    sum += share;
+                }
+                Check(sum == pool, "integer shares must sum to pool");
+            }
+        }
+    }
+}
+'@
+. (Join-Path $PSScriptRoot 'Resolve-Csc.ps1')
+$run = Join-Path ([IO.Path]::GetTempPath()) ('InheritancePolicy-' + [guid]::NewGuid().ToString('N'))
+$source = $run + '.cs'
+$assembly = $run + '.dll'
+try {
+    [IO.File]::WriteAllText($source, $imports + [char]10 + $body + [char]10 + $stubs)
+    & $csc @cscPre /nologo /target:library "/out:$assembly" $source
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($assembly)) | Out-Null
+    [EstatePolicyTest]::Run()
+} finally {
+    Remove-Item -LiteralPath $source, $assembly -ErrorAction SilentlyContinue
+}
+Write-Host 'INHERITANCE_GREEN: 20 death/settlement contract checks and 3216 executable equal-split cases, with family merge and rate checks'

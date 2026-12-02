@@ -101,7 +101,7 @@ namespace EconomyMod.UI
             if (!Core.Compat.CompatMode.Active) return;
             try
             {
-                int n = Core.Compat.CompatMetrics.MarketGoodCount;
+                int n = Core.Compat.Capabilities.Residents.MarketGoodCount;
                 if (n <= 0) return;
                 // 它的商品数通常就是 4；万一它以后加商品，我们没有对应文案 ⇒ 只画已知的这几种（不猜名字）
                 if (n > EcGoodKeys.Length) n = EcGoodKeys.Length;
@@ -112,7 +112,7 @@ namespace EconomyMod.UI
                 {
                     int probeStock, probeCap;
                     float probePrice;
-                    if (Core.Compat.CompatMetrics.TryMarketSlot(city, i, out probeStock, out probeCap, out probePrice)) { any = true; break; }
+                    if (Core.Compat.Capabilities.Market.TrySlot(city, i, out probeStock, out probeCap, out probePrice)) { any = true; break; }
                 }
                 if (!any) return;
 
@@ -122,7 +122,7 @@ namespace EconomyMod.UI
                     int stock, cap;
                     float price;
                     // 逐项 fail-soft：这一行取不到就跳过这一行（不写 0）
-                    if (!Core.Compat.CompatMetrics.TryMarketSlot(city, i, out stock, out cap, out price)) continue;
+                    if (!Core.Compat.Capabilities.Market.TrySlot(city, i, out stock, out cap, out price)) continue;
                     into.Row(UIHelpers.Lf("market_ec_row", UIHelpers.L(EcGoodKeys[i]), stock, cap, price.ToString("F2")),
                         PanelLineTone.Info);
                 }
@@ -271,11 +271,11 @@ namespace EconomyMod.UI
             //   未开兼容的输出与改动前逐字相同（门禁 tools/Test-CompatMode.ps1 6e 逐条断言这几个短路点）。
             bool ec = Core.Compat.CompatMode.Active && city != null;
             float ecControl = 0f;
-            bool hasEcControl = ec && Core.Compat.CompatMetrics.TryCityControl(city, out ecControl);
+            bool hasEcControl = ec && Core.Compat.Capabilities.Control.TryCity(city, out ecControl);
             long ecIncome = 0L;
-            bool hasEcIncome = ec && Core.Compat.CompatMetrics.TryCityIncome(city, out ecIncome);
+            bool hasEcIncome = ec && Core.Compat.Capabilities.Income.TryCity(city, out ecIncome);
             long ecTreasury = 0L;
-            bool hasEcTreasury = ec && Core.Compat.CompatMetrics.TryCityTreasury(city, out ecTreasury);
+            bool hasEcTreasury = ec && Core.Compat.Capabilities.Treasury.TryCity(city, out ecTreasury);
 
             if (ec)
             {
@@ -325,9 +325,9 @@ namespace EconomyMod.UI
             // ⚠️ 拿不到 `groups` ⇒ **整块落回今天的输出**（不报错、不写 0）；未开兼容时这段一次都不执行。
             bool ec = Core.Compat.CompatMode.Active && city != null;
             float ecNoble = 0f, ecSoldier = 0f, ecCitizen = 0f, ecCommon = 0f;
-            bool hasEcBuckets = ec && Core.Compat.CompatMetrics.TryCityClassBuckets(city, out ecNoble, out ecSoldier, out ecCitizen, out ecCommon);
+            bool hasEcBuckets = ec && Core.Compat.Capabilities.Classes.TryBuckets(city, out ecNoble, out ecSoldier, out ecCitizen, out ecCommon);
             float ecPop = 0f;
-            bool hasEcPop = ec && Core.Compat.CompatMetrics.TryCityPopulation(city, out ecPop);
+            bool hasEcPop = ec && Core.Compat.Capabilities.Population.TryCity(city, out ecPop);
             if (hasEcBuckets)
             {
                 float sum = ecNoble + ecSoldier + ecCitizen + ecCommon;
@@ -411,7 +411,7 @@ namespace EconomyMod.UI
 
             int form;
             bool republic;
-            if (Core.Compat.DujMetrics.TryGovernment(k, out form, out republic))
+            if (Core.Compat.Capabilities.Government.TryForm(k, out form, out republic))
             {
                 into.Row(UIHelpers.Lf("duj_gov", UIHelpers.L(republic ? "duj_gov_republic" : "duj_gov_monarchy")),
                     PanelLineTone.Info);
@@ -420,7 +420,7 @@ namespace EconomyMod.UI
             int phase;
             float mandate;
             int damage;
-            if (Core.Compat.DujMetrics.TryCycle(k, out phase, out mandate, out damage))
+            if (Core.Compat.Capabilities.Government.TryCycle(k, out phase, out mandate, out damage))
             {
                 into.Row(UIHelpers.Lf("duj_mandate", (int)mandate, damage),
                     damage > 0 ? PanelLineTone.Positive : (damage < 0 ? PanelLineTone.Warn : PanelLineTone.Info));
@@ -429,20 +429,20 @@ namespace EconomyMod.UI
             Kingdom lord;
             bool hasVassals;
             Kingdom root;
-            if (Core.Compat.DujMetrics.TryVassalOf(k, out lord, out hasVassals, out root))
+            if (Core.Compat.Capabilities.Vassal.TryOf(k, out lord, out hasVassals, out root))
             {
                 if (lord != null && lord.data != null)
                     into.Row(UIHelpers.Lf("duj_overlord", GameHelpers.SafeKingdomName(lord)), PanelLineTone.Muted);
                 else if (hasVassals)
                 {
                     int count;
-                    if (Core.Compat.DujMetrics.TryVassalCount(k, out count))
+                    if (Core.Compat.Capabilities.Vassal.TryCount(k, out count))
                         into.Row(UIHelpers.Lf("duj_vassals", count), PanelLineTone.Muted);
                 }
             }
 
             int treasury;
-            if (Core.Compat.DujMetrics.TryTreasury(k, out treasury))
+            if (Core.Compat.Capabilities.Treasury.TryKingdomDuj(k, out treasury))
                 into.Row(UIHelpers.Lf("duj_treasury", treasury), PanelLineTone.Primary);
         }
 
@@ -453,12 +453,12 @@ namespace EconomyMod.UI
             if (!Core.Compat.CompatMode.DujActive) return;
 
             int loyalty;
-            if (Core.Compat.DujMetrics.TryCityLoyalty(pCity, out loyalty))
+            if (Core.Compat.Capabilities.Loyalty.TryCity(pCity, out loyalty))
                 into.Row(UIHelpers.Lf("duj_loyalty", loyalty),
                     loyalty >= 85 ? PanelLineTone.Positive : PanelLineTone.Warn);
 
             int lastTax;
-            if (Core.Compat.DujMetrics.TryCityLedgerLastYear(pCity, out lastTax))
+            if (Core.Compat.Capabilities.CityLedger.TryLastYearTax(pCity, out lastTax))
                 into.Row(UIHelpers.Lf("duj_last_tax", lastTax), PanelLineTone.Muted);
         }
         internal static void BuildArmies(City city, PanelText into)
@@ -538,13 +538,13 @@ namespace EconomyMod.UI
                 {
                     var _k = GameHelpers.FindKingdom(kingdomId);
                     long _ec;
-                    if (_k != null && Core.Compat.CompatMetrics.TryKingdomTreasury(_k, out _ec)) _tre = _ec;
+                    if (_k != null && Core.Compat.Capabilities.Treasury.TryKingdom(_k, out _ec)) _tre = _ec;
                     // 【2026-10-23 实测】帝国级国家的钱挂在帝国账本（Empire.CurrentMoney）而不是王国 extra data 上，
                     //   王国金库读到 0 时回落到帝国金库，避免帝国面板永远显示 0。
                     if (_tre <= 0L && _k != null)
                     {
                         string _en; long _em; int _mem;
-                        if (Core.Compat.CompatMetrics.TryKingdomEmpire(_k, out _en, out _em, out _mem) && _em > 0L) _tre = _em;
+                        if (Core.Compat.Capabilities.Empire.TryKingdom(_k, out _en, out _em, out _mem) && _em > 0L) _tre = _em;
                     }
                 }
             }

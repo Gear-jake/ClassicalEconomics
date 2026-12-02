@@ -104,12 +104,14 @@ function Get-Violation {
     }
 
     # ── H 逐处新加闸（每条一个断言；片段取自实际代码，改坏即红）──
-    if ($PatchAnnual -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+Treasury\.AnnualEconomy\.OnYear\(\);') { return 'gate-missing: PatchAnnualEconomy.Postfix（原版年界链会让 R1/R2/R5 全套真金白银照跑）' }
+    if ($PatchAnnual -notmatch 'if \(Core\.Compat\.CompatMode\.Active\) return;\s+long stamp = FrameStallProbe\.Begin\(\);\s*try\s*\{\s*Treasury\.AnnualEconomy\.OnYear\(\);\s*\}') { return 'gate-missing: PatchAnnualEconomy.Postfix（原版年界链会让 R1/R2/R5 全套真金白银照跑）' }
     if ($Ne -notmatch 'if \(!Compat\.CompatMode\.Active\) c\.takeResource\("gold"') { return 'gate-missing: NationEngine.RunAnnual 城库扣金（金库税负）' }
     # 【Wave1 · 1-A】W1 已并入 W2：金库入账必须走唯一入口 AddTreasury（compat 闸在它内部），
     # 原先的 `if (!CompatMode.Active) _treasury += income;` 已不存在。
     if ($Ne -notmatch 'AddTreasury\(income\);') { return 'gate-missing: NationEngine.RunAnnual 金库入账必须走唯一入口 AddTreasury' }
-    if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\).*?if \(Compat\.CompatMode\.Active\)') { return 'gate-missing: AddTreasury 必须自带 compat 闸（防凭空造钱）' }
+    # 【兼容架构 · 2026-11-15】闸从 `CompatMode.Active` 上移到了端口（Integration.Treasury.External）：
+    #   契约不变 —— 外部账本在场时入账必须走外部、绝不写我们自己的账（防凭空造钱）。
+    if ($Ne -notmatch '(?s)public static void AddTreasury\(long amount\).*?if \(_portA\.External\)') { return 'gate-missing: AddTreasury 必须自带端口闸（防凭空造钱）' }
     if ($Ne -notmatch 'long skim = Compat\.CompatMode\.Active \? 0L : RulerEngine\.TreasurySkim') { return 'gate-missing: NationEngine.RunAnnual 国王内帑抽成' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return 0L;\s+if \(target <= 0') { return 'gate-missing: NationEngine.CollectFromResidents（向国民真扣金币）' }
     if ($Ne -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(amount <= 0') { return 'gate-missing: NationEngine.DistributeToPoor（给国民发真金币）' }
@@ -129,8 +131,10 @@ function Get-Violation {
     #      两条分支都必须存在：兼容分支只调 CompatMetrics 的帝盒桥；else 分支一行未改（我们的老口径）。
     #      「拿不到就跳过」= 兼容分支里**不许**出现任何我们自己的扣钱调用（先断言这条，再断言桥本身在）。
     if ($De -match 'if \(compatMoneyOff\) \{ long ec(?:Tax|Given)[^\r\n]*NationEngine\.') { return 'compat-bridge-must-not-fall-back-to-our-money（帝盒账本拿不到就必须跳过，不许改扣我们的钱）' }
-    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecTax = 0L; if \(Compat\.CompatMetrics\.TryCollectResidentTax\(k, o\.residentsTaxRatio, out ecTax\)\) goldMoved \+= ecTax; \}') { return 'gate-missing: 抉择事件·居民征税的帝盒桥（TryCollectResidentTax）' }
-    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecGiven = 0L; if \(fund > 0L\) Compat\.CompatMetrics\.TryRelieveResidents\(k, fund, out ecGiven\); \}') { return 'gate-missing: 抉择事件·济贫发放的帝盒桥（TryRelieveResidents）' }
+    # 【2026-12-01 换锚点】帝盒桥改由能力门面转发（Capabilities.Residents.TryCollectTax → CompatMetrics.TryCollectResidentTax），
+    # 契约不变：兼容分支只许走帝盒账本，拿不到就跳过。
+    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecTax = 0L; if \(Compat\.Capabilities\.Residents\.TryCollectTax\(k, o\.residentsTaxRatio, out ecTax\)\) goldMoved \+= ecTax; \}') { return 'gate-missing: 抉择事件·居民征税的帝盒桥（TryCollectResidentTax）' }
+    if ($De -notmatch 'if \(compatMoneyOff\) \{ long ecGiven = 0L; if \(fund > 0L\) Compat\.Capabilities\.Residents\.TryRelieve\(k, fund, out ecGiven\); \}') { return 'gate-missing: 抉择事件·济贫发放的帝盒桥（TryRelieveResidents）' }
     if ($De -notmatch '(?s)else\s*\{\s*long target = \(long\)\(\(stats\?\.ActorCount \?\? 0\) \* \(stats\?\.AvgWealth \?\? 0f\) \* o\.residentsTaxRatio\);\s*long collected = NationEngine\.CollectFromResidents\(k, target\);\s*NationEngine\.AddTreasury\(collected\);') { return 'decision-resident-tax-our-path-must-stay-in-else（未开兼容的老口径不许被兼容桥顶掉）' }
     if ($De -notmatch '(?s)else if \(fund > 0 && NationEngine\.TrySpend\(fund\)\)\s*NationEngine\.DistributeToPoor\(k, fund, stats\);') { return 'decision-poor-relief-our-path-must-stay-in-else（未开兼容的老口径不许被兼容桥顶掉）' }
     if ($De -notmatch 'if \(Compat\.CompatMode\.Active\) return;\s+if \(k == null \|\| k\.units == null \|\| ratio == 0f\) return;') { return 'gate-missing: 抉择事件·个体财富（逐人 AddPositiveMoney / addMoney）' }

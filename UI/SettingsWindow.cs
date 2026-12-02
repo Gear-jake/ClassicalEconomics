@@ -136,6 +136,21 @@ namespace EconomyMod.UI
                 // 内阁"经济线"页那张卡片在**打开时**重建，且读的是同一个属性 ⇒ 不需要在这里主动刷新它。
             }, 120f);
 
+            // v5 王国主面板：第三方模块入口统一由注册表提供；显示开关属于 UI 偏好而非世界存档。
+            Services.UiPrefs.Load();
+            AddDivider(UIStyles.Divider);
+            AddLine(UIHelpers.Lf("settings_kingdom_links",
+                    UIHelpers.L(Services.UiPrefs.KingdomPanelLinksEnabled ? "cab_econ_on" : "cab_econ_off")),
+                UIStyles.TextPrimary, 12f);
+            AddLine(UIHelpers.L("settings_kingdom_links_hint"), UIStyles.TextMuted, 11f);
+            var rowKingdomLinks = NewRow();
+            AddRowButton(rowKingdomLinks, UIHelpers.L("settings_toggle"), () =>
+            {
+                Services.UiPrefs.KingdomPanelLinksEnabled = !Services.UiPrefs.KingdomPanelLinksEnabled;
+                Services.UiPrefs.Save();
+                RefreshNow();
+            }, 120f);
+
             // ⑥ 【兼容模式 · 2026-10-22】与「帝盒 / 外交大修 / 近代战争」共存时的模式位。
             //   三态循环：自动 → 强制开 → 强制关 → 自动（自动 = 检测到任一方就进入）。
             //   持久化走 ui_prefs.json（UiPrefs.CompatMode），**仍然不占 config.json 那 10 项名额**。
