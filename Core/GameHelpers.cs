@@ -189,6 +189,14 @@ namespace EconomyMod.Core
             {
                 var bm = World.world != null ? World.world.buildings : null;
                 if (bm == null) return null;
+
+                // 【2026-12-02 · 实机修】不许往水面上放建筑。
+                //   本方法第二轮是「check=false 宽松重试」（信任调用方已做过位置校验），
+                //   而 SpendingEngine 曾直接用 actor.current_tile 放置 ⇒ 站在浅水/海边的单位
+                //   会把瞭望塔盖到海里，年久失修后就变成地图上那些「海上废弃箭塔」。
+                //   码头类水面建筑由原版自己放，不经过这里。
+                var tileType = tile.Type;
+                if (tileType == null || tileType.ocean || tileType.liquid || tileType.lava) return null;
                 var bmType = typeof(BuildingManager);
                 if (_placeAsset5 == null)
                 {

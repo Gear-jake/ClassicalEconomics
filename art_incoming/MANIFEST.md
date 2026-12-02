@@ -175,3 +175,15 @@ G 组审核项：尺寸 32×32；RGBA 透明底、四角透明、无白/黑底�
 3. 代码导航实际使用原版 `VanillaSkin` 的 tab 贴图，本目录 `tab_on/tab_off.png` 当前未被 `UIArt` 直接引用；是否启用需你在替换阶段确认。
 4. G 组 6 个图标在 `GameResources/` 中无现有文件，本批统一输出到 `art_incoming/art/placeholders/`；若代码实际从其他目录加载，替换前需按加载路径调整。
 5. 替换流程仍按文档第 3 节：先备份原图到 `backups/art_original/<日期>/`，再替换 `GameResources/` 并构建验证；当前未执行任何替换。
+
+## 第 5 批（2026-12-02）— 火器与小贴图 20 张，20/20 ALL PASS
+
+依据 `docs/计划书/美术提示词-火器与小贴图_v1.md`，全程 Pillow 程序化构建（非绘图 AI 直出），硬边、左上光源、单图 ≤6 色、alpha 仅 0/255。明细见 `art/icons/firearms/MANIFEST_火器.md`。
+
+- P0 火器与科技线 32×32：`art/icons/firearms/` 8 张（7 火器 + 交叉科技线）
+- P1 商队标记 20×20：`art/markers/` 2 张（陆商/海商）
+- P2 建筑与贸易：火器坊 32×32 1 张、商路/海运 24×24 2 张
+- B 手持层：`items/weapons/w_tech_<id>/` 7 张（由 A 层 Nearest 缩并，紧凑画布）
+- P3 投射物沿用原版 `shotgun_bullet`，不自绘。
+
+本批同样只写 `art_incoming/`，未覆盖 `GameResources/`；部署前需与程序确认 P0 加载目录，B 手持层目标路径已钉死。

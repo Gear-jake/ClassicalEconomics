@@ -378,6 +378,10 @@ namespace EconomyMod.Core
         {
             note = "建造投资";
             if (actor.city == null || actor.current_tile == null) return false;
+            // 【2026-12-02】放置前先确认脚下是陆地：否则会在海上盖出「废弃箭塔」。
+            //   放在扣款之前判断：位置不合法就整笔不做，避免「钱花了、楼没盖」。
+            var placeTile = actor.current_tile;
+            if (placeTile.Type == null || placeTile.Type.ocean || placeTile.Type.liquid || placeTile.Type.lava) return false;
             spend = Mathf.Clamp(spend, 40, 200);
             try
             {
@@ -390,7 +394,7 @@ namespace EconomyMod.Core
                 actor.addMoney(-(spend - toCity));
                 CommitCityAction(_lastBuildCycle, cityId);
                 // addBuilding 为 internal 方法，用反射调用
-                Building b = AddBuildingViaReflection(_towerAsset, actor.current_tile);
+                Building b = AddBuildingViaReflection(_towerAsset, placeTile);
                 if (b == null)
                 {
                     note = "建造投资（工程失败，资金已投）";
