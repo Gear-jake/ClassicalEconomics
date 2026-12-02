@@ -3701,6 +3701,8 @@
   "cabinet_city_tax_slider_na": "Steuerregler deaktiviert: Kompatibilitätsmodus oder Wirtschaftsumbau / Kassenübernahme ist aus (es gilt die Vanilla-Steuerkette)",
   "item_tech_arquebus": "Arkebuse",
   "item_tech_hand_cannon": "Handkanone",
+  "equipment_group_tech_firearms": "Feuerwaffen",
+  "equipment_group_tech_armor": "Rüstung",
   "item_tech_long_musket": "Langmuskete",
   "item_tech_pistol": "Steinschlosspistole",
   "item_tech_flintlock": "Steinschlossgewehr",

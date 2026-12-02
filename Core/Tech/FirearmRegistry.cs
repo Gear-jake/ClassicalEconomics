@@ -138,10 +138,10 @@ namespace EconomyMod.Core.Tech
             t.equipment_type = EquipmentType.Weapon;
             t.attack_type = projectile != null ? WeaponType.Range : WeaponType.Melee;
             t.equipment_subtype = "shotgun";        // 原版枪械分类；自造 subtype 会导致界面里看不到
-            // 【2026-12-02 · 实机崩修】不要给物品设自定义 group_id：
-            //   ItemAsset.getGroup() = AssetManager.item_groups.get(group_id)，键不存在会抛
-            //   KeyNotFoundException，玩家一打开「装备编辑器」整窗崩（本次实机日志即此）。
-            //   clone 来的模板本身带一个合法的 group_id，保持不动即可。
+            // 【2026-12-02 · 按参考模组规范】自定义 group_id 必须配套自建 ItemGroupAsset：
+            //   TechItemGroups.Ensure() 已在 Init 时把 tech_firearms 登记进 AssetManager.item_groups，
+            //   这里才能安全指向它（否则 getGroup() 查不到键会崩装备编辑器）。
+            t.group_id = TechItemGroups.Firearms;
             t.material = "iron";
             t.pool = "tech_firearms";
             t.is_pool_weapon = false;               // 不进原版池：发放由科技换装负责

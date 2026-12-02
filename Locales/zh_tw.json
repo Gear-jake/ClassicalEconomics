@@ -3701,6 +3701,8 @@
   "cabinet_city_tax_slider_na": "稅率滑條不可用：相容模式，或經濟重構／金庫接管已關閉（此時走原版稅鏈）",
   "item_tech_arquebus": "火繩槍",
   "item_tech_hand_cannon": "手炮",
+  "equipment_group_tech_firearms": "火器",
+  "equipment_group_tech_armor": "護甲",
   "item_tech_long_musket": "長管火槍",
   "item_tech_pistol": "燧發手槍",
   "item_tech_flintlock": "燧發槍",

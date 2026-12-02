@@ -115,6 +115,7 @@ namespace EconomyMod.Core.Tech
         {
             // 【B1 · 2026-12-02】复活：火器改表驱动（FirearmRegistry 7 条），护甲仍是原 7 条。
             // 注意「注册」与「发放」是两件事：发放由 UnrestConfig.TechArmoryEnabled 控制（2026-12-02 起默认 true）。
+            TechItemGroups.Ensure();   // 【2026-12-02】先把两个自定义装备分组登记进 item_groups
             FirearmRegistry.Initialize();
             InitArmors();
             Ready = _items.Count > 0;   // 侧表就绪标志（火器 + 护甲合计）
@@ -346,7 +347,7 @@ namespace EconomyMod.Core.Tech
                 // 【2026-11-16 M1】归类到原版「枪械」分类：图鉴与制造池都按 subtype 分组，
                 // 自造独立 subtype 会导致物品存在但界面里永远看不到（实机踩过）。
                 t.equipment_subtype = "shotgun";
-                // 【2026-12-02】自定义 group_id 会让装备编辑器查表崩溃，保持 clone 模板自带的分组。
+                t.group_id = TechItemGroups.Firearms;   // 分组由 TechItemGroups.Ensure() 登记
                 t.material = "iron";
                 t.pool = "tech_firearms";
                 t.is_pool_weapon = false;      // 不进原版池：发放由科技换装负责
@@ -402,7 +403,7 @@ namespace EconomyMod.Core.Tech
 
                 t.equipment_type = type;
                 // 护甲同理：保留 clone 源的原版 subtype（armor / helmet），否则图鉴里不出现。
-                // 【2026-12-02】同上：不设自定义 group_id（护甲同样会在装备编辑器里崩）。
+                t.group_id = TechItemGroups.Armor;      // 同上：分组先登记再引用
                 // 同批实机崩修：path_gameplay_sprite 为 null 时 getSprite(null) 抛 ArgumentNullException。
                 if (string.IsNullOrEmpty(t.path_gameplay_sprite))
                     t.path_gameplay_sprite = (type == EquipmentType.Helmet) ? "items/helmets/w_helmet_iron" : "items/armors/w_armor_iron";

@@ -3701,6 +3701,8 @@
   "cabinet_city_tax_slider_na": "Tax sliders disabled: compatibility mode, or economic rework / treasury takeover is off (vanilla tax chain is used)",
   "item_tech_arquebus": "Arquebus",
   "item_tech_hand_cannon": "Hand Cannon",
+  "equipment_group_tech_firearms": "Firearms",
+  "equipment_group_tech_armor": "Armor",
   "item_tech_long_musket": "Long musket",
   "item_tech_pistol": "Flintlock pistol",
   "item_tech_flintlock": "Flintlock musket",
