@@ -282,9 +282,16 @@ namespace EconomyMod.Core.Trade
             catch (Exception) { }
         }
 
+        /// <summary>【A】陆/海交替放行的偏好位（一轮陆、一轮海）。</summary>
+        private static bool _preferSea;
+
         /// <summary>
-        /// 【A】放行一趟：先陆路队列，陆路放完了再放海路（海路是年度排的、量少）。
+        /// 【A】放行一趟：陆路与海路**交替**放行。
         /// 全局上限**每放行前都复查** —— 队列里预留的名额不会越过上限。
+        ///
+        /// 【2026-12-02 · 实机修】原来写的是「陆路队列放完才轮海路」。但陆路每半年度都会重填，
+        /// 而陆路排程本身就可能超过半个年度（3 支/国 × 多国 × 2 秒/趟），海路队列**永远轮不到**，
+        /// 表现就是玩家「一只海商都看不见」。改成交替后，两种商队按同一节奏出现。
         /// </summary>
         private static void PumpOne()
         {
@@ -294,8 +301,14 @@ namespace EconomyMod.Core.Trade
             int global = GlobalCap(cfg);
             if (_trips.Count >= global) { _landQueue.Clear(); _seaQueue.Clear(); return; }
 
-            if (_landQueue.Count > 0) PumpQueue(_landQueue, global);
-            else if (_seaQueue.Count > 0) PumpQueue(_seaQueue, global);
+            bool hasLand = _landQueue.Count > 0;
+            bool hasSea = _seaQueue.Count > 0;
+            if (!hasLand && !hasSea) return;
+
+            bool doSea = hasSea && (!hasLand || _preferSea);
+            _preferSea = !doSea;                 // 下一趟换另一种，保证两边都推进
+            if (doSea) PumpQueue(_seaQueue, global);
+            else PumpQueue(_landQueue, global);
         }
 
         /// <summary>
@@ -407,7 +420,10 @@ namespace EconomyMod.Core.Trade
         {
             City from = null;
             City to = null;
-            if (!TryPickSeaPair(pKingdom, out from, out to)) return false;
+            // 【2026-12-02】国内凑不出两座港城时退到全图港口对：
+            //   很多王国只有一座沿海城，只做「国内港对」的话这类国家永远没有海商 ——
+            //   用户实测「一只海商都看不见」很可能就是这个。
+            if (!TryPickSeaPair(pKingdom, out from, out to) && !TryPickGlobalSeaPair(pKingdom, out from, out to)) return false;
 
             if (pYear % 4 == 0)
             {
@@ -415,6 +431,55 @@ namespace EconomyMod.Core.Trade
                 if (partner != null && !SeaInFlight(CityId(from), CityId(partner))) to = partner;
             }
             return Dispatch(pKingdom, from, to, pYear, true);
+        }
+
+        /// <summary>
+        /// 全图港口对兜底：任取两座「能出海且可用」的城（优先不同国），端点仍要过 IsSeaPort。
+        /// 只用于「本国凑不出两座港城」的国家；去重与在途判据与国内版一致。
+        /// </summary>
+        private static bool TryPickGlobalSeaPair(Kingdom pKingdom, out City pFrom, out City pTo)
+        {
+            pFrom = null;
+            pTo = null;
+            try
+            {
+                var world = World.world;
+                var cities = world != null && world.cities != null ? world.cities.list : null;
+                if (cities == null || cities.Count < 2) return false;
+
+                // 起点：本国（或任意国）的第一座可用港城
+                for (int i = 0; i < cities.Count && pFrom == null; i++)
+                {
+                    var c = cities[i];
+                    if (!UsableCity(c) || !IsSeaPort(c)) continue;
+                    if (CityId(c) == 0L) continue;
+                    if (pKingdom != null && pKingdom.cities != null && !pKingdom.cities.Contains(c)) continue;
+                    pFrom = c;
+                }
+                if (pFrom == null) return false;   // 本国一座港城都没有 ⇒ 不派
+
+                long ia = CityId(pFrom);
+                for (int j = 0; j < cities.Count; j++)
+                {
+                    var c = cities[j];
+                    if (!UsableCity(c) || !IsSeaPort(c) || ReferenceEquals(c, pFrom)) continue;
+                    long ib = CityId(c);
+                    if (ib == 0L || ib == ia) continue;
+                    if (_seaPairs.Contains(PairKey(ia, ib))) continue;
+                    if (SeaInFlight(ia, ib)) continue;
+                    // 跨国海运仍要过通商协定（与陆路的伙伴国规则一致），只是放宽到「全图港口」而不是死盯同一国
+                    if (c.kingdom != null && !ReferenceEquals(c.kingdom, pKingdom))
+                    {
+                        bool allowed = false;
+                        try { allowed = c.kingdom.data != null && NationDiplomacy.HasTradeAccess(c.kingdom.data.id); } catch (Exception) { }
+                        if (!allowed) continue;
+                    }
+                    pTo = c;
+                    return true;
+                }
+            }
+            catch (Exception) { }
+            return false;
         }
 
         /// <summary>国内港口对：两端都要 IsSeaPort，跳过本年已派 / 在途的海路对（双向都算）。</summary>
