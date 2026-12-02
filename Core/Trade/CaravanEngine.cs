@@ -38,7 +38,10 @@ namespace EconomyMod.Core.Trade
         // 速度可在 UnrestConfig.CaravanSpeed / SeaCaravanSpeed 里调；<=0 时回落这里。
         internal const float DefaultLandSpeed = 2.0f;    // 格 / 真实秒
         internal const float DefaultSeaSpeed = 3.0f;
-        private const float MinDurationSec = 1.5f;
+        // 【2026-12-02 · 口径定稿】时长单位 = **世界秒**（World.getCurWorldTime）：
+        //   世界时间随游戏倍速缩放 ⇒ 5 速下同一趟的屏幕上耗时是 1 速的 1/5，符合「速度与游戏内速度绑定」。
+        //   参考尺度：本档 1 个游戏年 ≈ 20 世界秒（5 速下约 4 真实秒）。
+        private const float MinDurationSec = 5f;
         private const float MaxDurationSec = 120f;
 
         /// <summary>
@@ -46,7 +49,7 @@ namespace EconomyMod.Core.Trade
         /// 分母比陆运大（海面直航快 1.5 倍），但时长上下限都抬高一档 —— 装船、出港、靠岸要时间，
         /// 不能让近在咫尺的两座港城 3 秒就到。（水面也要绕陆地，时长不必额外补贴绕行。）
         /// </summary>
-        private const float SeaMinDurationSec = 2f;
+        private const float SeaMinDurationSec = 6f;
         private const float SeaMaxDurationSec = 150f;
 
         /// <summary>找下水点的搜索半径（格）：城地块外圈 r≤6 内找不到水格就不算港城。</summary>
@@ -702,7 +705,7 @@ namespace EconomyMod.Core.Trade
                 FromCityId = a,
                 ToCityId = b,
                 Sea = pSea,
-                DepartedAt = (float)NowReal(),   // 真实秒：与 Tick 的到期判据同源
+                DepartedAt = NowWorld(),         // 世界秒：与游戏倍速绑定（5 速比 1 速快 5 倍）
                 DurationSec = dur,
                 Cargo = cargo,
                 Qty = qty,
@@ -744,7 +747,7 @@ namespace EconomyMod.Core.Trade
             try
             {
                 if (World.world == null) return;
-                float now = (float)NowReal();   // 真实秒：游戏倍速不影响「一趟走多久」
+                float now = NowWorld();         // 世界秒：倍速越高走得越快（用户要求「速度与游戏内速度绑定」）
 
                 // 读档 / 换世界会让世界时间回退 ⇒ 在途全是旧世界的，直接丢
                 if (_lastNow > 0f && now + 0.5f < _lastNow) ClearTrips();
@@ -1074,7 +1077,7 @@ namespace EconomyMod.Core.Trade
         {
             if (into == null) return;
             into.Clear();
-            float now = (float)NowReal();   // 真实秒：游戏倍速不影响「一趟走多久」
+            float now = NowWorld();         // 世界秒：倍速越高走得越快（用户要求「速度与游戏内速度绑定」）
             for (int i = 0; i < _trips.Count; i++)
             {
                 Trip t = _trips[i];
@@ -1105,7 +1108,7 @@ namespace EconomyMod.Core.Trade
                 Trip t = _trips[index];
                 if (!Drawable(t)) return;
 
-                Vector3 pos = PointOnRoute(t, (float)NowReal());
+                Vector3 pos = PointOnRoute(t, NowWorld());
                 var mv = MapBox.instance != null && MapBox.instance.camera != null
                     ? MapBox.instance.camera.GetComponent<MoveCamera>() : null;
                 if (mv != null) mv.focusOn(pos);
