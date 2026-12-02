@@ -192,6 +192,14 @@ namespace EconomyMod.Core.Tech
                 t.path_gameplay_sprite = "items/weapons/w_" + s.Id;
             }
 
+            // 【2026-12-02 · 第三次实机崩修】真正为 null 的是 path_icon，不是 gameplay：
+            //   BaseUnlockableAsset.getSprite() → SpriteTextureLoader.getSprite(path_icon)，
+            //   path_icon 为 null ⇒ Dictionary 以 null 为键抛 ArgumentNullException（装备编辑器整窗崩）。
+            //   原版物品的 icon 由 ItemLibrary 统一赋，我们 clone 的模板没有 ⇒ 必须自己给。
+            //   指向 art_incoming 那批 32×32 图标：GameResources/ui/Icons/icon_<id>.png。
+            t.path_icon = "ui/Icons/icon_" + s.Id;
+            if (string.IsNullOrEmpty(t.path_icon)) t.path_icon = "ui/Icons/iconKingdom";
+
             TechArmory.LinkIntoGame(t);
             // 开工单铁律：不进原版池、也不能被"馈赠"派出去 —— LinkIntoGame 会把 can_be_given 置 true，这里收回。
             t.can_be_given = false;

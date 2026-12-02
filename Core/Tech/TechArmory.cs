@@ -118,6 +118,37 @@ namespace EconomyMod.Core.Tech
             TechItemGroups.Ensure();   // 【2026-12-02】先把两个自定义装备分组登记进 item_groups
             FirearmRegistry.Initialize();
             InitArmors();
+            EnsureSpritePaths();       // 【2026-12-02】兜底扫一遍：任何 null 路径都会让装备编辑器崩
+        }
+
+        /// <summary>
+        /// 把已登记装备的 path_icon / path_gameplay_sprite 全部补成非空。
+        /// 装备编辑器对每个物品调用 getSprite() → SpriteTextureLoader.getSprite(path_icon)，
+        /// null 键会抛 ArgumentNullException；clone 自模板的资产这两个字段经常是空的。
+        /// </summary>
+        private static void EnsureSpritePaths()
+        {
+            try
+            {
+                if (AssetManager.items == null || _items.Count == 0) return;
+                int fixedCount = 0;
+                foreach (var kv in _items)
+                {
+                    var a = AssetManager.items.get(kv.Key);
+                    if (a == null) continue;
+                    if (string.IsNullOrEmpty(a.path_icon))
+                    {
+                        a.path_icon = "ui/Icons/icon_" + kv.Key;
+                        fixedCount++;
+                    }
+                    if (string.IsNullOrEmpty(a.path_icon)) a.path_icon = "ui/Icons/iconKingdom";
+                    if (string.IsNullOrEmpty(a.path_gameplay_sprite))
+                        a.path_gameplay_sprite = "items/weapons/w_" + kv.Key;
+                }
+                if (fixedCount > 0)
+                    Debug.Log("[ClassicalEconomics] 科技装备图标兜底：" + fixedCount + " 件补了 path_icon");
+            }
+            catch (System.Exception) { }
             Ready = _items.Count > 0;   // 侧表就绪标志（火器 + 护甲合计）
         }
 
@@ -407,6 +438,9 @@ namespace EconomyMod.Core.Tech
                 // 同批实机崩修：path_gameplay_sprite 为 null 时 getSprite(null) 抛 ArgumentNullException。
                 if (string.IsNullOrEmpty(t.path_gameplay_sprite))
                     t.path_gameplay_sprite = (type == EquipmentType.Helmet) ? "items/helmets/w_helmet_iron" : "items/armors/w_armor_iron";
+                // 同批崩修：path_icon 为 null 会让 getSprite(null) 抛 ArgumentNullException。
+                if (string.IsNullOrEmpty(t.path_icon)) t.path_icon = "ui/Icons/icon_" + id;
+                if (string.IsNullOrEmpty(t.path_icon)) t.path_icon = "ui/Icons/iconKingdom";
                 t.material = material;
                 t.is_pool_weapon = false;
                 t.pool = "tech_armor";
