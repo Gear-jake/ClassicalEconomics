@@ -566,8 +566,18 @@ namespace EconomyMod.Core.Map
             if (label == null) return;
             label.LastItem = null;
             label.TerritoryBounds?.Clear();
-            bool fits = Lay(label, item, scaleMul, out var rect) &&
-                (item.Territory == null || FitKingdomLabel(label, item, ref rect));
+            // 【2026-12-02】放不下就逐级缩小重排（原来是一次不成直接隐藏）。
+            // 大图国名放大后偶尔会压到边境，这样能退到一个刚好放得下的字号，而不是整块消失。
+            bool fits = false;
+            Vector4 rect = default(Vector4);
+            float tryMul = scaleMul;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                fits = Lay(label, item, tryMul, out rect) &&
+                       (item.Territory == null || FitKingdomLabel(label, item, ref rect));
+                if (fits) break;
+                tryMul *= 0.75f;
+            }
             if (fits)
             {
                 label.LastItem = item;
@@ -658,9 +668,13 @@ namespace EconomyMod.Core.Map
                 if (pr > maxP) maxP = pr;
             }
             float span = Mathf.Max(4f, maxP - minP);
-            float maxSpanForShort = len * 16f;
+            // 【2026-12-02 · 大图国名过小】原来 here 是「按字数封顶」：短名最多只能占到 len*16，
+            // 于是「赵」「夏」这种 1~2 字国名在大领土上也只给到几十像素的跨度，字号被死死压小。
+            // 改为：要么按字数给的跨度，要么领土跨度的 85%，取大者（真正的越界由 FitKingdomLabel 逐字验收）。
+            float maxSpanForShort = Mathf.Max(len * 16f, span * 0.85f);
             float effectiveSpan = Mathf.Min(span, maxSpanForShort);
-            float maxScale = scaleMul < 1f ? 10f : 12f;
+            // 固定上限也放宽：原来 10/12 是「小地图」时代的值，大地图上等同于不给放大。
+            float maxScale = scaleMul < 1f ? 24f : 30f;
             if (item.HasTerritoryExtent)
             {
                 // Native zones are eight tiles wide. Project the component extent onto the reading axis.
@@ -670,7 +684,7 @@ namespace EconomyMod.Core.Map
                 Vector2 extent = item.TerritoryMax - item.TerritoryMin + new Vector2(8f, 8f);
                 effectiveSpan = Mathf.Abs(dir.x) * extent.x + Mathf.Abs(dir.y) * extent.y;
                 // Candidate height hint, not a substitute for checking glyphs against the actual land.
-                maxScale = Mathf.Min(effectiveSpan, Mathf.Min(extent.x, extent.y) * 0.8f) / Mathf.Max(.12f, _advance);
+                maxScale = Mathf.Min(effectiveSpan, Mathf.Min(extent.x, extent.y) * 0.92f) / Mathf.Max(.12f, _advance);   // 0.8 → 0.92：短边能用的比例放宽
             }
 
             float midPerpSum = 0f; int midCount = 0;
