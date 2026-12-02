@@ -33,18 +33,21 @@ namespace EconomyMod.Core.Trade
         // ═══════════════════════ 常量 ═══════════════════════
 
         /// <summary>虚拟商队的「速度」：地块距离 / 8 = 秒数（拍板值，不许自行调成像素速度）。</summary>
-        private const float TilesPerSecond = 8f;
-        private const float MinDurationSec = 3f;
-        private const float MaxDurationSec = 12f;
+        // 【2026-12-02 · 实机修】时长口径改成**真实秒**。原来用 world 时间（会随游戏倍速加快），
+        // 6 秒的航程在 5 倍速下 1 秒就走完 —— 日志写「预计=6.0 秒」却 1 秒后结算，玩家基本看不到商队。
+        // 同时把单趟拉长到 15~45 秒，让地图上常态有商队在走。
+        private const float TilesPerSecond = 2.2f;
+        private const float MinDurationSec = 15f;
+        private const float MaxDurationSec = 45f;
 
         /// <summary>
         /// 【2026-12-02 · C 海运】海路「速度」：地块距离 / 12 = 秒数，夹 6~30 秒。
         /// 分母比陆运大（海面直航快 1.5 倍），但时长上下限都抬高一档 —— 装船、出港、靠岸要时间，
         /// 不能让近在咫尺的两座港城 3 秒就到。（水面也要绕陆地，时长不必额外补贴绕行。）
         /// </summary>
-        private const float SeaTilesPerSecond = 12f;
-        private const float SeaMinDurationSec = 6f;
-        private const float SeaMaxDurationSec = 30f;
+        private const float SeaTilesPerSecond = 3.0f;     // 同上的真实秒口径（海路略快于陆路的距离/秒）
+        private const float SeaMinDurationSec = 20f;
+        private const float SeaMaxDurationSec = 60f;
 
         /// <summary>找下水点的搜索半径（格）：城地块外圈 r≤6 内找不到水格就不算港城。</summary>
         private const int SeaAnchorRadius = 6;
@@ -690,7 +693,7 @@ namespace EconomyMod.Core.Trade
                 FromCityId = a,
                 ToCityId = b,
                 Sea = pSea,
-                DepartedAt = NowWorld(),
+                DepartedAt = (float)NowReal(),   // 真实秒：与 Tick 的到期判据同源
                 DurationSec = dur,
                 Cargo = cargo,
                 Qty = qty,
@@ -732,7 +735,7 @@ namespace EconomyMod.Core.Trade
             try
             {
                 if (World.world == null) return;
-                float now = NowWorld();
+                float now = (float)NowReal();   // 真实秒：游戏倍速不影响「一趟走多久」
 
                 // 读档 / 换世界会让世界时间回退 ⇒ 在途全是旧世界的，直接丢
                 if (_lastNow > 0f && now + 0.5f < _lastNow) ClearTrips();
@@ -1062,7 +1065,7 @@ namespace EconomyMod.Core.Trade
         {
             if (into == null) return;
             into.Clear();
-            float now = NowWorld();
+            float now = (float)NowReal();   // 真实秒：游戏倍速不影响「一趟走多久」
             for (int i = 0; i < _trips.Count; i++)
             {
                 Trip t = _trips[i];
@@ -1093,7 +1096,7 @@ namespace EconomyMod.Core.Trade
                 Trip t = _trips[index];
                 if (!Drawable(t)) return;
 
-                Vector3 pos = PointOnRoute(t, NowWorld());
+                Vector3 pos = PointOnRoute(t, (float)NowReal());
                 var mv = MapBox.instance != null && MapBox.instance.camera != null
                     ? MapBox.instance.camera.GetComponent<MoveCamera>() : null;
                 if (mv != null) mv.focusOn(pos);
