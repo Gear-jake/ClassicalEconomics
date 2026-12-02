@@ -42,6 +42,9 @@ namespace EconomyMod.Core.Tech
         /// <summary>投射物探活失败而降级近战的条目数（诊断）。</summary>
         internal static int Degraded { get; private set; }
 
+        /// <summary>成功挂上自绘手持精灵的条目数（诊断：0 说明 en 目录没被 Resources 读到）。</summary>
+        internal static int ArtLoaded { get; private set; }
+
         private static FirearmSpec Spec(string id, string name, int tier, float damage, float range,
             float attackSpeed, float accuracy, float crit, int gold, int metals, int wood, string projectile)
         {
@@ -94,7 +97,8 @@ namespace EconomyMod.Core.Tech
                 Registered = registered;
                 Degraded = degraded;
                 Ready = registered > 0;
-                Debug.Log(string.Format("[ClassicalEconomics] 火器注册：{0}/{1} 件，投射物降级 {2} 件", registered, All.Length, degraded));
+                Debug.Log(string.Format("[ClassicalEconomics] 火器注册：{0}/{1} 件，投射物降级 {2} 件，自绘贴图 {3} 件（其余回落模板贴图）",
+                    registered, All.Length, degraded, ArtLoaded));
             }
             catch (System.Exception e)
             {
@@ -173,9 +177,20 @@ namespace EconomyMod.Core.Tech
                 {
                     t.path_gameplay_sprite = spritePath;
                     t.gameplay_sprites = sprites;
+                    ArtLoaded++;
                 }
             }
             catch (System.Exception) { }
+
+            // 【2026-12-02 · 实机崩修】path_gameplay_sprite 绝不能是 null：
+            //   装备编辑器里 BaseUnlockableAsset.getSprite() 会把它当字典键传给
+            //   SpriteTextureLoader.getSprite()，null 键直接抛 ArgumentNullException（整窗崩）。
+            //   clone 自 $range 模板时这个字段本来就是空的 ⇒ 必须兜一个真实存在的原版路径。
+            if (string.IsNullOrEmpty(t.path_gameplay_sprite))
+            {
+                // 用自己的美术路径兜底（非 null 即可，取不到只是显示空图标，不会崩）
+                t.path_gameplay_sprite = "items/weapons/w_" + s.Id;
+            }
 
             TechArmory.LinkIntoGame(t);
             // 开工单铁律：不进原版池、也不能被"馈赠"派出去 —— LinkIntoGame 会把 can_be_given 置 true，这里收回。

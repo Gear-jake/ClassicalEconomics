@@ -403,6 +403,9 @@ namespace EconomyMod.Core.Tech
                 t.equipment_type = type;
                 // 护甲同理：保留 clone 源的原版 subtype（armor / helmet），否则图鉴里不出现。
                 // 【2026-12-02】同上：不设自定义 group_id（护甲同样会在装备编辑器里崩）。
+                // 同批实机崩修：path_gameplay_sprite 为 null 时 getSprite(null) 抛 ArgumentNullException。
+                if (string.IsNullOrEmpty(t.path_gameplay_sprite))
+                    t.path_gameplay_sprite = (type == EquipmentType.Helmet) ? "items/helmets/w_helmet_iron" : "items/armors/w_armor_iron";
                 t.material = material;
                 t.is_pool_weapon = false;
                 t.pool = "tech_armor";
