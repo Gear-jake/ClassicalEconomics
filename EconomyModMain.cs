@@ -602,7 +602,7 @@ namespace EconomyMod
         // 【2026-11-29】商队独立生物：注册资产 + 无头补丁（帧里没有 *_head.png）
         try { Core.Trade.CaravanCreature.Init(); } catch (System.Exception) { }
         // 【B1 · 2026-12-02】科技军械复活：注册 7 种火器（表驱动）+ 7 件护甲。
-        //   注册与发放分开：TechEnabled 开就注册（默认开），真正配发另看 TechArmoryEnabled（默认关）。
+        //   注册与发放分开：TechEnabled 开就注册（默认开），真正配发另看 TechArmoryEnabled（2026-12-02 起默认开）。
         try { if (Models.UnrestConfig.Instance.TechEnabled) Core.Tech.TechArmory.Init(); } catch (System.Exception) { }
         // 【2026-11-30 架构①】外部模组 adapter 注册 + 探测（能力查询唯一边界）
         try

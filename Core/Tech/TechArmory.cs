@@ -114,7 +114,7 @@ namespace EconomyMod.Core.Tech
         internal static void Init()
         {
             // 【B1 · 2026-12-02】复活：火器改表驱动（FirearmRegistry 7 条），护甲仍是原 7 条。
-            // 注意「注册」与「发放」是两件事：发放由 UnrestConfig.TechArmoryEnabled 控制（默认 false）。
+            // 注意「注册」与「发放」是两件事：发放由 UnrestConfig.TechArmoryEnabled 控制（2026-12-02 起默认 true）。
             FirearmRegistry.Initialize();
             InitArmors();
             Ready = _items.Count > 0;   // 侧表就绪标志（火器 + 护甲合计）
