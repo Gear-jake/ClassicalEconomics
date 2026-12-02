@@ -755,6 +755,8 @@ namespace EconomyMod
                 }
                 // 自动内存清理（空闲期缩容静态 scratch/缓存；内部按配置间隔节流）
                 MemoryCleanupEngine.Tick(Time.deltaTime);
+                // 【2026-12-02 · 半年商运】商队派发从"每年一次"改为"每半年一次"（内部 0.5 秒节流 + 半年度闸门）
+                try { Core.Trade.CaravanEngine.TickDispatch(); } catch (System.Exception) { }
                 // 结算期 UI 状态：面板"结算中…"标记 + 禁用 立即采集/手动切阶段（完成后恢复）
                 EconomyUI.ApplySettlingState(AnnualPipeline.IsSettling);
 

@@ -89,7 +89,14 @@ namespace EconomyMod.UI
                 int needLines = Mathf.Min(400, _routes.Count * 24);
                 SyncPool(needLines);
                 SyncMarkers(_routes.Count);
-                if (_routes.Count == 0) return;
+                if (_routes.Count == 0)
+                {
+                    // 【2026-12-02 · 实机修】没有在途商队时必须把线/标记全部藏掉。
+                    //   原实现在这里直接 return，跳过了下面的回收循环 ⇒ 最后一批商队结算后，
+                    //   标记永远钉在屏幕上（截图里海上那些孤立金币标记就是这么来的）。
+                    HideAllVisuals();
+                    return;
+                }
 
                 int used = 0;
                 for (int i = 0; i < _routes.Count; i++)
@@ -161,6 +168,15 @@ namespace EconomyMod.UI
                     if (_markers[i] != null && _markers[i].activeSelf) _markers[i].SetActive(false);
             }
             catch (Exception) { }
+        }
+
+        /// <summary>把全部虚线与标记藏起来（没有在途商队时调用）。</summary>
+        private void HideAllVisuals()
+        {
+            for (int i = 0; i < _lines.Count; i++)
+                if (_lines[i] != null && _lines[i].gameObject.activeSelf) _lines[i].gameObject.SetActive(false);
+            for (int i = 0; i < _markers.Count; i++)
+                if (_markers[i] != null && _markers[i].activeSelf) _markers[i].SetActive(false);
         }
 
         private void SyncPool(int need)

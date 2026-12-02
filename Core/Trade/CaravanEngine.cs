@@ -108,12 +108,47 @@ namespace EconomyMod.Core.Trade
         /// 年度撮合：每国至少 3 支、全图至少 12 支（配置下限），**同城市对去重**（同向/反向在途都不再派）。
         /// 目的地默认本国城；只有已签通商协定的伙伴国才允许跨国（NationDiplomacy.HasTradeAccess）。
         /// </summary>
+        /// <summary>【2026-12-02 · 半年商运】当前已派过的那半个年度：year*2 + (month&gt;=6 ? 1 : 0)。</summary>
+        private static int _lastRound = -1;
+        /// <summary>计数器归属年份：到达/损耗是"本年"口径，跨半个年度不重置。</summary>
+        private static int _counterYear = -1;
+        private static float _roundTimer;
+
+        /// <summary>
+        /// 【2026-12-02 · 半年商运】每 0.5 秒检查一次游戏月份：跨过半年度就派一轮。
+        /// 用户反馈「商人好少、只有每年开始才有、一年没过一半就都到了」⇒ 频次翻倍为半年一次。
+        /// 与年度钩子共用同一道闸（<see cref="_lastRound"/>），不会同一年派两遍同样的轮次。
+        /// </summary>
+        internal static void TickDispatch()
+        {
+            _roundTimer += Time.deltaTime;
+            if (_roundTimer < 0.5f) return;
+            _roundTimer = 0f;
+            var cfg = UnrestConfig.Instance;
+            if (cfg == null || !cfg.CaravanEnabled) return;
+            int year, month;
+            try { year = Date.getCurrentYear(); month = Date.getCurrentMonth(); }
+            catch (Exception) { return; }
+            int round = year * 2 + (month >= 6 ? 1 : 0);
+            if (round == _lastRound) return;
+            _lastRound = round;
+            SpawnRound(year);
+        }
+
+        /// <summary>年度钩子（Caravan.cs）仍然保留：折算成当年第一个半年度，与 TickDispatch 共用同一道闸。</summary>
         internal static void SpawnYear(int year)
+        {
+            int round = year * 2;
+            if (round == _lastRound) return;
+            _lastRound = round;
+            SpawnRound(year);
+        }
+
+        private static void SpawnRound(int year)
         {
             try
             {
-                ArrivalsThisYear = 0;
-                LostThisYear = 0;
+                if (year != _counterYear) { _counterYear = year; ArrivalsThisYear = 0; LostThisYear = 0; }
                 _dispatchedPairs.Clear();
                 CaravanPathNE.NoteYear(year);   // 路径缓存按年份过期
 
@@ -599,6 +634,9 @@ namespace EconomyMod.Core.Trade
             }
             catch (Exception) { }
             _staggerSlot = 0;
+            _lastRound = -1;      // 【2026-12-02】换局后重新从"当前半年度"起算
+            _counterYear = -1;
+            _roundTimer = 0f;
             _lastNow = 0f;
             ArrivalsThisYear = 0;
             LostThisYear = 0;
