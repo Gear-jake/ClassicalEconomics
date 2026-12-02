@@ -69,7 +69,9 @@ namespace EconomyMod.Core.Trade
         ///   · 比 3 快，一国 3 支 × 十几个国（全图上限 48）几十秒内能放完，不会拖成「一整年都派不齐」；
         /// 且 2 秒 > 最短陆运时长 3 秒的一半，队列推进节奏与到站节奏不会撞在一起（不会同一帧派完又收完）。
         /// </summary>
-        private const float DispatchIntervalSec = 2f;
+        // 【2026-12-02 · 实机修】实测一个游戏年只有约 4 真实秒 ⇒ 半年度轮次每 2 秒一次。
+        // 放行间隔必须明显短于轮次，否则「队列刚填好就被下一轮清掉」，一趟都派不出去。
+        private const float DispatchIntervalSec = 0.75f;
 
         /// <summary>折线最多尝试次数：只在**预算耗尽**这种非结论性失败时重试，成功的折线永不再算。</summary>
         private const int MaxRouteTries = 3;
@@ -231,7 +233,9 @@ namespace EconomyMod.Core.Trade
                 CaravanPathNE.NoteYear(year);   // 路径缓存按年份过期
 
                 _landQueue.Clear();
-                _pumpTimer = 0f;
+                // 【2026-12-02 · 实机修】不要在这里清零 _pumpTimer：实测一个游戏年只有约 4 真实秒、
+                // 半年度轮次每 2 秒就来一次，清零放行计时器会让它永远攒不到 DispatchIntervalSec，
+                // 队列被反复清空却一趟都派不出去（日志里一条「虚拟发货」都没有）。
                 _staggerSlot++;                 // 起点轮转：每轮从不同的城开始挑，避免总派同一条线
 
                 var cfg = UnrestConfig.Instance;
