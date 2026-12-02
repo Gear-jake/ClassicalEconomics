@@ -539,6 +539,15 @@ namespace EconomyMod.Models
         /// </summary>
         public int CaravanGlobalMax = 48;
 
+        /// <summary>
+        /// 【2026-12-02】陆商速度（格 / 真实秒）。单趟耗时 = 路线格数 ÷ 该速度，
+        /// 所以 40 格的路线约 20 秒、10 格约 5 秒 —— 长短路线自然拉开。&lt;=0 回落引擎默认 2.0。
+        /// </summary>
+        public float CaravanSpeed = 2.0f;
+
+        /// <summary>【2026-12-02】海商速度（格 / 真实秒），默认 3.0（帆船略快于陆路）。&lt;=0 回落 3.0。</summary>
+        public float SeaCaravanSpeed = 3.0f;
+
         // ===== 科技线路（Wave6 · 三序列科技树：实业 / 财计 / 军备）=====
         // 用户口径（2026-11-14）：① 科技线是研发出来的，不看人口；② 学帝盒与近代战争的科技线。
         //   帝盒 = 数据驱动节点树（Technology/*.json + TechGraphView 节点图）；

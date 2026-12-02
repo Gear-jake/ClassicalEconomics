@@ -33,21 +33,21 @@ namespace EconomyMod.Core.Trade
         // ═══════════════════════ 常量 ═══════════════════════
 
         /// <summary>虚拟商队的「速度」：地块距离 / 8 = 秒数（拍板值，不许自行调成像素速度）。</summary>
-        // 【2026-12-02 · 实机修】时长口径改成**真实秒**。原来用 world 时间（会随游戏倍速加快），
-        // 6 秒的航程在 5 倍速下 1 秒就走完 —— 日志写「预计=6.0 秒」却 1 秒后结算，玩家基本看不到商队。
-        // 同时把单趟拉长到 15~45 秒，让地图上常态有商队在走。
-        private const float TilesPerSecond = 2.2f;
-        private const float MinDurationSec = 15f;
-        private const float MaxDurationSec = 45f;
+        // 【2026-12-02 · 速度口径】单趟耗时 = 路线格数 ÷ 速度（真实秒），所以**长短路线自然拉开**：
+        //   40 格 ≈ 20 秒、10 格 ≈ 5 秒。夹逼只留一个很宽的护栏（防止 0 距离/极端地图）。
+        // 速度可在 UnrestConfig.CaravanSpeed / SeaCaravanSpeed 里调；<=0 时回落这里。
+        internal const float DefaultLandSpeed = 2.0f;    // 格 / 真实秒
+        internal const float DefaultSeaSpeed = 3.0f;
+        private const float MinDurationSec = 1.5f;
+        private const float MaxDurationSec = 120f;
 
         /// <summary>
         /// 【2026-12-02 · C 海运】海路「速度」：地块距离 / 12 = 秒数，夹 6~30 秒。
         /// 分母比陆运大（海面直航快 1.5 倍），但时长上下限都抬高一档 —— 装船、出港、靠岸要时间，
         /// 不能让近在咫尺的两座港城 3 秒就到。（水面也要绕陆地，时长不必额外补贴绕行。）
         /// </summary>
-        private const float SeaTilesPerSecond = 3.0f;     // 同上的真实秒口径（海路略快于陆路的距离/秒）
-        private const float SeaMinDurationSec = 20f;
-        private const float SeaMaxDurationSec = 60f;
+        private const float SeaMinDurationSec = 2f;
+        private const float SeaMaxDurationSec = 150f;
 
         /// <summary>找下水点的搜索半径（格）：城地块外圈 r≤6 内找不到水格就不算港城。</summary>
         private const int SeaAnchorRadius = 6;
@@ -678,16 +678,21 @@ namespace EconomyMod.Core.Trade
             float dist = 0f;
             try { dist = Toolbox.Dist(fromTile.x, fromTile.y, toTile.x, toTile.y); } catch (Exception) { }
 
+            // 【2026-12-02】时长 = 距离 ÷ 速度：同一条速度下，路越长时间越久（不再是固定几秒）。
+            var speedCfg = UnrestConfig.Instance;
+            float speed = pSea
+                ? (speedCfg != null && speedCfg.SeaCaravanSpeed > 0.1f ? speedCfg.SeaCaravanSpeed : DefaultSeaSpeed)
+                : (speedCfg != null && speedCfg.CaravanSpeed > 0.1f ? speedCfg.CaravanSpeed : DefaultLandSpeed);
             float dur;
             if (pSea)
             {
-                dur = dist / SeaTilesPerSecond;
+                dur = dist / speed;
                 if (dur < SeaMinDurationSec) dur = SeaMinDurationSec;
                 else if (dur > SeaMaxDurationSec) dur = SeaMaxDurationSec;
             }
             else
             {
-                dur = dist / TilesPerSecond;
+                dur = dist / speed;
                 if (dur < MinDurationSec) dur = MinDurationSec;
                 else if (dur > MaxDurationSec) dur = MaxDurationSec;
             }
