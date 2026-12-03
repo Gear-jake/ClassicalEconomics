@@ -450,6 +450,11 @@ namespace EconomyMod.Core.Tech
                 t.has_locales = true;
                 t.translation_key = "item_" + id;
                 t.base_stats["armor"] = armor;
+                // 【2026-12-03 · 实机「护甲比原版弱」】装备列表/换装比较看的是 equipment_value：
+                //   原版护甲 2~10 点护甲值对应价值 5~70，而我们 clone 来的模板把价值固定成
+                //   源物品那一档（棉甲=5、锁子甲=30），于是"护甲值明明更高、却在列表里排在铁甲后面"。
+                //   这里按护甲值推导：400 + 护甲×10 ⇒ 480~740，稳压原版 70 的上限。
+                t.equipment_value = 400 + (int)(armor * 10f);
                 if (speedDelta != 0f) t.base_stats["speed"] = speedDelta;
                 if (stamina != 0f) t.base_stats["stamina"] = stamina;
                 t.equipment_value = gold / 2 + 20;
