@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
@@ -322,33 +322,6 @@ namespace EconomyMod.UI
             catch (System.Exception) { }
         }
 
-        /// <summary>科技分区：时代/节点/研究点 + 三序列阶位（只读；下令在内阁「时代」页）。</summary>
-        private void BuildTechSection(long kid)
-        {
-            AddDivider(DividerColor);
-            AddLine(UIHelpers.L("cab_tech_status_short"), UIStyles.Gold, 13f);
-            try
-            {
-                var k = GameHelpers.FindKingdom(kid);
-                if (k == null) return;
-                int stage = Core.Tech.TechLine.StageOf(k);
-                string stageName = UIHelpers.L(stage >= 2 ? "cab_tech_stage_2" : (stage >= 1 ? "cab_tech_stage_1" : "cab_tech_stage_0"));
-                AddLine(UIHelpers.Lf("hud_tech_line", stageName, Core.Tech.TechLine.UnlockedCountOf(k),
-                    Core.Tech.TechCatalog.NodeCount, Core.Tech.TechLine.PointsOf(k)), UIStyles.Info, 11f);
-                for (int b = 0; b < Core.Tech.TechCatalog.BranchCount; b++)
-                {
-                    var branch = (Core.Tech.TechBranch)b;
-                    int tier = Core.Tech.TechLine.TierOf(k, branch);
-                    string next = tier >= Core.Tech.TechCatalog.TierCount
-                        ? UIHelpers.L("cab_tech_maxed")
-                        : Core.Tech.TechCatalog.NodeNameOf(branch, tier + 1);
-                    int cost = tier >= Core.Tech.TechCatalog.TierCount ? 0 : Core.Tech.TechLine.CostOf(k, branch, tier + 1);
-                    AddLine(UIHelpers.Lf("cab_tech_branch_line", Core.Tech.TechCatalog.BranchNameOf(branch), tier, next, cost), Muted, 11f);
-                }
-                AddLine(UIHelpers.L("kp_tech_hint"), UIStyles.TextMuted, 10f);
-            }
-            catch (System.Exception) { }
-        }
 
         /// <summary>城市分区：城名 · 人口 · 金库 · 特产（首都带 ★）。</summary>
         private void BuildCitySection(long kid)

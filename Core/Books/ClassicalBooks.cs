@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using EconomyMod.Core.Tech;
 
 namespace EconomyMod.Core.Books
 {
@@ -22,7 +21,7 @@ namespace EconomyMod.Core.Books
 
         internal static int Count { get { return _count; } }
 
-        private static bool Ren(int stage) { return stage >= (int)TechStage.Renaissance; }
+        private static bool Ren(int stage) { return stage >= (int)0; }
 
         private delegate bool ReqCheck(Actor author);
         private delegate int RateCalc(Actor author);
@@ -44,15 +43,15 @@ namespace EconomyMod.Core.Books
                 // ── 经济（理财 +，经验大）──
                 Add("ce_ledger_primer", "book_name_economy_manual", "#7FD8EA", "economy_manual/", 3,
                     8f, 40f, 10f, steward: 3f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.stewardship / 4, 1, 8));
                 Add("ce_merchant_guide", "book_name_economy_manual", "#65D66E", "economy_manual/", 3,
                     12f, 46f, 8f, steward: 4f, intelligence: 1f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)) && a.city.countWarriors() == 0,
+                    check: a => a.hasCity() && Ren(0) && a.city.countWarriors() == 0,
                     rate: a => Mathf.Clamp(1 + a.stewardship / 3, 1, 9));
                 Add("ce_tax_primer", "book_name_stewardship_manual", "#F3C34A", "stewardship_manual/", 2,
                     6f, 44f, 12f, steward: 5f,
-                    check: a => a.hasCity() && a.city.hasLeader() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && a.city.hasLeader() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.stewardship / 3, 1, 8));
 
                 // ── 军事（军事 +，攻城书给武器）──
@@ -75,7 +74,7 @@ namespace EconomyMod.Core.Books
                 // ── 政务（外交/理财 +）──
                 Add("ce_law_codex", "book_name_stewardship_manual", "#D4AF37", "stewardship_manual/", 3,
                     18f, 46f, 12f, steward: 4f, diplomacy: 2f,
-                    check: a => a.hasCity() && a.city.hasLeader() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && a.city.hasLeader() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.stewardship / 3, 1, 9));
                 Add("ce_court_handbook", "book_name_diplomacy_manual", "#C8C2B4", "diplomacy_manual/", 3,
                     22f, 40f, 8f, diplomacy: 4f,
@@ -83,11 +82,11 @@ namespace EconomyMod.Core.Books
                     rate: a => Mathf.Clamp(1 + a.diplomacy / 3, 1, 9));
                 Add("ce_rhetoric", "book_name_diplomacy_manual", "#74C0FC", "diplomacy_manual/", 3,
                     24f, 44f, 10f, diplomacy: 3f, intelligence: 2f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.diplomacy / 4, 1, 8));
                 Add("ce_princes_mirror", "book_name_diplomacy_manual", "#F3C34A", "diplomacy_manual/", 2,
                     30f, 70f, 16f, diplomacy: 5f, steward: 3f,
-                    check: a => a.hasCity() && a.kingdom.hasKing() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && a.kingdom.hasKing() && Ren(0),
                     rate: a => 3);
 
                 // ── 农政 / 航海 ──
@@ -97,18 +96,18 @@ namespace EconomyMod.Core.Books
                     rate: a => 6);
                 Add("ce_navigation", "book_name_history", "#7FD8EA", "history_book/", 3,
                     16f, 52f, 18f, intelligence: 4f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.intelligence / 4, 1, 8));
 
                 // ── 格物（智力 ++，可授睿智）──
                 Add("ce_natural_philosophy", "book_name_math", "#74C0FC", "mathbook/", 2,
                     14f, 80f, 24f, intelligence: 5f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.intelligence / 3, 1, 9),
                     teachWise: true);
                 Add("ce_mechanics", "book_name_math", "#C8C2B4", "mathbook/", 2,
                     10f, 66f, 20f, intelligence: 4f, steward: 1f,
-                    check: a => a.hasCity() && Ren(TechLine.StageOf(a.kingdom)),
+                    check: a => a.hasCity() && Ren(0),
                     rate: a => Mathf.Clamp(1 + a.intelligence / 4, 1, 8),
                     teachWise: true);
                 Add("ce_surgery_manual", "book_name_biology", "#FFA94D", "biology_book/", 3,

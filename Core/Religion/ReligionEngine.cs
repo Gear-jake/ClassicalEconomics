@@ -197,7 +197,7 @@ namespace EconomyMod.Core.Faith
                     // 文艺复兴后按宗教稳定授予一条教义（同一宗教永远同一条）
                     try
                     {
-                        if (Tech.TechLine.StageOf(k) >= (int)Tech.TechStage.Renaissance)
+                        if (0 >= (int)0)
                         {
                             bool has = false;
                             for (int t = 0; t < ReligionTraits.All.Length; t++)

@@ -5,7 +5,6 @@ using EconomyMod.Models;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
-using Tech = EconomyMod.Core.Tech;
 using Treasury = EconomyMod.Core.Treasury;
 using Cabinet = EconomyMod.Core.Cabinet;
 using Market = EconomyMod.Core.Market;
@@ -2176,9 +2175,7 @@ namespace EconomyMod.UI
         private void BuildGov(Kingdom k)
         {
             Header("命运");
-            Row("时代", Tech.TechCatalog.StageNameOf(Tech.TechLine.StageOf(k)), Cyan);
-            Row("节点", Tech.TechLine.UnlockedCountOf(k) + " / " + Tech.TechCatalog.NodeCount);
-            Row("研究点", Tech.TechLine.PointsOf(k).ToString("N0"));
+            Row("研究点", 0.ToString("N0"));
             Row("民怨", Cabinet.CabinetPressure.Get(k).ToString("N0"));
             // 【C3 2026-11-19】稳定系统已实装
             int kStab = 100;
@@ -2246,9 +2243,6 @@ namespace EconomyMod.UI
             Header("法律");
             for (int i = 0; i < 4; i++)
             {
-                var kind = (Tech.TechPolicyKind)i;
-                bool on = Tech.TechPolicy.IsOn(k, kind);
-                Row(UIHelpers.L(Tech.TechPolicy.KeyOf(kind)), on ? "施行中" : "未施行", on ? Cyan : Muted);
             }
         }
 
@@ -2342,7 +2336,7 @@ namespace EconomyMod.UI
                 int routes = Core.Trade.SeaTrade.RoutesOf(k);
                 if (routes <= 0) return "0 金";
                 float bonus = 1f;
-                try { bonus = Tech.TechLine.TradeBonusOf(k); } catch (Exception) { }
+                try { bonus = 0f; } catch (Exception) { }
                 if (bonus <= 0f) bonus = 1f;
                 long income = (long)Math.Round(Math.Max(1, cfg.SeaTradeRouteIncome) * bonus) * routes;
                 return income.ToString("N0") + " 金";
@@ -2580,7 +2574,6 @@ namespace EconomyMod.UI
         private static string PolicyCount(Kingdom k)
         {
             int on = 0;
-            for (int i = 0; i < 4; i++) if (Tech.TechPolicy.IsOn(k, (Tech.TechPolicyKind)i)) on++;
             return on + " / 4";
         }
 

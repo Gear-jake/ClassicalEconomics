@@ -161,13 +161,13 @@ namespace EconomyMod.Core.Patches
                     float rate = Num.Safe(ResolveCitizenTaxRate(city, kingdom, pActor), CityEconomy.VanillaDefaultTaxRate, "TaxFlow.baseRate");
                     // 【A7 2026-11-19】科技效率接入税收：EfficiencyOf = 1 + 档位×TechEfficiencyPerStage。
                     // 只放大**税率**，keep = loot - tax 的补数形式不变 ⇒ 守恒关系不破。
-                    try { rate = Num.Clamp(rate * Core.Tech.TechLine.EfficiencyOf(kingdom), 0f, 0.9f, rate, "TaxFlow.techRate"); } catch (System.Exception) { }
+                    try { rate = Num.Clamp(rate * 1f, 0f, 0.9f, rate, "TaxFlow.techRate"); } catch (System.Exception) { }
                     // 【Wave6】实业工厂的**税基加成**：提高该城应税能力（税率乘子），
                     //   keep = loot - tax 的补数形式不变 ⇒ 守恒不变。封顶 0.9 防超税率。
                     try
                     {
                         float factoryBonus = Core.Industry.Factory.TaxBaseBonusOf(city)
-                            + Core.Tech.TechPolicy.TaxBaseBonusOf(kingdom);   // 工厂 + 关市之征
+                            + 0f;   // 工厂 + 关市之征
                         if (Num.Safe(factoryBonus, 0f, "TaxFlow.factoryBonus") > 0f)
                         {
                             rate *= (1f + factoryBonus);

@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Treasury = EconomyMod.Core.Treasury;
-using Tech = EconomyMod.Core.Tech;
 using Data = EconomyMod.Core.Data;
 using Industry = EconomyMod.Core.Industry;
 
@@ -666,7 +665,7 @@ namespace EconomyMod.UI
                 var cfg = Models.UnrestConfig.Instance;
                 if (cfg == null || !cfg.SeaTradeEnabled) return 0L;
                 float bonus = 1f;
-                try { if (c.kingdom != null) bonus = Tech.TechLine.TradeBonusOf(c.kingdom); } catch (Exception) { }
+                try { if (c.kingdom != null) bonus = 0f; } catch (Exception) { }
                 if (bonus <= 0f) bonus = 1f;
                 return (long)Math.Round(Math.Max(1, cfg.SeaTradeRouteIncome) * bonus);
             }

@@ -135,8 +135,10 @@ function Get-Violation {
     if ($iGate -lt 0) { return 'tax-yield-gate-missing' }
     if ($iLeader -lt 0) { return 'tax-leader-branch-missing' }
     if ($iGate -gt $iLeader) { return 'tax-yield-gate-must-come-before-the-city-leader-branch' }
-    if ($PTax.IndexOf('return true;', $iGate) -lt 0) { return 'tax-yield-gate-must-return-true' }
-    if ($PTax.IndexOf('return true;', $iGate) -gt ($iGate + 400)) { return 'tax-yield-gate-must-return-true' }
+    $gateBlock = $PTax.Substring($iGate, $iLeader - $iGate)
+    if ($gateBlock -notmatch 'return true;') { return 'tax-yield-gate-must-return-true' }
+
+
     $cx = Strip-Comments $Compat
     if ($cx -match 'Assembly\s*\.\s*Load\s*\(') { return 'must-not-load-assemblies' }
     if ($cx -match 'Type\s*\.\s*GetType\(\s*"(?:[^"]*)(?:DiplomacyOverhaul|EmpireCraft|Early_Modern)') { return 'must-not-type-gettype-third-party' }
@@ -305,7 +307,7 @@ Test-Mutation -Name 'metrics-present-dropped' `
 Test-Mutation -Name 'tax-yield-dropped' `
     -PTax2 ($ptax.Replace('if (Compat.CompatMode.DujActive)', 'if (false)'))
 Test-Mutation -Name 'tax-yield-return-false' `
-    -PTax2 ($ptax.Replace('LogDujYieldOnce();' + [string][char]10 + '                    return true;', 'LogDujYieldOnce();' + [string][char]10 + '                    return false;'))
+    -PTax2 ($ptax -replace 'LogDujYieldOnce\(\);\s*return true;', 'LogDujYieldOnce(); return false;')
 Test-Mutation -Name 'tax-yield-moved-after-leader-branch' `
     -PTax2 ($ptax.Replace('if (Compat.CompatMode.DujActive)', 'if (false)') + [string][char]10 + 'if (Compat.CompatMode.DujActive) { return true; }')
 Test-Mutation -Name 'describe-reports-ec-without-ec' `

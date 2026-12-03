@@ -492,7 +492,7 @@ namespace EconomyMod.Models
         // ===== 【2026-11-18 用户决定】装备与书籍两条线从计划中删除：
         // 实机里看不到任何影响（装备进不了手持渲染、书的四维加成也不明显），先关掉，不再产出。
         /// <summary>自定义装备（6 火器 + 7 护甲）是否注册。默认关。</summary>
-        public bool TechArmoryEnabled = true;    // 【2026-12-02 用户拍板】允许发放火器（默认开）：注册始终进行（TechEnabled 开时），此项只管把枪发到士兵手上
+        public bool TechArmoryEnabled = false;   // 【2026-12-03】随科技线下线一并关闭（默认关）：注册始终进行（TechEnabled 开时），此项只管把枪发到士兵手上
         /// <summary>自定义书籍类型是否注册。默认关。</summary>
         public bool ClassicalBooksEnabled = false;
 
@@ -558,7 +558,11 @@ namespace EconomyMod.Models
         // 内部调参：不进 default_config.json（设置面 ≤ 10 项契约），不开 locale 键。
 
         /// <summary>科技线路总开关。</summary>
-        public bool TechEnabled = true;
+        // 【2026-12-03 用户拍板】科技线整体下线，交给其他模组做。
+        //   关掉这一项即等价于：不注册火器/护甲、不建装备分组、不发研究点、
+        //   Factory/TechPolicy/PatchTechKingdomWindow 全部短路、科技页不出现。
+        //   代码保留为可重新启用的开关（美术与数值都还在仓库里）。
+        public bool TechEnabled = false;
 
         /// <summary>节点基础花费（研究点，第 1 阶）。</summary>
         public int TechNodeBaseCost = 20;

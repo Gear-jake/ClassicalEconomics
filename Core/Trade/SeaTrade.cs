@@ -242,7 +242,7 @@ namespace EconomyMod.Core.Trade
                     if (best == null) continue;
 
                     float bonus = 1f;
-                    try { bonus = Tech.TechLine.TradeBonusOf(k); } catch (Exception) { }
+                    try { bonus = 0f; } catch (Exception) { }
                     bonus = Num.Safe(bonus, 1f, "SeaTrade.tradeBonus");
                     if (bonus <= 0f) bonus = 1f;
                     if (HasPolicy(k, PolicyNavigationAct)) bonus *= 1.2f;

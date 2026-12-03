@@ -45,7 +45,6 @@ namespace EconomyMod.Core
             ("PatchControlMapMode",       "【控制力地图】原版地图模式接管（Zones.getCurrentMapBorderMode / MetaTypeAsset.getZoneOptionState 前缀）", () => Patches.PatchControlMapMode.TryInstall()),
             ("PatchArmyLabel",            "【军队】地图上显示军队名称+数量（DebugConfig.isOn 门槛 + QuantumSpriteLibrary.drawArmies Transpiler）", () => Patches.PatchArmyLabel.TryInstall()),
             ("PatchNameplateGdp",         "【名牌 GDP】国家/城市铭牌追加 GDP（NameplateText.setText 前缀，随原版显示条件）", () => Patches.PatchNameplateGdp.TryInstall()),
-            ("PatchTechKingdomWindow",   "【科技】原版王国窗口加「时代」行 + 科技页签（帝盒式接管，默认关；TechKingdomWindowEnabled 门控）", () => Patches.PatchTechKingdomWindow.TryInstall()),
             ("PatchLocalizedTextRefresh",  "【本地化】切语言同一帧重注入我们的键 + 让 LocalizedText 重读（LocalizedTextManager.setLanguage Postfix）", () => Patches.PatchLocalizedTextRefresh.TryInstall()),
             ("PatchProjectileGuard",       "【兜底】抛射物更新 NRE 抑制（Projectile.updateVelocity finalizer；Worldfall 3D 切换后触发）", () => Patches.PatchProjectileGuard.TryInstall()),
             ("PatchItemRenderGuard",       "【兜底】手持物渲染空贴图抑制（ItemRendering.getItemMainSpriteFrame 前缀；拉近镜头卡死）", () => Patches.PatchItemRenderGuard.TryInstall()),

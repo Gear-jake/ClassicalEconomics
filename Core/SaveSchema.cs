@@ -111,13 +111,10 @@ namespace EconomyMod.Core
         // ===== 科技线路（Wave6）=====
 
         /// <summary>王国科技档位（0 中世纪 / 1 文艺复兴 / 2 资本主义萌芽；缺失 = 0）。纯追加键。</summary>
-        public const string TechStage = "rb_tech_stage";
 
         /// <summary>未花的研究点（研发制）。纯追加键。</summary>
-        public const string TechPoints = "rb_tech_points";
 
         /// <summary>已解锁科技节点位掩码（bit = 节点序号，12 位）。纯追加键。</summary>
-        public const string TechUnlocked = "rb_tech_unlocked";
 
         /// <summary>【2026-11-27】城邦公债（city.data.custom_data_string：本金;年息;剩余年;已付息;违约）。</summary>
         public const string CityBond = "rb_city_bond";
@@ -133,8 +130,6 @@ namespace EconomyMod.Core
         public const string FactoryArmory = "rb_factory_armory";
         public const string FactoryFood = "rb_factory_food";
 
-        /// <summary>已开启的商业政策位掩码（Wave6，bit = TechPolicyKind）。</summary>
-        public const string TechPolicy = "rb_tech_policy";
 
 
         /// <summary>
@@ -289,13 +284,9 @@ namespace EconomyMod.Core
             KingTreasury,
             CitySpecialty,
             CitySpecialtyVersion,
-            TechStage,
-            TechPoints,
-            TechUnlocked,
             FactoryMetal,
             FactoryArmory,
             FactoryFood,
-            TechPolicy,
             SeaTradePolicy,
             ReligionPolicy,
             // 【2026-11-18 code-review】两个仍在写入的键此前没登记（门禁自带白名单所以照不出）：

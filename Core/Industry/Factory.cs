@@ -104,11 +104,11 @@ namespace EconomyMod.Core.Industry
             if (!Models.UnrestConfig.Instance.TechEnabled) return false;
             var kingdom = city.kingdom;
             if (kingdom == null) return false;
-            if (Tech.TechLine.TierOf(kingdom, Tech.TechBranch.Industry) < TierOf(kind)) return false;
+            // 【2026-12-03】科技线已删除：不再按科技阶限制工厂产出。
             if (Has(city, kind)) return false;
 
             long cost = CostOf(kind);
-            float discount = Tech.TechPolicy.BuildDiscountOf(kingdom);   // 榷令·扩：-20%
+            float discount = 0f;   // 榷令·扩：-20%
             if (discount > 0f) cost = (long)(cost * (1f - discount));
             long paid = Treasury.LedgerTransfer.Move(
                 Treasury.LedgerRef.Of(city),

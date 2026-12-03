@@ -5,7 +5,6 @@ using EconomyMod.Models;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
-using Tech = EconomyMod.Core.Tech;
 using Treasury = EconomyMod.Core.Treasury;
 using Cabinet = EconomyMod.Core.Cabinet;
 using Market = EconomyMod.Core.Market;

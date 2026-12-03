@@ -40,7 +40,7 @@ namespace EconomyMod.Core.Telemetry
                     if (city?.data != null && city.kingdom == kingdom) cityVault += Treasury.CityTreasury.Get(city);
                 AnnualTelemetry.Record(root, id, year, entry.KingdomId, kingdom.name, entry.ActorCount,
                     entry.Population, entry.GDP, entry.AvgWealth, entry.GiniCoefficient,
-                    Treasury.KingdomTreasury.Get(kingdom), cityVault, phase, Tech.TechLine.StageOf(kingdom), now);
+                    Treasury.KingdomTreasury.Get(kingdom), cityVault, phase, 0, now);
             }
         }
 

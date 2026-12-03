@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Treasury = EconomyMod.Core.Treasury;
-using Tech = EconomyMod.Core.Tech;
 using Data = EconomyMod.Core.Data;
 using Industry = EconomyMod.Core.Industry;
 

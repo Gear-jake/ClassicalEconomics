@@ -242,7 +242,7 @@ Test-Mutation -Name 'fake-zero-year-recorded' -Svc2 ($svc.Replace('if (!Core.Com
 Test-Mutation -Name 'same-year-overwritten' -Svc2 ($svc.Replace('Year >= pSample.Year) return false;', 'Year < 0) return false;'))
 Test-Mutation -Name 'ring-cap-raised' -Svc2 ($svc.Replace('MaxYears = 120;', 'MaxYears = 1200;'))
 Test-Mutation -Name 'schema-key-dropped' -Schema2 ($schema.Replace('public const string FlowTrend = "rb_flow_trend";', ''))
-Test-Mutation -Name 'schema-key-unregistered' -Schema2 ($schema.Replace('            FlowTrend,' + $nl, ''))
+Test-Mutation -Name 'schema-key-unregistered' -Schema2 ($schema -replace '\s+FlowTrend,', '')
 Test-Mutation -Name 'write-side-dropped' -Svc2 ($svc.Replace('pKingdom.data.set(SaveSchema.FlowTrend, Serialize(pHist));', 'Serialize(pHist);'))
 Test-Mutation -Name 'rb-literal-reintroduced' -Svc2 ($svc.Replace('pKingdom.data.set(SaveSchema.FlowTrend, Serialize(pHist));', 'pKingdom.data.set("rb_flow_trend", Serialize(pHist));'))
 

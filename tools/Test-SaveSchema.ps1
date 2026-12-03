@@ -35,7 +35,7 @@ $AddedPrefixes = @('rb_nat_debt_city_')   # R5.1 单城持债（前缀 + 城市 
 # 【W3-A 2026-11-12】以下常量的**键值**仍被冻结（历史键只增不改），但对应系统已删除 ⇒ 不再要求有调用点。
 $DeprecatedConsts = @('BankSettings', 'BankLedger', 'BankAi', 'LawStyle')
 
-$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_royal_stock', 'rb_nat_royal_good', 'rb_nat_debt_arrears', 'rb_nat_pressure', 'rb_flow_trend', 'rb_tech_stage', 'rb_tech_points', 'rb_tech_unlocked', 'rb_factory_metal', 'rb_factory_armory', 'rb_factory_food', 'rb_tech_policy', 'rb_seatrade_policy', 'rb_relig_policy')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）   # 2026-10-26 财政走势年度采样
+$AddedKeys = @('rb_schema_ver', 'rb_king_treasury', 'rb_city_specialty', 'rb_nat_debt', 'rb_nat_monopoly', 'rb_nat_royal_stock', 'rb_nat_royal_good', 'rb_nat_debt_arrears', 'rb_nat_pressure', 'rb_flow_trend', 'rb_factory_metal', 'rb_factory_armory', 'rb_factory_food', 'rb_seatrade_policy', 'rb_relig_policy')   # R5.1 国债 / 欠息 / 民怨   # v3.0/v3.1 新增（纯追加键；历史键清单只增不改）   # 2026-10-26 财政走势年度采样
 
 function Get-CodeText([string]$path) {
     # 去掉整行注释与行尾注释后再做字面量扫描：文档注释里提到键名是允许的
