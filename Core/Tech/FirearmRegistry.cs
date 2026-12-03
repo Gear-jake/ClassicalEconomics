@@ -170,6 +170,13 @@ namespace EconomyMod.Core.Tech
 
             t.equipment_value = (int)(s.Gold * 1.5f);
             t.setCost(s.Gold, "common_metals", s.Metals, "wood", s.Wood);
+
+            // 【2026-12-03 · 实机「小人会把枪换掉」】AI 换装判据是 equipment_value：
+            //   ItemCrafting.cs:114 只有 equipmentAsset.equipment_value > 当前武器值 才会替换；
+            //   ItemTools.calcItemValues 也拿它算物品价值。原版武器档位是 5/10/15/20/30/40/50/70，
+            //   clone 来的模板值很小，于是拿枪的小人一见到铁剑就换掉了。
+            //   这里按「伤害 + 阶」推一个明显高于原版顶格(70)的值，火枪才守得住。
+            t.equipment_value = (int)(s.Damage / 12f) + s.Tier * 10;
             // 【2026-12-02】美术探活：有自绘手持精灵（items/weapons/w_<id>）就用它，
             // 没有就保持 clone 来的弓贴图 —— 缺图不会变透明、也不会崩。
             try
