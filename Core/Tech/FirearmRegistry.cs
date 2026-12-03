@@ -20,13 +20,16 @@ namespace EconomyMod.Core.Tech
         /// <summary>7 条名册。数值照抄开工单 §「数据表」，不得自行改动。</summary>
         internal static readonly FirearmSpec[] All = new FirearmSpec[]
         {
-            Spec("tech_hand_cannon",  "手炮",       2,  5f,  5f, 0.5f, 2f, 0.03f, 20, 2, 0, "shotgun_bullet"),
-            Spec("tech_arquebus",    "火绳枪",     3,  6f,  8f, 0.8f, 3f, 0.05f, 30, 2, 1, "shotgun_bullet"),
-            Spec("tech_long_musket", "长管火绳枪", 3,  8f, 12f, 0.6f, 6f, 0.08f, 45, 3, 1, "shotgun_bullet"),
-            Spec("tech_pistol",      "燧发手枪",   3,  4f,  5f, 1.4f, 4f, 0.06f, 25, 1, 0, "shotgun_bullet"),
-            Spec("tech_flintlock",   "燧发枪",     4, 10f, 10f, 1.0f, 6f, 0.12f, 60, 4, 1, "shotgun_bullet"),
-            Spec("tech_carbine",     "卡宾枪",     4,  7f,  6f, 1.3f, 5f, 0.10f, 55, 3, 1, "shotgun_bullet"),
-            Spec("tech_rifle",       "线膛枪",     4, 12f, 16f, 0.5f, 9f, 0.15f, 90, 5, 2, "shotgun_bullet"),
+            // 【2026-12-03 用户拍板】伤害拉到 1000~2000 区间；攻速在各自原值上砍半（-50%）。
+            //   注意：原版健康人 100 HP 左右，1000 伤害等于一击必杀（含国王/领主），
+            //   这是刻意的"火枪碾压冷兵器"设定，不是数值 bug。
+            Spec("tech_hand_cannon",  "手炮",       2, 1000f,  5f, 0.25f, 2f, 0.03f, 20, 2, 0, "shotgun_bullet"),
+            Spec("tech_arquebus",    "火绳枪",     3, 1200f,  8f, 0.40f, 3f, 0.05f, 30, 2, 1, "shotgun_bullet"),
+            Spec("tech_long_musket", "长管火绳枪", 3, 1400f, 12f, 0.30f, 6f, 0.08f, 45, 3, 1, "shotgun_bullet"),
+            Spec("tech_pistol",      "燧发手枪",   3, 1000f,  5f, 0.70f, 4f, 0.06f, 25, 1, 0, "shotgun_bullet"),
+            Spec("tech_flintlock",   "燧发枪",     4, 1600f, 10f, 0.50f, 6f, 0.12f, 60, 4, 1, "shotgun_bullet"),
+            Spec("tech_carbine",     "卡宾枪",     4, 1500f,  6f, 0.65f, 5f, 0.10f, 55, 3, 1, "shotgun_bullet"),
+            Spec("tech_rifle",       "线膛枪",     4, 2000f, 16f, 0.25f, 9f, 0.15f, 90, 5, 2, "shotgun_bullet"),
         };
 
         private static readonly Dictionary<string, FirearmSpec> _byId = new Dictionary<string, FirearmSpec>(FirearmSpecCount);
