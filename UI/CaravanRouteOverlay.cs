@@ -92,6 +92,22 @@ namespace EconomyMod.UI
             {
                 if (_root == null) return;
                 var cam = Camera.main;
+            if (cam == null) return;
+
+            // 【2026-12-03 用户反馈】标记与虚线原来是写死的 20px / 2px，不随地图缩放变化，
+            //   放大地图时商队图标反而显得极小。这里按「一格在世界里占多少屏幕像素」换算：
+            //   默认视距下 ppu≈14 ⇒ 标记约 20px（与原来一致），放大时随之变大、缩小时随之变小。
+            float ppu = 14f;
+            try
+            {
+                Vector3 o = cam.WorldToScreenPoint(Vector3.zero);
+                Vector3 u = cam.WorldToScreenPoint(new Vector3(1f, 0f, 0f));
+                float d = Mathf.Abs(u.x - o.x);
+                if (d > 0.01f) ppu = d;
+            }
+            catch (Exception) { }
+            float markSize = Mathf.Clamp(ppu * 1.4f, 10f, 48f);
+            float lineW = Mathf.Clamp(ppu * 0.16f, 1f, 5f);
                 if (cam == null) return;
 
                 // 【2026-11-30】改画 A* 折线（世界经济就是把寻路结果直接画出来），不再画两点直线
@@ -141,7 +157,7 @@ namespace EconomyMod.UI
                                 seg.anchorMin = seg.anchorMax = Vector2.zero;
                                 seg.pivot = new Vector2(0f, 0.5f);
                                 seg.anchoredPosition = q1 + sdir * t;
-                                seg.sizeDelta = new Vector2(dash, LineWidth);
+                                seg.sizeDelta = new Vector2(dash, lineW);
                                 seg.localEulerAngles = new Vector3(0f, 0f, ang);
                                 simg.color = col;
                                 seg.gameObject.SetActive(true);
@@ -163,7 +179,7 @@ namespace EconomyMod.UI
                             mrt.anchorMin = mrt.anchorMax = Vector2.zero;
                             mrt.pivot = new Vector2(0.5f, 0.5f);
                             mrt.anchoredPosition = p1;
-                            mrt.sizeDelta = new Vector2(20f, 20f);
+                            mrt.sizeDelta = new Vector2(markSize, markSize);
                             var mimg = mk.GetComponent<Image>();
                             var sp = r.Sea ? SeaMarkerSprite() : MarkerSprite();
                             if (sp != null) { mimg.sprite = sp; mimg.preserveAspect = true; mimg.color = Color.white; }
