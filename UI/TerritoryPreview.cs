@@ -18,6 +18,18 @@ namespace EconomyMod.UI
         internal static Sprite Build(Kingdom k, int width, int height)
         {
             if (k == null || k.cities == null || k.cities.Count == 0) return null;
+
+            // 【2026-12-03 · 实机修「第一次打开是糊的」】
+            //   御前小地图按 190×120 建图，而托管面板走的是 256 宽高精度版；
+            //   第一次打开时 KingdomPanelWindow 还没创建，只能落到这份低分辨率采样上，
+            //   表现就是一块块糊色块，开过国家面板后命中高精度渲染器才变清楚。
+            //   这里把内部采样倍率抬到至少 256 宽（等比），再让 Image 用 Point 缩回 190 宽，
+            //   两条路径的观感就一致了。
+            if (width > 0 && height > 0 && width < 256)
+            {
+                int mul = Mathf.CeilToInt(256f / width);
+                if (mul > 1) { width *= mul; height *= mul; }
+            }
             int year = 0;
             try { year = Date.getCurrentYear(); } catch (Exception) { }
             long key = ((long)k.id * 1000003L) ^ ((long)year * 7919L) ^ ((long)width << 20) ^ height;
