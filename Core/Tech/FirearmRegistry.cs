@@ -201,8 +201,11 @@ namespace EconomyMod.Core.Tech
             if (string.IsNullOrEmpty(t.path_icon)) t.path_icon = "ui/Icons/iconKingdom";
 
             TechArmory.LinkIntoGame(t);
-            // 开工单铁律：不进原版池、也不能被"馈赠"派出去 —— LinkIntoGame 会把 can_be_given 置 true，这里收回。
-            t.can_be_given = false;
+            // 【2026-12-03 用户要求】允许玩家在「生物面板 → 背包」里手动把枪给生物。
+            //   原先按开工单铁律设了 false（怕敌国白嫖枪），但真正防白嫖的是 is_pool_weapon = false
+            //   （原版不会主动给任何人配这把枪）；can_be_given 只控制**玩家手动赠送**，
+            //   设 false 的后果是装备列表里点不出枪 —— 实机表现为「无法给予生物武器」。
+            t.can_be_given = true;
             TechArmory.RegisterItemLocale(s.Id);
             return true;
         }
