@@ -181,6 +181,38 @@ namespace EconomyMod.Core.Tech
                     t.path_gameplay_sprite = spritePath;
                     t.gameplay_sprites = sprites;
                     ArtLoaded++;
+
+                    // 【2026-12-03 · 对齐定论】UnitAvatarLoader.setImageParams 把 sprite 的 pivot
+                    // 直接钉在单位手上（sizeDelta = sprite.rect.size，pivot 归一化后赋给 rectTransform）。
+                    // 模组图片导入时的默认 pivot 不可控，所以这里**自己重建 Sprite**、
+                    // 显式把 pivot 定在「握把」= 画布左缘、垂直居中 (0, 0.5)：
+                    // 于是手抓住枪柄，枪身朝右自然伸出，不再依赖导入器的默认锚点。
+                    try
+                    {
+                        var src = sprites[0];
+                        if (src != null && src.texture != null)
+                        {
+                            var tr = src.textureRect;
+                            var fixedSprite = Sprite.Create(src.texture, tr, new Vector2(0f, 0.5f), src.pixelsPerUnit);
+                            if (fixedSprite != null)
+                            {
+                                fixedSprite.name = src.name;
+                                t.gameplay_sprites = new Sprite[] { fixedSprite };
+                            }
+                        }
+                    }
+                    catch (System.Exception) { }
+                    // 【2026-12-03 诊断】setImageParams 会把 sprite 的 pivot 钉在手上，
+                    // 所以错位量完全由 rect + pivot 决定；把这两个数打出来才能精确对齐。
+                    try
+                    {
+                        var rc = sprites[0].rect;
+                        var pv = sprites[0].pivot;
+                        Debug.Log("[ClassicalEconomics] 火器精灵 " + s.Id + " rect=" + rc.width + "x" + rc.height
+                            + " pivot=" + pv.x.ToString("0.##") + "," + pv.y.ToString("0.##")
+                            + " 归一=" + (pv.x / rc.width).ToString("0.###") + "," + (pv.y / rc.height).ToString("0.###"));
+                    }
+                    catch (System.Exception) { }
                 }
             }
             catch (System.Exception) { }
