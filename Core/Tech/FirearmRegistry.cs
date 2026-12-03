@@ -176,7 +176,10 @@ namespace EconomyMod.Core.Tech
             //   ItemTools.calcItemValues 也拿它算物品价值。原版武器档位是 5/10/15/20/30/40/50/70，
             //   clone 来的模板值很小，于是拿枪的小人一见到铁剑就换掉了。
             //   这里按「伤害 + 阶」推一个明显高于原版顶格(70)的值，火枪才守得住。
-            t.equipment_value = (int)(s.Damage / 12f) + s.Tier * 10;
+            // 原版对照（ItemLibrary 实测）：普通武器 damage 1~10、equipment_value 1~70；
+            // 唯一的"顶级奇物" shotgun 是 damage 10 × projectiles 12、equipment_value **600**。
+            // 所以火器的价值必须压过 600 这一档，否则在装备列表里仍被 shotgun 比下去。
+            t.equipment_value = 600 + (int)(s.Damage / 4f);
             // 【2026-12-02】美术探活：有自绘手持精灵（items/weapons/w_<id>）就用它，
             // 没有就保持 clone 来的弓贴图 —— 缺图不会变透明、也不会崩。
             try
