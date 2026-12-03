@@ -28,7 +28,8 @@ if ($dup.Count -gt 0) { Fail ("duplicate-firearm-id: " + ($dup.Name -join ',')) 
 if ($reg -notmatch 'internal static FirearmSpec ById\(') { Fail 'registry-must-expose-ById' }
 if ($reg -notmatch 'internal static int TierOf\(') { Fail 'registry-must-expose-TierOf' }
 if ($reg -notmatch 'is_pool_weapon\s*=\s*false') { Fail 'firearms-must-not-enter-vanilla-pool' }
-if ($reg -notmatch 'can_be_given\s*=\s*false') { Fail 'firearms-must-not-be-giftable' }
+# 2026-12-03：can_be_given 只控制玩家手动赠送，必须为 true（否则装备列表点不出枪）；防白嫖靠 is_pool_weapon=false。
+if ($reg -notmatch 'can_be_given\s*=\s*true') { Fail 'firearms-must-be-giftable-manually' }
 
 # --- B1: issuance must go through the city ledger and the three-stage rollback ---
 if ($issue -notmatch 'CityTreasury\.Withdraw\(') { Fail 'issuance-must-debit-city-treasury' }
