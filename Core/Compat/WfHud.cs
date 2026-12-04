@@ -50,6 +50,7 @@ namespace EconomyMod.Core.Compat
                 _diagLeft--;
                 Actor h = FirstPersonProbe.PossessedActor;
                 Core.RuntimeLog.Log("[3D] 探测：" + FirstPersonProbe.DebugLine() + " Host=" + (h != null ? h.name : "空"));
+                Core.RuntimeLog.Log("[3D] 全量状态：" + WfStateDump.Dump());
             }
             catch (Exception) { }
         }
