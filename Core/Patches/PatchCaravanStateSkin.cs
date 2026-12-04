@@ -44,6 +44,15 @@ namespace EconomyMod.Core.Patches
                 if (!Trade.CaravanUnits.IsCaravan(__0)) return;
                 if (!Trade.CaravanUnits.IsCarrying(__0)) return;
 
+                // 【2026-12-04 · Civilizations 兼容 P0-4】
+                //   它也在 getUnitTexturePath 上挂 postfix，把路径换成 `actors/civ_skins/*`；
+                //   我们再对那段路径做 `Replace("male","male_2")` 会造出**不存在的路径**，
+                //   结果是 calculateMainSprite 每帧空引用（静默刷错误，不影响玩法但污染日志）。
+                //   两道闸：①它在本场时我们完全不改路径；②只处理原版 actors/ 下的路径。
+                if (Compat.ModFlags.Civilizations) return;
+                if (__result.IndexOf("civ_skins", StringComparison.OrdinalIgnoreCase) >= 0) return;
+                if (!__result.StartsWith("actors/", StringComparison.OrdinalIgnoreCase)) return;
+
                 // 原版路径形如 actors/human/male_1 → 载货换成 male_2
                 if (__result.EndsWith("_1")) __result = __result.Substring(0, __result.Length - 2) + "_2";
                 else if (__result.Contains("/male")) __result = __result.Replace("male", "male_2");
