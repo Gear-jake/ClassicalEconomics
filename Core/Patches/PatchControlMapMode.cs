@@ -184,6 +184,12 @@ namespace EconomyMod.Core.Patches
         /// 当前地图模式：我们这一档开启时返回控制力模式。
         /// 注意 `pCheckOnlyOption` 是"只看选项、不看已选权能"的语义 —— 我们两种都认（只看自己的开关）。
         /// </summary>
+        // 【2026-12-04 · AW3 兼容 P0-1】必须比 AW3 更早跑。
+        //   双方都 prefix 同一方法且命中时 `return false` 短路；AW3 用 `Priority.First`，
+        //   我们原来是默认优先级 ⇒ 装了 AW3 时我们的两个前缀**永不执行**，
+        //   表现为「控制力地图点开没颜色」（确定性失效，不是偶发）。
+        //   我们排到 First 不会伤 AW3：我们这一档没开时会返回 true 放行，AW3 的前缀照常执行。
+        [HarmonyPriority(Priority.First)]
         private static bool BorderModePrefix(bool pCheckOnlyOption, ref MetaType __result)
         {
             try
@@ -204,6 +210,7 @@ namespace EconomyMod.Core.Patches
         /// 原版渲染链（ZoneCalculator → getCachedMapMetaAsset → getMapMetaAsset → getForcedMapMode）
         /// 读的就是这里；不接管它，地图会一直按"玩家当前选中的地图模式权能"上色。
         /// </summary>
+        [HarmonyPriority(Priority.First)]
         private static bool ForcedModePrefix(ref MetaType __result)
         {
             try
