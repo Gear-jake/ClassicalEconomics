@@ -911,7 +911,8 @@ if (World.world == null)
 
                 // 【接缝】新系统每帧轮询（目前只有商队用；Poll 内部自带早退，常态开销为一次布尔判断）。
                 try { Core.NewSystems.AnnualDispatcher.Poll(); } catch (System.Exception) { }
-                try { Core.Patches.PatchTaxFlow.Heartbeat(UnityEngine.Time.deltaTime); } catch (System.Exception) { }   // 税链静默死亡断言
+                try { Core.Patches.PatchTaxFlow.Heartbeat(UnityEngine.Time.deltaTime); } catch (System.Exception) { }
+                try { Core.Compat.WfHud.Tick(); } catch (System.Exception) { }   // 3D HUD 惰性创建 + 诊断   // 税链静默死亡断言
 
             // 【2026-11-26】科技军械轮询已移除。
 

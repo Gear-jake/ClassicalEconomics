@@ -28,6 +28,32 @@ namespace EconomyMod.Core.Compat
         private Text _line2;
         private float _nextRefresh;
 
+        private static bool _ensured;
+        private static float _nextDiag;
+        private static int _diagLeft = 6;
+
+        /// <summary>
+        /// 每帧轻量驱动（EconomyModMain 调）：
+        /// ① Worldfall 可能比我们晚加载 ⇒ HUD 必须**惰性重试创建**，不能只在启动时试一次；
+        /// ② 前 6 次把反射解析结果打进日志，定位「面板为什么没出现」。
+        /// </summary>
+        internal static void Tick()
+        {
+            try
+            {
+                if (_ensured && _diagLeft <= 0) return;
+                if (!ModFlags.Worldfall) return;
+                if (!_ensured) { _ensured = true; Ensure(); Core.RuntimeLog.Log("[3D] 检测到 Worldfall，HUD 宿主已创建"); }
+                if (_diagLeft <= 0) return;
+                if (UnityEngine.Time.unscaledTime < _nextDiag) return;
+                _nextDiag = UnityEngine.Time.unscaledTime + 5f;
+                _diagLeft--;
+                Actor h = FirstPersonProbe.PossessedActor;
+                Core.RuntimeLog.Log("[3D] 探测：" + FirstPersonProbe.DebugLine() + " Host=" + (h != null ? h.name : "空"));
+            }
+            catch (Exception) { }
+        }
+
         /// <summary>幂等创建宿主对象（随场景保留）。</summary>
         internal static void Ensure()
         {
@@ -54,9 +80,11 @@ namespace EconomyMod.Core.Compat
             var panel = new GameObject("panel", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(transform, false);
             _root = panel.GetComponent<RectTransform>();
-            _root.anchorMin = _root.anchorMax = new Vector2(0f, 1f);
-            _root.pivot = new Vector2(0f, 1f);
-            _root.anchoredPosition = new Vector2(12f, -12f);
+            // 【2026-12-04】放**左下角**：右上角被 Worldfall 自己的王国信息面板占着，
+            //   左上角是它的调试/FPS 行，只有左下角是空的（原版热键栏在底部正中）。
+            _root.anchorMin = _root.anchorMax = new Vector2(0f, 0f);
+            _root.pivot = new Vector2(0f, 0f);
+            _root.anchoredPosition = new Vector2(12f, 96f);
             _root.sizeDelta = new Vector2(320f, 76f);
             var img = panel.GetComponent<Image>();
             img.color = new Color(0.06f, 0.08f, 0.10f, 0.82f);

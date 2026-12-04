@@ -139,6 +139,23 @@ namespace EconomyMod.Core.Compat
             catch (Exception) { }
         }
 
+        /// <summary>诊断用：把反射解析结果拼成一行（定位「面板为什么不出现」）。</summary>
+        internal static string DebugLine()
+        {
+            try
+            {
+                if (!_modResolved) ResolveMod();
+                object inst = _modInstanceProp != null ? _modInstanceProp.GetValue(null, null)
+                              : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
+                return "WorldBoxMod=" + (_modInstanceProp != null || _modInstanceField != null ? "找到" : "未找到")
+                    + " Instance=" + (inst != null ? "有" : "空")
+                    + " IsFirstPerson属性=" + (_modIsFirstPersonProp != null ? "有" : "无")
+                    + " Host属性=" + (_modHostProp != null ? "有" : "无")
+                    + " 判定=" + (InFirstPersonMode() ? "3D" : "2D");
+            }
+            catch (System.Exception e) { return "诊断失败:" + e.Message; }
+        }
+
         /// <summary>当前被附身的单位（3D 扮演对象）；不在 3D 或取不到时返回 null。</summary>
         internal static Actor PossessedActor
         {
