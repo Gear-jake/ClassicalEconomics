@@ -106,7 +106,7 @@ namespace EconomyMod.UI
                 if (d > 0.01f) ppu = d;
             }
             catch (Exception) { }
-            float markSize = Mathf.Clamp(ppu * 1.4f, 10f, 48f);
+            float markSize = Mathf.Clamp(ppu * 2.4f, 16f, 72f);   // 【2026-12-04 用户要求】图标再大点：1.4→2.4 倍，上限 48→72
             float lineW = Mathf.Clamp(ppu * 0.16f, 1f, 5f);
                 if (cam == null) return;
 
