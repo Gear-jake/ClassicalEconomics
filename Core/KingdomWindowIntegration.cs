@@ -89,16 +89,33 @@ namespace EconomyMod.Core
             sb.Append(new string(' ', depth * 2)).Append(t.name).Append(sz).Append('\n');
             for (int i = 0; i < t.childCount; i++)
                 DumpChildren(t.GetChild(i), depth + 1, sb, maxDepth);
-        }        private static bool InjectEntry(StatsWindow window)
+        }        private static readonly System.Collections.Generic.HashSet<string> _logged = new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>诊断：同一原因只打一次，避免每帧刷屏。</summary>
+        private static void LogOnce(string pMsg)
+        {
+            try
+            {
+                if (!_logged.Add(pMsg)) return;
+                Core.RuntimeLog.Log("[国家窗口] " + pMsg);
+            }
+            catch (System.Exception) { }
+        }
+
+        private static bool InjectEntry(StatsWindow window)
         {
             try
             {
                 var cfg = UnrestConfig.Instance;
-                if (cfg == null || !cfg.NationPlayEnabled || window == null) return false;
+                if (cfg == null || !cfg.NationPlayEnabled || window == null)
+                {
+                    LogOnce("未注入：配置未开（NationPlayEnabled=" + (cfg != null ? cfg.NationPlayEnabled.ToString() : "配置为空") + "）");
+                    return false;
+                }
 
                 Transform background = window.transform.Find("Background");
                 if (background == null) background = FindChild(window.transform, "Background");
-                if (background == null) return false;
+                if (background == null) { LogOnce("未注入：找不到 Background 节点"); return false; }
                 // 幂等：入口钮宿主动态（原版按钮列容器），须全树查找防重复注入
                 if (FindChild(window.transform, ButtonName) != null) return false;
 
