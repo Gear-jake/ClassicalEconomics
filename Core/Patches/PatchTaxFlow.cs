@@ -80,6 +80,16 @@ namespace EconomyMod.Core.Patches
 
         private static bool _dujYieldLogged;
 
+        // 【2026-12-04 · 帝国盒子兼容 P0-2】运行期断言：
+        //   帝盒会按 OriginalBeh 删掉原版 AssetManager.tasks_* 再插自己的，
+        //   挂在 BehActorGiveTax.execute 上的本补丁就**永不执行**——静默、无报错。
+        //   这里统计执行次数：命中一次打一条接管日志；帝盒在场且 60 秒内一次都没命中，
+        //   打一条明确警告，让"税链死了"在日志里可见，而不是等玩家发现国库不涨。
+        private static int _execCount;
+        private static bool _takeoverLogged;
+        private static float _watch;
+        private static bool _warnedSilent;
+
         /// <summary>只记一次：实机日志要能看出「税链已切换到外交大修」，否则数值对不上时无从判断。</summary>
         private static void LogDujYieldOnce()
         {
@@ -98,8 +108,42 @@ namespace EconomyMod.Core.Patches
         /// 只做一次 bool 判断（Enabled 短路，不读 Stopwatch、不分配）；开启时每市民多一次
         /// Stopwatch 读数（≈25ns）。方法体原样搬到 <see cref="PrefixBody"/>，早退分支一个不动。
         /// </summary>
+        /// <summary>记一次执行；首次命中打接管日志。</summary>
+        private static void NoteExecution()
+        {
+            try
+            {
+                _execCount++;
+                if (_takeoverLogged) return;
+                _takeoverLogged = true;
+                if (Compat.ModFlags.Empirecraft)
+                    Core.RuntimeLog.Log("[税链] 已接管市民税收分支（帝盒在场，但原版 execute 仍在跑 ⇒ 本链有效）");
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>
+        /// 每帧心跳（EconomyModMain 调用）。帝盒在场且 60 秒内一次都没执行过 ⇒ 打一条警告（只打一次）：
+        /// 那是「税链被静默接管」的硬证据，否则玩家只会看到国库不涨而查不出原因。
+        /// </summary>
+        internal static void Heartbeat(float pDelta)
+        {
+            if (_warnedSilent) return;
+            try
+            {
+                if (!Compat.ModFlags.Empirecraft) return;
+                if (_execCount > 0) { _warnedSilent = true; return; }
+                _watch += pDelta;
+                if (_watch < 60f) return;
+                _warnedSilent = true;
+                Core.RuntimeLog.Log("[税链][警告] 帝盒在场且 60 秒内本补丁一次都没执行 —— 它删掉了原版 BehActorGiveTax，税链已被接管：我方税率只影响显示，不再产生实际征收。");
+            }
+            catch (System.Exception) { }
+        }
+
         private static bool Prefix(Actor pActor, ref BehResult __result)
         {
+            NoteExecution();
             long sub = PerfCounters.BeginSub();
             bool takeOver = PrefixBody(pActor, ref __result);
             PerfCounters.EndSub("TaxFlow.Prefix", sub);
