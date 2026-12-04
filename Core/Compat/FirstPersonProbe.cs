@@ -93,7 +93,10 @@ namespace EconomyMod.Core.Compat
                 {
                     object inst = _modInstanceProp != null ? _modInstanceProp.GetValue(null, null)
                                   : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
-                    if (inst != null) return (bool)_modIsFirstPersonProp.GetValue(inst, null);
+                    bool v = inst != null && (bool)_modIsFirstPersonProp.GetValue(inst, null);
+                    if (v) return true;
+                    // 实测 IsFirstPerson 恒 false：装了 Worldfall 且正在操控某个单位，就按 3D 处理
+                    if (WorldfallPresent && ControlledActor != null) return true;
                 }
             }
             catch (Exception) { }
@@ -156,6 +159,21 @@ namespace EconomyMod.Core.Compat
             catch (System.Exception e) { return "诊断失败:" + e.Message; }
         }
 
+        /// <summary>
+        /// 【2026-12-05】原版「当前被玩家操控的单位」。
+        /// 这是比 Worldfall 内部字段更可靠的信号：实测 WorldBoxMod.Instance 上
+        /// IsFirstPerson 恒 false、Host 恒 null（它们不是运行时状态），
+        /// 而 Worldfall 的附身走的就是原版 `ControllableUnit` 那套（Combat Gods 也用 setControllableCreature 进 3D）。
+        /// </summary>
+        internal static Actor ControlledActor
+        {
+            get
+            {
+                try { return ControllableUnit.getControllableUnit(); }
+                catch (Exception) { return null; }
+            }
+        }
+
         /// <summary>当前被附身的单位（3D 扮演对象）；不在 3D 或取不到时返回 null。</summary>
         internal static Actor PossessedActor
         {
@@ -167,8 +185,13 @@ namespace EconomyMod.Core.Compat
                     if (_modHostProp == null) return null;
                     object inst = _modInstanceProp != null ? _modInstanceProp.GetValue(null, null)
                                   : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
-                    if (inst == null) return null;
-                    return _modHostProp.GetValue(inst, null) as Actor;
+                    if (inst != null)
+                    {
+                        var viaWf = _modHostProp.GetValue(inst, null) as Actor;
+                        if (viaWf != null) return viaWf;
+                    }
+                    // Worldfall 的 Host 实测恒 null ⇒ 回落原版「正在操控的单位」
+                    return ControlledActor;
                 }
                 catch (Exception) { return null; }
             }
