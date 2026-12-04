@@ -66,6 +66,17 @@ namespace EconomyMod.Core.Compat
         private static int _resolvedGeneration = -1;
         private static readonly List<MemberInfo> _modeMembers = new List<MemberInfo>();
 
+        // 【2026-12-04 · 反编译实测更正】Worldfall 0.9.x 的真实入口是
+        //   `FirstPerson.WorldBoxMod`（public 类型）上的**静态 Instance**，状态是它的**实例属性**：
+        //   IsFirstPerson / GodShown / Diving / AnyMenuOpen / Host / View / Shown / SceneTerrain。
+        //   原来的候选表只有 `FirstPerson.WorldSteps` + static bool，永远匹配不到 ⇒
+        //   InFirstPersonMode() 恒 false（3D 下平滑边界不让位、投射物守卫前提失真）。
+        private static bool _modResolved;
+        private static PropertyInfo _modInstanceProp;
+        private static FieldInfo _modInstanceField;
+        private static PropertyInfo _modIsFirstPersonProp;
+        private static PropertyInfo _modHostProp;
+
         static FirstPersonProbe()
         {
             AppDomain.CurrentDomain.AssemblyLoad += (_, __) =>
@@ -74,6 +85,19 @@ namespace EconomyMod.Core.Compat
 
         internal static bool InFirstPersonMode()
         {
+            // 首选：WorldBoxMod.Instance.IsFirstPerson（实测的 0.9.x 形状）
+            try
+            {
+                if (!_modResolved) ResolveMod();
+                if (_modIsFirstPersonProp != null)
+                {
+                    object inst = _modInstanceProp != null ? _modInstanceProp.GetValue(null, null)
+                                  : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
+                    if (inst != null) return (bool)_modIsFirstPersonProp.GetValue(inst, null);
+                }
+            }
+            catch (Exception) { }
+
             int generation = System.Threading.Volatile.Read(ref _assemblyGeneration);
             if (_resolvedGeneration != generation)
             {
@@ -90,6 +114,47 @@ namespace EconomyMod.Core.Compat
                 catch (Exception) { }
             }
             return false;
+        }
+
+        /// <summary>解析 FirstPerson.WorldBoxMod：静态 Instance + 实例属性 IsFirstPerson / Host。</summary>
+        private static void ResolveMod()
+        {
+            _modResolved = true;
+            try
+            {
+                const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic;
+                Type mod = null;
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    try { mod = asm.GetType("FirstPerson.WorldBoxMod", false); } catch (Exception) { }
+                    if (mod != null) break;
+                }
+                if (mod == null) return;
+
+                _modInstanceProp = mod.GetProperty("Instance", BindingFlags.Static | any);
+                _modInstanceField = mod.GetField("Instance", BindingFlags.Static | any);
+                _modIsFirstPersonProp = mod.GetProperty("IsFirstPerson", BindingFlags.Instance | any);
+                _modHostProp = mod.GetProperty("Host", BindingFlags.Instance | any);
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>当前被附身的单位（3D 扮演对象）；不在 3D 或取不到时返回 null。</summary>
+        internal static Actor PossessedActor
+        {
+            get
+            {
+                try
+                {
+                    if (!_modResolved) ResolveMod();
+                    if (_modHostProp == null) return null;
+                    object inst = _modInstanceProp != null ? _modInstanceProp.GetValue(null, null)
+                                  : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
+                    if (inst == null) return null;
+                    return _modHostProp.GetValue(inst, null) as Actor;
+                }
+                catch (Exception) { return null; }
+            }
         }
 
         private static void ResolveMembers()
