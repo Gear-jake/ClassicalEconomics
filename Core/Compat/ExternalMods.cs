@@ -10,6 +10,11 @@ namespace EconomyMod.Core.Compat
         DiploOverhaul = 1, // 外交大修
         ModernWar = 2,   // 近代战争
         Yamato = 3,      // 大和民族
+        // 【2026-12-04 兼容战役】新增四家（只加不改，顺序即稳定 id）
+        Aw3 = 4,         // 春秋 AncientWarfare3
+        Civilizations = 5,
+        CombatGods = 6,
+        Worldfall = 7,
     }
 
     /// <summary>能力：上层只问"有没有这个能力"，不问"它是哪个模组的第几个方法"。</summary>
@@ -54,7 +59,8 @@ namespace EconomyMod.Core.Compat
     {
         private static readonly List<IExternalMod> _mods = new List<IExternalMod>(4);
         private static bool _probed;
-        private static readonly string[] _health = new string[4];
+        // 【2026-12-04】按枚举总量分配：原来是钉死 4，扩枚举会直接下标越界（侦察报告 P0-6）。
+        private static readonly string[] _health = new string[8];
 
         internal static void Register(IExternalMod mod)
         {
@@ -71,7 +77,8 @@ namespace EconomyMod.Core.Compat
             {
                 bool ok = false;
                 try { ok = _mods[i].Probe(); } catch (Exception) { ok = false; }
-                _health[(int)_mods[i].Id] = _mods[i].DisplayName + "=" + (ok ? ("ok/" + _mods[i].Version) : (_mods[i].Present ? "version-too-low" : "absent"));
+                if ((int)_mods[i].Id >= _health.Length) continue;   // 扩容护栏
+            _health[(int)_mods[i].Id] = _mods[i].DisplayName + "=" + (ok ? ("ok/" + _mods[i].Version) : (_mods[i].Present ? "version-too-low" : "absent"));
             }
         }
 

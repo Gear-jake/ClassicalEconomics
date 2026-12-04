@@ -611,6 +611,7 @@ namespace EconomyMod
             Core.Compat.ExternalMods.Register(new Core.Compat.DiploOverhaulAdapter());
             Core.Compat.ExternalMods.ProbeAll();
             Core.RuntimeLog.Log("[兼容] 外部模组：" + Core.Compat.ExternalMods.HealthLine());
+            Core.RuntimeLog.Log("[兼容] 在场判定：" + Core.Compat.ModFlags.Line());
         }
         catch (System.Exception) { }
 
