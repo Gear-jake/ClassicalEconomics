@@ -603,7 +603,11 @@ namespace EconomyMod.Core
                 }
                 catch (System.Exception) { }
             }
-            all.RemoveAll(a => a == null || a.equipment_value <= 0 || a.base_stats == null);
+            // 【2026-12-04 · 近代战争兼容 P0】不要把别人的「需要配套资源」的装备放进随机池：
+            //   近代战争的制式枪注册成 is_pool_weapon=true 且 value 很高，会被我们的分档随机抽中，
+            //   但它的弹药计数在别处（emw.smallarms.rounds）——我们只发枪不发弹，
+            //   结果是单位拿着栓动枪打刺刀（Dry→BayonetMelee），而且不报任何错。
+            all.RemoveAll(a => a == null || a.equipment_value <= 0 || a.base_stats == null || IsForeignKit(a));
             all.Sort((x, y) => x.equipment_value.CompareTo(y.equipment_value));
             int n = all.Count;
             if (n == 0) return;
@@ -614,6 +618,23 @@ namespace EconomyMod.Core
                 else if (p < 0.8f) _midPool.Add(all[i]);
                 else _strongPool.Add(all[i]);
             }
+        }
+
+        /// <summary>
+        /// 【2026-12-04】外部模组自带配套资源/弹药的装备：一律不进我们的随机池。
+        /// 目前只挡近代战争（id 前缀 em_ / equipment_subtype em_firearm）。新增外部模组时在这里加一条。
+        /// </summary>
+        private static bool IsForeignKit(ItemAsset a)
+        {
+            try
+            {
+                string id = a.id ?? string.Empty;
+                string subtype = a.equipment_subtype ?? string.Empty;
+                if (id.StartsWith("em_", System.StringComparison.Ordinal)) return true;
+                if (string.Equals(subtype, "em_firearm", System.StringComparison.Ordinal)) return true;
+            }
+            catch (System.Exception) { }
+            return false;
         }
 
         /// <summary>
