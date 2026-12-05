@@ -88,7 +88,7 @@ namespace EconomyMod.Core.Map
 
         // Only this renderer publishes political pixels while it owns the layer.
         [HarmonyPrefix, HarmonyPatch(typeof(ZoneCalculator), "applyMetaColorsToZone")]
-        private static bool NativePaint(ZoneCalculator __instance) => !CanRender(__instance);
+        private static bool NativePaint(ZoneCalculator __instance) { NotePaint(); return !CanRender(__instance); }
 
         [HarmonyPrefix, HarmonyPatch(typeof(ZoneCalculator), "applyMetaColorsToZoneFull")]
         private static bool NativeFullPaint(ZoneCalculator __instance) => !CanRender(__instance);
@@ -98,6 +98,34 @@ namespace EconomyMod.Core.Map
 
         private static int _switchFrame = -1;
         private static bool _renderEnabled;
+
+        // 【2026-12-05 · 帝国盒子兼容】它也在 applyMetaColorsToZone 上打前缀；Harmony 是先到先得，
+        //   先返回 false 的那家赢、另一家静默失效。这里数执行次数，帝盒在场且 60 秒零执行就告警，
+        //   不再出现「平滑边境开了没反应」的黑箱。
+        private static long _paintCount;
+        private static float _paintWatch;
+        private static bool _paintWarned;
+
+        private static void NotePaint()
+        {
+            try { _paintCount++; if (_paintWarned) _paintWarned = false; }
+            catch (System.Exception) { }
+        }
+
+        internal static void Heartbeat(float pDelta)
+        {
+            if (_paintWarned) return;
+            try
+            {
+                if (!Compat.ModFlags.Empirecraft) return;   // 只在帝盒在场时判
+                if (_paintCount > 0) { _paintWarned = true; return; }
+                _paintWatch += pDelta;
+                if (_paintWatch < 60f) return;
+                _paintWarned = true;
+                Core.RuntimeLog.Log("[地图][警告] 帝盒在场且 60 秒内 applyMetaColorsToZone 前缀一次都没执行 —— 平滑边境被它的同名前缀压掉（Harmony 先到先得）。");
+            }
+            catch (System.Exception) { }
+        }
 
         private static bool RenderEnabled()
         {
