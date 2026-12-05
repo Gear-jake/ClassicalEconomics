@@ -298,3 +298,14 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 类型 | Postfix（把返回值替换为我方税源） |
 | 用途 | AW3 没有经济系统、只有年度仪表；它的腐败/贡金/宗藩三条链唯一输入就是这两个方法。接上后它读到的税值来自我方城市库存与阶层税率 |
 | 风险 | 低。AW3 不在场时完全不安装；经济重构总开关关闭时主动让位（不改它的原值）；全程 try/catch，改版只打跳过日志 |
+
+### EmpirecraftAdapter
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Compat/EmpirecraftAdapter.cs` |
+| HarmonyId | 无（纯反射读，不打补丁） |
+| 目标 | `KingdomExtension.Money`（帝盒自建国库，long）；`EmpireCraftWorldLawLibrary.empirecraft_law_no_commoners`（无小人模式法则） |
+| 类型 | 只读适配器 |
+| 用途 | 帝盒有自己的 long 国库，与我们的 KingdomTreasury 互不可见；读它出来供面板并排显示，避免同屏两个国库却不知道谁是谁 |
+| 风险 | 低。只读、不调 LedgerTransfer、不写帝盒数据；帝盒不在场或改版只打跳过日志（2 秒节流重试） |
