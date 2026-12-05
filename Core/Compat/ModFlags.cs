@@ -117,6 +117,24 @@ namespace EconomyMod.Core.Compat
             return s;
         }
 
+        /// <summary>
+        /// 玩家可读的「当前接入了什么」摘要（设置面板与启动日志共用）。
+        /// 只列在场的；都不在场时返回「无外部模组」。
+        /// </summary>
+        internal static string Adapted()
+        {
+            string s = "";
+
+            if (Aw3) s += (s.Length > 0 ? "、" : "") + "春秋(税源桥)";
+            if (Empirecraft) s += (s.Length > 0 ? "、" : "") + "帝盒(国库只读+市场/军饷让渡)";
+            if (Diplomacy) s += (s.Length > 0 ? "、" : "") + "外交大修(账本对照+F5让位)";
+            if (ModernWar) s += (s.Length > 0 ? "、" : "") + "近代战争(装备发行让位)";
+            if (Civilizations) s += (s.Length > 0 ? "、" : "") + "Civilizations(只读桥+面板)";
+            if (CombatGods) s += (s.Length > 0 ? "、" : "") + "CombatGods(召唤兽过滤)";
+            if (Worldfall) s += (s.Length > 0 ? "、" : "") + "Worldfall(3D面板·暂停)";
+            return s.Length == 0 ? "无外部模组" : s;
+        }
+
         /// <summary>证据明细（启动打一次）：命中的靠什么证据、没命中的说明两条都没找到。</summary>
         internal static string Evidence()
         {

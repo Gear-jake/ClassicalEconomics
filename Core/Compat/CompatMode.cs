@@ -342,6 +342,9 @@ namespace EconomyMod.Core.Compat
                 _evidence = _detected
                     ? ("检测到 " + string.Join("、", hits.ToArray()) + "（判据：Mods / StreamingAssets\\mods / 创意工坊 三处 mod.json 存在）")
                     : "未检测到帝盒/外交大修/近代战争（判据：Mods / StreamingAssets\\mods / 创意工坊 三处 mod.json 存在）";
+                // 【2026-12-05】用户反馈「看不出现在在兼容谁」：把逐模组接入清单拼进同一段说明，
+                //   设置面板与启动日志共用这一行，不再需要翻代码或猜。
+                try { _evidence += "；当前接入：" + ModFlags.Adapted(); } catch (Exception) { }
             }
             catch (Exception e)
             {
