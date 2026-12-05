@@ -50,6 +50,8 @@ namespace EconomyMod.Core.Compat
         //   实机表现就是「装了 Combat Gods 却显示未在场」。
         private static readonly bool[] _scannedIndex = new bool[7];
         private static int _assemblyCount = -1;
+        /// <summary>未命中的模组每隔这么久重扫一次（模组可能晚于我们加载）。</summary>
+        private static float _nextRescan;
 
         internal static bool Aw3 { get { return Probe(0); } }
         internal static bool Empirecraft { get { return Probe(1); } }
@@ -64,6 +66,15 @@ namespace EconomyMod.Core.Compat
             try
             {
                 if (_hit[pIndex]) return true;
+
+                // 【2026-12-05 代码审查·Critical】热路径快返回：
+                //   `IsCivilizedActor()` 每个单位每帧都会问 `ModFlags.CombatGods`，
+                //   而下面那句 `AppDomain.GetAssemblies()` **每次都会分配一个数组** ——
+                //   放在热路径上就是每帧上千次小分配（GC 压力）。
+                //   已得出结论且未到重扫窗口时，直接返回，不碰 GetAssemblies。
+                float nowSec = UnityEngine.Time.unscaledTime;
+                if (_scannedIndex[pIndex] && nowSec < _nextRescan) return false;
+
                 var asms = AppDomain.CurrentDomain.GetAssemblies();
                 if (asms.Length != _assemblyCount)
                 {
@@ -72,6 +83,7 @@ namespace EconomyMod.Core.Compat
                 }
                 if (_scannedIndex[pIndex]) return false;
                 _scannedIndex[pIndex] = true;
+                _nextRescan = nowSec + 2f;   // 本轮扫完，2 秒内不再重复扫
 
                 // 证据一：程序集名子串
                 var tokens = Tokens[pIndex];

@@ -350,6 +350,9 @@ namespace EconomyMod
         private static System.Reflection.FieldInfo _mapStatsField;
         private static System.Reflection.MethodInfo _getYearMethod;
         private static bool _reflectionReady;
+        // 【2026-12-05 审查】Civ 数据桥的补探窗口（前 60 秒每 2 秒一次）
+        private static float _civProbeUntil = -1f;
+        private static float _nextCivProbe;
 
         /// <summary>
         /// 通过反射读取 MapBox.map_stats.get_year() 获取真实游戏年份（Int32）。
@@ -614,7 +617,20 @@ namespace EconomyMod
             Core.RuntimeLog.Log("[兼容] 在场判定：" + Core.Compat.ModFlags.Line());
             Core.RuntimeLog.Log("[兼容] 在场证据：" + Core.Compat.ModFlags.Evidence());
             if (Core.Compat.ModFlags.Worldfall) { try { Core.Compat.WfHud.Ensure(); } catch (System.Exception) { } }
-            try { Core.Compat.CivMetrics.ProbeNow(); } catch (System.Exception) { }   // Civ 数据桥显式探针
+            // 【2026-12-05 代码审查·High】Civ 数据桥原来只在启动探一次：源码模组加载早，但
+            //   Civ 若晚于我们加载，那一次就会永久判成「未接入」（与 ModFlags 修过的漏检同类）。
+            //   这里在前 60 秒内每 2 秒补探一次，之后彻底停手（正常情况首轮就命中，后续只是空转）。
+            try
+            {
+                float nowSec = UnityEngine.Time.unscaledTime;
+                if (_civProbeUntil < 0f) _civProbeUntil = nowSec + 60f;
+                if (nowSec < _civProbeUntil && nowSec >= _nextCivProbe)
+                {
+                    _nextCivProbe = nowSec + 2f;
+                    Core.Compat.CivMetrics.ProbeNow();
+                }
+            }
+            catch (System.Exception) { }
         }
         catch (System.Exception) { }
 
