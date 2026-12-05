@@ -4,30 +4,47 @@ using UnityEngine;
 namespace EconomyMod.Core.Compat
 {
     /// <summary>
-    /// 【2026-12-04 · 兼容 W-A】把「有没有某个外部模组」收敛成**逐模组谓词**。
+    /// 【2026-12-04 建；2026-12-05 加固】逐模组在场谓词。
     ///
-    /// 为什么不再用 CompatMode.Active 这种全局总闸：七份侦察报告里有三份（AW3 / 帝国盒子 / Civilizations）
-    /// 独立指出「全局总闸粒度太粗」——装外交大修也判成帝盒模式的旧 bug 就是同一类。
-    /// 现在每一处让位/夺舍只在**它自己那一家**在场时生效。
-    ///
-    /// 判据沿用 CompatMode 的纪律：**只按程序集名做纯文本匹配，绝不引用/加载第三方类型**，
-    /// 命中一次永久缓存（程序集不会卸载），绝不抛异常。
+    /// 加固原因（用户质疑「误检怎么办」）：原来只按**程序集名子串**判，这有三个真实风险：
+    ///   ① 程序集名可能与目录名/模组名不同（AW3 的目录是 `Ancient Warfare 3`，带空格）；
+    ///   ② 帝盒的编译产物 DLL 名是中文（`长明火_CHM_EMPIRECRAFT_帝国盒子_`），子串未必命中；
+    ///   ③ 纯子串匹配还可能被无关程序集误命中（假阳）。
+    /// 现在改成**双证据**：程序集名子串 **或** 该模组的招牌类型在场，二者其一即判在场；
+    /// 并且把「是靠哪一条证据命中的」打进日志，误检能被看见而不是靠猜。
     /// </summary>
     internal static class ModFlags
     {
+        /// <summary>每家两条证据：程序集名子串 + 招牌类型全名（类型这条更可靠）。</summary>
         private static readonly string[][] Tokens =
         {
-            new[] { "ancientwarfare" },              // 春秋 AW3
-            new[] { "empirecraft" },                 // 帝国盒子
-            new[] { "diplomacyoverhaul", "diplomacy_overhaul" },
-            new[] { "earlymodern", "earlymordenwar" },
-            new[] { "civilizations" },
-            new[] { "sakuga" },                      // Combat Gods
-            new[] { "worldfall" },
+            new[] { "ancientwarfare", "ancient warfare" },                                  // 春秋 AW3
+            new[] { "empirecraft", "帝国盒子", "empire craft" },                              // 帝国盒子
+            new[] { "diplomacyoverhaul", "diplomacy_overhaul", "diplomacy overhaul" },        // 外交大修
+            new[] { "earlymodern", "earlymordenwar", "re-earlymordenwar" },                   // 近代战争
+            new[] { "civilizations" },                                                        // Civilizations
+            new[] { "sakuga" },                                                               // Combat Gods
+            new[] { "worldfall" },                                                            // Worldfall
         };
 
-        private static readonly bool[] _hit = new bool[Tokens.Length];
-        private static readonly bool[] _scanned = new bool[Tokens.Length];
+        /// <summary>招牌类型：这些类型一旦能解析到，说明该模组真的加载了（比程序集名可靠）。</summary>
+        private static readonly string[][] ProbeTypes =
+        {
+            new[] { "AncientWarfare3.core.policy.CityEconomyService" },
+            new[] { "EmpireCraftWorldLawLibrary", "ExtensionManager`2" },
+            new[] { "DiplomacyOverhaul.Core.Plugin" },
+            new[] { "MilitaryIndustry" },
+            new[] { "Civilizations.Research", "Civilizations.Politics" },
+            new[] { "Sakuga.SakugaMod" },
+            new[] { "FirstPerson.WorldBoxMod" },
+        };
+
+        private static readonly string[] Names =
+        { "AW3", "帝国盒子", "外交大修", "近代战争", "Civilizations", "CombatGods", "Worldfall" };
+
+        private static readonly bool[] _hit = new bool[7];
+        private static readonly string[] _evidence = new string[7];
+        private static bool _scanned;
         private static int _assemblyCount = -1;
 
         internal static bool Aw3 { get { return Probe(0); } }
@@ -43,38 +60,73 @@ namespace EconomyMod.Core.Compat
             try
             {
                 if (_hit[pIndex]) return true;
-                // 程序集数量变了才重扫（新模组载入后会自动跟上），否则用缓存结果。
                 var asms = AppDomain.CurrentDomain.GetAssemblies();
-                if (_scanned[pIndex] && asms.Length == _assemblyCount) return false;
+                if (_scanned && asms.Length == _assemblyCount) return false;
                 _assemblyCount = asms.Length;
-                var names = Tokens[pIndex];
+                _scanned = true;
+
+                // 证据一：程序集名子串
+                var tokens = Tokens[pIndex];
                 for (int i = 0; i < asms.Length; i++)
                 {
                     string n = null;
                     try { n = asms[i].GetName().Name; } catch (Exception) { }
                     if (string.IsNullOrEmpty(n)) continue;
-                    for (int k = 0; k < names.Length; k++)
+                    for (int k = 0; k < tokens.Length; k++)
                     {
-                        if (n.IndexOf(names[k], StringComparison.OrdinalIgnoreCase) >= 0)
+                        if (n.IndexOf(tokens[k], StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             _hit[pIndex] = true;
-                            _scanned[pIndex] = true;
+                            _evidence[pIndex] = "asm:" + n;
                             return true;
                         }
                     }
                 }
-                _scanned[pIndex] = true;
+
+                // 证据二：招牌类型（更可靠；能避开程序集改名/中文 DLL 名）
+                var types = ProbeTypes[pIndex];
+                for (int i = 0; i < asms.Length; i++)
+                {
+                    for (int k = 0; k < types.Length; k++)
+                    {
+                        Type t = null;
+                        try { t = asms[i].GetType(types[k], false); } catch (Exception) { }
+                        if (t != null)
+                        {
+                            _hit[pIndex] = true;
+                            try { _evidence[pIndex] = "type:" + types[k] + "@" + asms[i].GetName().Name; }
+                            catch (Exception) { _evidence[pIndex] = "type:" + types[k]; }
+                            return true;
+                        }
+                    }
+                }
                 return false;
             }
             catch (Exception) { return false; }
         }
 
-        /// <summary>一行诊断：`AW3=0 帝盒=1 外交=0 近代=0 Civ=1 CG=1 WF=1`。</summary>
+        /// <summary>一行诊断：`AW3=0 帝盒=0 外交=0 近代=0 Civ=1 CG=1 WF=1`。</summary>
         internal static string Line()
         {
-            return "AW3=" + (Aw3 ? 1 : 0) + " 帝盒=" + (Empirecraft ? 1 : 0) + " 外交=" + (Diplomacy ? 1 : 0)
-                + " 近代=" + (ModernWar ? 1 : 0) + " Civ=" + (Civilizations ? 1 : 0)
-                + " CG=" + (CombatGods ? 1 : 0) + " WF=" + (Worldfall ? 1 : 0);
+            string s = "";
+            for (int i = 0; i < Names.Length; i++)
+            {
+                if (i > 0) s += " ";
+                s += Names[i] + "=" + (Probe(i) ? "1" : "0");
+            }
+            return s;
+        }
+
+        /// <summary>证据明细（启动打一次）：命中的靠什么证据、没命中的说明两条都没找到。</summary>
+        internal static string Evidence()
+        {
+            string s = "";
+            for (int i = 0; i < Names.Length; i++)
+            {
+                if (i > 0) s += " · ";
+                s += Names[i] + "=" + (Probe(i) ? (_evidence[i] ?? "命中") : "未命中");
+            }
+            return s;
         }
     }
 }

@@ -612,6 +612,7 @@ namespace EconomyMod
             Core.Compat.ExternalMods.ProbeAll();
             Core.RuntimeLog.Log("[兼容] 外部模组：" + Core.Compat.ExternalMods.HealthLine());
             Core.RuntimeLog.Log("[兼容] 在场判定：" + Core.Compat.ModFlags.Line());
+            Core.RuntimeLog.Log("[兼容] 在场证据：" + Core.Compat.ModFlags.Evidence());
             if (Core.Compat.ModFlags.Worldfall) { try { Core.Compat.WfHud.Ensure(); } catch (System.Exception) { } }
             try { Core.Compat.CivMetrics.ProbeNow(); } catch (System.Exception) { }   // Civ 数据桥显式探针
         }
