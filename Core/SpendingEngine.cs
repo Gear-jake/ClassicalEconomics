@@ -642,8 +642,23 @@ namespace EconomyMod.Core
         /// 预算不足的档位权重归零），扣对应档价后凭空生成该档随机装备并 equip 到
         /// 同城/同国的随机存活文明单位（旧装备回城市仓库）。返回成功件数。
         /// </summary>
+        private static bool _emwYieldLogged;
+
         private static int CraftTiered(Actor actor, int budget, int maxRolls)
         {
+            // 【2026-12-05 · 近代战争兼容】装备发行权让给它（侦察裁决：夺舍 0 / 让渡 5）。
+            //   它的军备是三段物理管线（工厂产军品 → 军械库 → 真实 Item + 携行弹药），
+            //   我们凭 equipment_value 凭空生成装备会绕过它的科研门槛与弹药配额 ——
+            //   只发枪不发弹的结果就是单位拿栓动枪打刺刀。所以它在场时我们不再自行发装。
+            if (Core.Compat.ModFlags.ModernWar)
+            {
+                if (!_emwYieldLogged)
+                {
+                    _emwYieldLogged = true;
+                    Core.RuntimeLog.Log("[近代战争] 装备发行让位：本模组不再凭空生成装备（由它的军械库与弹药管线负责）");
+                }
+                return 0;
+            }
             EnsureItemPools();
             if (actor == null || actor.kingdom == null || _weakPool.Count == 0) return 0;
             int rolls = 0;
