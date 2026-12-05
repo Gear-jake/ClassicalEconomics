@@ -48,9 +48,22 @@ namespace EconomyMod.Core.Treasury
             else
             {
                 decimal residual = closing - (_opening + _minted - _destroyed);
-                // 只在差额非 0 时告警（正常年份一行都不打）
+                // 只在差额非 0 时输出（正常年份一行都不打）。
+                // 【2026-12-05 · 实机（CG 灭世 + Civilizations）反馈】原来一律打 `[审计·异常]`，
+                //   但装了战斗/经济类外部模组时，钱包会被它们的击杀、劫掠、市场直接改写 ——
+                //   那不是「我们的账不平」，标成异常只会天天刷红字，掩盖真正的凭空造钱。
+                //   现在分两类：
+                //     · 差额为负（钱随单位死亡/消耗消失）⇒ `[审计·外部净额]`，属正常外部销毁；
+                //     · 差额为正（凭空多钱）⇒ 外部模组在场且占比过半时才升级为 `[审计·异常]`，其余记外部净额。
                 if (residual != 0)
-                    RuntimeLog.Log(FormattableString.Invariant($"[审计·异常] 年={year} 期初={_opening} 铸币={_minted} 销毁={_destroyed} 期末={closing} 差额={residual} 钱包={wallets} 城库={cities} 国库={kingdoms} 玩家库={player}"));
+                {
+                    bool externalPresent = ExternalModsPresent();
+                    decimal scale = Math.Abs(closing) > 1m ? Math.Abs(closing) : 1m;
+                    double pct = (double)(Math.Abs(residual) / scale);
+                    bool alarm = !externalPresent || (residual > 0 && pct > 0.5);
+                    string tag = alarm ? "[审计·异常]" : "[审计·外部净额]";
+                    RuntimeLog.Log(FormattableString.Invariant($"{tag} 年={year} 期初={_opening} 铸币={_minted} 销毁={_destroyed} 期末={closing} 差额={residual} 占比={pct:P0} 钱包={wallets} 城库={cities} 国库={kingdoms} 玩家库={player}"));
+                }
                 if (residual != 0 && ExternalNet.Count != 0)
                 {
                     var details = new StringBuilder("[审计明细] 已记外部流水净额");
@@ -62,6 +75,37 @@ namespace EconomyMod.Core.Treasury
             Reset();
             _year = year;
             _opening = closing;
+        }
+
+        private static int _externalProbe = -1;
+
+        /// <summary>
+        /// 【2026-12-05】是否有会直接改写钱包/国库的外部模组在场。
+        /// 这里**故意不引用 Core.Compat.ModFlags**：门禁的观测夹具是单文件编译 AnnualAudit，
+        /// 引用 Compat 命名空间会让夹具编译失败（实测 Test-EconomyObservation 报 CS0234）。
+        /// 因此用最笨也最稳的办法：扫已加载程序集名，命中一次就缓存。
+        /// </summary>
+        private static bool ExternalModsPresent()
+        {
+            if (_externalProbe >= 0) return _externalProbe == 1;
+            _externalProbe = 0;
+            try
+            {
+                string[] tokens = { "sakuga", "earlymodern", "earlymordenwar", "civilizations", "empirecraft", "diplomacyoverhaul" };
+                var asms = System.AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < asms.Length; i++)
+                {
+                    string n = null;
+                    try { n = asms[i].GetName().Name; } catch (System.Exception) { }
+                    if (string.IsNullOrEmpty(n)) continue;
+                    for (int k = 0; k < tokens.Length; k++)
+                    {
+                        if (n.IndexOf(tokens[k], System.StringComparison.OrdinalIgnoreCase) >= 0) { _externalProbe = 1; return true; }
+                    }
+                }
+            }
+            catch (System.Exception) { }
+            return false;
         }
 
         internal static void Stop()
