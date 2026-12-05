@@ -27,6 +27,7 @@ namespace EconomyMod.Core.Compat
         private Text _line1;
         private Text _line2;
         private float _nextRefresh;
+        private static Actor _lastHost;   // 粘住的操控对象（3D 里原版会清空 ControllableUnit）
 
         private static bool _ensured;
         private static float _nextDiag;
@@ -138,8 +139,11 @@ namespace EconomyMod.Core.Compat
         {
             try
             {
-                bool active = ModFlags.Worldfall && FirstPersonProbe.InFirstPersonMode()
-                              && FirstPersonProbe.PossessedActor != null;
+                // 【2026-12-05】进 3D 后原版 ControllableUnit 会被清空 ⇒ 用「粘住上一次的操控对象」，
+                //   否则面板会在第一人称里消失（实机就是这个现象）。
+                Actor now = FirstPersonProbe.PossessedActor;
+                if (now != null) _lastHost = now;
+                bool active = ModFlags.Worldfall && FirstPersonProbe.InFirstPersonMode() && _lastHost != null;
                 SetVisible(active);
                 if (!active) return;
                 if (UnityEngine.Time.unscaledTime < _nextRefresh) return;
@@ -151,7 +155,7 @@ namespace EconomyMod.Core.Compat
 
         private void Refresh()
         {
-            Actor host = FirstPersonProbe.PossessedActor;
+            Actor host = FirstPersonProbe.PossessedActor ?? _lastHost;
             if (host == null) return;
             Kingdom kingdom = null;
             try { kingdom = host.kingdom; } catch (Exception) { }

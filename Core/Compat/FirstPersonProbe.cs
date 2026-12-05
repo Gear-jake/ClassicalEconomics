@@ -95,8 +95,12 @@ namespace EconomyMod.Core.Compat
                                   : (_modInstanceField != null ? _modInstanceField.GetValue(null) : null);
                     bool v = inst != null && (bool)_modIsFirstPersonProp.GetValue(inst, null);
                     if (v) return true;
-                    // 实测 IsFirstPerson 恒 false：装了 Worldfall 且正在操控某个单位，就按 3D 处理
-                    if (WorldfallPresent && ControlledActor != null) return true;
+                    if (!WorldfallPresent) return false;
+                    // 【2026-12-05 实机修正】真机现象：操控单位时在 2D 视角下 ControlledActor 非空、
+                    //   一进 3D 反而变空（Worldfall 接管后原版 ControllableUnit 被清）。
+                    //   可靠的 3D 判据是**相机**：2D 地图是正交相机，Worldfall 的第一人称是透视相机。
+                    if (IsPerspectiveCamera()) return true;
+                    if (ControlledActor != null) return true;
                 }
             }
             catch (Exception) { }
@@ -157,6 +161,18 @@ namespace EconomyMod.Core.Compat
                     + " 判定=" + (InFirstPersonMode() ? "3D" : "2D");
             }
             catch (System.Exception e) { return "诊断失败:" + e.Message; }
+        }
+
+        /// <summary>主相机是不是透视相机（= Worldfall 的第一人称/3D 视图）；2D 地图是正交相机。</summary>
+        internal static bool IsPerspectiveCamera()
+        {
+            try
+            {
+                var cam = UnityEngine.Camera.main;
+                if (cam == null) return false;
+                return !cam.orthographic;
+            }
+            catch (Exception) { return false; }
         }
 
         /// <summary>
