@@ -72,12 +72,24 @@ namespace EconomyMod.UI
                 for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
 
                 var map = MapBox.instance;
-                for (int py = 0; py < height; py++)
+
+                // 【2026-12-05 · A5 长宽比修正】原来固定把城市包围盒铺满整个 190×120 画布，
+                //   长条国家会被横向拉扁（用户反馈「糊/失真」的一半原因在此）。
+                //   现在按包围盒真实比例居中铺一块（letterbox），空白留透明 —— 比例守恒，不再拉伸。
+                float mapAspect = (float)bw / bh;
+                float canvasAspect = (float)width / height;
+                int drawW = width, drawH = height;
+                if (mapAspect > canvasAspect) { drawH = Mathf.Max(1, Mathf.RoundToInt(width / mapAspect)); }
+                else { drawW = Mathf.Max(1, Mathf.RoundToInt(height * mapAspect)); }
+                int offX = Mathf.Max(0, (width - drawW) / 2);
+                int offY = Mathf.Max(0, (height - drawH) / 2);
+
+                for (int py = 0; py < drawH; py++)
                 {
-                    int ty = minY + (int)((float)py / height * bh);
-                    for (int pxi = 0; pxi < width; pxi++)
+                    int ty = minY + (int)((float)py / drawH * bh);
+                    for (int pxi = 0; pxi < drawW; pxi++)
                     {
-                        int tx = minX + (int)((float)pxi / width * bw);
+                        int tx = minX + (int)((float)pxi / drawW * bw);
                         WorldTile tile = null;
                         try { tile = map.GetTile(tx, ty); } catch (Exception) { }
                         if (tile == null || tile.zone == null) continue;
@@ -85,7 +97,7 @@ namespace EconomyMod.UI
                         if (city == null) continue;
                         Color col;
                         if (!TryColorOf(city, cities, colors, out col)) continue;
-                        px[py * width + pxi] = col;
+                        px[(py + offY) * width + (pxi + offX)] = col;
                     }
                 }
 
