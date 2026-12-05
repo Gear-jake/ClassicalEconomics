@@ -25,6 +25,11 @@ namespace EconomyMod.UI
             //   表现就是一块块糊色块，开过国家面板后命中高精度渲染器才变清楚。
             //   这里把内部采样倍率抬到至少 256 宽（等比），再让 Image 用 Point 缩回 190 宽，
             //   两条路径的观感就一致了。
+            // 【2026-12-05 审查·M-3】把请求尺寸量化到 8px 网格：缓存 Key 含 w/h，
+            //   面板尺寸小幅抖动时会反复 Destroy/重建贴图；量化后命中率显著提高。
+            if (width > 8) width = (width / 8) * 8;
+            if (height > 8) height = (height / 8) * 8;
+
             if (width > 0 && height > 0 && width < 256)
             {
                 int mul = Mathf.CeilToInt(256f / width);

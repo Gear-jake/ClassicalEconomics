@@ -128,13 +128,14 @@ namespace EconomyMod.Core.Compat
         /// <summary>一行诊断：`AW3=0 帝盒=0 外交=0 近代=0 Civ=1 CG=1 WF=1`。</summary>
         internal static string Line()
         {
-            string s = "";
+            // 【2026-12-05 审查·L-1】改 StringBuilder：原来是字符串 += 拼接（非热路径，但每次调用都会产生一堆临时串）。
+            var sb = new System.Text.StringBuilder(96);
             for (int i = 0; i < Names.Length; i++)
             {
-                if (i > 0) s += " ";
-                s += Names[i] + "=" + (Probe(i) ? "1" : "0");
+                if (i > 0) sb.Append(' ');
+                sb.Append(Names[i]).Append('=').Append(Probe(i) ? '1' : '0');
             }
-            return s;
+            return sb.ToString();
         }
 
         /// <summary>
