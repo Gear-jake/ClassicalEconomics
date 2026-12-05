@@ -455,7 +455,17 @@ namespace EconomyMod.Core.Compat
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void InstallProbe()
         {
-            try { Resolve(); } catch (Exception) { }
+            ProbeNow();
+        }
+
+        /// <summary>
+        /// 【2026-12-05 由 lead 补】显式探针入口：源码式模组加载很早，
+        /// `[RuntimeInitializeOnLoadMethod]` 不保证被 Unity 调用（NML 编译出来的程序集不一定走那条路径），
+        /// 所以由 EconomyModMain 启动时再显式调一次，避免数据桥静默不初始化。
+        /// </summary>
+        internal static void ProbeNow()
+        {
+            try { Resolve(); InstallLog(); } catch (System.Exception) { }
         }
 
         private static void InstallLog()
