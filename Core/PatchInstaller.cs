@@ -37,6 +37,7 @@ namespace EconomyMod.Core
         {
             ("OptimeCompatibility",       "Optime 程序集防御层（Transpiler + Finalizer 兜底）", () => Services.OptimeCompatibility.TryInstall()),
             ("KingdomWindowIntegration",  "原版国家窗口注入内阁入口（Postfix StatsWindow.create）", () => KingdomWindowIntegration.TryInstall()),
+            ("DujLedgerBridge",           "【兼容】外交大修账本桥（读 vd_treasury + 每年账本对照 + F5 让位）", () => Compat.DujLedgerBridge.TryInstall()),
             ("EmpirecraftAdapter",        "【兼容】帝盒国库只读适配器（反射读 KingdomExtension.Money，只读不写）", () => Compat.EmpirecraftAdapter.TryInstall()),
             ("Aw3Adapter",                "【兼容】春秋 AW3 税源桥（CityEconomyService.GetTaxContribution / TryGetLatestCachedTaxContribution 的 postfix，把它的腐败/贡金/宗藩三条链接到我方税源）", () => Compat.Aw3Adapter.TryInstall()),
             ("NationSave",                "中央银行家数据随存档持久化（含 Sidecar 兜底）",         () => NationSave.TryInstall()),

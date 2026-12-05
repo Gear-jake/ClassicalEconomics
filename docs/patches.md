@@ -309,3 +309,14 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 类型 | 只读适配器 |
 | 用途 | 帝盒有自己的 long 国库，与我们的 KingdomTreasury 互不可见；读它出来供面板并排显示，避免同屏两个国库却不知道谁是谁 |
 | 风险 | 低。只读、不调 LedgerTransfer、不写帝盒数据；帝盒不在场或改版只打跳过日志（2 秒节流重试） |
+
+### DujLedgerBridge
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Compat/DujLedgerBridge.cs` |
+| HarmonyId | 无（纯反射读 + 每年对照日志） |
+| 目标 | 外交大修的 `vd_treasury`（原版 `custom_data_int` 的 int 键，读法 `data.get("vd_treasury", out int, 0)`） |
+| 类型 | 只读桥 + 让位开关 |
+| 用途 | ①每年打一条「我方国库 vs 它方 vd_treasury」对照，双抽/少钱可见；②`SuppressOurF5` 在外交大修在场时关掉我方 F5 进贡，避免同一税基被抽两次 |
+| 风险 | 低。只读；不需要额外反射（`custom_data_int` 是 public 字段）；取不到返回哨兵不冒充 0；让位代价（它关闭经济时我们少记一笔）已在注释写明 |

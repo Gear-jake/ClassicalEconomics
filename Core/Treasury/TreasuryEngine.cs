@@ -51,11 +51,27 @@ namespace EconomyMod.Core.Treasury
             }
         }
 
+        private static bool _f5YieldLogged;
+
         private static void SettleKingdom(Kingdom k, bool controlComputed)
         {
             if (k == null || k.data == null) return;
             try
             {
+                // 【2026-12-05 · 外交大修兼容】它的 Patch_PayTribute 无条件前缀 BehActorGiveTax.payTributeToKing
+                //   并 return false：税只进它的 vd_treasury，原版与我们金库都收不到；而我们的 F5 吃的是同一税基。
+                //   两边同时跑就是**对同一笔税抽两份上行流**（玩家直接少钱）。让位优先保守恒：
+                //   它在场时不走 F5，代价是它若关闭经济系统，我们这一笔就少记（可解释）—— 已在 DujLedgerBridge 注释写明。
+                if (Core.Compat.DujLedgerBridge.SuppressOurF5)
+                {
+                    if (!_f5YieldLogged)
+                    {
+                        _f5YieldLogged = true;
+                        Core.RuntimeLog.Log("[外交] F5 进贡让位：外交大修在场，同一税基由它的 Tribute 抽一次（避免双抽）。");
+                    }
+                    return;
+                }
+
                 float tributeRate = 1f;
                 try { tributeRate = k.getTaxRateTribute(); } catch (System.Exception) { }
 

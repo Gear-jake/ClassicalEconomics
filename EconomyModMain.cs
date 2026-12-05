@@ -914,7 +914,8 @@ if (World.world == null)
                 try { Core.NewSystems.AnnualDispatcher.Poll(); } catch (System.Exception) { }
                 try { Core.Patches.PatchTaxFlow.Heartbeat(UnityEngine.Time.deltaTime); } catch (System.Exception) { }
                 try { Core.Compat.WfHud.Tick(); } catch (System.Exception) { }
-                try { Core.Map.CityBorderMap.Heartbeat(UnityEngine.Time.deltaTime); } catch (System.Exception) { }   // 平滑边境被压掉断言   // 3D HUD 惰性创建 + 诊断   // 税链静默死亡断言
+                try { Core.Map.CityBorderMap.Heartbeat(UnityEngine.Time.deltaTime); } catch (System.Exception) { }
+                try { Core.Compat.DujLedgerBridge.Tick(UnityEngine.Time.deltaTime); } catch (System.Exception) { }   // 外交账本对照（自带 2 秒重探）   // 平滑边境被压掉断言   // 3D HUD 惰性创建 + 诊断   // 税链静默死亡断言
 
             // 【2026-11-26】科技军械轮询已移除。
 
