@@ -885,6 +885,18 @@ namespace EconomyMod.UI
             Sep();
             Header("国家指标");
             Row("国库", TreasuryOf(k).ToString("N0") + " 金", Gold);
+            // 【2026-12-05 帝盒兼容】它有自己的 long 国库，与我们这套互不可见；
+            //   帝盒在场时把它的读数并排显示，避免玩家看到"两个国库"却不知道哪个算数。
+            try
+            {
+                if (EconomyMod.Core.Compat.ModFlags.Empirecraft)
+                {
+                    long ec = EconomyMod.Core.Compat.EmpirecraftAdapter.TreasuryOf(k);
+                    string txt = (ec == EconomyMod.Core.Compat.EmpirecraftAdapter.Unknown) ? "—（读不到）" : ec.ToString("N0") + " 金";
+                    Row("帝盒国库", txt, Gold);
+                }
+            }
+            catch (Exception) { }
             Row("GDP", Safe(() =>
             {
                 KingdomStats stats;
