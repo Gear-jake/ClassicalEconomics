@@ -1625,7 +1625,7 @@ namespace EconomyMod.UI
             try { ports = EconomyMod.Core.Trade.SeaTrade.PortsOf(k); } catch (Exception) { }
             Row("本国港口城", ports + " 座");
             int globalMax = 12;
-            try { if (UnrestConfig.Instance != null) globalMax = UnrestConfig.Instance.CaravanGlobalMax; } catch (Exception) { }
+            try { if (UnrestConfig.Instance != null) globalMax = Mathf.Max(1, UnrestConfig.Instance.CaravanGlobalMax); } catch (Exception) { }   // 配 0=不限 时不能当分母
             Row("全图上限", EconomyMod.Core.Trade.MerchantUnits.Count + " / " + globalMax, Muted);
         }
 
