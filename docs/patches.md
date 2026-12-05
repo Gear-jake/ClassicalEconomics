@@ -287,3 +287,14 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 目标 | `Actor.isImportantPerson()` |
 | 类型 | Prefix |
 | 用途与风险 | 仅当 `__instance` / `kingdom` / `data` 任一为空时短路返回 `false`（跳过原实现，止住 `BehCheckReproductionBasics → BabyHelper.isMetaLimitsReached → isImportantPerson` 的每帧 `NullReferenceException` 刷屏），其余情况一律交还原版，**不吞其它异常**。风险低：不改变任何合法单位的行为。 |
+
+### Aw3Adapter
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Compat/Aw3Adapter.cs` |
+| HarmonyId | `com.classicaleconomics.aw3.taxbridge` |
+| 目标 | `CityEconomyService.GetTaxContribution(Kingdom)`、`CityEconomyService.TryGetLatestCachedTaxContribution(Kingdom, out float)`（反射取得，类型 internal） |
+| 类型 | Postfix（把返回值替换为我方税源） |
+| 用途 | AW3 没有经济系统、只有年度仪表；它的腐败/贡金/宗藩三条链唯一输入就是这两个方法。接上后它读到的税值来自我方城市库存与阶层税率 |
+| 风险 | 低。AW3 不在场时完全不安装；经济重构总开关关闭时主动让位（不改它的原值）；全程 try/catch，改版只打跳过日志 |
