@@ -61,6 +61,9 @@ namespace EconomyMod.Core.Market
         /// <summary>年度入口：先分配（城市侧）与产出，再结算城际贸易。由 AnnualEconomy 的 NationalTrade 阶段调用。</summary>
         internal static void RunYear(int year)
         {
+            // 【2026-12-05 帝盒兼容】市场让渡：帝盒已有完整市场系统，两套并行会互相覆盖价格。
+            if (Compat.YieldToEmpirecraft.ShouldYield("市场")) return;
+
             LastYearTrades = 0;
             LastYearVolume = 0;
             LastYearMonopolyCut = 0;
