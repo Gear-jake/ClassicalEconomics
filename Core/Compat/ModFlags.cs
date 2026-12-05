@@ -44,7 +44,11 @@ namespace EconomyMod.Core.Compat
 
         private static readonly bool[] _hit = new bool[7];
         private static readonly string[] _evidence = new string[7];
-        private static bool _scanned;
+        // 【2026-12-05 修】必须**逐个模组**记扫描状态：原来只用一个全局 _scanned，
+        //   第一个模组探完就把 _scanned 置真、把 _assemblyCount 记成当前数量，
+        //   于是后面六家一进门就「数量没变 ⇒ 直接 false」——全场只剩第一家会被真正扫描。
+        //   实机表现就是「装了 Combat Gods 却显示未在场」。
+        private static readonly bool[] _scannedIndex = new bool[7];
         private static int _assemblyCount = -1;
 
         internal static bool Aw3 { get { return Probe(0); } }
@@ -61,9 +65,13 @@ namespace EconomyMod.Core.Compat
             {
                 if (_hit[pIndex]) return true;
                 var asms = AppDomain.CurrentDomain.GetAssemblies();
-                if (_scanned && asms.Length == _assemblyCount) return false;
-                _assemblyCount = asms.Length;
-                _scanned = true;
+                if (asms.Length != _assemblyCount)
+                {
+                    _assemblyCount = asms.Length;
+                    for (int r = 0; r < _scannedIndex.Length; r++) _scannedIndex[r] = false;   // 程序集数量变了，全部重扫
+                }
+                if (_scannedIndex[pIndex]) return false;
+                _scannedIndex[pIndex] = true;
 
                 // 证据一：程序集名子串
                 var tokens = Tokens[pIndex];
