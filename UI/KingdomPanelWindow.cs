@@ -897,6 +897,18 @@ namespace EconomyMod.UI
                 }
             }
             catch (Exception) { }
+
+            // 【2026-12-05 Civilizations 兼容】它是完整玩法层（时代/政体/稳定度），
+            //   我们自己的科技线已删除，所以这些读数直接从它的只读桥取来展示，不再另造一套。
+            try
+            {
+                if (EconomyMod.Core.Compat.ModFlags.Civilizations)
+                {
+                    string civ = EconomyMod.Core.Compat.CivMetrics.Line(k);
+                    if (!string.IsNullOrEmpty(civ)) Row("文明", civ, Value);
+                }
+            }
+            catch (Exception) { }
             Row("GDP", Safe(() =>
             {
                 KingdomStats stats;
