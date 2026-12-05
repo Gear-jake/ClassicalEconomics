@@ -756,6 +756,19 @@ namespace EconomyMod.UI
                 });
             }
             catch (Exception) { }
+
+            // 【2026-12-05 用户提问「原版按钮在哪」】我们这套面板是把原版王国窗口**替换掉**的，
+            //   所以挂在原版窗口上的入口按钮根本不会出现（那套注入只对原版窗口有效）。
+            //   这里在自己的标题栏补一个「内阁」入口，永远可达，不依赖任何外部模组。
+            try
+            {
+                MakeButton(_page, "内阁", NavOff, Mathf.Max(300f, _pageW - 92f), 0f, 42f, (30f), () =>
+                {
+                    try { UI.CabinetRailWindow.Open(); } catch (Exception) { }
+                });
+            }
+            catch (Exception) { }
+
             float kingX = portraitX + 56f;
             float kingW = Mathf.Clamp(_pageW - kingX - 70f, 160f, 320f);
             Text(_page, kingX, 0f, kingW, (22f), Safe(() => k.king != null ? k.king.getName() : "-"),
