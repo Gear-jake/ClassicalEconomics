@@ -429,6 +429,19 @@ namespace EconomyMod.Core
             try
             {
                 if (!actor.isAlive()) return false;
+
+                // 【2026-12-05 · Combat Gods 兼容】它 Pact 召唤出来的单位是真 Actor 且被 setKingdom，
+                //   会把 kingdom.units 灌水（国力度/时代推进/人口统计都按这个集合算）。
+                //   它们的资产 id 带 `sakuga` 前缀，这里统一排除 —— 这是所有「文明单位」统计的唯一入口，
+                //   在这里挡一次比在每个消费点各挡一次可靠。
+                if (Core.Compat.ModFlags.CombatGods)
+                {
+                    string assetId = null;
+                    try { assetId = actor.asset != null ? actor.asset.id : null; } catch (System.Exception) { }
+                    if (!string.IsNullOrEmpty(assetId) && assetId.StartsWith("sakuga", System.StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+
                 if (actor.city != null) return true;
                 return actor.hasKingdom() && actor.kingdom != null;
             }
