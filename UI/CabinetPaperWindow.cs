@@ -494,7 +494,7 @@ namespace EconomyMod.UI
             {
                 var def = SpecialtyCatalog.Lookup(ids[i]);
                 if (def == null) continue;
-                Line(_left, UIHelpers.L(def.NameKey), PriceLevel.Apply(def.BasePrice) + " 金");
+                LineWithIcon(_left, "cargo_" + ids[i] + "_64", UIHelpers.L(def.NameKey), PriceLevel.Apply(def.BasePrice) + " 金");
             }
 
             // 【2026-11-30 用户要求】左页底部加经济折线（收入 / 支出 / 结余）
@@ -1017,6 +1017,55 @@ namespace EconomyMod.UI
             var t = UIHelpers.CreateText(title, go.transform, 15f, Red, _gameFont, 24f);
             Stretch(t);
             t.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
+            _rows.Add(go);
+        }
+
+        /// <summary>
+        /// 【2026-12-05 · A6】带货图标的文本行：在标签前插一张 18×18 的货物图（美术早已入库，之前没接）。
+        /// 取不到图标就退化成纯文本（与 <see cref="Line"/> 完全一致），不会因为缺图出现空洞。
+        /// </summary>
+        private void LineWithIcon(RectTransform col, string iconName, string label, string value, Color? color = null)
+        {
+            UnityEngine.Sprite icon = null;
+            try { icon = SpriteTextureLoader.getSprite("ui/Icons/" + iconName); } catch (Exception) { }
+            if (icon == null) { Line(col, label, value, color); return; }
+
+            var go = new GameObject("rowIcon", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            go.transform.SetParent(col, false);
+            var rle = go.AddComponent<LayoutElement>();
+            rle.preferredHeight = 22f;
+            rle.minHeight = 22f;
+            rle.flexibleHeight = 0f;
+            var hg = go.GetComponent<HorizontalLayoutGroup>();
+            hg.childAlignment = TextAnchor.MiddleLeft;
+            hg.childControlWidth = true;
+            hg.childControlHeight = true;
+            hg.childForceExpandWidth = false;
+            hg.childForceExpandHeight = false;
+            hg.spacing = 4f;
+
+            var ico = new GameObject("ico", typeof(RectTransform), typeof(Image));
+            ico.transform.SetParent(go.transform, false);
+            var iImg = ico.GetComponent<Image>();
+            iImg.sprite = icon;
+            iImg.preserveAspect = true;
+            iImg.raycastTarget = false;
+            var ile = ico.AddComponent<LayoutElement>();
+            ile.preferredWidth = 18f;
+            ile.preferredHeight = 18f;
+            ile.flexibleWidth = 0f;
+
+            var a = UIHelpers.CreateText(label, go.transform, 14f, Ink, _gameFont, 22f);
+            Stretch(a);
+            a.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
+            a.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            var b = UIHelpers.CreateText(value, go.transform, 14f, color ?? Ink, _gameFont, 22f);
+            b.GetComponent<UnityEngine.UI.Text>().fontStyle = FontStyle.Bold;
+            Stretch(b);
+            b.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleRight;
+            var ble = b.AddComponent<LayoutElement>();
+            ble.preferredWidth = 130f;
+            ble.flexibleWidth = 0f;
             _rows.Add(go);
         }
 
