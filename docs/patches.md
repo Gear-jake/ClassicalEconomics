@@ -28,14 +28,6 @@ PatchInstaller.InstallAll();
 
 ## 补丁列表
 
-### PatchTechKingdomWindow（默认关）
-
-- **HarmonyId**：`com.classicaleconomics.techwindow`
-- **目标**：`KingdomWindow.showStatsRows`（Prefix，接管式：先重建原版 9 行，再插「时代」行，`return false`）、`KingdomWindow.OnEnable`（Prefix：追加「科技」页签，点击打开内阁时代页）
-- **开关**：`TechKingdomWindowEnabled`（默认 **false**）—— 关着时连补丁都不打
-- **做法出处**：帝国盒子 `Scripts/GamePatches/KingdomWindowPatch.cs:20-165`（同款接管 + `SimpleWindowTab.Prefab` 追加页签）
-- **风险**：本项目 2026-10-15 掩码实证过「给原版窗口显示/行列表方法打补丁 ⇒ 国家面板城市列表点不动」；帝盒类模组也抢同一个方法。默认关，需要国家窗口内可见时才开。
-
 ### 1. OptimeCompatibility
 
 | 项 | 内容 |

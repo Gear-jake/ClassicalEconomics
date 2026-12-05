@@ -351,8 +351,8 @@ namespace EconomyMod
         private static System.Reflection.MethodInfo _getYearMethod;
         private static bool _reflectionReady;
         // 【2026-12-05 审查】Civ 数据桥的补探窗口（前 60 秒每 2 秒一次）
-        private static float _civProbeUntil = -1f;
-        private static float _nextCivProbe;
+        private static float _civProbeDeadline = -1f;
+        private static float _civProbeNextAt;
 
         /// <summary>
         /// 通过反射读取 MapBox.map_stats.get_year() 获取真实游戏年份（Int32）。
@@ -614,6 +614,15 @@ namespace EconomyMod
             Core.Compat.ExternalMods.Register(new Core.Compat.DiploOverhaulAdapter());
             Core.Compat.ExternalMods.ProbeAll();
             Core.RuntimeLog.Log("[兼容] 外部模组：" + Core.Compat.ExternalMods.HealthLine());
+            // 【2026-12-05 审查·H-1】把「外部模组在场」的唯一口径注入审计，避免两套探测器结论不一致。
+            try
+            {
+                Core.Treasury.AnnualAudit.ExternalProbe = () =>
+                    Core.Compat.ModFlags.CombatGods || Core.Compat.ModFlags.ModernWar
+                    || Core.Compat.ModFlags.Civilizations || Core.Compat.ModFlags.Empirecraft
+                    || Core.Compat.ModFlags.Diplomacy || Core.Compat.ModFlags.Aw3;
+            }
+            catch (System.Exception) { }
             Core.RuntimeLog.Log("[兼容] 在场判定：" + Core.Compat.ModFlags.Line());
             Core.RuntimeLog.Log("[兼容] 在场证据：" + Core.Compat.ModFlags.Evidence());
             if (Core.Compat.ModFlags.Worldfall) { try { Core.Compat.WfHud.Ensure(); } catch (System.Exception) { } }
@@ -623,10 +632,10 @@ namespace EconomyMod
             try
             {
                 float nowSec = UnityEngine.Time.unscaledTime;
-                if (_civProbeUntil < 0f) _civProbeUntil = nowSec + 60f;
-                if (nowSec < _civProbeUntil && nowSec >= _nextCivProbe)
+                if (_civProbeDeadline < 0f) _civProbeDeadline = nowSec + 60f;
+                if (nowSec < _civProbeDeadline && nowSec >= _civProbeNextAt)
                 {
-                    _nextCivProbe = nowSec + 2f;
+                    _civProbeNextAt = nowSec + 2f;
                     Core.Compat.CivMetrics.ProbeNow();
                 }
             }

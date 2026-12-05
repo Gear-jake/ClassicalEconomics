@@ -118,7 +118,7 @@ namespace EconomyMod.Core
                 {
                     if (actor == null || !actor.isAlive())
                         continue;
-                    if (!GameHelpers.IsCivilizedActor(actor))
+                    if (!GameHelpers.IsCivilizedActorExcludingSummons(actor))
                         continue;
                     AllCivPool.Add(actor);
 
@@ -269,7 +269,7 @@ namespace EconomyMod.Core
             foreach (var actor in AllCivPool)
             {
                 if (actor == null || !actor.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(actor)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(actor)) continue;
                 float w;
                 if (!GameHelpers.TryGetWealth(actor, out w)) continue;
                 if (w < poorLine) poor.Add(actor);

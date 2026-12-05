@@ -192,6 +192,11 @@ namespace EconomyMod.Core.NewSystems
         /// <summary>换局 / 新地图 / 热重载：清空调度器与六个模块的年度状态。</summary>
         internal static void Reset()
         {
+            // 【2026-12-05 审查·M-5】换局把兼容层里所有“粘住上一局”的静态状态清掉。
+            try { Core.Compat.WfHud.ResetState(); } catch (System.Exception) { }
+            try { Core.Patches.PatchTaxFlow.ResetCounters(); } catch (System.Exception) { }
+            try { Core.Map.CityBorderMap.ResetCounters(); } catch (System.Exception) { }
+
             AbortGroup();
             LastYear = 0;
             LastEnabledModules = 0;

@@ -85,8 +85,16 @@ namespace EconomyMod.Core.Treasury
         /// 引用 Compat 命名空间会让夹具编译失败（实测 Test-EconomyObservation 报 CS0234）。
         /// 因此用最笨也最稳的办法：扫已加载程序集名，命中一次就缓存。
         /// </summary>
+        /// <summary>
+        /// 【2026-12-05 代码审查·H-1】由上层注入的「是否有外部模组在场」判断。
+        /// 为什么用委托而不是直接引用 Core.Compat：门禁夹具单文件编译本文件，
+        /// 引 Compat 会 CS0234；注入后口径与 ModFlags **只有一处定义**，避免两套探测器漂移。
+        /// </summary>
+        internal static System.Func<bool> ExternalProbe;
+
         private static bool ExternalModsPresent()
         {
+            try { if (ExternalProbe != null) return ExternalProbe(); } catch (System.Exception) { }
             if (_externalProbe >= 0) return _externalProbe == 1;
             _externalProbe = 0;
             try

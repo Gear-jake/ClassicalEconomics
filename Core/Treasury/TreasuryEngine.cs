@@ -78,6 +78,8 @@ namespace EconomyMod.Core.Treasury
                 int cityCount = 0;
                 long tributeTotal = 0L;
                 long salaryTotal = 0L;
+                // 【2026-12-05 审查·M-2】让位判定提到循环外（原来每城一次 HashSet 查询，年频但没必要）。
+                bool salaryYielded = Core.Compat.YieldToEmpirecraft.ShouldYield("军饷");
 
                 foreach (var city in k.getCities())
                 {
@@ -121,7 +123,7 @@ namespace EconomyMod.Core.Treasury
                     // 【2026-12-05 帝盒兼容】军饷让渡：帝盒自己有完整军饷/秩禄体系，两套并行等于给同一官员发两份钱。
                     //   只跳过"发工资"这一段，F5 进贡与基数清零照旧（那两项不在让渡清单里）。
                     var leader = city.leader;
-                    if (leader != null && leader.isAlive() && !Core.Compat.YieldToEmpirecraft.ShouldYield("军饷"))
+                    if (leader != null && leader.isAlive() && !salaryYielded)
                     {
                         int salary = SalaryFor(city);
                         if (salary > 0)

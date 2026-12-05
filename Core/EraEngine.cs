@@ -121,7 +121,7 @@ namespace EconomyMod.Core
                     foreach (var a in kingdom.units)
                     {
                         if (a == null || !a.isAlive()) continue;
-                        if (!GameHelpers.IsCivilizedActor(a)) continue;
+                        if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                         float w;
                         if (!GameHelpers.TryGetWealth(a, out w)) continue;
                         GameHelpers.UpdateTopN(poorest, ref edge, a, w, 8, false);
@@ -412,7 +412,7 @@ namespace EconomyMod.Core
             foreach (var a in kingdom.units)
             {
                 if (a == null || !a.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(a)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                 pool.Add(a);
             }
             for (int i = 0; i < pool.Count; i++)
@@ -434,7 +434,7 @@ namespace EconomyMod.Core
             foreach (var a in kingdom.units)
             {
                 if (a == null || !a.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(a)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                 pool.Add(a);
             }
             for (int i = 0; i < pool.Count; i++)
@@ -457,7 +457,7 @@ namespace EconomyMod.Core
             foreach (var a in kingdom.units)
             {
                 if (a == null || !a.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(a)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                 pool.Add(a);
                 if (pool.Count >= max * 3) break;
             }

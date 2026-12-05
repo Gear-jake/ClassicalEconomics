@@ -423,25 +423,34 @@ namespace EconomyMod.Core
             catch (System.Exception) { return false; }
         }
 
+        /// <summary>
+        /// 【2026-12-05 代码审查·H-2】"文明单位"**并且**不是外部模组的召唤物。
+        ///
+        /// 为什么不把召唤物过滤塞进 <see cref="IsCivilizedActor"/>：那个函数是纯语义判定，
+        /// 一旦在它内部判断兼容，所有调用点（国力/人口/时代/遗产）都会隐式受影响，
+        /// 以后想"只让国力排除召唤兽、人口仍算"就做不到。现在由消费方显式选择。
+        /// Combat Gods 的 Pact 召唤兽是真 Actor 且被 setKingdom，会把 kingdom.units 灌水。
+        /// </summary>
+        public static bool IsCivilizedActorExcludingSummons(Actor actor)
+        {
+            if (!IsCivilizedActor(actor)) return false;
+            try
+            {
+                if (!Core.Compat.ModFlags.CombatGods) return true;
+                string assetId = actor != null && actor.asset != null ? actor.asset.id : null;
+                if (!string.IsNullOrEmpty(assetId) && assetId.StartsWith("sakuga", System.StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            catch (System.Exception) { }
+            return true;
+        }
+
         public static bool IsCivilizedActor(Actor actor)
         {
             if (actor == null) return false;
             try
             {
                 if (!actor.isAlive()) return false;
-
-                // 【2026-12-05 · Combat Gods 兼容】它 Pact 召唤出来的单位是真 Actor 且被 setKingdom，
-                //   会把 kingdom.units 灌水（国力度/时代推进/人口统计都按这个集合算）。
-                //   它们的资产 id 带 `sakuga` 前缀，这里统一排除 —— 这是所有「文明单位」统计的唯一入口，
-                //   在这里挡一次比在每个消费点各挡一次可靠。
-                if (Core.Compat.ModFlags.CombatGods)
-                {
-                    string assetId = null;
-                    try { assetId = actor.asset != null ? actor.asset.id : null; } catch (System.Exception) { }
-                    if (!string.IsNullOrEmpty(assetId) && assetId.StartsWith("sakuga", System.StringComparison.OrdinalIgnoreCase))
-                        return false;
-                }
-
                 if (actor.city != null) return true;
                 return actor.hasKingdom() && actor.kingdom != null;
             }

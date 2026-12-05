@@ -112,6 +112,14 @@ namespace EconomyMod.Core.Map
             catch (System.Exception) { }
         }
 
+        /// <summary>【2026-12-05 审查·M-5】换局重置绘制计数。</summary>
+        internal static void ResetCounters()
+        {
+            _paintCount = 0;
+            _paintWatch = 0f;
+            _paintWarned = false;
+        }
+
         internal static void Heartbeat(float pDelta)
         {
             if (_paintWarned) return;

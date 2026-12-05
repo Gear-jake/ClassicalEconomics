@@ -132,7 +132,7 @@ namespace EconomyMod.Core
             foreach (var a in kingdom.units)
             {
                 if (a == null || !a.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(a)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                 pool.Add(a);
             }
             for (int i = 0; i < pool.Count; i++)
@@ -150,7 +150,7 @@ namespace EconomyMod.Core
             foreach (var a in kingdom.units)
             {
                 if (a == null || !a.isAlive()) continue;
-                if (!GameHelpers.IsCivilizedActor(a)) continue;
+                if (!GameHelpers.IsCivilizedActorExcludingSummons(a)) continue;
                 pool.Add(a);
             }
             for (int i = 0; i < pool.Count; i++)

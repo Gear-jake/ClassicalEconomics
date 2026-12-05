@@ -38,6 +38,12 @@ namespace EconomyMod.Core.Compat
         /// ① Worldfall 可能比我们晚加载 ⇒ HUD 必须**惰性重试创建**，不能只在启动时试一次；
         /// ② 前 6 次把反射解析结果打进日志，定位「面板为什么没出现」。
         /// </summary>
+        /// <summary>【2026-12-05 审查·M-5】换局/读档时清掉粘住的操控对象，避免 3D 面板显示上一局的国家。</summary>
+        internal static void ResetState()
+        {
+            _lastHost = null;
+        }
+
         internal static void Tick()
         {
             try

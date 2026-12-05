@@ -126,6 +126,15 @@ namespace EconomyMod.Core.Patches
         /// 每帧心跳（EconomyModMain 调用）。帝盒在场且 60 秒内一次都没执行过 ⇒ 打一条警告（只打一次）：
         /// 那是「税链被静默接管」的硬证据，否则玩家只会看到国库不涨而查不出原因。
         /// </summary>
+        /// <summary>【2026-12-05 审查·M-5】换局重置执行计数（否则新局的“零执行”判定沿用旧局结果）。</summary>
+        internal static void ResetCounters()
+        {
+            _execCount = 0;
+            _takeoverLogged = false;
+            _watch = 0f;
+            _warnedSilent = false;
+        }
+
         internal static void Heartbeat(float pDelta)
         {
             if (_warnedSilent) return;
