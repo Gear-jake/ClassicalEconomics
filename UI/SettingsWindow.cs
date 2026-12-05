@@ -172,7 +172,11 @@ namespace EconomyMod.UI
             //   反射解析是**帝盒专属**的，没装帝盒时 Describe() 返回空串 ⇒ 这里只显示检测依据。
             try
             {
-                string diag = Core.Compat.CompatMode.Evidence;
+                // 【2026-12-05 用户要求「兼容不需要第二个」】旧 CompatMode.Evidence（三家文件判据）不再上屏，
+                //   只显示现役这一套：七家在场表 + 我们对每家做了什么。帝盒专属的反射解析仍只在装了帝盒时附加。
+                string diag = "当前接入：" + Core.Compat.ModFlags.Adapted();
+                string absent = Core.Compat.ModFlags.Absent();
+                if (!string.IsNullOrEmpty(absent)) diag += "｜未在场：" + absent;
                 string refl = Core.Compat.CompatMetrics.Describe();
                 if (!string.IsNullOrEmpty(refl)) diag += "｜" + refl;
                 AddLine(UIHelpers.L(diag), UIStyles.TextMuted, 11f);

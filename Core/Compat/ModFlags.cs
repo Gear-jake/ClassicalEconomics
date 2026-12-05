@@ -135,6 +135,20 @@ namespace EconomyMod.Core.Compat
             return s.Length == 0 ? "无外部模组" : s;
         }
 
+        /// <summary>未在场的模组名（设置面板用；都不缺时返回空串）。</summary>
+        internal static string Absent()
+        {
+            string s = "";
+            if (!Aw3) s += (s.Length > 0 ? " " : "") + "春秋";
+            if (!Empirecraft) s += (s.Length > 0 ? " " : "") + "帝盒";
+            if (!Diplomacy) s += (s.Length > 0 ? " " : "") + "外交";
+            if (!ModernWar) s += (s.Length > 0 ? " " : "") + "近代";
+            if (!Civilizations) s += (s.Length > 0 ? " " : "") + "Civ";
+            if (!CombatGods) s += (s.Length > 0 ? " " : "") + "CG";
+            if (!Worldfall) s += (s.Length > 0 ? " " : "") + "WF";
+            return s;
+        }
+
         /// <summary>证据明细（启动打一次）：命中的靠什么证据、没命中的说明两条都没找到。</summary>
         internal static string Evidence()
         {
