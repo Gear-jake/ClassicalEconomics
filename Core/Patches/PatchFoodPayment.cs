@@ -80,8 +80,12 @@ namespace EconomyMod.Core.Patches
                 {
                     Core.RuntimeLog.Log("[打造] AW3 / Civilizations 在场 ⇒ 打造扣款回流让位（不挂 ItemCrafting.craftItem）");
                 }
-                PatchOne(harmony, "修装备", AccessTools.Method(typeof(BehRepairEquipment), "execute"),
-                    nameof(RefundPostfixActorOnly));
+                // 【2026-12-07 同一方法 AW3 与外交大修也在改 ⇒ 让位】修装备的回流只是记账，它们的修理是玩法本体。
+                if (!(Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Diplomacy))
+                {
+                    PatchOne(harmony, "修装备", AccessTools.Method(typeof(BehRepairEquipment), "execute"),
+                        nameof(RefundPostfixActorOnly));
+                }
                 PatchOne(harmony, "放烟花", AccessTools.Method(typeof(BehLaunchFireworks), "execute"),
                     nameof(RefundPostfixActorOnly));
             }
