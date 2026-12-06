@@ -165,7 +165,9 @@ namespace EconomyMod.Core.Compat
         /// </summary>
         internal static bool BigModReworksKingdomWindow
         {
-            get { return Aw3 || Empirecraft || ModernWar; }
+            // 【2026-12-06 用户追加】Civilizations 也计入：它虽然不改国家窗口行结构，
+            //   但加时代/政体/建筑/科技一大片，叠在我们重排后的面板上易互相遮挡；用户要求一并停用。
+            get { return Aw3 || Empirecraft || ModernWar || Civilizations; }
         }
 
         /// <summary>未在场的模组名（设置面板用；都不缺时返回空串）。</summary>
