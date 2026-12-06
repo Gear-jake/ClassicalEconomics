@@ -96,6 +96,14 @@ namespace EconomyMod.Core.Patches
         /// <summary>幂等安装；由 PatchInstaller 首帧调用（单点失败不影响其余补丁）。</summary>
         internal static void TryInstall()
         {
+            // 【2026-12-07 用户裁定】NameplateText.setText 上外交大修也在写铭牌；铭牌文字是单串，
+            //   两边都往里塞会互相盖。GDP 只是我们的一条读数 ⇒ 它在家时让位。
+            if (Core.Compat.ModFlags.Diplomacy)
+            {
+                Core.RuntimeLog.Log("[铭牌] 外交大修在场 ⇒ GDP 铭牌让位（不挂 NameplateText.setText）");
+                return;
+            }
+
             if (_installed) return;
             _installed = true;
             try

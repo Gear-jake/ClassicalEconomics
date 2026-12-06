@@ -18,6 +18,14 @@ namespace EconomyMod.Core.Patches
 
         internal static void TryInstall()
         {
+            // 【2026-12-07 用户裁定】ActorTextureSubAsset.getUnitTexturePath 上帝盒与 Civilizations 也在改贴图路径；
+            //   我们的商队换皮只是观感 ⇒ 它们在场时整体让位，避免路径互相覆盖出空贴图。
+            if (Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Civilizations)
+            {
+                Core.RuntimeLog.Log("[商队] 帝盒/Civilizations 在场 ⇒ 商队换皮让位（不挂 getUnitTexturePath）");
+                return;
+            }
+
             if (_installed) return;
             _installed = true;
             try
