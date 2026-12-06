@@ -22,6 +22,34 @@ namespace EconomyMod.Core.Patches
     /// </summary>
     internal static class PatchAnnualEconomy
     {
+        // 【2026-12-06 冲突梳理】MapBox.updateObjectAge 是**所有年度经济的总闸**：
+        //   我们挂的是 postfix，但 AW3 也挂同一个方法；只要它的前缀 return false，我们的 postfix
+        //   就**永远不执行**，而游戏照跑、日志一片安静 —— 整条经济线静默死亡。
+        //   这里数执行次数：有人在场且 120 秒零执行就告警。
+        private static long _execCount;
+        private static float _watch;
+        private static bool _warned;
+
+        internal static void NoteExecution()
+        {
+            try { _execCount++; } catch (System.Exception) { }
+        }
+
+        internal static void Heartbeat(float pDelta)
+        {
+            if (_warned) return;
+            try
+            {
+                if (_execCount > 0) { _warned = true; return; }
+                if (!(Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft)) return;
+                _watch += pDelta;
+                if (_watch < 120f) return;
+                _warned = true;
+                Core.RuntimeLog.Log("[年度][警告] 大型模组在场且 120 秒内 MapBox.updateObjectAge 的后缀一次都没跑 —— 年度经济被它的同名前缀压掉了（Harmony 先到先得）。");
+            }
+            catch (System.Exception) { }
+        }
+
         private const string HarmonyId = "com.classicaleconomics.annualeconomy";
         private static bool _installed;
 
@@ -40,6 +68,7 @@ namespace EconomyMod.Core.Patches
                 }
                 new Harmony(HarmonyId).Patch(target,
                     postfix: new HarmonyMethod(typeof(PatchAnnualEconomy), nameof(Postfix)));
+                Core.RuntimeLog.Log("[年度] 经济年度钩子已安装（MapBox.updateObjectAge postfix）");
                 Debug.Log("[ClassicalEconomics] 经济年度钩子已安装（MapBox.updateObjectAge postfix，每年一次）");
             }
             catch (System.Exception e)
@@ -51,6 +80,7 @@ namespace EconomyMod.Core.Patches
         /// <summary>每年恰好一次（年号变化时）。异常一律吞掉：年度钩子不许把游戏炸掉。</summary>
         private static void Postfix()
         {
+            NoteExecution();
             try
             {
                 // 门槛：econ_rework_enabled（经济重构总开关）关闭 = 纯原版 —— R0 镜像纪律，第一行返回
