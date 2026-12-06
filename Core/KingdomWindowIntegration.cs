@@ -125,6 +125,10 @@ namespace EconomyMod.Core
                     UI.IconLoader.Get("ledger"),
                     window.transform).gameObject;
 
+                // 【2026-12-06】大型模组在场时王国面板整体停用，这个注入按钮就是我们的**唯一入口**，
+                //   所以成功也要留一行日志，方便玩家/排查确认「附加面板入口到底有没有挂上」。
+                LogOnce("已注入内阁入口（原版国家窗口右上角）");
+
                 // 定位：玩家拖拽过的偏移优先（会话内记忆）；否则以参照按钮换算；越界兜底。
                 var rt = btn.GetComponent<RectTransform>();
                 bool placed = false;
