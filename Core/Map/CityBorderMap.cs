@@ -106,6 +106,17 @@ namespace EconomyMod.Core.Map
         private static float _paintWatch;
         private static bool _paintWarned;
 
+        private static bool MapYieldOnce()
+        {
+            if (!MapYielded) return false;
+            if (!_mapYieldLogged)
+            {
+                _mapYieldLogged = true;
+                Core.RuntimeLog.Log("[地图] 大型模组在场 ⇒ 平滑边境整体让位（不再接管 ZoneCalculator）");
+            }
+            return true;
+        }
+
         private static void NotePaint()
         {
             try { _paintCount++; if (_paintWarned) _paintWarned = false; }
@@ -146,7 +157,19 @@ namespace EconomyMod.Core.Map
             return _renderEnabled;
         }
 
-        private static bool CanRender(ZoneCalculator calc) => calc != null && calc.pixels != null && RenderEnabled() &&
+        /// <summary>
+        /// 【2026-12-07 用户裁定：地图整体让步】春秋 / 帝盒 / 外交大修都在同一批 ZoneCalculator 方法上打补丁
+        /// （帝盒 7 处、AW3 2 处、外交 2 处）。它们的地图是各自玩法的载体，我们的平滑边境只是观感 ——
+        /// 三家任一场时我们**整体让位**，一行都不接管，原版/它们的地图原样运行。
+        /// </summary>
+        private static bool MapYielded
+        {
+            get { return Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Diplomacy; }
+        }
+
+        private static bool _mapYieldLogged;
+
+        private static bool CanRender(ZoneCalculator calc) => !MapYieldOnce() && calc != null && calc.pixels != null && RenderEnabled() &&
             calc.map != null && World.world?.map_stats != null && World.world.zone_camera != null &&
             !ReferenceEquals(failedWorld, World.world.map_stats) && Handles(calc._mode_asset);
 

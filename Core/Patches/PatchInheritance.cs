@@ -45,12 +45,15 @@ namespace EconomyMod.Core.Patches
                     return;
                 }
                 var harmony = new Harmony(HarmonyId);
+                // 【2026-12-07 用户裁定：谁截断谁赢，但我们的遗产/账本是它们没有的玩法 ⇒ 我们优先执行且不截断】
+                //   AW3 / 帝盒 / Combat Gods 都打 Actor.die 与 newKillAction；给我们的挂点 Priority.First，
+                //   保证在被它们的前缀截断之前先跑到（我们自己是 prefix+postfix，从不 return false）。
                 harmony.Patch(kill,
-                    prefix: new HarmonyMethod(typeof(PatchInheritance), nameof(KillPrefix)),
-                    postfix: new HarmonyMethod(typeof(PatchInheritance), nameof(KillPostfix)));
+                    prefix: new HarmonyMethod(typeof(PatchInheritance), nameof(KillPrefix)) { priority = Priority.First },
+                    postfix: new HarmonyMethod(typeof(PatchInheritance), nameof(KillPostfix)) { priority = Priority.First });
                 harmony.Patch(target,
-                    prefix: new HarmonyMethod(typeof(PatchInheritance), nameof(Prefix)),
-                    postfix: new HarmonyMethod(typeof(PatchInheritance), nameof(Postfix)));
+                    prefix: new HarmonyMethod(typeof(PatchInheritance), nameof(Prefix)) { priority = Priority.First },
+                    postfix: new HarmonyMethod(typeof(PatchInheritance), nameof(Postfix)) { priority = Priority.First });
                 Debug.Log("[ClassicalEconomics] 遗产补丁已安装（Actor.die prefix+postfix，非击杀继承）");
             }
             catch (Exception e)

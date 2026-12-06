@@ -68,8 +68,18 @@ namespace EconomyMod.Core.Patches
                 {
                     Debug.LogWarning("[ClassicalEconomics] 食物结算接管补丁安装失败: " + e.Message);
                 }
-                PatchOne(harmony, "打造装备", AccessTools.Method(typeof(ItemCrafting), "craftItem"),
-                    nameof(RefundPostfixWithCity));
+                // 【2026-12-07 用户裁定：同一方法上别人也打补丁 ⇒ 打造链让位】
+                //   ItemCrafting.craftItem 被 AW3 与 Civilizations 同时改（它们的打造/时代体系是玩法本体），
+                //   我们这里只是"打造扣款回流城库"的记账。它们在场时我们不挂这条，钱由它们的打造流程照常走。
+                if (!(Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Civilizations))
+                {
+                    PatchOne(harmony, "打造装备", AccessTools.Method(typeof(ItemCrafting), "craftItem"),
+                        nameof(RefundPostfixWithCity));
+                }
+                else
+                {
+                    Core.RuntimeLog.Log("[打造] AW3 / Civilizations 在场 ⇒ 打造扣款回流让位（不挂 ItemCrafting.craftItem）");
+                }
                 PatchOne(harmony, "修装备", AccessTools.Method(typeof(BehRepairEquipment), "execute"),
                     nameof(RefundPostfixActorOnly));
                 PatchOne(harmony, "放烟花", AccessTools.Method(typeof(BehLaunchFireworks), "execute"),
