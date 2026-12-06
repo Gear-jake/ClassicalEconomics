@@ -48,8 +48,27 @@ namespace EconomyMod.UI
         internal Vector2 HostedPosition { get; private set; }
         private Rect _nativeFrameScreenRect;
 
+        /// <summary>【2026-12-06】被兼容策略停用（大型模组在场时）。其他代码可据此跳过与宿主相关的操作。</summary>
+        internal static bool Suspended { get; private set; }
+
+        private static bool _suspendLogged;
+
         internal static void Install()
         {
+            // 【2026-12-06 用户拍板口径】大型模组在场 ⇒ 我们的王国面板**整个停用**，
+            //   不注册原生窗口回调、不 Attach 宿主，原版面板原样显示；
+            //   我们自己的东西继续通过**附加面板**（内阁侧栏 CabinetRailWindow / 财政走势 / 事件流）提供。
+            //   理由：我们的王国面板是寄宿重排，和它们改同一块界面必然互相踩。
+            if (Core.Compat.ModFlags.BigModReworksKingdomWindow)
+            {
+                Suspended = true;
+                if (!_suspendLogged)
+                {
+                    _suspendLogged = true;
+                    Core.RuntimeLog.Log("[面板] 检测到重排国家窗口的大型模组 ⇒ 王国面板整体停用，改用原版面板 + 附加面板（内阁侧栏/财政走势/事件流）");
+                }
+                return;
+            }
             KingdomPanelLegacyAdapters.RegisterKnownAdapters();
             if (!_installed)
             {

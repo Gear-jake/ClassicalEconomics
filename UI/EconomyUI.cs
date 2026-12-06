@@ -140,7 +140,8 @@ private static PowersTab _tab;
             CitySidePanel.Create();
             KingdomSidePanel.Create();
             // 【2026-11-15 用户要求重写王国面板】新面板（左竖排导航 + 分块内容）；旧侧面板默认不再自动弹出。
-            KingdomPanelWindow.Create();
+            // 【2026-12-06】大型模组在场时 KingdomPanelHost 会自我停用；这里连窗口都不必建，避免留下空框。
+            if (!KingdomPanelHost.Suspended) KingdomPanelWindow.Create();
             CityPanelWindow.Create();
 
             // 创建事件流悬浮窗（独立于经济窗口，点击铃铛按钮切换显隐）

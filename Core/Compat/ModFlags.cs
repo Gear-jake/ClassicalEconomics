@@ -156,6 +156,18 @@ namespace EconomyMod.Core.Compat
             return s.Length == 0 ? "无外部模组" : s;
         }
 
+        /// <summary>
+        /// 【2026-12-06 用户拍板】会**重排/重画原版国家窗口**的大型模组是否在场。
+        ///
+        /// 这三家（春秋 AW3 / 帝国盒子 / 近代战争）都会改写 KingdomWindow 的行与页签，
+        /// 我们的「王国面板」是**寄宿**在原版窗口里重排内容的，两边同时改同一块界面必然互相踩。
+        /// 用户口径：这种时候**整个停用我们的王国面板**，用原版面板 + 我们的附加面板（内阁/侧栏）。
+        /// </summary>
+        internal static bool BigModReworksKingdomWindow
+        {
+            get { return Aw3 || Empirecraft || ModernWar; }
+        }
+
         /// <summary>未在场的模组名（设置面板用；都不缺时返回空串）。</summary>
         internal static string Absent()
         {
