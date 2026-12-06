@@ -80,7 +80,6 @@ namespace EconomyMod.Core.Patches
         /// <summary>每年恰好一次（年号变化时）。异常一律吞掉：年度钩子不许把游戏炸掉。</summary>
         private static void Postfix()
         {
-            NoteExecution();
             try
             {
                 // 门槛：econ_rework_enabled（经济重构总开关）关闭 = 纯原版 —— R0 镜像纪律，第一行返回
@@ -100,6 +99,7 @@ namespace EconomyMod.Core.Patches
             {
                 Debug.LogWarning("[经济] 年度结算异常: " + e);
             }
+            NoteExecution();   // 见上方注释：必须在 try 之后，不能挡门禁要求的首行门槛
         }
     }
 }
