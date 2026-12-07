@@ -537,6 +537,10 @@ namespace EconomyMod.Services
             try { LocalizedTextBridge.RefreshAll(); } catch (System.Exception) { }
             // 控制力地图图例：文本在 Show() 里整块建，走"重建"路径而非组件（见 ControlMapLegend 注释）
             try { ControlMapLegend.Relocalize(); } catch (System.Exception) { }
+            // 【2026-12-07 补】王国面板与信息栏此前没接刷新 ⇒ 切语言后这两块仍是旧语种（实机照片为证）。
+            try { KingdomPanelWindow.RefreshAllTexts(); } catch (System.Exception) { }
+            try { EconomyMod.UI.CabinetV6Window.RefreshAllTexts(); } catch (System.Exception) { }
+            try { Core.RuntimeLog.Log("[语言] 检测到游戏语言变化 ⇒ 已刷新全部界面文案"); } catch (System.Exception) { }
             // 时代/法典/富国强兵特质的名称与描述是写进**游戏本地化表**的，必须按新语言重灌，
             // 否则切语言后特质提示框仍是旧语言（见 EconomyModMain.RefreshTraitLocale）。
             try { EconomyModMain.RefreshTraitLocale(); } catch (System.Exception) { }

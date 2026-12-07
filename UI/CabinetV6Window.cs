@@ -232,6 +232,12 @@ namespace EconomyMod.UI
 
         public override void RefreshNow() { ApplyScale(); Rebuild(); }
 
+        /// <summary>【2026-12-07】游戏切语言时重建整个信息栏（否则切完语言这里仍是旧语种）。</summary>
+        internal static void RefreshAllTexts()
+        {
+            try { if (_instance != null) _instance.RefreshNow(); } catch (System.Exception) { }
+        }
+
         /// <summary>等比缩放：只改 localScale，长宽比永远不变（用户要求"长宽比不能动"）。</summary>
         private void ApplyScale()
         {

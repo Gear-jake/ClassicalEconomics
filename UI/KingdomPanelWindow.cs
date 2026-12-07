@@ -32,6 +32,12 @@ namespace EconomyMod.UI
         private static KingdomPanelWindow _instance;
         public static KingdomPanelWindow Instance { get { return _instance; } }
 
+        /// <summary>【2026-12-07】游戏切语言时被 <c>OnGameLanguageChanged</c> 调用，重建面板文案。</summary>
+        internal static void RefreshAllTexts()
+        {
+            try { if (_instance != null) _instance.RefreshNow(); } catch (Exception) { }
+        }
+
         private const float NavW = 150f;
         private const float ColGap = 14f;
         private const float RowH = 28f;
