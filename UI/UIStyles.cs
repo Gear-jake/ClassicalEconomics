@@ -1,5 +1,6 @@
 using EconomyMod.Core;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace EconomyMod.UI
 {
@@ -98,6 +99,192 @@ namespace EconomyMod.UI
         public const float HudHeight  = WideKit.HudHeight;
         public const float ListWidth  = WideKit.ListWidth;
         public const float ListHeight = WideKit.ListHeight;
+
+        // ===== 【拟真化 · 2026-12-08】纸本页（复古纸面）度量 / 配色 / 素材 =====
+        // 行高沿用 UIHelpers.CreateText 的 lineHeight 口径：lineHeight = 这一行占多高（字号必须 ≤ 行高）。
+        // 原版窗口正文行同样是"字号小于行高、行与行之间留 2px"，所以这里给三档固定行高，
+        // 各页不再各自写 20/22/24 的字面量。
+        public const float PaperTitleH        = 46f;   // 标题栏高
+        public const float PaperTitleGap      = 8f;    // 标题栏 → 正文（要求 6~8px，取 8）
+        public const float PaperRowH          = 22f;   // 正文行（label + value）
+        public const float PaperSectionH      = 24f;   // 段落标题行
+        public const float PaperNoteH         = 20f;   // 说明文字行
+        public const float PaperValueW        = 130f;  // 数值列宽（右对齐）
+        public const float PaperIconSize      = 20f;   // 标题左侧小图标边长
+        public const float PaperRuleH         = 1f;    // 分隔线粗细
+
+        /// <summary>
+        /// **界面缩放的唯一口径**（已钳到 0.8~3.0）。所有窗口的尺寸 / 字号 / 行高都必须乘它；
+        /// 裸数字就是 ui_scale 漏网（WideKit.Fs 的注释里也立了这条规矩）。
+        /// </summary>
+        public static float Scale { get { return WideKit.Fs(1f); } }
+
+        public static readonly Color PaperInk   = new Color32(28, 24, 18, 255);   // 正文墨色
+        public static readonly Color PaperMuted = new Color32(78, 70, 56, 255);   // 次级说明
+        public static readonly Color PaperUnit  = new Color32(112, 104, 88, 255); // 单位：比正文再弱一档
+        public static readonly Color PaperRule  = new Color32(196, 184, 152, 255); // 标题下横线
+        public static readonly Color PaperEdge  = new Color32(178, 166, 138, 255); // 外框描边
+
+        // ── 圆角边框素材（原版取法）──
+        // window_back_button_bg = 原版窗口里的方形按钮底（9-slice、四角圆），
+        // KingdomWindowIntegration 用的就是这一张（Resources.Load + Image.Type.Sliced）。
+        // 取不到就退回本模组自绘的白色圆角 9-slice —— 素材只是装饰，缺了不许影响可用性。
+        private static Sprite _frameSprite;
+        private static bool _frameProbed;
+
+        public static Sprite FrameSprite
+        {
+            get
+            {
+                if (_frameProbed) return _frameSprite;
+                _frameProbed = true;
+                try { _frameSprite = Resources.Load<Sprite>("ui/window_back_button_bg"); }
+                catch (System.Exception) { _frameSprite = null; }
+                if (_frameSprite == null)
+                {
+                    try { _frameSprite = UIHelpers.RoundedSprite(); } catch (System.Exception) { }
+                }
+                return _frameSprite;
+            }
+        }
+
+        /// <summary>
+        /// 9-slice 边框换算：让**屏幕上的边框厚度**落到 pTargetPx。
+        /// 坑（FloatingWindow.ApplyVanillaSkin 记过）：原版精灵 pixelsPerUnit = 1，与画布
+        /// referencePPU=100 差 100 倍，不补偿会把边框放大 100 倍；这里按"目标像素"反解 multiplier，
+        /// 换素材也不会忽然变成一整块实心。
+        /// </summary>
+        public static float FrameMultiplier(Sprite pSprite, float pTargetPx)
+        {
+            try
+            {
+                if (pSprite == null) return 1f;
+                var b = pSprite.border;
+                float border = Mathf.Max(Mathf.Max(b.x, b.y), Mathf.Max(b.z, b.w));
+                if (border <= 0.5f) border = Mathf.Min(pSprite.rect.width, pSprite.rect.height) * 0.12f;
+                if (border <= 0.5f) return 1f;
+                float ppu = Mathf.Max(1f, pSprite.pixelsPerUnit);
+                float mult = border * 100f / (ppu * Mathf.Max(2f, pTargetPx));
+                return Mathf.Clamp(mult, 1f, 400f);
+            }
+            catch (System.Exception) { return 1f; }
+        }
+
+        /// <summary>
+        /// 在 pParent 里铺一层"原版式圆角边框"：外层描边色 + 内层纸色，两层九宫格叠出细边。
+        /// 为什么用两层而不是四条 1px 直线：直线的四个角必然是直角（看着像贴上去的方框），
+        /// 两层圆角才是原版窗口的样子。两层都 raycastTarget=false，不吃点击。
+        /// </summary>
+        public static void AddRoundedFrame(RectTransform pParent, Color pEdge, Color pFill, float pThickness, float pEdgePx)
+        {
+            try
+            {
+                if (pParent == null) return;
+                var spr = FrameSprite;
+                if (spr == null) return;
+                float mult = FrameMultiplier(spr, pEdgePx);
+                var edge = MakeFrameLayer(pParent, "FrameEdge", pEdge, spr, mult);
+                var fill = MakeFrameLayer(pParent, "FrameFill", pFill, spr, mult);
+                if (edge != null) { edge.offsetMin = Vector2.zero; edge.offsetMax = Vector2.zero; edge.SetAsFirstSibling(); }
+                if (fill != null)
+                {
+                    fill.offsetMin = new Vector2(pThickness, pThickness);
+                    fill.offsetMax = new Vector2(-pThickness, -pThickness);
+                    fill.SetSiblingIndex(1);
+                }
+            }
+            catch (System.Exception) { }
+        }
+
+        private static RectTransform MakeFrameLayer(RectTransform pParent, string pName, Color pColor, Sprite pSprite, float pMult)
+        {
+            var go = new GameObject(pName, typeof(RectTransform), typeof(Image));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(pParent, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.localScale = Vector3.one;
+            var img = go.GetComponent<Image>();
+            img.sprite = pSprite;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = pMult;
+            img.color = pColor;
+            img.raycastTarget = false;
+            return rt;
+        }
+
+        // ── 数值排版（右对齐 + 千分位 + 单位弱化）──
+
+        /// <summary>把 "1,234金 / 12% / -3.5" 这类显示串拆成「数字主体」与「单位」。
+        /// 单位 = 数字两侧的非数字装饰（%、金、人、年、辆…），渲染时用弱一档的颜色。</summary>
+        public static void SplitValue(string pRaw, out string pNumber, out string pUnit)
+        {
+            pNumber = pRaw == null ? string.Empty : pRaw.Trim();
+            pUnit = string.Empty;
+            try
+            {
+                if (string.IsNullOrEmpty(pNumber)) return;
+                int first = -1, last = -1;
+                for (int i = 0; i < pNumber.Length; i++)
+                {
+                    char c = pNumber[i];
+                    if (c < '0' || c > '9') continue;
+                    if (first < 0) first = i;
+                    last = i;
+                }
+                if (first < 0) { pUnit = pNumber; pNumber = string.Empty; return; }   // 纯文字值不拆
+                string prefix = pNumber.Substring(0, first).Trim();
+                string core = pNumber.Substring(first, last - first + 1);
+                string suffix = pNumber.Substring(last + 1).Trim();
+                if (prefix == "-" || prefix == "\u2212") { core = "-" + core; prefix = string.Empty; }
+                pNumber = GroupDigits(core);
+                pUnit = prefix + suffix;
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>千分位统一：整数部分每三位一个逗号；已有逗号/空格先剥掉（避免脏串越滚越乱）。</summary>
+        public static string GroupDigits(string pCore)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pCore)) return pCore;
+                string s = pCore.Replace(",", string.Empty).Replace(" ", string.Empty).Replace("_", string.Empty);
+                bool neg = s.StartsWith("-", System.StringComparison.Ordinal);
+                if (neg) s = s.Substring(1);
+                int dot = s.IndexOf('.');
+                string ip = dot >= 0 ? s.Substring(0, dot) : s;
+                string fp = dot >= 0 ? s.Substring(dot) : string.Empty;
+                if (ip.Length == 0) return pCore;
+                var sb = new System.Text.StringBuilder(ip.Length + ip.Length / 3 + 4);
+                int head = ip.Length % 3;
+                if (head == 0) head = 3;
+                sb.Append(ip, 0, head);
+                for (int i = head; i < ip.Length; i += 3) { sb.Append(','); sb.Append(ip, i, 3); }
+                sb.Append(fp);
+                return (neg ? "-" : string.Empty) + sb.ToString();
+            }
+            catch (System.Exception) { return pCore; }
+        }
+
+        /// <summary>容忍千分位与空格的整数解析（解析失败返回 false，调用方按纯文本处理）。</summary>
+        public static bool TryParseLong(string pNumber, out long pValue)
+        {
+            pValue = 0L;
+            try
+            {
+                if (string.IsNullOrEmpty(pNumber)) return false;
+                string s = pNumber.Replace(",", string.Empty).Trim();
+                long v;
+                if (!long.TryParse(s, System.Globalization.NumberStyles.Integer,
+                        System.Globalization.CultureInfo.InvariantCulture, out v)) return false;
+                pValue = v;
+                return true;
+            }
+            catch (System.Exception) { return false; }
+        }
 
         /// <summary>经济阶段 → 语义色。</summary>
         public static Color PhaseColor(EconomyPhase phase)

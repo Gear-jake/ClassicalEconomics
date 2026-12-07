@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using EconomyMod.Core;
@@ -30,7 +32,11 @@ namespace EconomyMod.UI
         protected override Vector2 AnchorMax { get { return new Vector2(0f, 1f); } }
         protected override Vector2 Pivot { get { return new Vector2(0f, 1f); } }
         /// <summary>侧栏实际宽度（竖带 + 右侧凸出的圆按钮）：纸本页排默认位置时要接在它右边。</summary>
-        internal const float Width = StripW + 14f;
+        /// <summary>侧栏实际宽度（竖带 + 右侧凸出的圆按钮）—— 已含界面缩放，调用方不要再乘一次。</summary>
+        internal static float Width { get { return Fs(StripW + 14f); } }
+
+        private readonly List<GameObject> _spawned = new List<GameObject>();
+        private float _builtScale = -1f;
 
         /// <summary>
         /// 【2026-12-01】新默认位置：贴左边 x=13；顶部让过信息栏的**缩放后实际高度**再加 20 间距。
@@ -60,7 +66,7 @@ namespace EconomyMod.UI
                 return DefaultPos;
             }
         }
-        protected override Vector2 Size { get { return new Vector2(Width, RailH); } }
+        protected override Vector2 Size { get { return new Vector2(Width, Fs(RailH)); } }
         protected override Color BgColor { get { return new Color(0f, 0f, 0f, 0f); } }
         protected override bool UseVanillaSkin { get { return false; } }
         protected override RectTransform DragTarget { get { return _panelRect; } }
@@ -106,14 +112,101 @@ namespace EconomyMod.UI
 
         public override void Show()
         {
-            bool was = _visible;
-            base.Show();
-            if (!was && _panelRect != null) UIFx.SlideX(_panelRect, -StripW - 40f, _restingX);
-            ApplyUiScale();
-            RefreshNow();
+            // 先按当前比例建几何，再滑入（滑入终点按实际宽度算）
+            EnsureScale();
+            base.Show();     // 内部 RefreshNow()；滑入动画改由 PlayShowAnimation 接管（不再与基类各滑一次）
         }
 
-        public override void RefreshNow() { ApplyUiScale(); SyncSelection(); }
+        // ===== 【拟真化 · 2026-12-08】侧栏展开 / 收起 =====
+
+        private Coroutine _slideCo;
+        private bool _sliding;
+
+        /// <summary>
+        /// 展开：0.15s ease-out 滑入。为什么自己写而不用 UIFx.SlideX：
+        /// UIFx 用的 SmoothStep（两头慢中间快），侧栏要的是"一冲到位"的 ease-out（1-(1-t)^3）；
+        /// 而且必须**在到位那一刻**才恢复射线（要求：滑入过程中不响应点击）。
+        /// </summary>
+        protected override void PlayShowAnimation()
+        {
+            try { SlideTo(-StripW - 40f, _restingX, true, null); }
+            catch (Exception) { SetInteractive(true); }
+        }
+
+        /// <summary>收起：同样的 0.15s ease-out 反向；到位才把面板 SetActive(false)。</summary>
+        protected override void PlayHideAnimation(Action onHidden)
+        {
+            try { SlideTo(_restingX, -StripW - 40f, false, onHidden); }
+            catch (Exception) { if (onHidden != null) onHidden(); }
+        }
+
+        private void SlideTo(float from, float to, bool show, Action onDone)
+        {
+            if (_panelRect == null)
+            {
+                SetInteractive(true);
+                if (onDone != null) onDone();
+                return;
+            }
+            StopSlide();
+            float y = _panelRect.anchoredPosition.y;
+            if (!UIFx.AnimationsEnabled)
+            {
+                // 关动画：直接落位，但**收起后**要把位置复位到停靠点，下次展开才从正确位置出发
+                _panelRect.anchoredPosition = new Vector2(show ? to : _restingX, y);
+                SetInteractive(true);
+                if (onDone != null) onDone();
+                return;
+            }
+            SetInteractive(false);        // 滑入/滑出期间不吃点击
+            _sliding = true;
+            _slideCo = StartCoroutine(SlideCo(from, to, y, show, onDone));
+        }
+
+        private IEnumerator SlideCo(float from, float to, float y, bool show, Action onDone)
+        {
+            const float dur = 0.15f;
+            float t = 0f;
+            if (_panelRect != null) _panelRect.anchoredPosition = new Vector2(from, y);
+            while (t < dur)
+            {
+                if (_panelRect == null) { _sliding = false; SetInteractive(true); yield break; }
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                k = 1f - Mathf.Pow(1f - k, 3f);                     // ease-out：起手快、收尾稳
+                _panelRect.anchoredPosition = new Vector2(Mathf.Lerp(from, to, k), y);
+                yield return null;
+            }
+            _slideCo = null;
+            _sliding = false;
+            if (_panelRect != null) _panelRect.anchoredPosition = new Vector2(show ? to : _restingX, y);
+            _posReady = false;                                      // 位置记忆从终点重新采样，别把中间点写盘
+            SetInteractive(true);                                   // 到位才恢复点击
+            if (onDone != null) { try { onDone(); } catch (Exception) { } }
+        }
+
+        private void StopSlide()
+        {
+            try { if (_slideCo != null) { StopCoroutine(_slideCo); _slideCo = null; } }
+            catch (Exception) { }
+            _sliding = false;
+        }
+
+        /// <summary>滑入滑出期间关掉整窗射线：CanvasGroup 一关，子按钮全部收不到点击。</summary>
+        private void SetInteractive(bool on)
+        {
+            try
+            {
+                if (_canvasGroup != null)
+                {
+                    _canvasGroup.interactable = on;
+                    _canvasGroup.blocksRaycasts = on;
+                }
+            }
+            catch (Exception) { }
+        }
+
+        public override void RefreshNow() { EnsureScale(); SyncSelection(); }
 
         // 【2026-12-01】位置记忆：拖动中不写盘，停手 0.5s 后一次性落盘
         private Vector2 _posKnown;
@@ -151,28 +244,30 @@ namespace EconomyMod.UI
         private void Update()
         {
             if (!_visible || _panelRect == null) return;
+            if (_sliding) return;     // 【拟真化】滑入/滑出途中不采样位置，否则中间点会被当成"停手"写进 ui_prefs
             TrackWindowPosition();
         }
 
         /// <summary>
-        /// 侧栏实际缩放（唯一来源）。为什么单独暴露：纸本页算默认 x 要乘上它，
-        /// 否则侧栏放大后纸本页会压在侧栏上（两边各写一套系数迟早分叉）。
+        /// 【缩放统一 · 2026-12-08】侧栏缩放口径 = <see cref="UIStyles.Scale"/>（= WideKit.Fs(1f)，已钳过）。
+        /// 保留这个名字只为兼容旧调用点。
         /// </summary>
-        internal static float ScaleNow
-        {
-            get
-            {
-                try { float ui = WideKit.UiScale; return ui < 0.5f ? 1f : ui; }
-                catch (Exception) { return 1f; }
-            }
-        }
+        internal static float ScaleNow { get { return UIStyles.Scale; } }
 
-        /// <summary>【2026-11-30】跟随模组设置里的界面缩放（用户反馈"功能栏没法放大"）。</summary>
-        private void ApplyUiScale()
+        /// <summary>
+        /// 比例变了就重建侧栏几何（侧栏只有 6 个按钮，重建代价可忽略）。
+        /// **不再用 localScale 承担缩放**：localScale 恒为 1 且只服务于动画，
+        /// 否则 1.0 缩放下会被再乘一次，出现"一边大一边小"。
+        /// </summary>
+        private void EnsureScale()
         {
-            if (_panelRect == null) return;
-            float ui = ScaleNow;
-            _panelRect.localScale = new Vector3(ui, ui, 1f);
+            try
+            {
+                if (_panelRect == null) return;
+                _panelRect.localScale = Vector3.one;
+                if (!Mathf.Approximately(_builtScale, UIStyles.Scale)) BuildRail();
+            }
+            catch (Exception) { }
         }
 
         protected override void BuildPanel()
@@ -187,67 +282,95 @@ namespace EconomyMod.UI
                 try { if (_titleText != null) _titleText.gameObject.SetActive(false); } catch (Exception) { }
                 try { if (_closeButton != null) _closeButton.gameObject.SetActive(false); } catch (Exception) { }
 
-                // 实心竖带
-                var strip = Img(0f, 0f, StripW, RailH, StripBg);
-                Img(0f, 0f, StripW, RailH * 0.5f, new Color(1f, 1f, 1f, 0.03f));
-                // 1px 金边（四条线拼，避开 Sliced）
-                Img(0f, 0f, StripW, 1f, GoldDim);
-                Img(0f, RailH - 1f, StripW, 1f, GoldDim);
-                Img(0f, 0f, 1f, RailH, GoldDim);
-                Img(StripW - 1f, 0f, 1f, RailH, GoldDim);
-
-                for (int i = 0; i < Pages.Length; i++)
-                {
-                    int idx = i;
-                    float cy = PadTop + i * ItemGap;
-                    // 【2026-11-30 用户反馈"按钮脱节，往回来一点"】只让圆凸出竖带 8px
-                    // （原来圆心在带内 6px 处，圆半径 22 ⇒ 凸出 16px，看着像飘在外面）
-                    float cx = StripW + 8f - Circle;
-                    var ring = Img(cx, cy, Circle, Circle, Gold, CircleSprite());
-                    _rings[i] = ring.GetComponent<Image>();
-
-                    var fill = Img(cx + 3f, cy + 3f, Circle - 6f, Circle - 6f, CircleOff, CircleSprite());
-                    _fills[i] = fill.GetComponent<Image>();
-                    // 【2026-11-30 修"点按钮没反应"】Img() 默认 raycastTarget=false，
-                    // Button 收不到点击 ⇒ 纸本页永远打不开。这里必须打开射线。
-                    _fills[i].raycastTarget = true;
-
-                    var btn = fill.gameObject.AddComponent<Button>();
-                    btn.targetGraphic = fill.GetComponent<Image>();
-                    btn.onClick.AddListener(() => Toggle(idx));
-
-                    var icoGo = new GameObject("ico", typeof(RectTransform), typeof(Image));
-                    icoGo.transform.SetParent(_panelRect, false);
-                    var irt = icoGo.GetComponent<RectTransform>();
-                    irt.anchorMin = irt.anchorMax = new Vector2(0f, 1f);
-                    irt.pivot = new Vector2(0f, 1f);
-                    irt.anchoredPosition = new Vector2(cx + 11f, -(cy + 11f));
-                    irt.sizeDelta = new Vector2(22f, 22f);
-                    var ico = icoGo.GetComponent<Image>();
-                    ico.raycastTarget = false;
-                    try
-                    {
-                        var sp = SpriteTextureLoader.getSprite(NavIcons[i]);
-                        if (sp != null) { ico.sprite = sp; ico.preserveAspect = true; }
-                        else ico.enabled = false;
-                    }
-                    catch (Exception) { ico.enabled = false; }
-                    _icons[i] = ico;
-
-                    var label = UIHelpers.CreateText(Pages[i], _panelRect, 9f, Gold, _gameFont, 12f);
-                    var lrt = label.GetComponent<RectTransform>();
-                    lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
-                    lrt.pivot = new Vector2(0f, 1f);
-                    lrt.anchoredPosition = new Vector2(2f, -(cy + Circle - 4f));
-                    lrt.sizeDelta = new Vector2(StripW - 4f, 12f);
-                    var lt = label.GetComponent<Text>();
-                    lt.alignment = TextAnchor.MiddleCenter;
-                    _labels[i] = lt;
-
-                    _items[i] = ring.gameObject;
-                }
+                BuildRail();
             }
             catch (Exception e) { UnityEngine.Debug.LogWarning("[ClassicalEconomics] 侧栏版式失败：" + e.Message); }
+        }
+
+        /// <summary>
+        /// 建（或按新比例重建）侧栏几何。所有尺寸走 Img() 的设计单位口径（内部乘 Fs），
+        /// 图标/文字这类不走 Img() 的显式尺寸也逐个乘 Fs —— 缩放口径只有一处。
+        /// </summary>
+        private void BuildRail()
+        {
+            ClearRail();
+            if (_panelRect == null) return;
+            _builtScale = UIStyles.Scale;
+            _panelRect.sizeDelta = new Vector2(Width, Fs(RailH));
+
+            // 【拟真化】竖带改成原版圆角九宫格两层叠边（外描边金 + 内纸面墨绿），四角是圆的。
+            var strip = Img(0f, 0f, StripW, RailH, new Color(0f, 0f, 0f, 0f));
+            _spawned.Add(strip.gameObject);
+            UIStyles.AddRoundedFrame(strip, GoldDim, StripBg, Mathf.Max(1f, Fs(1.5f)), Fs(8f));
+
+            for (int i = 0; i < Pages.Length; i++)
+            {
+                int idx = i;
+                float cy = PadTop + i * ItemGap;
+                // 只让圆凸出竖带 8px（原来圆心在带内 6px 处，圆半径 22 ⇒ 凸出 16px，看着像飘在外面）
+                float cx = StripW + 8f - Circle;
+                var ring = Img(cx, cy, Circle, Circle, Gold, CircleSprite());
+                _rings[i] = ring.GetComponent<Image>();
+                _spawned.Add(ring.gameObject);
+
+                var fill = Img(cx + 3f, cy + 3f, Circle - 6f, Circle - 6f, CircleOff, CircleSprite());
+                _fills[i] = fill.GetComponent<Image>();
+                _spawned.Add(fill.gameObject);
+                // Img() 默认 raycastTarget=false，Button 收不到点击 ⇒ 纸本页永远打不开。这里必须打开射线。
+                _fills[i].raycastTarget = true;
+
+                var btn = fill.gameObject.AddComponent<Button>();
+                btn.targetGraphic = fill.GetComponent<Image>();
+                // 【拟真化】悬停亮 8% / 按下暗 12% + 按下回弹 0.96→1.0（与纸本页按钮同一套）
+                AttachButtonFeedback(btn);
+                btn.onClick.AddListener(() => Toggle(idx));
+
+                var icoGo = new GameObject("ico", typeof(RectTransform), typeof(Image));
+                icoGo.transform.SetParent(_panelRect, false);
+                var irt = icoGo.GetComponent<RectTransform>();
+                irt.anchorMin = irt.anchorMax = new Vector2(0f, 1f);
+                irt.pivot = new Vector2(0f, 1f);
+                irt.anchoredPosition = new Vector2(Fs(cx + 11f), -Fs(cy + 11f));
+                irt.sizeDelta = new Vector2(Fs(22f), Fs(22f));
+                var ico = icoGo.GetComponent<Image>();
+                ico.raycastTarget = false;
+                try
+                {
+                    var sp = SpriteTextureLoader.getSprite(NavIcons[i]);
+                    if (sp != null) { ico.sprite = sp; ico.preserveAspect = true; }
+                    else ico.enabled = false;
+                }
+                catch (Exception) { ico.enabled = false; }
+                _icons[i] = ico;
+                _spawned.Add(icoGo);
+
+                var label = UIHelpers.CreateText(Pages[i], _panelRect, Fs(9f), Gold, _gameFont, Fs(12f));
+                var lrt = label.GetComponent<RectTransform>();
+                lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
+                lrt.pivot = new Vector2(0f, 1f);
+                lrt.anchoredPosition = new Vector2(Fs(2f), -Fs(cy + Circle - 4f));
+                lrt.sizeDelta = new Vector2(Fs(StripW - 4f), Fs(12f));
+                var lt = label.GetComponent<Text>();
+                lt.alignment = TextAnchor.MiddleCenter;
+                _labels[i] = lt;
+                _spawned.Add(label);
+
+                _items[i] = ring.gameObject;
+            }
+        }
+
+        /// <summary>销毁上一次建的几何（重建时用；销毁后引用置空，避免回调打到旧对象）。</summary>
+        private void ClearRail()
+        {
+            for (int i = 0; i < _spawned.Count; i++)
+            {
+                var go = _spawned[i];
+                if (go == null) continue;
+                go.SetActive(false);
+                Destroy(go);
+            }
+            _spawned.Clear();
+            for (int i = 0; i < _items.Length; i++) { _items[i] = null; _rings[i] = null; _fills[i] = null; _icons[i] = null; _labels[i] = null; }
         }
 
         private void Toggle(int page)
@@ -278,8 +401,9 @@ namespace EconomyMod.UI
             rt.SetParent(_panelRect, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, -y);
-            rt.sizeDelta = new Vector2(w, h);
+            // 【缩放统一】设计单位 → 实际像素（与纸本页同一口径）
+            rt.anchoredPosition = new Vector2(Fs(x), -Fs(y));
+            rt.sizeDelta = new Vector2(Fs(w), Mathf.Max(1f, Fs(h)));
             var img = go.GetComponent<Image>();
             img.color = color;
             img.raycastTarget = false;

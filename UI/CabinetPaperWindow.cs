@@ -44,6 +44,12 @@ namespace EconomyMod.UI
         private Text _footer;
         private readonly List<GameObject> _rows = new List<GameObject>();
 
+        // 【拟真化 · 2026-12-08】换页动画 / 标题图标 的载体
+        private RectTransform _pagesRect;     // 页容器（淡入 + 上移 8px 只动它）
+        private CanvasGroup _pagesGroup;
+        private Image _pageIcon;              // 标题栏左侧小图标
+        private Coroutine _pageAnim;          // 换页动画句柄（重建/关窗必须停）
+
         // 【2026-12-07 · 外交页】搜索框 + 全量国家列表
         private const float DipSearchH = 26f;      // 搜索框高
         private const float DipListH = 336f;       // 列表视口高（左列剩余空间）
@@ -84,7 +90,8 @@ namespace EconomyMod.UI
                 try
                 {
                     // 侧栏会被 ui_scale 等比放大 ⇒ 右缘 = x + 宽 × 缩放；再让 16px
-                    float x = CabinetRailWindow.DefaultPos.x + CabinetRailWindow.Width * CabinetRailWindow.ScaleNow + 16f;
+                    // 侧栏 Width 已经是缩放后的实际宽度 ⇒ 这里不能再乘 ScaleNow（否则 1.2 会算成 1.44）
+                    float x = CabinetRailWindow.DefaultPos.x + CabinetRailWindow.Width + 16f;
                     float y = -(16f + CabinetV6Window.ScaledHeight + 20f);
                     return new Vector2(x, y);
                 }
@@ -107,7 +114,8 @@ namespace EconomyMod.UI
                 return DefaultPos;
             }
         }
-        protected override Vector2 Size { get { return new Vector2(W, H); } }
+        // 【缩放统一】面板本身也随 ui_scale 放大：只放大字号不放大框，行一多必然顶穿面板。
+        protected override Vector2 Size { get { return new Vector2(Fs(W), Fs(H)); } }
         protected override Color BgColor { get { return new Color32(238, 231, 210, 255); } }
         protected override bool UseVanillaSkin { get { return false; } }
 
@@ -134,11 +142,224 @@ namespace EconomyMod.UI
 
         public override void Show()
         {
-            bool was = _visible;
-            base.Show();
+            // 先按屏高定缩放，再滑入（否则滑入终点按旧缩放算，缩小时会滑偏）
             FitScreenHeight();
-            if (!was && _panelRect != null) UIFx.SlideX(_panelRect, -W - 60f, _restingX);
-            Rebuild();
+            base.Show();      // 基类负责 SetActive / 状态按钮 / 暂停计数，内部 RefreshNow() ⇒ Rebuild()
+        }
+
+        public override void Hide()
+        {
+            // 【拟真化】关窗先掐动画：协程不许在窗口不可见之后继续写文本
+            StopPageEnter();
+            StopRowAnims();
+            StopNumberAnimations(true);
+            base.Hide();
+        }
+
+        /// <summary>
+        /// 【拟真化】打开：从左侧滑入。基类默认是"从画布右缘推入"，纸本页贴在侧栏右边，
+        /// 左进更顺；这里只保留一路上滑，不再自己额外调一次 UIFx.SlideX（之前基类与自己各滑一次，
+        /// 两个补间同时写 anchoredPosition，实机上会抖）。
+        /// </summary>
+        protected override void PlayShowAnimation()
+        {
+            try
+            {
+                if (_panelRect == null) return;
+                UIFx.SlideX(_panelRect, -Fs(W) - 60f, _restingX, null, 0.18f);
+            }
+            catch (Exception) { }
+        }
+
+        // ===== 【拟真化 · 2026-12-08】换页动画 / 页图标 / 数值单元 =====
+
+        /// <summary>页名左侧的小图标（复用现有 IconLoader，按页取图；缺图就不显示，不占位）。</summary>
+        private static readonly string[] PageIcons = { "crown", "ledger", "coin", "cabinet", "shield", "nation" };
+
+        private void SyncPageIcon()
+        {
+            try
+            {
+                if (_pageIcon == null) return;
+                int i = Mathf.Clamp(_page, 0, PageIcons.Length - 1);
+                var sp = IconLoader.Get(PageIcons[i]);
+                _pageIcon.sprite = sp;
+                _pageIcon.enabled = sp != null;
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>换页：整块内容淡入（0.12s）+ 从下方 8px 上移到位的轻量动画。只动页容器，不重建任何行。</summary>
+        private void PlayPageEnter()
+        {
+            try
+            {
+                StopPageEnter();
+                if (_pagesRect == null || _pagesGroup == null) return;
+                if (!UIFx.AnimationsEnabled)
+                {
+                    _pagesGroup.alpha = 1f;
+                    _pagesRect.anchoredPosition = Vector2.zero;
+                    return;
+                }
+                _pageAnim = StartCoroutine(PageEnterCo());
+                TryRowsEnter();
+            }
+            catch (Exception) { }
+        }
+
+        // ===== 【拟真化】行入场：换页时新行 0.9 → 1.0 淡入，行间延迟 12ms（超过 20 行不做，避免卡）=====
+
+        private int _lastPageShown = -1;
+        private readonly List<Coroutine> _rowsCos = new List<Coroutine>();
+
+        private void TryRowsEnter()
+        {
+            try
+            {
+                bool changed = _lastPageShown != _page;
+                _lastPageShown = _page;
+                if (!changed || !UIFx.AnimationsEnabled) return;
+                int n = Mathf.Min(_rows.Count, 20);
+                for (int i = 0; i < n; i++)
+                {
+                    var go = _rows[i];
+                    if (go == null) continue;
+                    var cg = go.GetComponent<CanvasGroup>();
+                    if (cg == null) cg = go.AddComponent<CanvasGroup>();
+                    cg.alpha = 0.9f;
+                    var co = StartCoroutine(RowFadeCo(cg, i * 0.012f));
+                    if (co != null) _rowsCos.Add(co);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        private System.Collections.IEnumerator RowFadeCo(CanvasGroup cg, float delay)
+        {
+            const float dur = 0.10f;
+            if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+            float t = 0f;
+            while (t < dur)
+            {
+                if (cg == null) yield break;
+                t += Time.unscaledDeltaTime;
+                cg.alpha = Mathf.Lerp(0.9f, 1f, Mathf.Clamp01(t / dur));
+                yield return null;
+            }
+            if (cg != null) cg.alpha = 1f;
+        }
+
+        private void StopRowAnims()
+        {
+            for (int i = 0; i < _rowsCos.Count; i++)
+            {
+                var co = _rowsCos[i];
+                if (co == null) continue;
+                try { StopCoroutine(co); } catch (Exception) { }
+            }
+            _rowsCos.Clear();
+        }
+
+        private System.Collections.IEnumerator PageEnterCo()
+        {
+            const float dur = 0.12f;
+            const float rise = 8f;
+            float t = 0f;
+            if (_pagesGroup != null) _pagesGroup.alpha = 0f;
+            if (_pagesRect != null) _pagesRect.anchoredPosition = new Vector2(0f, -rise);
+            while (t < dur)
+            {
+                if (_pagesRect == null || _pagesGroup == null) yield break;
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / dur));
+                _pagesGroup.alpha = k;
+                _pagesRect.anchoredPosition = new Vector2(0f, Mathf.Lerp(-rise, 0f, k));
+                yield return null;
+            }
+            if (_pagesRect != null) _pagesRect.anchoredPosition = Vector2.zero;
+            if (_pagesGroup != null) _pagesGroup.alpha = 1f;
+            _pageAnim = null;
+        }
+
+        private void StopPageEnter()
+        {
+            try { if (_pageAnim != null) { StopCoroutine(_pageAnim); _pageAnim = null; } }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 数值单元：数字右对齐（含千分位）+ 单位用弱一档颜色，整组右贴边。
+        /// 数值变化时走 AnimateNumber 滚动（0.3s）；首帧直接落值（不闪）。带语义色（红/绿）时不滚动，
+        /// 因为那种值是"警告读数"，滚动反而让人看不出严重程度。
+        /// </summary>
+        private RectTransform ValueCell(Transform parent, string value, Color? color, string label, float width)
+        {
+            var host = new GameObject("val", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            host.transform.SetParent(parent, false);
+            var hg = host.GetComponent<HorizontalLayoutGroup>();
+            hg.childAlignment = TextAnchor.MiddleRight;
+            hg.childControlWidth = true;
+            hg.childControlHeight = false;
+            hg.childForceExpandWidth = false;
+            hg.childForceExpandHeight = false;
+            hg.spacing = 2f;
+            var le = host.AddComponent<LayoutElement>();
+            le.preferredWidth = Fs(width);
+            le.minWidth = Fs(width);
+            le.flexibleWidth = 0f;
+
+            string num, unit;
+            UIStyles.SplitValue(value, out num, out unit);
+
+            // 纯文字值（"未启用 / 无 / 高"）：不拆、不滚动，整串按正文排
+            if (string.IsNullOrEmpty(num))
+            {
+                var tgo0 = UIHelpers.CreateText(value, host.transform, Fs(14f), color ?? Ink, _gameFont, Fs(UIStyles.PaperRowH));
+                var tt0 = tgo0.GetComponent<UnityEngine.UI.Text>();
+                tt0.alignment = TextAnchor.MiddleRight;
+                tt0.horizontalOverflow = HorizontalWrapMode.Overflow;
+                return host.GetComponent<RectTransform>();
+            }
+
+            var tgo = UIHelpers.CreateText(num, host.transform, Fs(14f), color ?? Ink, _gameFont, Fs(UIStyles.PaperRowH));
+            var tt = tgo.GetComponent<UnityEngine.UI.Text>();
+            tt.alignment = TextAnchor.MiddleRight;
+            tt.fontStyle = FontStyle.Bold;
+            tt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            long parsed;
+            if (color == null && UIStyles.TryParseLong(num, out parsed))
+                AnimateNumber(tt, _page + "|" + label, parsed, 0.3f);
+            else
+                tt.text = num;
+
+            if (!string.IsNullOrEmpty(unit))
+            {
+                Color uc = color.HasValue
+                    ? new Color(color.Value.r, color.Value.g, color.Value.b, 0.72f)
+                    : UIStyles.PaperUnit;
+                var ugo = UIHelpers.CreateText(unit, host.transform, Fs(12f), uc, _gameFont, Fs(UIStyles.PaperRowH));
+                var ut = ugo.GetComponent<UnityEngine.UI.Text>();
+                ut.alignment = TextAnchor.MiddleLeft;
+                ut.horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
+            return host.GetComponent<RectTransform>();
+        }
+
+        /// <summary>列内 1px 细分隔线（自占一行、不吃压缩）。</summary>
+        private static GameObject Rule(RectTransform col, Color color)
+        {
+            var go = new GameObject("rule", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(col, false);
+            var le = go.AddComponent<LayoutElement>();
+            float rh = Mathf.Max(1f, Fs(UIStyles.PaperRuleH));
+            le.preferredHeight = rh;
+            le.minHeight = rh;
+            le.flexibleHeight = 0f;
+            var img = go.GetComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return go;
         }
 
         /// <summary>
@@ -156,7 +377,8 @@ namespace EconomyMod.UI
                 if (screenH <= 1f) screenH = Screen.height;
                 if (screenH <= 1f) return;
                 float want = screenH * 0.62f;
-                float s = want >= H ? 1f : Mathf.Max(0.5f, want / H);
+                float hh = Fs(H);
+                float s = want >= hh ? 1f : Mathf.Max(0.5f, want / hh);
                 _panelRect.localScale = new Vector3(s, s, 1f);
             }
             catch (Exception) { }
@@ -230,23 +452,63 @@ namespace EconomyMod.UI
                 try { if (_titleText != null) _titleText.gameObject.SetActive(false); } catch (Exception) { }
 
                 var body = _panelRect.GetComponent<Image>();
-                if (body != null) { body.sprite = null; body.type = Image.Type.Simple; body.color = new Color32(238, 231, 210, 255); }
+                if (body != null)
+                {
+                    // 【拟真化】底板不再是一块直角色块：套原版圆角九宫格（window_back_button_bg，
+                    // 取不到会自动退回本模组自绘的白色圆角 9-slice），四角是圆的。
+                    var frame = UIStyles.FrameSprite;
+                    if (frame != null)
+                    {
+                        body.sprite = frame;
+                        body.type = Image.Type.Sliced;
+                        body.pixelsPerUnitMultiplier = UIStyles.FrameMultiplier(frame, 10f);
+                        body.color = new Color32(238, 231, 210, 255);
+                    }
+                    else
+                    {
+                        // 素材全取不到：退回纯色纸面（绝不能把底板画成空图）
+                        body.sprite = null;
+                        body.type = Image.Type.Simple;
+                        body.color = new Color32(238, 231, 210, 255);
+                    }
+                }
+                // 外框 + 内衬：两层圆角叠出 1.5px 描边。原版窗口就是"纸面嵌在框里"，
+                // 不是四条 1px 直线拼的方框 —— 那样四角必然是硬直角（一眼就是外挂）。
+                UIStyles.AddRoundedFrame(_panelRect, UIStyles.PaperEdge, new Color32(238, 231, 210, 255), 1.5f, 10f);
 
-                // 外框（1px 实线，不用 Outline）
-                Img(0f, 0f, W, 1f, new Color32(178, 166, 138, 255));
-                Img(0f, H - 1f, W, 1f, new Color32(178, 166, 138, 255));
-                Img(0f, 0f, 1f, H, new Color32(178, 166, 138, 255));
-                Img(W - 1f, 0f, 1f, H, new Color32(178, 166, 138, 255));
+                // 标题栏：左侧原版风格小图标 + 页名**居中**（原版窗口标题一律居中，不靠左）
+                var iconGo = new GameObject("PageIcon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(_panelRect, false);
+                var iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = iconRt.anchorMax = new Vector2(0f, 1f);
+                iconRt.pivot = new Vector2(0f, 1f);
+                iconRt.anchoredPosition = new Vector2(Fs(PadX), -Fs((TitleH - UIStyles.PaperIconSize) * 0.5f));
+                iconRt.sizeDelta = new Vector2(Fs(UIStyles.PaperIconSize), Fs(UIStyles.PaperIconSize));
+                _pageIcon = iconGo.GetComponent<Image>();
+                _pageIcon.preserveAspect = true;
+                _pageIcon.raycastTarget = false;
 
-                // 标题行
-                _header = Text(28f, 12f, 420f, 30f, 22f, Red, TextAnchor.MiddleLeft);
-                _subtitle = Text(W - 300f, 18f, 268f, 22f, 10f, Muted, TextAnchor.MiddleRight);
-                Img(PadX, TitleH, W - PadX * 2f, 1f, new Color32(196, 184, 152, 255));
+                _header = Text(0f, (TitleH - 30f) * 0.5f, W, 30f, 22f, Red, TextAnchor.MiddleCenter);
+                _subtitle = Text(W - 300f, (TitleH - 22f) * 0.5f, 268f, 22f, 10f, Muted, TextAnchor.MiddleRight);
+                Img(PadX, TitleH, W - PadX * 2f, 1f, UIStyles.PaperRule);
 
                 // 中缝
-                Img(W * 0.5f - 1f, TitleH + 8f, 2f, H - TitleH - 40f, new Color32(206, 196, 168, 255));
+                Img(W * 0.5f - 1f, TitleH + UIStyles.PaperTitleGap, 2f, H - TitleH - 40f, new Color32(206, 196, 168, 255));
 
-                // 两列（固定留白，用布局组纵向排列）
+                // 页容器：换页动画只动它（淡入 + 上移 8px），行本身不参与任何动画
+                var pagesGo = new GameObject("Pages", typeof(RectTransform), typeof(CanvasGroup));
+                var pagesRt = pagesGo.GetComponent<RectTransform>();
+                pagesRt.SetParent(_panelRect, false);
+                pagesRt.anchorMin = Vector2.zero;
+                pagesRt.anchorMax = Vector2.one;
+                pagesRt.offsetMin = Vector2.zero;
+                pagesRt.offsetMax = Vector2.zero;
+                _pagesRect = pagesRt;
+                _pagesGroup = pagesGo.GetComponent<CanvasGroup>();
+                _pagesGroup.interactable = true;
+                _pagesGroup.blocksRaycasts = true;
+
+                // 两列（固定留白，用布局组纵向排列）—— 挂进页容器
                 _left = Col(0f, 0.5f, PadX, 10f);
                 _right = Col(0.5f, 1f, 10f, PadX);
 
@@ -259,11 +521,11 @@ namespace EconomyMod.UI
         {
             var go = new GameObject("col", typeof(RectTransform), typeof(VerticalLayoutGroup));
             var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(_panelRect, false);
+            rt.SetParent(_pagesRect != null ? _pagesRect : _panelRect, false);
             rt.anchorMin = new Vector2(a0, 0f);
             rt.anchorMax = new Vector2(a1, 1f);
-            rt.offsetMin = new Vector2(padL, 30f);
-            rt.offsetMax = new Vector2(-padR, -(TitleH + 10f));
+            rt.offsetMin = new Vector2(Fs(padL), Fs(30f));
+            rt.offsetMax = new Vector2(-Fs(padR), -(Fs(TitleH) + Fs(UIStyles.PaperTitleGap)));
             var v = go.GetComponent<VerticalLayoutGroup>();
             v.spacing = 2f;
             v.childAlignment = TextAnchor.UpperLeft;
@@ -276,6 +538,9 @@ namespace EconomyMod.UI
 
         private void Rebuild()
         {
+            // 【拟真化】旧行马上要被销毁 ⇒ 先掐掉还在往它们写数的协程（否则回调打到已销毁的 Text）。
+            StopNumberAnimations();
+            StopRowAnims();
             // 倒序销毁：滚动容器先建、内容行后挂（行是 Content 的子物体），倒序保证先销毁行再销毁容器，
             // 不依赖「销毁父物体时子物体先被登记」这种帧内顺序。
             for (int i = _rows.Count - 1; i >= 0; i--)
@@ -289,12 +554,13 @@ namespace EconomyMod.UI
             _dipListContent = null;   // 页面被销毁 ⇒ 列表内容容器一起没了，清掉引用防旧句柄写坏
             if (_left == null) return;
 
-            _header.text = CabinetRailWindow.Pages[Mathf.Clamp(_page, 0, 5)];
-            _subtitle.text = "第 " + (_page + 1) + " 页 / 共 " + CabinetRailWindow.Pages.Length + " 页";
+            if (_header != null) _header.text = CabinetRailWindow.Pages[Mathf.Clamp(_page, 0, 5)];
+            if (_subtitle != null) _subtitle.text = "第 " + (_page + 1) + " 页 / 共 " + CabinetRailWindow.Pages.Length + " 页";
+            SyncPageIcon();
             if (_footer != null) _footer.text = "内阁 · 第 " + Date.getCurrentYear() + " 年";
 
             var k = CabinetRailWindow.CurrentKingdom();
-            if (k == null) { Note(_left, "尚未认领国家"); return; }
+            if (k == null) { Note(_left, "尚未认领国家"); PlayPageEnter(); return; }
 
             // 【信任度线】罢相预警：任何一页都在最上方先亮红字，并安排一次"退扮演"（静态哨兵保证只退一次）
             TrustAlert();
@@ -308,6 +574,7 @@ namespace EconomyMod.UI
                 case 4: PageArmy(k); break;
                 default: PageDiplomacy(k); break;
             }
+            PlayPageEnter();
         }
 
         // ===== 信任度（纸本页接线）=====
@@ -474,11 +741,16 @@ namespace EconomyMod.UI
 
         private void PageWarehouse(Kingdom k)
         {
-            Section(_left, "城市（人口 · 忠诚 · 稳定）");
+            // 【2026-12-08 修复 · 仓库页硬截断】原来只画前 8 座城，且左栏没有滚动 ——
+            // 第 9 座起既看不到也滚不到。现在左栏整栏是滚动容器，城数不再截断。
+            var cityCol = MakeScrollList(_left, "CityScroll");
+            if (cityCol == null) cityCol = _left;   // 视口建不出来就退回直挂，避免整页空掉
+
+            Section(cityCol, "城市（人口 · 忠诚 · 稳定）");
             try
             {
                 if (k.cities != null)
-                    for (int i = 0; i < k.cities.Count && i < 8; i++)
+                    for (int i = 0; i < k.cities.Count; i++)
                     {
                         var c = k.cities[i];
                         if (c == null || c.isRekt()) continue;
@@ -493,7 +765,7 @@ namespace EconomyMod.UI
                         string v = c.getPopulationPeople() + " 人"
                             + (hasLoy ? " · 忠诚 " + loy : "")
                             + " · 稳定 " + stab;
-                        Line(_left, (c == k.capital ? "★ " : "") + c.name, v);
+                        Line(cityCol, (c == k.capital ? "★ " : "") + c.name, v);
                     }
             }
             catch (Exception) { }
@@ -611,21 +883,26 @@ namespace EconomyMod.UI
             Action(_left, "颁布 救济", () => { try { NationEngine.TryEmergencyRelief(year); } catch (Exception) { } });
             Action(_left, "颁布 庆典", () => { try { NationEngine.TryFestival(year); } catch (Exception) { } });
 
-            Section(_right, "国策（长期）");
+            // 【2026-12-08 修复 · 诏令页顶穿】国策条目原来直挂右栏、无滚动，条数一涨就顶穿面板底。
+            // 右栏整栏改成滚动容器（与法令页/外交页同一套口径）。
+            var decCol = MakeScrollList(_right, "DecreeScroll");
+            if (decCol == null) decCol = _right;   // 视口建不出来就退回直挂
+
+            Section(decCol, "国策（长期）");
             int slots = 3;
             try { var cfg = UnrestConfig.Instance; if (cfg != null) slots = cfg.PolicySlots; } catch (Exception) { }
-            Line(_right, "槽位", NationEngine.SlotCount + " / " + slots);
+            Line(decCol, "槽位", NationEngine.SlotCount + " / " + slots);
             for (int i = 0; i < NationEngine.PolicyKindCount; i++)
             {
                 var kind = (NationEngine.PolicyKind)i;
                 int tier = NationEngine.GetPolicyTier(kind);
                 string nm = NationEngine.PolicyName(kind);
-                Line(_right, nm, tier > 0 ? ("第 " + tier + " 档") : "未启用");
+                Line(decCol, nm, tier > 0 ? ("第 " + tier + " 档") : "未启用");
                 var kk = kind;
                 int next = Math.Min(NationEngine.TierCount, tier + 1);
-                if (tier <= 0) Action(_right, "启用 " + nm, () => { try { NationEngine.EnablePolicy(kk, 1, year); } catch (Exception) { } });
-                else if (tier < NationEngine.TierCount) Action(_right, "升档 " + nm, () => { try { NationEngine.EnablePolicy(kk, next, year); } catch (Exception) { } });
-                else Action(_right, "停用 " + nm, () => { try { NationEngine.DisablePolicy(kk); } catch (Exception) { } });
+                if (tier <= 0) Action(decCol, "启用 " + nm, () => { try { NationEngine.EnablePolicy(kk, 1, year); } catch (Exception) { } });
+                else if (tier < NationEngine.TierCount) Action(decCol, "升档 " + nm, () => { try { NationEngine.EnablePolicy(kk, next, year); } catch (Exception) { } });
+                else Action(decCol, "停用 " + nm, () => { try { NationEngine.DisablePolicy(kk); } catch (Exception) { } });
             }
         }
 
@@ -685,15 +962,13 @@ namespace EconomyMod.UI
             var selected = SelectedArmy(armies);
 
             // ===== 左页上半：军团一览（点一行 = 选中，右页「行军指挥」对它生效）=====
-            Section(_left, "军团");
-            if (armies.Count == 0) Note(_left, UIHelpers.L("kp_mil_armies_none"));
-            // 【2026-12-07 · 长列表】军团列表改成真滚动：原来截到前 10 支，军团一多就直接压出面板、压到地图与原版 UI 上。
-            // 视口高按行数算（行高与 MakeButton 一致），封顶 ArmyListMaxH 给下面「合计 + 花钱列装」留出预算。
-            var armyList = armies.Count > 0
-                ? MakeScrollList(_left, "ArmyList",
-                    Mathf.Clamp(armies.Count * (MakeButtonH + ScrollRowGap) + ScrollPadH, ScrollMinH, ArmyListMaxH))
-                : null;
-            var armyHost = armyList != null ? armyList : _left;   // 视口建不出来就退回直挂，避免整页空掉
+            // 【2026-12-08 修复 · 军队页整体滚动】原来只有军团列表自己滚，「合计 + 列装区」直挂左栏 ——
+            // 军团满编时列装区被推出面板。现在**整栏一个滚动**（军团列表不再嵌套第二层滚动）。
+            var leftCol = MakeScrollList(_left, "ArmyLeftScroll");
+            if (leftCol == null) leftCol = _left;   // 视口建不出来就退回直挂，避免整页空掉
+
+            Section(leftCol, "军团");
+            if (armies.Count == 0) Note(leftCol, UIHelpers.L("kp_mil_armies_none"));
             for (int i = 0; i < armies.Count; i++)
             {
                 var army = armies[i];
@@ -709,7 +984,7 @@ namespace EconomyMod.UI
                     + (string.IsNullOrEmpty(captain) ? string.Empty : " · " + captain);
                 long pick = armyId;
                 // 行挂在滚动内容里，随视口一起销毁（与外交页同一回收口径），故不进 _rows
-                MakeButton(armyHost, label, sel ? RowSel : UnityEngine.Color.white, true,
+                MakeButton(leftCol, label, sel ? RowSel : UnityEngine.Color.white, true,
                     () => { _armySelectedId = pick; }, true);
             }
             int totalUnits = 0;
@@ -718,10 +993,10 @@ namespace EconomyMod.UI
                 try { if (armies[i] != null && armies[i].units != null) totalUnits += armies[i].units.Count; }
                 catch (Exception) { }
             }
-            Line(_left, "合计", armies.Count + " 支 · " + totalUnits + " 人");
+            Line(leftCol, "合计", armies.Count + " 支 · " + totalUnits + " 人");
 
             // ===== 左页下半：花钱列装（本批装备 / 每件单价 / 待列装人数 / 本次应支 + 按钮）=====
-            ArmyProcureSection(k);
+            ArmyProcureSection(leftCol, k);
 
             // ===== 右页：军令 + 行军指挥（原版接口，业务不动）=====
             // 【2026-12-07 · 长列表】整栏包一层滚动：军令条目会随「上次结果 / 行军状态」增减，
@@ -1019,15 +1294,15 @@ namespace EconomyMod.UI
                 var le = viewGo.AddComponent<LayoutElement>();
                 if (height > 0f)
                 {
-                    le.preferredHeight = height;
-                    le.minHeight = height;
+                    le.preferredHeight = Fs(height);
+                    le.minHeight = Fs(height);
                     le.flexibleHeight = 0f;
                 }
                 else
                 {
                     // 吃剩余高度：先给一个「至少能滚一行半」的下限，flexibleHeight=1 让布局组把剩下的都分给它
-                    le.preferredHeight = ScrollMinH;
-                    le.minHeight = ScrollMinH;
+                    le.preferredHeight = Fs(ScrollMinH);
+                    le.minHeight = Fs(ScrollMinH);
                     le.flexibleHeight = 1f;
                 }
 
@@ -1049,8 +1324,9 @@ namespace EconomyMod.UI
                 contentRt.anchoredPosition = Vector2.zero;
 
                 var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-                vlg.padding = new RectOffset(2, 2, 2, 2);
-                vlg.spacing = ScrollRowGap;
+                int pad = Mathf.RoundToInt(Fs(2f));
+                vlg.padding = new RectOffset(pad, pad, pad, pad);
+                vlg.spacing = Fs(ScrollRowGap);
                 vlg.childAlignment = TextAnchor.UpperLeft;
                 vlg.childControlWidth = true;
                 vlg.childControlHeight = true;
@@ -1320,9 +1596,9 @@ namespace EconomyMod.UI
         /// 花钱列装：只显示「本批装备 / 每件单价 / 待列装人数 / 本次应支」并调一次 EquipProcurement。
         /// 钱不经这里：KingdomTreasury.Withdraw + LedgerTransfer.RecordSink + 失败全额退回都在那边收口。
         /// </summary>
-        private void ArmyProcureSection(Kingdom k)
+        private void ArmyProcureSection(RectTransform col, Kingdom k)
         {
-            Section(_left, UIHelpers.L("kp_mil_proc_title"));
+            Section(col, UIHelpers.L("kp_mil_proc_title"));
 
             string block = string.Empty;
             int count = 0, unitCost = 0;
@@ -1335,15 +1611,15 @@ namespace EconomyMod.UI
 
             string gold = UIHelpers.L("kp_mil_gold");
             string people = UIHelpers.L("kp_mil_people");
-            Line(_left, UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "—" : weapon);
-            Line(_left, UIHelpers.L("kp_mil_proc_price"), unitCost > 0 ? unitCost + " " + gold : "—");
-            Line(_left, UIHelpers.L("kp_mil_proc_count"), count + " " + people);
-            Line(_left, UIHelpers.L("kp_mil_proc_total"), total > 0L ? total.ToString("N0") + " " + gold : "—",
+            Line(col, UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "—" : weapon);
+            Line(col, UIHelpers.L("kp_mil_proc_price"), unitCost > 0 ? unitCost + " " + gold : "—");
+            Line(col, UIHelpers.L("kp_mil_proc_count"), count + " " + people);
+            Line(col, UIHelpers.L("kp_mil_proc_total"), total > 0L ? total.ToString("N0") + " " + gold : "—",
                 total > 0L ? Gold : (Color?)null);
 
             bool ready = block.Length == 0 && count > 0 && total > 0L;
             string why = block.Length > 0 ? ProcBlockText(block) : (count > 0 ? null : UIHelpers.L("kp_mil_nothing"));
-            ButtonRow(_left, UIHelpers.L("kp_mil_proc_btn"), ready, why, () => ProcureEquip(k));
+            ButtonRow(col, UIHelpers.L("kp_mil_proc_btn"), ready, why, () => ProcureEquip(k));
         }
 
         /// <summary>EquipProcurement.BlockReason 的码 → 玩家文案（码只有三种，别在这里加新码）。</summary>
@@ -1437,8 +1713,9 @@ namespace EconomyMod.UI
             rt.SetParent(_panelRect, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, -y);
-            rt.sizeDelta = new Vector2(w, h);
+            // 【缩放统一】设计单位 → 实际像素：位置与尺寸都乘 Fs（1px 的线保底 1px，别被缩没）
+            rt.anchoredPosition = new Vector2(Fs(x), -Fs(y));
+            rt.sizeDelta = new Vector2(Fs(w), Mathf.Max(1f, Fs(h)));
             var img = go.GetComponent<Image>();
             img.color = color;
             img.raycastTarget = false;
@@ -1447,12 +1724,14 @@ namespace EconomyMod.UI
 
         private Text Text(float x, float y, float w, float h, float size, Color color, TextAnchor anchor)
         {
-            var go = UIHelpers.CreateText("", _panelRect, size, color, _gameFont, h);
+            // 【缩放统一】字号 / 行高 / 位置 / 尺寸全部乘 Fs（设计单位只在这里换算一次）
+            float fh = Fs(h);
+            var go = UIHelpers.CreateText("", _panelRect, Fs(size), color, _gameFont, fh);
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, -y);
-            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = new Vector2(Fs(x), -Fs(y));
+            rt.sizeDelta = new Vector2(Fs(w), fh);
             var t = go.GetComponent<UnityEngine.UI.Text>();
             t.alignment = anchor;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -1465,8 +1744,8 @@ namespace EconomyMod.UI
             var go = new GameObject("img", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(col, false);
             var le = go.AddComponent<LayoutElement>();
-            le.preferredWidth = w;
-            le.preferredHeight = h;
+            le.preferredWidth = Fs(w);
+            le.preferredHeight = Fs(h);
             var img = go.GetComponent<Image>();
             img.sprite = sprite;
             img.preserveAspect = true;
@@ -1480,8 +1759,8 @@ namespace EconomyMod.UI
             var host = new GameObject("chart", typeof(RectTransform));
             host.transform.SetParent(col, false);
             var le = host.AddComponent<LayoutElement>();
-            le.preferredWidth = w;
-            le.preferredHeight = h;
+            le.preferredWidth = Fs(w);
+            le.preferredHeight = Fs(h);
             var hrt = host.GetComponent<RectTransform>();
             _rows.Add(host);
 
@@ -1583,11 +1862,14 @@ namespace EconomyMod.UI
         {
             var go = new GameObject("sec", typeof(RectTransform));
             go.transform.SetParent(col, false);
-            go.AddComponent<LayoutElement>().preferredHeight = 24f;
-            var t = UIHelpers.CreateText(title, go.transform, 15f, Red, _gameFont, 24f);
+            go.AddComponent<LayoutElement>().preferredHeight = Fs(UIStyles.PaperSectionH);
+            var t = UIHelpers.CreateText(title, go.transform, Fs(15f), Red, _gameFont, Fs(UIStyles.PaperSectionH));
             Stretch(t);
             t.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
             _rows.Add(go);
+            // 【拟真化】段标题下一条细分隔线（色 = UIStyles.SectionDivider，与本体段落线同色），
+            // 让"这一段"与"上一段"在视觉上有收口，不再一整片糊在一起。
+            _rows.Add(Rule(col, UIStyles.SectionDivider));
         }
 
         /// <summary>
@@ -1603,8 +1885,8 @@ namespace EconomyMod.UI
             var go = new GameObject("rowIcon", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             go.transform.SetParent(col, false);
             var rle = go.AddComponent<LayoutElement>();
-            rle.preferredHeight = 22f;
-            rle.minHeight = 22f;
+            rle.preferredHeight = Fs(UIStyles.PaperRowH);
+            rle.minHeight = Fs(UIStyles.PaperRowH);
             rle.flexibleHeight = 0f;
             var hg = go.GetComponent<HorizontalLayoutGroup>();
             hg.childAlignment = TextAnchor.MiddleLeft;
@@ -1621,21 +1903,16 @@ namespace EconomyMod.UI
             iImg.preserveAspect = true;
             iImg.raycastTarget = false;
             var ile = ico.AddComponent<LayoutElement>();
-            ile.preferredWidth = 18f;
-            ile.preferredHeight = 18f;
+            ile.preferredWidth = Fs(18f);
+            ile.preferredHeight = Fs(18f);
             ile.flexibleWidth = 0f;
 
-            var a = UIHelpers.CreateText(label, go.transform, 14f, Ink, _gameFont, 22f);
+            var a = UIHelpers.CreateText(label, go.transform, Fs(14f), Ink, _gameFont, Fs(22f));
             Stretch(a);
             a.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
             a.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            var b = UIHelpers.CreateText(value, go.transform, 14f, color ?? Ink, _gameFont, 22f);
-            b.GetComponent<UnityEngine.UI.Text>().fontStyle = FontStyle.Bold;
-            Stretch(b);
-            b.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleRight;
-            var ble = b.AddComponent<LayoutElement>();
-            ble.preferredWidth = 130f;
-            ble.flexibleWidth = 0f;
+            // 数值：数字右对齐 + 千分位 + 单位弱一档（与 Line 同一套排版）
+            ValueCell(go.transform, value, color, label, UIStyles.PaperValueW);
             _rows.Add(go);
         }
 
@@ -1645,8 +1922,8 @@ namespace EconomyMod.UI
             go.transform.SetParent(col, false);
             // 行高钉死：VerticalLayoutGroup 在空间不足时会压缩子行，实机出现过行文本被挤掉
             var rle = go.AddComponent<LayoutElement>();
-            rle.preferredHeight = 22f;
-            rle.minHeight = 22f;
+            rle.preferredHeight = Fs(UIStyles.PaperRowH);
+            rle.minHeight = Fs(UIStyles.PaperRowH);
             rle.flexibleHeight = 0f;
             var hg = go.GetComponent<HorizontalLayoutGroup>();
             hg.childAlignment = TextAnchor.MiddleLeft;
@@ -1654,17 +1931,14 @@ namespace EconomyMod.UI
             hg.childControlHeight = true;
             hg.childForceExpandWidth = true;
             hg.childForceExpandHeight = false;
-            var a = UIHelpers.CreateText(label, go.transform, 14f, Ink, _gameFont, 22f);
+            var a = UIHelpers.CreateText(label, go.transform, Fs(14f), Ink, _gameFont, Fs(UIStyles.PaperRowH));
             Stretch(a);
-            a.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
+            var at = a.GetComponent<UnityEngine.UI.Text>();
+            at.alignment = TextAnchor.MiddleLeft;
+            at.horizontalOverflow = HorizontalWrapMode.Overflow;
             a.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            var b = UIHelpers.CreateText(value, go.transform, 14f, color ?? Ink, _gameFont, 22f);
-            b.GetComponent<UnityEngine.UI.Text>().fontStyle = FontStyle.Bold;
-            Stretch(b);
-            b.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleRight;
-            var ble = b.AddComponent<LayoutElement>();
-            ble.preferredWidth = 130f;
-            ble.flexibleWidth = 0f;
+            // 数值：数字右对齐 + 千分位 + 单位弱一档（见 ValueCell）
+            ValueCell(go.transform, value, color, label, UIStyles.PaperValueW);
             _rows.Add(go);
         }
 
@@ -1672,8 +1946,8 @@ namespace EconomyMod.UI
         {
             var go = new GameObject("note", typeof(RectTransform));
             go.transform.SetParent(col, false);
-            go.AddComponent<LayoutElement>().preferredHeight = 20f;
-            var t = UIHelpers.CreateText(text, go.transform, 12f, Muted, _gameFont, 20f);
+            go.AddComponent<LayoutElement>().preferredHeight = Fs(UIStyles.PaperNoteH);
+            var t = UIHelpers.CreateText(text, go.transform, Fs(12f), Muted, _gameFont, Fs(UIStyles.PaperNoteH));
             Stretch(t);
             t.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
             _rows.Add(go);
@@ -1694,7 +1968,8 @@ namespace EconomyMod.UI
         private Button MakeButton(Transform parent, string label, Color textColor, bool enabled, Action onClick, bool rebuild,
             float width = -1f, float height = 24f)
         {
-            var btn = UIHelpers.CreateButton(label, parent, width, height, _gameFont, Color.white, 14f);
+            // 【缩放统一】按钮宽高与字号同源缩放（宽度 -1 = 交给布局组拉伸，保持 -1）
+            var btn = UIHelpers.CreateButton(label, parent, width > 0f ? Fs(width) : width, Fs(height), _gameFont, Color.white, Fs(14f));
 
             bool txtNull = false;
             var txt = btn.GetComponentInChildren<UnityEngine.UI.Text>();
@@ -1716,7 +1991,7 @@ namespace EconomyMod.UI
             txt.text = label;
             txt.enabled = true;
             if (txt.font == null) txt.font = _gameFont;
-            if (txt.fontSize < 12) txt.fontSize = 12;
+            if (txt.fontSize < Mathf.RoundToInt(Fs(12f))) txt.fontSize = Mathf.RoundToInt(Fs(12f));
             txt.color = enabled ? textColor : BtnTextOff;
             txt.fontStyle = FontStyle.Bold;
             txt.alignment = TextAnchor.MiddleCenter;
@@ -1737,21 +2012,24 @@ namespace EconomyMod.UI
 
             // 固定宽高的按钮（税率小按钮）用 preferredWidth 定死；默认宽度留给"整行按钮"由布局拉伸
             var le = btn.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = height;
-            le.minHeight = height;
+            le.preferredHeight = Fs(height);
+            le.minHeight = Fs(height);
             le.flexibleHeight = 0f;
             if (width > 0f)
             {
-                le.preferredWidth = width;
-                le.minWidth = width;
+                le.preferredWidth = Fs(width);
+                le.minWidth = Fs(width);
                 le.flexibleWidth = 0f;
             }
-            // 禁用态只压暗一点（默认 disabledColor 是 0.78 灰 + 50% 透明，会把原版底板弄成"半透明黑条"）
+            // 【拟真化】悬停 +8% / 按下 -12%（uGUI ColorTint）+ 按下回弹 0.96 → 1.0（0.08s）
+            AttachButtonFeedback(btn);
+            // 禁用态：降饱和 + 40% 透明（原版禁用按钮是"灰掉"，不是"一条半透明黑条"）
             if (!enabled)
             {
                 var colors = btn.colors;
-                colors.disabledColor = new Color(1f, 1f, 1f, 0.72f);
+                colors.disabledColor = new Color(0.78f, 0.78f, 0.78f, 0.6f);
                 btn.colors = colors;
+                txt.color = new Color(0.62f, 0.60f, 0.56f, 0.6f);
             }
             btn.interactable = enabled;
             if (enabled && onClick != null)
@@ -1827,8 +2105,8 @@ namespace EconomyMod.UI
             var row = new GameObject("taxrow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             row.transform.SetParent(col, false);
             var rle = row.AddComponent<LayoutElement>();
-            rle.preferredHeight = 24f;
-            rle.minHeight = 24f;
+            rle.preferredHeight = Fs(24f);
+            rle.minHeight = Fs(24f);
             rle.flexibleHeight = 0f;
             var hg = row.GetComponent<HorizontalLayoutGroup>();
             hg.spacing = 4f;
@@ -1838,14 +2116,14 @@ namespace EconomyMod.UI
             hg.childForceExpandWidth = true;
             hg.childForceExpandHeight = false;
 
-            var txt = UIHelpers.CreateText(text, row.transform, 14f, Ink, _gameFont, 22f);
+            var txt = UIHelpers.CreateText(text, row.transform, Fs(14f), Ink, _gameFont, Fs(22f));
             Stretch(txt);
             var tt = txt.GetComponent<UnityEngine.UI.Text>();
             tt.alignment = TextAnchor.MiddleLeft;
             tt.horizontalOverflow = HorizontalWrapMode.Overflow;
             var tle = txt.AddComponent<LayoutElement>();
-            tle.minHeight = 22f;
-            tle.preferredHeight = 22f;
+            tle.minHeight = Fs(22f);
+            tle.preferredHeight = Fs(22f);
             tle.flexibleHeight = 0f;
             tle.flexibleWidth = 1f;
 
@@ -1863,10 +2141,10 @@ namespace EconomyMod.UI
             var go = new GameObject("warn", typeof(RectTransform));
             go.transform.SetParent(col, false);
             var le = go.AddComponent<LayoutElement>();
-            le.preferredHeight = 16f;
-            le.minHeight = 16f;
+            le.preferredHeight = Fs(16f);
+            le.minHeight = Fs(16f);
             le.flexibleHeight = 0f;
-            var t = UIHelpers.CreateText(text, go.transform, 11f, Red, _gameFont, 16f);
+            var t = UIHelpers.CreateText(text, go.transform, Fs(11f), Red, _gameFont, Fs(16f));
             Stretch(t);
             var tt = t.GetComponent<UnityEngine.UI.Text>();
             tt.alignment = TextAnchor.MiddleLeft;

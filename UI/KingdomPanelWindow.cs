@@ -42,7 +42,10 @@ namespace EconomyMod.UI
         private const float ColGap = 14f;
         private const float RowH = 28f;
         private const float HeadH = 62f;
-        private const float TilesH = 46f;
+        // 数据格区：1 行 = 46（8 格）；窄面板（单列档）拆成 2 行 × 4 格 = 86 —— 窄了就减格数，不缩字
+        private const float TilesRowH = 40f;
+        private float _tilesH = 46f;
+        private int _pageColumns = 3;   // 内容分栏档位（3/2/1），RefreshNow 按面板可用宽算出
 
         // 科技页随科技树整块移除（与其他模组冲突），分页恢复到 7 个
         private static readonly string[] NavKeys = { "kp_tab_overview", "kp_tab_econ", "kp_tab_city", "kp_tab_pop", "kp_tab_policy", "kp_tab_military", "kp_tab_diplo_war" };
@@ -478,11 +481,27 @@ namespace EconomyMod.UI
             // 直接用 Size.x 会导致右栏（含蓝色关系值）被裁到面板外。
             float canvasW = 0f;
             try { canvasW = _panelRect.rect.width; } catch (Exception) { }
-            float uiScale = Mathf.Max(0.5f, Fs(1f));
-            const float PageDesignWidth = 1040f;   // 面板放大后同步加宽设计稿，字号才不会跟着整体放大
+            float uiScale = Mathf.Max(0.5f, Fs(1f));   // 只跟模组设置里的 ui_scale；面板宽度不再参与字号
             float availableDesignW = Mathf.Max(1f, canvasW / uiScale - Padding * 2f - 18f);
-            float pageScale = Mathf.Clamp(availableDesignW / PageDesignWidth, 0.05f, 1f);
-            _pageW = PageDesignWidth;
+
+            // 【2026-12-08 窄面板改法：窄了就减列数，绝不缩字】
+            // 旧链路（已废）：pageScale = availableDesignW / 1040 ⇒ localScale = uiScale × pageScale，
+            //   于是面板越窄整页等比缩小：宿主 700 画布单位时 pageScale ≈ 0.49，15 设计稿字号实际只有 ≈8.8px。
+            // 新链路：localScale = uiScale（pageScale 恒为 1），页面宽度直接等于可用设计宽，
+            //   字号只跟 Fs() 走 ⇒ 同样 700 宿主下正文 = 15 × 1.2 = 18px，与面板宽窄无关。
+            // 列数分档（阈值判的就是 availableDesignW，与下面 BeginColumns 的 count 同源）：
+            //   availableDesignW >= 960 → 3 列；700–959 → 2 列；< 700 → 1 列；
+            //   列宽 = (contentW − ColGap × (N−1)) / N，由 BeginColumns 统一算，调用点不自己算宽度。
+            // 实机预期（uiScale = 1.2 默认）：
+            //   窄面板：宿主 700 画布单位 ⇒ availableDesignW ≈ 533 ⇒ **单列**，正文 18px（旧实现 8.8px，糊成一团）；
+            //   宽面板：宿主 1400 画布单位 ⇒ availableDesignW ≈ 1117 ⇒ **三列**，正文同样 18px。
+            // 单列后页面必然变长，这交给本页自己的滚动（EnsurePageHeight 撑高 Content，外层 ScrollRect 滚动），
+            // 不用缩字、也不在本页里再套一层横向滚动来兜。
+            int pageColumns = availableDesignW >= 960f ? 3 : (availableDesignW >= 700f ? 2 : 1);
+            _pageColumns = pageColumns;   // 数据格区也要按它减格数（见 BuildTiles）
+            // 极端窄面板（连「导航 150 + 缝 14 + 正文 320」都放不下）的兜底下限：宁可让页面比视口宽一点点，
+            // 也不把正文压成 100 多单位宽的一根线；正常宿主（≥ 560 画布单位）走不到这条。
+            _pageW = Mathf.Max(availableDesignW, NavW + ColGap + 320f);
             var pageGo = new GameObject("KpPage", typeof(RectTransform));
             pageGo.transform.SetParent(_content.transform, false);
             var prt = pageGo.GetComponent<RectTransform>();
@@ -490,10 +509,10 @@ namespace EconomyMod.UI
             prt.pivot = new Vector2(0f, 1f);
             prt.anchoredPosition = new Vector2(0f, 0f);
             prt.sizeDelta = new Vector2(_pageW * uiScale, 400f * uiScale);
-            pageGo.transform.localScale = Vector3.one * (uiScale * pageScale);
+            pageGo.transform.localScale = Vector3.one * uiScale;   // 只跟 ui_scale：整页不再被面板宽度压缩
             var ple0 = pageGo.AddComponent<LayoutElement>();
-            ple0.preferredWidth = _pageW * uiScale * pageScale;
-            ple0.preferredHeight = 400f * uiScale * pageScale;
+            ple0.preferredWidth = _pageW * uiScale;
+            ple0.preferredHeight = 400f * uiScale;
             _page = pageGo.transform;
             _lines.Add(pageGo);   // 必须登记：FloatingWindow.ClearContent 只回收 _lines 里的对象，否则每次刷新都留一层旧页面（实机表现为「后面的面板不消失」）
 
@@ -501,7 +520,7 @@ namespace EconomyMod.UI
             BuildTiles(k);
 
             // v5 内置页签：外部模块入口只作为跳转按钮，不成为扩展内容页。
-            float navY = HeadH + TilesH;
+            float navY = HeadH + _tilesH;
             for (int i = 0; i < NavKeys.Length; i++)
             {
                 int idx = i;
@@ -534,7 +553,10 @@ namespace EconomyMod.UI
 
             float contentX = NavW + ColGap;
             float contentW = _pageW - contentX;
-            BeginColumns(contentX, contentW, 3, navY);
+            // 列数走分档结果（3/2/1）：窄了就减列，不缩字。单列时本页的 UseColumn(1)/UseColumn(2)
+            // 会因越界直接返回（UseColumn 自带边界保护），后两栏内容顺次叠在第一栏下方，
+            // 页面变长由外层 ScrollRect 滚动承担 —— 这正是「不可以用缩字兜窄面板」的落点。
+            BeginColumns(contentX, contentW, pageColumns, navY);
             switch (_tab)
             {
                 case 1: BuildEconomy(k); break;
@@ -554,16 +576,22 @@ namespace EconomyMod.UI
             if (Time.unscaledTime - _lastDiag > 5f)
             {
                 _lastDiag = Time.unscaledTime;
-                Debug.Log(string.Format("[ClassicalEconomics][KpPanel] tab={0} canvasW={1:F0} uiScale={2:F2} pageScale={3:F2} pageW={4:F0} pageH={5:F0} panelW={6:F0}",
-                    _tab, canvasW, uiScale, pageScale, _pageW, pageH, _panelRect != null ? _panelRect.rect.width : 0f));
+                // 实机核对口径（写进 Mods/古典经济学/runtime.log）：分档阈值与生效列数一眼可见。
+                // 字号基准 = 正文 15 设计稿 × ui_scale（不再乘任何面板宽度系数）。
+                try
+                {
+                    RuntimeLog.Log(string.Format("[王国面板] 可用宽={0:F0} 列数={1} 字号基准={2:F0}",
+                        availableDesignW, pageColumns, Fs(15f)));
+                }
+                catch (Exception) { }
             }
             var ple = pageGo.GetComponent<LayoutElement>();
             if (ple == null) ple = pageGo.AddComponent<LayoutElement>();
-            ple.preferredWidth = _pageW * uiScale * pageScale;
-            ple.preferredHeight = pageH * uiScale * pageScale;
-            ple.minHeight = pageH * uiScale * pageScale;
+            ple.preferredWidth = _pageW * uiScale;
+            ple.preferredHeight = pageH * uiScale;
+            ple.minHeight = pageH * uiScale;
             ple.flexibleHeight = 0f;
-            EnsurePageHeight(pageH * uiScale * pageScale);
+            EnsurePageHeight(pageH * uiScale);
         }
 
         /// <summary>内容超出窗口可视高度时，把 Page 撑高（由外层 ScrollRect 滚动）。</summary>
@@ -692,7 +720,7 @@ namespace EconomyMod.UI
             _colIndex = index;
             _colX = _colXs[index];
             // 回到该栏上次停的位置（之前每次重置到顶部 ⇒ 城市列表所有行画在同一行，实机文字重合）
-            _y = _colYs != null && index < _colYs.Length ? _colYs[index] : HeadH + TilesH;
+            _y = _colYs != null && index < _colYs.Length ? _colYs[index] : HeadH + _tilesH;
         }
 
         // ===== 头部 / 数据格 =====
@@ -715,7 +743,9 @@ namespace EconomyMod.UI
 
             // 国名（可编辑）/ 座右铭（可编辑）
             // 宽度按页面比例算：设计稿从 820 放宽到 1040 后，写死 330 会让右侧空出一大块。
-            float nameW = Mathf.Clamp(_pageW * 0.34f, 260f, 460f);
+            // 窄面板：名字框下限从 260 收到 160，给右侧「收藏 / 内阁」两个按钮（≈100 宽）留出位置，
+            // 否则国王名会压到按钮底下；宽面板算下来仍是 0.34 × 页宽，与改动前完全一致。
+            float nameW = Mathf.Clamp(_pageW * 0.34f, 160f, 460f);
             MakeInput(_page, 54f, 0f, nameW, (26f), Safe(() => k.data.name), 16f, new Color32(246, 232, 196, 255),
                 (txt) => RenameKingdom(k, txt));
             MakeInput(_page, 54f, 30f, nameW, (22f), Safe(() => k.getMotto()), 12f, new Color32(150, 168, 172, 255),
@@ -776,7 +806,7 @@ namespace EconomyMod.UI
             catch (Exception) { }
 
             float kingX = portraitX + 56f;
-            float kingW = Mathf.Clamp(_pageW - kingX - 70f, 160f, 320f);
+            float kingW = Mathf.Clamp(_pageW - kingX - 100f, 120f, 320f);   // 100 = 右侧「收藏/内阁」按钮区预留
             Text(_page, kingX, 0f, kingW, (22f), Safe(() => k.king != null ? k.king.getName() : "-"),
                 14f, Value, TextAnchor.MiddleLeft);
             Text(_page, kingX, 24f, kingW, (20f),
@@ -800,8 +830,11 @@ namespace EconomyMod.UI
 
         private void BuildTiles(Kingdom k)
         {
-            float y = (HeadH + 2f);
-            float w = _pageW / 8f;
+            // 窄面板（单列档）把 8 格拆成 2 行 × 4 格：格子变宽、字不缩；宽面板仍是一行 8 格。
+            int perRow = _pageColumns <= 1 ? 4 : 8;
+            int rows = (8 + perRow - 1) / perRow;
+            float w = _pageW / (float)perRow;
+            _tilesH = rows * TilesRowH + 6f;   // 单行 = 46（与旧常量一致），双行 = 86
             string[] names = { "人口", "军队", "编制", "城市", "上限", "领土", "幸福", "富足" };
             string[] TileIcons =
             {
@@ -832,7 +865,9 @@ namespace EconomyMod.UI
             };
             for (int i = 0; i < 8; i++)
             {
-                var cell = MakeImage(_page, i * w, y, w - (6f), (38f), new Color(1f, 1f, 1f, 0.035f));
+                int row = i / perRow, col = i % perRow;
+                float y = (HeadH + 2f) + row * TilesRowH;
+                var cell = MakeImage(_page, col * w, y, w - (6f), (38f), new Color(1f, 1f, 1f, 0.035f));
                 cell.GetComponent<Image>().raycastTarget = false;
                 var cellRule = MakeImage(cell.transform, 0f, (37f), w - (6f), 1f, new Color(0.72f, 0.58f, 0.34f, 0.30f));
                 cellRule.GetComponent<Image>().raycastTarget = false;

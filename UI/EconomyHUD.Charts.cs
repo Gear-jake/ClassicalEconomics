@@ -93,7 +93,16 @@ namespace EconomyMod.UI
             // 构建系列：全球 GDP + 动态 TopN 王国（按每期快照 GDP 排名，折线随排名出现/断裂）
             var seriesList = BuildDynamicSeries(snaps, topN);
         // 【UI 可选项】首系列 = 全球财富；关掉开关即从列表移除（图例/配色/Tooltip 共用同一列表，自动一致）。
-        _hudGlobalShown = UnrestConfig.Instance.ChartShowGlobalWealth;
+        // 【P0 修复】Instance 在「窗口刚建 / 世界未 load / 配置热重载」的帧里可能为 null，裸解引用会 NRE 打断整段 HUD 构建
+        // → 先取局部再判空；null 时走默认「显示全球财富」（与 UnrestConfig.ChartShowGlobalWealth 的默认值同源）。
+        bool showGlobalWealth = true;
+        try
+        {
+            var cfg = UnrestConfig.Instance;
+            if (cfg != null) showGlobalWealth = cfg.ChartShowGlobalWealth;
+        }
+        catch (System.Exception) { showGlobalWealth = true; }
+        _hudGlobalShown = showGlobalWealth;
         if (!_hudGlobalShown && seriesList != null && seriesList.Count > 0) seriesList.RemoveAt(0);
 
             int lastYear = snaps[snaps.Count - 1].GameYear;
@@ -319,7 +328,14 @@ namespace EconomyMod.UI
             foreach (var s in snaps)
                 if (s.GiniCoefficient > maxVal) maxVal = s.GiniCoefficient;
 
-            var cfg = UnrestConfig.Instance;
+            // 【P0 修复】同一模式：Instance 为 null 时不能直接读参考线阈值 → 先落到安全默认（0.60/0.40，与 UnrestConfig 默认值同源）
+            float giniRefHigh = 0.60f, giniRefLow = 0.40f;
+            try
+            {
+                var cfg = UnrestConfig.Instance;
+                if (cfg != null) { giniRefHigh = cfg.CycleGiniHigh; giniRefLow = cfg.CycleGiniLow; }
+            }
+            catch (System.Exception) { }
 
             EnsureGiniHost(snaps);
             _giniBox.SetActive(true);
@@ -342,7 +358,7 @@ namespace EconomyMod.UI
             var phases = new int[snaps.Count];
             for (int i = 0; i < snaps.Count; i++) phases[i] = snaps[i].Phase;
             _giniGraph.SetChartData(vals, colors, null, phases, 1, 0f, maxVal,
-                drawArea: false, drawRefs: true, refHigh: cfg.CycleGiniHigh, refLow: cfg.CycleGiniLow);
+                drawArea: false, drawRefs: true, refHigh: giniRefHigh, refLow: giniRefLow);
 
             LayoutHoverRig(_giniHoverRt, _giniHoverLineRt, chartH, yAxisW);
             if (_giniHover != null) _giniHover.SetPointCount(snaps.Count);

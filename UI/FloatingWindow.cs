@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Models;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace EconomyMod.UI
@@ -138,7 +139,7 @@ namespace EconomyMod.UI
             bool was = _visible;
             _visible = true;
             if (_panelRoot != null) { _panelRoot.SetActive(true); if (UseVanillaSkin) ApplyVanillaSkin(); RefreshNow(); }
-            UIFx.SlideInFromRight(_panelRect, _restingX);   // 【2026-10-18 用户要求】面板从右侧滑入（切换 = 旧的滑出、新的滑入）
+            PlayShowAnimation();   // 【拟真化】滑入抽成钩子：子类可换起止点 / 时长 / 缓动，基类不再写死
             OnVisibilityChanged(true);
             try { StateButton.Refresh(); } catch (System.Exception) { }   // 状态按钮：显隐变了就刷新绿/原色
             NotifyPauseCoordinator(was, true);
@@ -174,11 +175,129 @@ namespace EconomyMod.UI
         private void SlideOutThenHide()
         {
             var root = _panelRoot;
-            var rect = _panelRect;
-            UIFx.SlideOutToRight(rect, _restingX, () =>
+            PlayHideAnimation(() =>
             {
                 try { if (!_visible && root != null) root.SetActive(false); } catch (System.Exception) { }
             });
+        }
+
+        // ===== 【拟真化 · 2026-12-08】动画钩子 + 数值滚动 =====
+
+        /// <summary>面板打开的滑入动画。子类可重写（侧栏 / 纸本页各有各的起止点与时长）。</summary>
+        protected virtual void PlayShowAnimation()
+        {
+            try { UIFx.SlideInFromRight(_panelRect, _restingX); } catch (System.Exception) { }
+        }
+
+        /// <summary>面板关闭的滑出动画；跑完**必须**调用 pOnHidden（否则窗口永远不会 SetActive(false)）。</summary>
+        protected virtual void PlayHideAnimation(System.Action pOnHidden)
+        {
+            try { UIFx.SlideOutToRight(_panelRect, _restingX, pOnHidden); }
+            catch (System.Exception) { if (pOnHidden != null) pOnHidden(); }
+        }
+
+        // 数值滚动：key → 上次显示的值（跨 Rebuild 存活，换页重建后仍能与旧值接上）
+        private readonly Dictionary<string, long> _numCache = new Dictionary<string, long>(System.StringComparer.Ordinal);
+        private readonly List<Coroutine> _numCos = new List<Coroutine>();
+
+        /// <summary>
+        /// 数值滚动（默认 0.3s）：把 pText 从 pFrom 滚到 pTo。
+        /// 只在数值真的变化时由调用方触发；文本只在**整数值变了**才重写，不做每帧无意义的赋值。
+        /// </summary>
+        protected void AnimateNumber(Text pText, long pFrom, long pTo, float pDuration = 0.3f)
+        {
+            try
+            {
+                if (pText == null) return;
+                if (!UIFx.AnimationsEnabled || pFrom == pTo || pDuration <= 0.001f)
+                {
+                    pText.text = pTo.ToString("N0");
+                    return;
+                }
+                var co = StartCoroutine(AnimateNumberCo(pText, pFrom, pTo, pDuration));
+                if (co != null)
+                {
+                    _numCos.Add(co);
+                    if (_numCos.Count > 64) PruneNumCos();
+                }
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>按 key 记旧值：同一 key 第二次出现且数值变了才滚；首次出现直接写终值（不闪）。</summary>
+        protected void AnimateNumber(Text pText, string pKey, long pTo, float pDuration = 0.3f)
+        {
+            try
+            {
+                if (pText == null) return;
+                long prev = 0L;   // 短路求值时 out 不会赋值，必须先给初值（CS0165）
+                bool has = pKey != null && _numCache.TryGetValue(pKey, out prev);
+                if (pKey != null) _numCache[pKey] = pTo;
+                if (!has || prev == pTo) { pText.text = pTo.ToString("N0"); return; }
+                AnimateNumber(pText, prev, pTo, pDuration);
+            }
+            catch (System.Exception) { }
+        }
+
+        private System.Collections.IEnumerator AnimateNumberCo(Text pText, long pFrom, long pTo, float pDuration)
+        {
+            float t = 0f;
+            long shown = pFrom;
+            while (t < pDuration)
+            {
+                if (pText == null) yield break;                       // 行被重建销毁 ⇒ 立刻收手
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / pDuration));
+                long v = pFrom + (long)System.Math.Round((pTo - pFrom) * (double)k);
+                if (v != shown) { shown = v; pText.text = v.ToString("N0"); }
+                yield return null;
+            }
+            try { if (pText != null) pText.text = pTo.ToString("N0"); } catch (System.Exception) { }
+        }
+
+        private void PruneNumCos()
+        {
+            for (int i = _numCos.Count - 1; i >= 0; i--)
+                if (_numCos[i] == null) _numCos.RemoveAt(i);
+            if (_numCos.Count > 32) _numCos.RemoveRange(0, _numCos.Count - 32);
+        }
+
+        /// <summary>停掉所有数值滚动（窗口关闭 / 整页重建前调用，避免回调打到已销毁的 Text）。</summary>
+        protected void StopNumberAnimations(bool pClearCache = false)
+        {
+            for (int i = 0; i < _numCos.Count; i++)
+            {
+                var co = _numCos[i];
+                if (co == null) continue;
+                try { StopCoroutine(co); } catch (System.Exception) { }
+            }
+            _numCos.Clear();
+            if (pClearCache) _numCache.Clear();
+        }
+
+        /// <summary>
+        /// 按钮的"悬停亮 8% / 按下暗 12% / 禁用降饱和 + 40% 透明"配色，外加按下回弹缩放。
+        /// 用 uGUI 自带的 ColorTint（Button.colors）而不是每帧自写插值：零额外开销、零对象分配。
+        /// </summary>
+        protected static void AttachButtonFeedback(Button pButton)
+        {
+            try
+            {
+                if (pButton == null) return;
+                pButton.transition = Selectable.Transition.ColorTint;
+                var colors = pButton.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
+                colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+                colors.selectedColor = Color.white;
+                colors.disabledColor = new Color(0.78f, 0.78f, 0.78f, 0.6f);
+                colors.fadeDuration = 0.08f;
+                colors.colorMultiplier = 1f;
+                pButton.colors = colors;
+                if (pButton.GetComponent<ButtonPressFx>() == null)
+                    pButton.gameObject.AddComponent<ButtonPressFx>();
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>
@@ -654,6 +773,51 @@ namespace EconomyMod.UI
                     if (bucket.Count == 0) _buckets.Remove(key);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// 按钮"按下回弹"：PointerDown 立刻缩到 0.96，再在 0.08s 内 SmoothStep 回到 1.0。
+    /// 独立组件而不是塞进窗口 Update：只有真的被按过的按钮才跑，跑完自动停（_t 置负）。
+    /// 只改自身 localScale —— LayoutGroup 只吃 rect 不吃 scale，所以不会触发任何重排。
+    /// </summary>
+    public sealed class ButtonPressFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        private const float PressScale = 0.96f;
+        private const float PressDuration = 0.08f;
+
+        private RectTransform _rt;
+        private float _t = -1f;
+
+        private void Awake()
+        {
+            _rt = transform as RectTransform;
+            if (_rt == null) _rt = GetComponent<RectTransform>();
+        }
+
+        public void OnPointerDown(PointerEventData pEvent)
+        {
+            if (_rt == null) _rt = transform as RectTransform;
+            if (_rt == null) return;
+            _rt.localScale = new Vector3(PressScale, PressScale, 1f);
+            _t = 0f;
+        }
+
+        public void OnPointerUp(PointerEventData pEvent) { if (_t < 0f && _rt != null) _rt.localScale = Vector3.one; }
+
+        public void OnPointerExit(PointerEventData pEvent) { if (_t < 0f && _rt != null) _rt.localScale = Vector3.one; }
+
+        private void Update()
+        {
+            if (_t < 0f) return;
+            _t += Time.unscaledDeltaTime;
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t / PressDuration));
+            if (_rt != null)
+            {
+                float s = Mathf.Lerp(PressScale, 1f, k);
+                _rt.localScale = new Vector3(s, s, 1f);
+            }
+            if (_t >= PressDuration) { _t = -1f; if (_rt != null) _rt.localScale = Vector3.one; }
         }
     }
 }

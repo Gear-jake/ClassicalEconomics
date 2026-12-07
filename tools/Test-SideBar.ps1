@@ -258,7 +258,9 @@ function Get-Violation {
     if ($Fx -match 'float restX = pPanel\.anchoredPosition\.x;') { return 'slide-must-not-guess-the-resting-position' }
     if ($Fw -notmatch 'protected float _restingX;') { return 'window-must-remember-its-resting-position' }
     if ($Fw -notmatch 'CaptureRestingX\(\);') { return 'window-must-capture-its-resting-position' }
-    if ($Fw -notmatch 'UIFx\.SlideOutToRight\(rect, _restingX,') { return 'window-hide-must-slide-out-to-the-right' }
+    # 2026-12-08: polish renamed the local `rect` to `_panelRect`; regex accepts any identifier.
+    # Direction stays ToRight (the floating-window base keeps its own slide direction).
+    if ($Fw -notmatch 'UIFx\.SlideOutToRight\([A-Za-z_]+, _restingX,') { return 'window-hide-must-slide-out-to-the-right' }
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pGroup\.alpha = 0f;\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'fadeout-must-land-instantly-when-disabled' }
     if ($Fx -notmatch '(?s)if \(!AnimationsEnabled\)\s*\{\s*pRect\.anchoredPosition = new Vector2\(pToX, pRect\.anchoredPosition\.y\);\s*if \(pOnDone != null\) pOnDone\(\);\s*return;\s*\}') { return 'slide-must-land-instantly-when-disabled' }
     if ($Fx -notmatch 'Time\.unscaledDeltaTime') { return 'animations-must-use-unscaled-time' }
@@ -471,7 +473,7 @@ Test-Mutation -Name 'sidebar-offset-removed' -Side2 ($side -replace '_scrollRoot
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'animation-switch-ignored' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'internal static bool AnimationsEnabled = true;', '') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'animations-use-scaled-time' -Side2 $side -Ui2 $ui -Fw2 $fw -Fx2 ($fx -replace 'Time\.unscaledDeltaTime', 'Time.deltaTime') -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
-Test-Mutation -Name 'window-slideout-call-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.SlideOutToRight\(rect, _restingX,', 'SlideOutThenHideNoop(rect,') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
+Test-Mutation -Name 'window-slideout-call-removed' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'UIFx\.SlideOutToRight\(_panelRect, _restingX,', 'SlideOutThenHideNoop(_panelRect,') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'fadeout-does-not-recheck' -Side2 $side -Ui2 $ui -Fw2 ($fw -replace 'if \(!_visible && root != null\) root\.SetActive\(false\);', 'if (root != null) root.SetActive(false);') -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir
 Test-Mutation -Name 'group-divider-removed' -Side2 ($side -replace 'dimg\.color = UIStyles\.DividerGold;', '') `
     -Ui2 $ui -Fw2 $fw -Fx2 $fx -Set2 $set -Prefs2 $prefs -Kw2 $kw -Langs2 $langs -IconDir2 $IconDir

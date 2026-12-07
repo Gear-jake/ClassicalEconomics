@@ -150,8 +150,16 @@ namespace EconomyMod.UI
             {
                 AddLine(UIHelpers.L("unrest_state_none"), color: UIStyles.TextMuted);
             }
-            AddLine(UIHelpers.Lf("unrest_state_threshold", UnrestConfig.Instance.GiniThreshold.ToString("F3")),
-                color: new Color(0.7f, 0.85f, 0.7f));
+            // 【P0 修复】GiniThreshold 在 AddLine 的参数求值阶段被解引用，Instance 为 null 时连兜底文案都打不出来
+            // → 先取局部判空；null 时整行不显示（不要退化成 0.000，那会把阈值显示成「0」，比不显示更误导）。
+            try
+            {
+                var unrestCfg = UnrestConfig.Instance;
+                if (unrestCfg != null)
+                    AddLine(UIHelpers.Lf("unrest_state_threshold", unrestCfg.GiniThreshold.ToString("F3")),
+                        color: new Color(0.7f, 0.85f, 0.7f));
+            }
+            catch (System.Exception) { }
         }
 
         /// <summary>基尼语义色（≥0.7 红 / ≥0.55 琥珀 / 其他弱色）。</summary>

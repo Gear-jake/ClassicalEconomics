@@ -762,8 +762,14 @@ namespace EconomyMod.UI
                 }
                 catch (Exception) { }
             }
-            Text(_page, _colX + dx, _y, _colW * 0.52f - dx, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
-            Text(_page, _colX + _colW * 0.52f, _y, _colW * 0.48f, RowH, value, 14f, valueColor ?? Value, TextAnchor.MiddleRight);
+            // 【P1 修复】数值列不再裸压字：先按可用宽度缩字号，仍放不下就截断加省略号，
+            // 并挂 preferredWidth 做宽度兜底（与 KingdomPanelWindow.FitValue 同口径）。
+            float labelW = _colW * 0.52f - dx;
+            float valueW = Mathf.Max(24f, _colW - _colW * 0.52f);
+            float valueSize;
+            string shownValue = FitValue(value, valueW, out valueSize);
+            Text(_page, _colX + dx, _y, labelW, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
+            SetPreferredWidth(Text(_page, _colX + _colW * 0.52f, _y, valueW, RowH, shownValue, valueSize, valueColor ?? Value, TextAnchor.MiddleRight), valueW);
             _y += RowH;
             AdvanceBottom();
         }
@@ -777,11 +783,46 @@ namespace EconomyMod.UI
             var btn = hit.AddComponent<Button>();
             btn.targetGraphic = hitImg;
             btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } });
-            Text(_page, _colX, _y, _colW * 0.52f, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
-            Text(_page, _colX + _colW * 0.52f, _y, _colW * 0.48f, RowH, value, 14f, Cyan, TextAnchor.MiddleRight);
+            // 【P1 修复】可跳转行同上：青色值列压字时玩家分不清点的是哪一行 → 同一套缩字号 + 省略号 + 宽度兜底。
+            float linkLabelW = _colW * 0.52f;
+            float linkValueW = Mathf.Max(24f, _colW - linkLabelW);
+            float linkSize;
+            string linkShown = FitValue(value, linkValueW, out linkSize);
+            Text(_page, _colX, _y, linkLabelW, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
+            SetPreferredWidth(Text(_page, _colX + _colW * 0.52f, _y, linkValueW, RowH, linkShown, linkSize, Cyan, TextAnchor.MiddleRight), linkValueW);
             if (obj != null && !string.IsNullOrEmpty(kind)) ObjTip(hit, obj, kind);
             _y += RowH;
             AdvanceBottom();
+        }
+
+        /// <summary>数值列自适应（与 KingdomPanelWindow.FitValue 同口径，按本页 14 号基准换算）：
+        /// 先用 14 号；放不下换 11.5 号；仍然放不下按估算字数截断加省略号 —— 宁可省略也不压到左边标签上。</summary>
+        private static string FitValue(string value, float width, out float size)
+        {
+            size = 14f;
+            if (string.IsNullOrEmpty(value)) return "-";
+            int room = Mathf.Max(3, Mathf.FloorToInt(width / 13.5f));
+            if (value.Length <= room) return value;
+            size = 11.5f;
+            room = Mathf.Max(3, Mathf.FloorToInt(width / 11f));
+            if (value.Length <= room) return value;
+            return value.Substring(0, Mathf.Max(1, room - 1)) + "…";
+        }
+
+        /// <summary>给绝对定位的文本挂一层宽度兜底：本页没有布局组，preferredWidth 不改现排布；
+        /// 但一旦外层接 LayoutGroup / ContentSizeFitter（或以后有人照抄），宽度就有下界，不会无限外扩。</summary>
+        private static void SetPreferredWidth(GameObject go, float width)
+        {
+            try
+            {
+                if (go == null) return;
+                var le = go.GetComponent<LayoutElement>();
+                if (le == null) le = go.AddComponent<LayoutElement>();
+                le.preferredWidth = width;
+                le.minWidth = Mathf.Min(width, 40f);
+                le.flexibleWidth = 0f;
+            }
+            catch (Exception) { }
         }
 
         private void Lines(string text)
