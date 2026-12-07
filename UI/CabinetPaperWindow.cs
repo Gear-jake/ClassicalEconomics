@@ -51,6 +51,14 @@ namespace EconomyMod.UI
         private RectTransform _dipListContent;     // 列表滚动内容（筛选只重建这里，不碰输入框 ⇒ 不丢焦点）
         private static readonly Color RowSel = new Color32(255, 226, 156, 255);   // 选中行文字（按钮底是深色）
 
+        // 【2026-12-07 · 长列表滚动】统一口径（MakeScrollList 与各页共用）：
+        //   视口最短高度 / 整行按钮高度 / 滚动内容行间距 / 内容 padding / 军团列表视口上限
+        private const float ScrollMinH = 56f;
+        private const float MakeButtonH = 24f;
+        private const float ScrollRowGap = 2f;
+        private const float ScrollPadH = 6f;
+        private const float ArmyListMaxH = 250f;   // 军团列表封顶：给「合计 + 花钱列装」留出高度预算
+
         // 【2026-12-07 · 军队页】选中军团 + 行军签名
         private static long _armySelectedId;       // 只存 id，对象每次现取（军团会被回收）
         private string _armySig;                   // 上次渲染时「选中 / 选点中 / 目标格」的签名
@@ -268,7 +276,9 @@ namespace EconomyMod.UI
 
         private void Rebuild()
         {
-            for (int i = 0; i < _rows.Count; i++)
+            // 倒序销毁：滚动容器先建、内容行后挂（行是 Content 的子物体），倒序保证先销毁行再销毁容器，
+            // 不依赖「销毁父物体时子物体先被登记」这种帧内顺序。
+            for (int i = _rows.Count - 1; i >= 0; i--)
             {
                 var go = _rows[i];
                 if (go == null) continue;
@@ -489,35 +499,40 @@ namespace EconomyMod.UI
             catch (Exception) { }
 
             // 【2026-11-30 用户要求】恢复"点建筑 → 点地图放置"的原版建造流程
-            Section(_right, "兴建原版建筑");
+            // 【2026-12-07 · 长列表】右栏整栏包一层滚动：可放置原版建筑是按种族过滤的列表（最多近 20 条），
+            // 满量时 20×24 直接顶出面板；这里与外交页同一套滚动口径，建筑多也只在右栏里滚。
+            var whCol = MakeScrollList(_right, "WarehouseScroll");
+            if (whCol == null) whCol = _right;   // 视口建不出来就退回直挂
+
+            Section(whCol, "兴建原版建筑");
             if (NationEngine.IsNativePlacing)
             {
-                Line(_right, "放置模式", NationEngine.NativeBuildName, new Color32(160, 96, 24, 255));
-                Action(_right, "取消放置", () => { try { NationEngine.CancelNativePlacement(); } catch (Exception) { } });
+                Line(whCol, "放置模式", NationEngine.NativeBuildName, new Color32(160, 96, 24, 255));
+                Action(whCol, "取消放置", () => { try { NationEngine.CancelNativePlacement(); } catch (Exception) { } });
             }
             else
             {
-                Note(_right, "点一个建筑 → 再点地图上的本国领土（右键取消）");
+                Note(whCol, "点一个建筑 → 再点地图上的本国领土（右键取消）");
                 try
                 {
                     var builds = NativeBuildings.Available(k);
                     for (int b = 0; b < builds.Count; b++)
                     {
                         var entry = builds[b];
-                        Action(_right, entry.Label, () => { try { NationEngine.BeginNativePlacement(entry.Id, entry.Label); } catch (Exception) { } });
+                        Action(whCol, entry.Label, () => { try { NationEngine.BeginNativePlacement(entry.Id, entry.Label); } catch (Exception) { } });
                     }
                 }
                 catch (Exception) { }
             }
 
-            Section(_right, "特殊建筑（走国库）");
+            Section(whCol, "特殊建筑（走国库）");
             var cap = k.capital;
-            if (cap == null) { Note(_right, "没有首都"); return; }
-            Note(_right, "首都：" + cap.name);
+            if (cap == null) { Note(whCol, "没有首都"); return; }
+            Note(whCol, "首都：" + cap.name);
             int yr = Date.getCurrentYear();
             var cityRef = cap;
-            if (NationEngine.MarketBuildAvailable) Action(_right, "建造 市集", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Market, yr); } catch (Exception) { } });
-            if (NationEngine.GranaryBuildAvailable) Action(_right, "建造 粮仓", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Granary, yr); } catch (Exception) { } });
+            if (NationEngine.MarketBuildAvailable) Action(whCol, "建造 市集", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Market, yr); } catch (Exception) { } });
+            if (NationEngine.GranaryBuildAvailable) Action(whCol, "建造 粮仓", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Granary, yr); } catch (Exception) { } });
         }
 
         private void PageEconomy(Kingdom k)
@@ -626,28 +641,34 @@ namespace EconomyMod.UI
                 EconomyMod.Core.Nation.LawEngine.TradeMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
             Line(_left, "稳定加成", (EconomyMod.Core.Nation.LawEngine.StabilityBonus >= 0 ? "+" : "") + EconomyMod.Core.Nation.LawEngine.StabilityBonus);
 
-            Section(_right, "颁布 / 废除");
-            Note(_right, "颁布花费 " + EconomyMod.Core.Nation.LawEngine.EnactCost + " 金；同时最多 " + EconomyMod.Core.Nation.LawEngine.MaxLaws + " 条");
+            // 【2026-12-07 · 长列表】右栏整栏包一层滚动：
+            // LawCount 条律条各占「说明行 + 颁布/废除按钮」，行数固定但总高已经贴着面板底（再加诏令区块就会顶出去）；
+            // 与外交页同一套滚动口径，法令再多也只在右栏里滚。
+            var lawCol = MakeScrollList(_right, "LawScroll");
+            if (lawCol == null) lawCol = _right;   // 视口建不出来就退回直挂
+
+            Section(lawCol, "颁布 / 废除");
+            Note(lawCol, "颁布花费 " + EconomyMod.Core.Nation.LawEngine.EnactCost + " 金；同时最多 " + EconomyMod.Core.Nation.LawEngine.MaxLaws + " 条");
             for (int i = 0; i < EconomyMod.Core.Nation.LawEngine.LawCount; i++)
             {
                 var law = (EconomyMod.Core.Nation.LawEngine.Law)i;
                 string nm = EconomyMod.Core.Nation.LawEngine.Name(law);
                 bool on = EconomyMod.Core.Nation.LawEngine.IsActive(law);
-                Line(_right, (on ? "● " : "○ ") + nm, EconomyMod.Core.Nation.LawEngine.Effect(law));
+                Line(lawCol, (on ? "● " : "○ ") + nm, EconomyMod.Core.Nation.LawEngine.Effect(law));
                 var lw = law;
-                if (on) Action(_right, "废除 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Repeal(lw); });
-                else Action(_right, "颁布 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Enact(lw); });
+                if (on) Action(lawCol, "废除 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Repeal(lw); });
+                else Action(lawCol, "颁布 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Enact(lw); });
             }
 
-            Section(_right, "诏令（短期）");
+            Section(lawCol, "诏令（短期）");
             bool reliefOk = NationEngine.ReliefReadyYear <= year;
             bool festOk = NationEngine.FestivalReadyYear <= year;
-            Line(_right, "救济", reliefOk ? "可颁布" : (NationEngine.ReliefReadyYear + " 年后"),
+            Line(lawCol, "救济", reliefOk ? "可颁布" : (NationEngine.ReliefReadyYear + " 年后"),
                 reliefOk ? new Color32(24, 92, 108, 255) : (Color?)null);
-            if (reliefOk) Action(_right, "颁布 救济", () => { try { NationEngine.TryEmergencyRelief(year); } catch (Exception) { } });
-            Line(_right, "庆典", festOk ? "可颁布" : (NationEngine.FestivalReadyYear + " 年后"),
+            if (reliefOk) Action(lawCol, "颁布 救济", () => { try { NationEngine.TryEmergencyRelief(year); } catch (Exception) { } });
+            Line(lawCol, "庆典", festOk ? "可颁布" : (NationEngine.FestivalReadyYear + " 年后"),
                 festOk ? new Color32(24, 92, 108, 255) : (Color?)null);
-            if (festOk) Action(_right, "颁布 庆典", () => { try { NationEngine.TryFestival(year); } catch (Exception) { } });
+            if (festOk) Action(lawCol, "颁布 庆典", () => { try { NationEngine.TryFestival(year); } catch (Exception) { } });
         }
 
         // ===== 军队页 =====
@@ -666,7 +687,14 @@ namespace EconomyMod.UI
             // ===== 左页上半：军团一览（点一行 = 选中，右页「行军指挥」对它生效）=====
             Section(_left, "军团");
             if (armies.Count == 0) Note(_left, UIHelpers.L("kp_mil_armies_none"));
-            for (int i = 0; i < armies.Count && i < 10; i++)
+            // 【2026-12-07 · 长列表】军团列表改成真滚动：原来截到前 10 支，军团一多就直接压出面板、压到地图与原版 UI 上。
+            // 视口高按行数算（行高与 MakeButton 一致），封顶 ArmyListMaxH 给下面「合计 + 花钱列装」留出预算。
+            var armyList = armies.Count > 0
+                ? MakeScrollList(_left, "ArmyList",
+                    Mathf.Clamp(armies.Count * (MakeButtonH + ScrollRowGap) + ScrollPadH, ScrollMinH, ArmyListMaxH))
+                : null;
+            var armyHost = armyList != null ? armyList : _left;   // 视口建不出来就退回直挂，避免整页空掉
+            for (int i = 0; i < armies.Count; i++)
             {
                 var army = armies[i];
                 if (army == null) continue;
@@ -680,8 +708,9 @@ namespace EconomyMod.UI
                     + UIHelpers.Lf("army_label_fmt", ArmyName(army), cnt)
                     + (string.IsNullOrEmpty(captain) ? string.Empty : " · " + captain);
                 long pick = armyId;
-                _rows.Add(MakeButton(_left, label, sel ? RowSel : UnityEngine.Color.white, true,
-                    () => { _armySelectedId = pick; }, true).gameObject);
+                // 行挂在滚动内容里，随视口一起销毁（与外交页同一回收口径），故不进 _rows
+                MakeButton(armyHost, label, sel ? RowSel : UnityEngine.Color.white, true,
+                    () => { _armySelectedId = pick; }, true);
             }
             int totalUnits = 0;
             for (int i = 0; i < armies.Count; i++)
@@ -694,37 +723,42 @@ namespace EconomyMod.UI
             // ===== 左页下半：花钱列装（本批装备 / 每件单价 / 待列装人数 / 本次应支 + 按钮）=====
             ArmyProcureSection(k);
 
-            // ===== 右页上半：军令（原版接口，业务不动；免费分发与花钱列装的区别写在按钮与脚注里）=====
-            Section(_right, "军令");
-            Line(_right, "上次结果", _armyResult ?? "—");
+            // ===== 右页：军令 + 行军指挥（原版接口，业务不动）=====
+            // 【2026-12-07 · 长列表】整栏包一层滚动：军令条目会随「上次结果 / 行军状态」增减，
+            // 与左页军团列表同一套口径，内容再长也只在自己栏里滚，不会压到地图和原版 UI 上。
+            var armyCol = MakeScrollList(_right, "ArmyRightScroll");
+            if (armyCol == null) armyCol = _right;   // 视口建不出来就退回直挂
 
-            Action(_right, "全国征兵（每城补到上限）", () =>
+            Section(armyCol, "军令");
+            Line(armyCol, "上次结果", _armyResult ?? "—");
+
+            Action(armyCol, "全国征兵（每城补到上限）", () =>
             {
                 int cityCount;
                 int raised = EconomyMod.Core.Military.ArmyCommands.ConscriptAll(k, out cityCount);
                 _armyResult = "全国征兵：+" + raised + " 人（" + cityCount + " 城）";
             });
-            Action(_right, "首都征兵", () =>
+            Action(armyCol, "首都征兵", () =>
             {
                 int raised = EconomyMod.Core.Military.ArmyCommands.ConscriptCity(k.capital);
                 _armyResult = "首都征兵：+" + raised + " 人";
             });
-            Action(_right, "王国动员（征兵 + 建军）", () =>
+            Action(armyCol, "王国动员（征兵 + 建军）", () =>
             {
                 int newArmies;
                 int raised = EconomyMod.Core.Military.ArmyCommands.Mobilize(k, out newArmies);
                 _armyResult = "王国动员：+" + raised + " 人 · 新编 " + newArmies + " 军团";
             });
-            Action(_right, UIHelpers.L("paper_mil_issue_free"), () =>
+            Action(armyCol, UIHelpers.L("paper_mil_issue_free"), () =>
             {
                 int given = EconomyMod.Core.Military.ArmyCommands.IssueWeapons(k);
                 _armyResult = "分发武器：补发 " + given + " 件";
             });
 
-            Note(_right, UIHelpers.L("paper_mil_issue_hint"));
+            Note(armyCol, UIHelpers.L("paper_mil_issue_hint"));
 
             // ===== 右页下半：行军指挥（选点 / 目标叠加层 / 滞回 / 取消全部在 MarchOrders）=====
-            ArmyMarchSection(selected);
+            ArmyMarchSection(armyCol, selected);
 
             // 记下本页签名：Update 里发现签名变化才重画（地图选点完成后目标格要立刻出现）
             _armySig = ArmySignature();
@@ -958,54 +992,91 @@ namespace EconomyMod.UI
             return t;
         }
 
-        /// <summary>列表视口（ScrollRect + RectMask2D），返回内容容器；之后只重建这个容器里的行。</summary>
+        /// <summary>【2026-12-07 · 长列表】外交页列表视口：直接复用通用滚动容器（固定 DipListH 高）。</summary>
         private RectTransform BuildDipListView(RectTransform col)
         {
-            var viewGo = new GameObject("DipList", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
-            viewGo.transform.SetParent(col, false);
-            var le = viewGo.AddComponent<LayoutElement>();
-            le.preferredHeight = DipListH;
-            le.minHeight = DipListH;
-            le.flexibleHeight = 0f;
+            return MakeScrollList(col, "DipList", DipListH);
+        }
 
-            var viewRt = viewGo.GetComponent<RectTransform>();
-            // 这张图只当「滚轮命中区」：α=1/255（肉眼不可见，但 raycastTarget 有效；α=0 会连遮罩一起废掉）
-            var vimg = viewGo.GetComponent<Image>();
-            vimg.color = new Color(0f, 0f, 0f, 1f / 255f);
-            vimg.raycastTarget = true;
+        /// <summary>
+        /// 【2026-12-07 · 长列表】可复用的滚动列表：
+        ///   外层「视口」= RectTransform + Image（α=1/255 命中图，肉眼不可见但滚轮/拖拽打得中）+ ScrollRect + RectMask2D；
+        ///   内层「Content」= RectTransform + VerticalLayoutGroup（childControlHeight=true、childForceExpandHeight=false）
+        ///                + ContentSizeFitter（vertical=PreferredSize）⇒ 内容多高就是多高，超出的由遮罩裁掉、由滚动露出来。
+        /// 返回 Content：调用方把行挂进 Content（行不再进 _rows，随视口一起销毁）；视口自己进 _rows，页重建时统一回收，不泄漏。
+        /// height &gt; 0 = 固定像素高（外交页 336、军团列表按行数算）；height &lt;= 0 = 吃父容器剩余高度
+        /// （flexibleHeight=1 ⇒ 布局组把剩余空间全给它，适合「整栏包滚动」）。
+        /// </summary>
+        private RectTransform MakeScrollList(RectTransform parent, string name, float height = -1f)
+        {
+            if (parent == null) return null;
+            try
+            {
+                var viewGo = new GameObject(string.IsNullOrEmpty(name) ? "ScrollList" : name,
+                    typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
+                viewGo.transform.SetParent(parent, false);
 
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.SetParent(viewRt, false);
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            contentRt.anchoredPosition = Vector2.zero;
+                var le = viewGo.AddComponent<LayoutElement>();
+                if (height > 0f)
+                {
+                    le.preferredHeight = height;
+                    le.minHeight = height;
+                    le.flexibleHeight = 0f;
+                }
+                else
+                {
+                    // 吃剩余高度：先给一个「至少能滚一行半」的下限，flexibleHeight=1 让布局组把剩下的都分给它
+                    le.preferredHeight = ScrollMinH;
+                    le.minHeight = ScrollMinH;
+                    le.flexibleHeight = 1f;
+                }
 
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(2, 2, 2, 2);
-            vlg.spacing = 2f;
-            vlg.childAlignment = TextAnchor.UpperLeft;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+                var viewRt = viewGo.GetComponent<RectTransform>();
+                // 这张图只当「滚轮/拖拽命中区」：α=1/255（肉眼不可见，但 raycastTarget 有效；α=0 会连遮罩一起废掉）
+                var vimg = viewGo.GetComponent<Image>();
+                vimg.sprite = null;
+                vimg.type = Image.Type.Simple;
+                vimg.color = new Color(0f, 0f, 0f, 1f / 255f);
+                vimg.raycastTarget = true;
 
-            var csf = contentGo.GetComponent<ContentSizeFitter>();
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+                var contentRt = contentGo.GetComponent<RectTransform>();
+                contentRt.SetParent(viewRt, false);
+                contentRt.anchorMin = new Vector2(0f, 1f);
+                contentRt.anchorMax = new Vector2(1f, 1f);
+                contentRt.pivot = new Vector2(0.5f, 1f);
+                contentRt.sizeDelta = Vector2.zero;
+                contentRt.anchoredPosition = Vector2.zero;
 
-            var sr = viewGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.viewport = viewRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 20f;
+                var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+                vlg.padding = new RectOffset(2, 2, 2, 2);
+                vlg.spacing = ScrollRowGap;
+                vlg.childAlignment = TextAnchor.UpperLeft;
+                vlg.childControlWidth = true;
+                vlg.childControlHeight = true;
+                vlg.childForceExpandWidth = true;
+                vlg.childForceExpandHeight = false;
 
-            _rows.Add(viewGo);
-            return contentRt;
+                var csf = contentGo.GetComponent<ContentSizeFitter>();
+                csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+                var sr = viewGo.GetComponent<ScrollRect>();
+                sr.content = contentRt;
+                sr.viewport = viewRt;
+                sr.horizontal = false;
+                sr.vertical = true;
+                sr.movementType = ScrollRect.MovementType.Clamped;
+                sr.scrollSensitivity = 24f;
+
+                _rows.Add(viewGo);
+                return contentRt;
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 滚动列表创建失败：" + e.Message);
+                return null;
+            }
         }
 
         /// <summary>重建列表内容（搜索词/选中变化时调用）。不碰输入框 ⇒ 输入焦点不丢。</summary>
@@ -1315,17 +1386,19 @@ namespace EconomyMod.UI
         /// 行军指挥：选中军团 → 下令行军（地图选点）→ 面板显示目标格 / 取消。
         /// 选点模式、目标叠加层、滞回重发、抵达清除全在 MarchOrders 收口，这里只读它、只调它。
         /// </summary>
-        private void ArmyMarchSection(Army selected)
+        /// <param name="col">挂点：军队页整栏滚动时是滚动内容，否则是 _right（由 PageArmy 决定）。</param>
+        private void ArmyMarchSection(RectTransform col, Army selected)
         {
-            Section(_right, UIHelpers.L("kp_mil_march_title"));
+            if (col == null) return;
+            Section(col, UIHelpers.L("kp_mil_march_title"));
             if (selected == null)
             {
-                Note(_right, UIHelpers.L("kp_mil_none_selected"));
-                Note(_right, UIHelpers.L("kp_mil_march_hint"));
+                Note(col, UIHelpers.L("kp_mil_none_selected"));
+                Note(col, UIHelpers.L("kp_mil_march_hint"));
                 return;
             }
 
-            Line(_right, UIHelpers.L("kp_mil_selected"), ArmyName(selected));
+            Line(col, UIHelpers.L("kp_mil_selected"), ArmyName(selected));
 
             int tx = 0, ty = 0;
             bool has = false;
@@ -1333,16 +1406,16 @@ namespace EconomyMod.UI
             try { has = MarchOrders.TryGetTarget(selected, out tx, out ty); } catch (Exception) { }
             try { picking = MarchOrders.IsPicking; } catch (Exception) { }
 
-            if (picking) Note(_right, UIHelpers.L("kp_mil_march_pick"));
-            else if (has) Line(_right, UIHelpers.L("kp_mil_march_target"), tx + " , " + ty, Gold);
-            else Line(_right, UIHelpers.L("kp_mil_march_target"), UIHelpers.L("kp_mil_march_none"));
+            if (picking) Note(col, UIHelpers.L("kp_mil_march_pick"));
+            else if (has) Line(col, UIHelpers.L("kp_mil_march_target"), tx + " , " + ty, Gold);
+            else Line(col, UIHelpers.L("kp_mil_march_target"), UIHelpers.L("kp_mil_march_none"));
 
             var army = selected;
-            ButtonRow(_right, UIHelpers.L("kp_mil_march_btn"), !picking, null, () =>
+            ButtonRow(col, UIHelpers.L("kp_mil_march_btn"), !picking, null, () =>
             {
                 try { MarchOrders.BeginPick(army); } catch (Exception) { }
             });
-            ButtonRow(_right, UIHelpers.L("kp_mil_march_cancel"), has || picking, null, () =>
+            ButtonRow(col, UIHelpers.L("kp_mil_march_cancel"), has || picking, null, () =>
             {
                 try
                 {
@@ -1351,7 +1424,7 @@ namespace EconomyMod.UI
                 }
                 catch (Exception) { }
             });
-            Note(_right, UIHelpers.L("kp_mil_march_hint"));
+            Note(col, UIHelpers.L("kp_mil_march_hint"));
         }
 
 
