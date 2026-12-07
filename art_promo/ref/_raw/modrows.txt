@@ -1,0 +1,122 @@
+32108|18158|3072772443|Example-Mod|Mod/|Example-Mod 模组由NeoModLoader上传\r\nExample-Mod Uploaded by NeoModLoader\r\n\r\nNeoModLoader的一个�
+95432|56541|3072913057|启源核心-Cultivation-Way|Mod/|启源核心 由NeoModLoader上传\r\nCultivation Way Core uploaded by NeoModLoader\r\n\r\n提供核心内容�
+474554|402500|3080294469|NeoModLoader|Mod Loader/AI-Assisted/|An [b]unofficial[/b] mod loader for workshop. \r\n\r\n[b] IF YOU SUSPECT A VIRUS, IGNORE EVERYTHING ABOUT NML 
+92699|58265|3104763688|Chinese Name|Mod/|Chinese Name Mod uploaded by NeoModloader"
+78570|47270|3134236886|Vanilla+|Mod/|# VANILLA+\r\nHave you ever used any content mods? You'll notice how they don't always.. fit in. It feels off,
+19120|9907|3136462591|grand Ideology box|Mod/|this mod add ideologies in the game\r\n\r\nIdeology\r\n\r\nModLoader: https://github.com/WorldBoxOpenMods/ModL
+221247|182155|3139755386|ModernBox|Mod/|Join the discord for news on the mod: https://discord.gg/J6r3mVZM84\r\n\r\nWELCOME BACK TO THE MODERN AGE!!!!!
+17302|9328|3148411663|Doctors|Mod/|Doctors  Uploaded by NeoModLoader\r\nDoctors  由NeoModLoader上传\r\n\r\nVersion 1.1.0\r\n\r\nThis mod adds 
+7627|3323|3150954885|[PREVIEW]ButterBox|Mod/|ButterBox Uploaded by NeoModLoader\r\nButterBox 由NeoModLoader上传\r\n\r\n!!!Note:ButterBox is still under 
+28830|17502|3157898946|World Resilience|Mod/|This mod improve the erosion and the world grow system\r\nThe world will regenerate after you destroyed it ! S
+27187|14142|3158930027|Advanced Genetics|Mod/|Advanced Genetics \r\nBy: Xudros\r\n\r\n!!!!!!!!!DISCLAIMER!!!!!!!!!!!!\r\nTHIS MOD IS FOR NML NOT NCMS\r\nmak
+104238|63360|3166004198|Gunsmith Book (BROKEN, READ DESCRIPTION!)|Mod/|[h2] (Devs broke the culture system beyond salvaging, Waiting for external help to build a tech system.) [/h2]
+66637|38103|3172609494|Rifleactions [OUTDATED]|Mod/|Currently, my mod includes 10+ rifles, 3 tanks, 1 armored vehicle, dreadnoughts, armored cavalry, artillery, f
+52494|30315|3176017476|Westactions [DISCONTINUED]|Mod/|(West+Worldbox = Westactions),The main focus of the mod takes place between 1890 and 1902, after Gunsmith Alex
+7833|4018|3224846112|Beer Box|Mod/|This mod adds the only thing the game needs at the moment - BEER!!!\r\nAle no longer exists (I localized it in
+8216|4009|3227625147|Disney Villain Syndrome Fix|Mod/|As of version 0.22.9, the game has a serious problem that I called \"
+41683|23476|3233938888|PantheonGodsMod|Mod/|PantheonGodsMod Uploaded by NeoModLoader\r\nPantheonGodsMod 由NeoModLoader上传\r\n\r\n\r\nhttps://github.co
+34954|21251|3239135118|Traits Duplicator Mod|Mod/|This mod allows you to add and remove traits from creatures in unlimited quantities. Localized into Russian, E
+12141|7602|3259876238|More Saves|Mod/|Creates more save slots when the last one is filled.\r\n\r\nFeel free to comment any bugs, I will try to squas
+24414|14512|3260014171|Friendly Villagers [0.51+ ArmyBox Compatible]|Mod/|This mod makes it easier to have multi-species empires.\r\n\r\nVillagers do not take part in wars except with 
+17100|8568|3260026271|Cultural Shift [Obsolete]|Mod/|*********************\r\n** The Monolith update contains this mod's features but better. This mod will not be 
+10071|4779|3266389063|Westactions (WITHOUT MODERN NAMES)|Mod/|(West+Worldbox = Westactions),The main focus of the mod takes place between 1890 and 1902, after Gunsmith Alex
+7908|4699|3280853573|A Little More Freedom And Democracy|Mod/|This mod allows you to upload maps of any shape (if you mean only rectangles by \"
+21905|11547|3284268573|No More Parthenogenesis|Mod/|Outdated!!!\r\n\r\nThe mod is outdated, and will never be updated for versions of the game higher than 0.22. I
+8662|4360|3293325259|New Race Box|Mod/|new race box a mod how add 3 new races\r\nmonkes\r\njins\r\nsmurfs\r\ndivs\r\njis are magic ghosts !\r\nand mo
+6294|3545|3327070814|Magnet Fix|Mod/|This small mod with a short, clear and concise name (unlike the names of all my other mods) will allow you to 
+74215|44371|3336521350|FantasyCreatures|Mod/|You should install NeoModLoader and Cultivation-Way-Core at first.\r\n\r\nIt adds a lot of fantasy creatures a
+18691|11476|3342488041|Eternal Wars Was Better: Diplomacy Random Events Fix|Mod/|Eternal Wars Was Better: Diplomacy Random Events Fix \r\n\r\nCompensating for the short name of my previous mo
+9806|5467|3344876961|Unit Inventory Viewer|Mod/|I got tired of not being able to see how many resources units have in their inventory, so I made a mod for tha
+11108|6660|3347281738|1880s Guns|Mod/|1880s Guns Uploaded by NeoModLoader\n1880s Guns 由NeoModLoader上传\n\nthis mod add's Old guns.\n\nModLoader
+15420|10160|3387086485|Optime|Mod/|Introduces various quality of life improvements, optimizations and bug fixes with more features planned to be 
+10013|4757|3403204007|witchcraft|Mod/|本mod由世界盒子星空赞助开发,欢迎各位加入星空的交流群:941774543\r\nNotice: Witchcraft m
+9462|4975|3403319540|修仙[重制，预览]|Mod/|This is a preview version only and may be updated/unavailable at any time. Updates will be made as needed.\r\n
+14928|8523|3432501633|Races of the Void 1.0 (For Version 0.22)|Mod/|My first mod to add a race in WorldBox!\r\n\r\nThis mod introduces a brand-new race to WorldBox: \r\n\r\nThe E
+18333|10952|3437037545|Nature's Frontier - New Biomes 1.0 (For Version 0.22)|Mod/|This mod add The Molten Wasteland biome! \r\n\r\nA scorching, volcanic biome dominated by rivers of lava, ash-
+28067|17229|3443328295|Summon Powers Mod 1.0.2 (For Version 0.22)|Mod/|Last 1.0.2 changes:\r\n\r\n- Optimization: The code has been edited, I have slightly reduced the lag that the 
+24657|15143|3449020808|New Techs Mod 1.1 (For Version 0.22)|Mod/|Last 1.1 update changes:\r\n\r\n- Learning ice magic tech , they can craft Frost Staffs ( minimum level 50 cul
+6735|3905|3466334029|Plants VS. Zombies|Mod/|
+12724|8192|3500383690|Topic of Love|Mod/|
+14953|10594|3500975340|120 FPS|Mod/|For WorldBox 0.50+ only\r\n\r\n\r\nThis mod just increases maximum game's fps from 60 to 120\r\n\r\n[i]This is
+28715|20510|3507788210|Darkie Custom Traits|Mod/|
+1684|910|3512075613|Moddersheepbox - Custom Name Generator|Mod/|Make sure to enable in mod config menu! Always remember to RESTART the game so it can take effect!\r\nThe vani
+11918|7277|3514751216|Narutobox Revised|Mod/|First of all, I would like to thank two orginal author of this mod Narutobox, thien0012001 and Astro2Cold for 
+17273|10517|3523468473|0.51.2+武极寰宇录/Martial Heavenly Path 1.9.14|Mod/|「武极寰宇录」——WorldBox 武道、阵道与先天神魔扩展 本次更新（v1.9.14「世家」）
+16012|9377|3523496180|0.51.2+玄门天机录【依赖属性拓展/Celestial Codex of Dao|Mod/|《玄门天机录》（依赖属性拓展前置）\r\nCelestial Codex of Dao (Requires Attribute Expansion Pr
+15894|10714|3523497541|属性拓展前置|Mod/|属性拓展前置 Uploaded by NeoModLoader\n属性拓展前置 由NeoModLoader上传\n\n打赏召唤术！出
+8960|5156|3523585196|0.51.2西幻中文名|Mod/|中文名 Uploaded by NeoModLoader\r\n中文名 由NeoModLoader上传\r\n适用于0.50+版本，游戏添加�
+3300|1345|3523600114|0.50.6+/Arcane Codex/巫术秘典【依赖属性拓展】|Mod/|巫术秘典【依赖属性拓展】 Uploaded by NeoModLoader\r\n巫术秘典【依赖属性拓展】 由NeoMo
+5492|2652|3523645361|0.51+Holy Knight Mythos/圣骑士神话|Mod/Human Authored/Gameplay/|
+19318|12207|3526417737|0.51.2修仙中文名|Mod/|中文名 Uploaded by NeoModLoader\r\n中文名 由NeoModLoader上传\r\n\r\n\"
+4893|2054|3530880192|EMPIRECRAFT(帝国盒子)|Mod/|EMPIRECRAFT(帝国盒子) Uploaded by NeoModLoader\nEMPIRECRAFT(帝国盒子) 由NeoModLoader上传\n\n这是�
+55990|44148|3553670102|Sandbox|Mod/|[h1]Sandbox[/h1]\r\n[b]Sandbox[/b] is a utility and quality-of-life mod for [i]WorldBox[/i] that gives you dee
+33070|18627|3554341985|WorldSphereMod|Mod/|WorldSphereMod Uploaded by NeoModLoader\r\nWorldSphereMod 由NeoModLoader上传\r\n\r\nA Mod that makes your g
+739|403|3565455041|Buzz Off|Mod/|[h1]Buzz Off[/h1]\r\nThis mod lets you disable insect evolutions and beehive spawning, preventing excessive be
+4194|2297|3567908887|0.51.0 天命榜(恶魔游戏规则)0.88/DemonGameRules|Mod/|
+4972|3389|3569525936|SpeciesSaver|Mod/|This mod makes it possible to save species and spawn them into other worlds! See the video for a guide on how 
+10505|6303|3639857984|Thefantasyworld 西幻世界|Mod/AI-Assisted/Gameplay/Traits/Civilizations/Items/Creature|
+2462|1397|3639889463|战勋 Battle Merits|Mod/|模组介绍及应用\r\n本mod核心玩法共计有17种等级的战勋\r\n通过杀敌数获得，1击杀时
+2667|1893|3645739303|No more deaths outside the map|Mod/|This mod disables death from falling over the edge of the map.\r\n\r\nModLoader: https://github.com/WorldBoxOp
+12758|10016|3688296021|Interspecies Romance ❤️|Mod/|This mod adds a world law that removes the in-game restriction allowing units to only fall in love with their 
+3027|1786|3701623935|ShinobiBox: Reborn|Mod/|ShinobiBox: Reborn\r\nUltimate Naruto WorldBox Experience\r\n\r\nAdds a bunch of cool stuff \r\n\r\nVersion: 3
+3992|2635|3701658565|God Of War Box V3.3|Mod/|Original Mod by Aesir, Updated version by me \r\n\r\nIf you like god of war, then this mod is for you!\r\n\r\n
+3274|2197|3705833493|Nuclear Fallout Biome|Mod/|Nuclear Fallout Biome\r\n\r\nmod was for me to figure out how biomes and stuff like that work, so its not full
+1191|713|3725438570|SCP-001 (Fixed)|Mod/|Scp 001 \"
+12314|8058|3728475780|LOOPBOX MOD|Mod/|LOOPBOX: Enter the Age of World Circumnavigation\r\n\r\nLoopBox turns your WorldBox map into a true wraparound
+958|713|3744610579|Russian Names|Mod/Gameplay/Civilizations/UI & QoL/|Russian Names is a name generation mod for WorldBox.\r\n\r\nIt adds procedural names for different cultures an
+6835|5432|3767406471|Custom Worldsize|Mod/|[h1]Custom Worldsize[/h1]\r\n\r\n[b]Create worlds at the exact size and shape you want.[/b]\r\n\r\nCustom Worl
+1521|1054|3767410921|Biome Generation Control|Mod/|[h1]Biome Generation Control[/h1]\r\n\r\n[b]Shape the terrain and biome mix before generating a new world.[/b]
+18168|15647|3767411041|Speed Unlocked|Mod/|[h1]Speed Unlocked[/h1]\r\n\r\n[b]Run your world at any whole-number speed from 1x to 100x.[/b]\r\n\r\nSpeed U
+2243|1373|3776307096|西方奇幻文明重構|Mod/AI-Assisted/Civilizations/Visuals/UI & QoL/|🏰 西方奇幻文明重構（Western Fantasy Overhaul）\r\n\r\n不只是中文化，而是重新打造 Wor
+4296|2629|3778447876|Classical Economics|Mod/AI-Assisted/Gameplay/Civilizations/Traits/Buildings/UI &|
+1427|1046|3779942777|YouGod|Mod/|由于创意工坊中有大量地图，不少高质量地图地貌贴合现实，例如青藏高原区域遍�
+8384|6903|3789865800|Smooth Borders|Mod/|Smooth Borders replaces WorldBox’s square, chunky kingdom borders with smoother outlines that follow the sha
+731|604|3792568889|1/10000 Chance for Withered Foxy Jumpscare Every Second (Foxy Jumpscar|Mod/|1/10000 Chance for Withered Foxy Jumpscare Every Second (Foxy Jumpscare) is a port of the infamous terraria mo
+4085|2050|3793062335|SagaBox|Mod/|[h1]⚔️ SAGABOX IS BACK ⚔️[/h1]\r\n\r\n[h2]The Separation from Isekai World Is Complete[/h2]\r\n\r\nThe
+1839|1451|3793869406|Supower|Mod/Gameplay/UI & QoL/Visuals/|① Kingdom Operations: Assign War, Selective Peace, Leave War, Admin Divisions (optional species), Natural Wo
+2857|1834|3799451119|Civilization Odyssey 2.0 — Research, Cities & Governance|Mod/|THIS MOD SUPPORTS ENGLISH.\r\nCivilization Odyssey 2.0\r\nBring your WorldBox into the modern age.\r\n\r\nWatc
+14278|11832|3799831696|CoreBox — The Ultimate Utility Mod for WorldBox|Unverified Mod/Mod/Quality of Life/|
+0|0|38|Orange Submarine|Soldier/Weapon/|Packs an explosively salty punch. \n\nPart of the SEAFARING SOLDIER set!"
+6972|4775|3806170745|Political World: Grand Strategy|Mod/|[h1]Political World: Grand Strategy[/h1]\r\n\r\nA grand-strategy inspired addon for Political World.\r\n\r\n[b
+3709|2385|3807486794|Newspaper|Mod/|Adds newspaper reports for important events in WorldBox\r\n\r\nFEATURES\r\n\r\n- Reports for wars, kingdoms, a
+5250|3281|3814963804|Plenty o Biomes|Mod/|[h1]Development Discord[/h1]\r\nJoin to get the latest updates, roadmap info and support.\r\n\r\n[url=https://
+2309|1282|3814965769|Plenty o Planets|Mod/|[h1]Development Discord[/h1]\r\nJoin to get the latest updates, roadmap info and support.\r\n\r\n[url=https://
+375|185|3814968661|WB DLC|Mod/|[h1]Development Discord[/h1]\r\nJoin to get the latest updates, roadmap info and support.\r\n\r\n[url=https://
+6696|4751|3816474826|Adeptus Astartes - Warhammer 40K|Mod/AI-Assisted/|
+3912|2829|3817341575|Worldfall：WaterLight|Mod/AI-Assisted/Visuals/|Worldfall：WaterLight Uploaded by NeoModLoader\nWorldfall：WaterLight 由NeoModLoader上传\n\n适配3D模�
+10073|8071|3819684072|Combat Gods – Anime Combat for WorldBox|Mod/AI-Assisted/Gameplay/Traits/Visuals/|
+1475|838|3819734618|(3D)TankForge - Box Thunder!|Mod/AI-Assisted/Gameplay/|
+628|427|3819802049|WorldBoxMP|Mod/AI-Assisted/Gameplay/|[h1]WorldBoxMP — играйте в WorldBox вместе![/h1]\r\nОдин общий мир до [b]8 иг�
+1222|675|3820426433|Mech Wars|Mod/|[h1]Mech Wars[/h1]\r\nKingdoms build mech factories and send battle mechs, tanks and gun trucks to war, all in
+8821|6342|3820685932|WorldBox Frontiers|Mod/AI-Assisted/Gameplay/Civilizations/Traits/|
+1594|1281|3820779458|Worldfall: Русификатор (Russian Language Pack)|Mod/|Полная русская локализация для 3D-мода Worldfall (вид от первого л
+2105|1550|3821091491|Worldfall Bridge|Mod/|[h1]Worldfall Bridge[/h1]\r\nLets mods bring their own 3D models into [b]Worldfall[/b], the first-person mod. 
+1755|1253|3821431709|Frontiers 边境 汉化|Mod/|模组给 WorldBox 加了城墙、门卫、城市间距和阵型战斗。\n人口到 10 开始修木栅栏，�
+5135|4160|3821806562|PowerBox|Mod/Human Authored/UI & QoL/|[hr][/hr][b]PowerBox v1.5.2[hr][/hr][b]\r\n\r\nThis mod adds 32 new powers to the new god's powers tab!\r\n\r\
+2094|1498|3822212283|Worldfall: Crown and Realm|Mod/AI-Assisted/Civilizations/Gameplay/|RU Здравствуйте, дорогие фанаты этой прекрасной игры!\r\nWorldfall 
+1322|897|3822363824|Godzilla Verse|Mod/Human Authored/Gameplay/Creatures/|[h1]GODZILLA[/h1]\r\n[i]The king arrives in WorldBox, and he did not come alone.[/i]\r\n\r\nSpawn Godzilla and
+2588|1946|3823213277|The Codex|Mod/AI-Made/UI & QoL/Gameplay/Civilizations/Creatures/|
+13497|10515|3824063532|Civilizations|Mod/AI-Assisted/Gameplay/Civilizations/Visuals/Creatures/Tra|[h1]CIVILIZATIONS[/h1]\r\n[i]\"
+1514|1242|3824614560|Name? Better names!|Mod/Civilizations/Creatures/UI & QoL/|[b]Version 0.3.4-alpha | WorldBox 0.51.2 | NeoModLoader Required![/b]\r\n\r\nAutomatically gives your civiliza
+4107|3268|3824890650|Taming and Riding (Worldfall compatible)|Mod/AI-Assisted/Traits/Gameplay/Visuals/|
+1895|1363|3825819586|Worldfall: Guilds|Mod/AI-Assisted/Gameplay/UI & QoL/Buildings/Items/Creatures/|
+1517|1082|3825876052|THE PARASITE INFESTATION: TPI|Mod/Buildings/Items/Traits/Creatures/Gameplay/Civilizations/|The Parasite Infestation: TPI is a parasite-themed mod for WorldBox focused on infection, adaptation and trans
+1524|1082|3827542523|Viltrumite Powers|Mod/|
+16143|13885|3827596767|Walls & Sieges|Mod/AI-Assisted/Gameplay/Civilizations/Buildings/Traits/|[h1]Walls & Sieges[/h1]\r\n[b]Cities build real fortifications. Wars turn into sieges, and now the walls fight
+1214|872|3831755395|Game Of Dragons (Beta)|Mod/AI-Assisted/Creatures/Traits/Gameplay/|[h1]NeoModLoader Required![/h1]\r\nIf it isn't available on the Steam Workshop, you can find the latest versio
+3279|2778|3831978773|Avb's Ultra Trait Pack|Mod/Human Authored/Traits/|Avb's Ultra Trait Pack Uploaded by NeoModLoader\r\nAdds 200+ traits!\r\n\r\nMod page: https://gamebanana.com/m
+3329|2750|3831991272|Avb's Expanded Armory|Mod/Human Authored/Items/|Avb's Expanded Armory Uploaded by NeoModLoader\r\nMore items to grace the battlefield\r\n\r\nMod page: https:/
+1006|763|3831991877|Avb's Aesthetic Adjustments|Mod/Human Authored/Visuals/|Avb's Aesthetic Adjustments Uploaded by NeoModLoader\r\nMakes small changes to various visual elements\r\n\r\n
+1094|841|3831992495|Avb's Configurations|Mod/Human Authored/UI & QoL/Worldgen/|Avb's Configurations Uploaded by NeoModLoader\r\nFor those who want more control and don't want to wait for a 
+3328|2637|3832579651|Worldfall Optimizer|Mod/AI-Made/UI & QoL/Gameplay/Visuals/|[h1]Worldfall Optimizer 0.1.0[/h1]\r\nFixes the heavy lag of [b]Worldfall[/b]'s first-person mode on big maps.
+2568|2163|3833355729|Revolution: Tools Edition (Beta)|Mod/AI-Assisted/Gameplay/Civilizations/Buildings/UI & QoL/|[b]About 100 god tools for WorldBox, in two new tabs.[/b]\r\n\r\n\r\n[h2]What you can do[/h2]\r\n[list]\r\n[*]
+1003|668|3838253505|Ophanim: Ancient Wrath of Heaven|Mod/AI-Assisted/Gameplay/Creatures/Traits/Civilizations/Buil|[h1]Update v1.0.9 Beta (WIP)[/h1]\r\n[i]AI-generated translation; may contain errors.[/i]\r\n\r\n\r\n[h2]Addit
+1225|894|3838751543|QiCultivationBox|Mod/AI-Made/Gameplay/Traits/Civilizations/Items/Creatures/Bu|
+1172|908|3839586857|HoI4 Country Names|Mod/AI-Assisted/Gameplay/Civilizations/UI & QoL/Visuals/|HoI4 Country Names Uploaded by NeoModLoader\r\nHoI4 Country Names 由NeoModLoader上传\r\n\r\n\r\nОтобр�
+1461|1103|3840067867|Political Economy|Mod/Gameplay/Civilizations/Visuals/UI & QoL/Items/Traits/|[h1]Intro[/h1]\r\nThis mod adds a political economy to your worldbox world!\r\n\r\nWorldbox has always scratch
+1672|1263|3840982985|Arcane Magic – магия для WorldBox|Mod/AI-Assisted/Gameplay/Traits/Items/Creatures/Visuals/|
+3242|2728|3843914432|Bigger Maps|Mod/AI-Made/Gameplay/Map/Worldgen/|Map sizes beyond Iceberg (576): Colossal 640, Mythic 768, Planetary 1024, Cosmic 1280, Vast 1536 and Stellar 2
+2090|1799|3844895667|Living Taverns|Mod/AI-Assisted/Gameplay/Buildings/|[h1]Living Taverns - a Worldfall addon[/h1]\r\n\r\n[b]Taverns for Worldfall.[/b] Every town builds its own tav
+2048|1588|3845206348|Vampires & Werewolves|Mod/AI-Assisted/Traits/Gameplay/Visuals/|[h1]Vampires & Werewolves[/h1]\r\nTwo cursed bloodlines come to WorldBox: vampires who rule their cities by ni
+753|564|3845773195|Hunter x Hunter: Nen|Mod/AI-Assisted/Traits/Gameplay/Visuals/Worldgen/Creatures/|
+559|432|3847870660|月计盒子 异想解放|Mod/AI-Assisted/Gameplay/Traits/Civilizations/Items/Building|
