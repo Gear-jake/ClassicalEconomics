@@ -125,7 +125,7 @@ namespace EconomyMod.Core.Military
                 if (!LedgerTransfer.Ready) return Result.NoTreasury;
 
                 int year = YearNow();
-                var asset = PickAsset(k, year);
+                var asset = PickAsset(k, year, true);
                 if (asset == null) return Result.NoAsset;
                 unitCost = UnitCost(asset);
                 weaponName = AssetName(asset);
@@ -320,16 +320,228 @@ namespace EconomyMod.Core.Military
             return false;
         }
 
-        /// <summary>逐国逐年的确定性选品：同一国同一年永远是同一件（面板预估与实际一致，玩家不会"点了才发现不一样"）。</summary>
-        private static EquipmentAsset PickAsset(Kingdom k, int year)
+        // ===== 材质阶梯与选档（原版 ItemLibrary 的 initWeapons/initAmulets/… 已核实）=====
+
+        /// <summary>材质阶梯（由低到高），与 <see cref="MaterialValue"/> 同下标。</summary>
+        private static readonly string[] MaterialLadder = { "bone", "copper", "bronze", "silver", "iron", "steel", "mythril", "adamantine" };
+
+        /// <summary>阶梯对应的原版装备价值（bone 5 · copper 10 · bronze 15 · silver 20 · iron 30 · steel 40 · mythril 50 · adamantine 70）。</summary>
+        private static readonly int[] MaterialValue = { 5, 10, 15, 20, 30, 40, 50, 70 };
+
+        private const int TierBone = 0;
+        private const int TierCopper = 1;
+        private const int TierBronze = 2;
+        private const int TierSilver = 3;
+        private const int TierIron = 4;
+        private const int TierSteel = 5;
+        private const int TierMythril = 6;
+        private const int TierAdamantine = 7;
+
+        // 年份闸（玩家可调的节奏旋钮，不是原版数据）：前 100 年最高 bronze；100 年起 iron（silver 随之放开）；
+        // 250 年起 steel；400 年起 mythril/adamantine。改这三个数就能整体快进/放慢列装档次。
+        private const int YearIron = 100;
+        private const int YearSteel = 250;
+        private const int YearExotic = 400;
+
+        /// <summary>稀有档补充门槛：原版 mythril/adamantine 的 minimum_city_storage_resource_1 留空(=0)，这里补默认库存线。</summary>
+        private const int ExoticMinResource = 15;
+
+        /// <summary>
+        /// 选品：按「该国当前能造的最高材质档」挑一件，不再伪随机。
+        ///
+        /// 口径（原版 <c>ItemLibrary</c> 已核实）：
+        ///   · 材质与 equipment_value 严格单调：bone 5 · copper 10 · bronze 15 · silver 20 · iron 30 · steel 40 ·
+        ///     mythril 50 · adamantine 70（护甲另有 leather 5，与 bone 同档）；
+        ///   · 每条装备自带 <c>minimum_city_storage_resource_1</c>（bronze/iron/steel 需城市 common_metals），
+        ///     这就是原版「能不能造」的库存门槛；资源 id 取 <c>cost_resource_id_1</c>（与 setCost 同源）；
+        ///   · 年份闸只是玩家节奏，与库存门槛取交集后，在「可造 ∩ 已放开」里取最高档，同档取 equipment_value 最高。
+        /// </summary>
+        /// <param name="writeLog">true 时打一行「选档」日志（只给真实列装走，面板预估不刷日志）。</param>
+        private static EquipmentAsset PickAsset(Kingdom k, int year, bool writeLog = false)
         {
             EnsurePool();
             if (_pool.Count == 0) return null;
-            long kid = (k != null && k.data != null) ? k.data.id : 0L;
-            long seed = kid * 7919L + (long)year * 104729L;
-            long idx = seed % _pool.Count;
-            if (idx < 0L) idx += _pool.Count;
-            return _pool[(int)idx];
+
+            int cap = YearCapIndex(year);
+            EquipmentAsset best = null;
+            int bestTier = -1;
+            int bestValue = int.MinValue;
+            var craftable = new List<string>(MaterialLadder.Length);
+            var stockCache = new Dictionary<string, int>(8);
+            bool gateUnknown = false;
+
+            for (int tier = 0; tier < MaterialLadder.Length; tier++)
+            {
+                bool tierCraftable = false;
+                for (int i = 0; i < _pool.Count; i++)
+                {
+                    var a = _pool[i];
+                    if (a == null) continue;
+                    if (TierOf(a) != tier) continue;
+                    if (!Craftable(k, a, tier, stockCache, ref gateUnknown)) continue;
+                    tierCraftable = true;                      // 可造档：只要该档有一件库存够，就记进日志
+                    if (tier > cap) continue;                  // 年份闸：该档还没放开
+                    if (tier > bestTier || (tier == bestTier && a.equipment_value > bestValue))
+                    {
+                        best = a;
+                        bestTier = tier;
+                        bestValue = a.equipment_value;
+                    }
+                }
+                if (tierCraftable) craftable.Add(MaterialLadder[tier]);
+            }
+
+            if (writeLog) LogPick(best, year, cap, craftable, gateUnknown);
+            return best;
+        }
+
+        /// <summary>材质 → 阶梯下标；未知材质（wood/stone/模组材质…）按 equipment_value 落到「不超过它的最高档」兜底。</summary>
+        private static int TierOf(ItemAsset a)
+        {
+            try
+            {
+                string m = MaterialKey(a);
+                for (int i = 0; i < MaterialLadder.Length; i++)
+                {
+                    if (string.Equals(MaterialLadder[i], m, StringComparison.Ordinal)) return i;
+                }
+                int v = a != null ? a.equipment_value : 0;
+                for (int i = MaterialLadder.Length - 1; i >= 0; i--)
+                {
+                    if (v >= MaterialValue[i]) return i;
+                }
+            }
+            catch (Exception) { }
+            return TierBone;
+        }
+
+        /// <summary>材质的规范化键（小写、去空白）；读不到返回空串。</summary>
+        private static string MaterialKey(ItemAsset a)
+        {
+            try
+            {
+                string m = a != null ? a.material : null;
+                return string.IsNullOrEmpty(m) ? string.Empty : m.Trim().ToLowerInvariant();
+            }
+            catch (Exception) { return string.Empty; }
+        }
+
+        /// <summary>
+        /// 库存门槛判定：该档材质若带 minimum_city_storage_resource_1，就要求「本国所有城市里该资源库存的最大值」≥ 门槛。
+        /// 读不到资源 id / 读不到城市库存 ⇒ 当作不设门槛（日志里注明），绝不因此把高档件锁死。
+        /// </summary>
+        private static bool Craftable(Kingdom k, ItemAsset a, int tier, Dictionary<string, int> stockCache, ref bool gateUnknown)
+        {
+            int need = 0;
+            try { need = a != null ? a.minimum_city_storage_resource_1 : 0; } catch (Exception) { need = 0; }
+            if (need <= 0 && (tier == TierMythril || tier == TierAdamantine)) need = ExoticMinResource;
+            if (need <= 0) return true;
+
+            string res = ResourceFor(a);
+            if (string.IsNullOrEmpty(res)) { gateUnknown = true; return true; }
+
+            int stock = MaxCityResource(k, res, stockCache);
+            if (stock < 0) { gateUnknown = true; return true; }
+            return stock >= need;
+        }
+
+        /// <summary>装备的对应资源 id：优先原版 <c>cost_resource_id_1</c>（与 setCost 同源），退化为材质 → 资源映射。</summary>
+        private static string ResourceFor(ItemAsset a)
+        {
+            try
+            {
+                string id = a != null ? a.cost_resource_id_1 : null;
+                if (!string.IsNullOrEmpty(id) && !string.Equals(id, "none", StringComparison.Ordinal)) return id;
+            }
+            catch (Exception) { }
+            switch (MaterialKey(a))
+            {
+                case "bone": return "bones";
+                case "leather": return "leather";
+                case "wood": return "wood";
+                case "stone": return "stone";
+                case "copper": return "common_metals";
+                case "bronze": return "common_metals";
+                case "iron": return "common_metals";
+                case "steel": return "common_metals";
+                case "silver": return "silver";
+                case "mythril": return "mythril";
+                case "adamantine": return "adamantine";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// 本国所有城市里某资源库存的最大值（原版 <c>City.getResourcesAmount(id)</c>，与 CityTreasury/NationalMarket 同一读法）。
+        /// 返回 -1 = 读不到（没有城市 / 读取抛异常）⇒ 调用方按「不设门槛」处理。
+        /// </summary>
+        private static int MaxCityResource(Kingdom k, string resId, Dictionary<string, int> stockCache)
+        {
+            int cached;
+            if (stockCache != null && stockCache.TryGetValue(resId, out cached)) return cached;
+            int max = -1;
+            try
+            {
+                var cities = k != null ? k.cities : null;
+                if (cities != null && cities.Count > 0)
+                {
+                    max = 0;
+                    for (int i = 0; i < cities.Count; i++)
+                    {
+                        var c = cities[i];
+                        if (c == null) continue;
+                        try
+                        {
+                            int v = c.getResourcesAmount(resId);
+                            if (v > max) max = v;
+                        }
+                        catch (Exception) { }
+                    }
+                }
+            }
+            catch (Exception) { max = -1; }
+            if (stockCache != null) stockCache[resId] = max;
+            return max;
+        }
+
+        /// <summary>年份闸：返回当前年份允许的最高阶梯下标。</summary>
+        private static int YearCapIndex(int year)
+        {
+            if (year >= YearExotic) return TierAdamantine;
+            if (year >= YearSteel) return TierSteel;
+            if (year >= YearIron) return TierIron;
+            return TierBronze;   // 前 100 年（含纪元前 year<0）最高只到 bronze
+        }
+
+        /// <summary>年份闸的可读标签（写进日志，便于实机核对）。</summary>
+        private static string YearCapLabel(int cap)
+        {
+            switch (cap)
+            {
+                case TierAdamantine: return "≤adamantine";
+                case TierSteel: return "≤steel";
+                case TierIron: return "≤iron";
+                default: return "≤bronze";
+            }
+        }
+
+        /// <summary>一行选档日志：<c>[列装] 选档：&lt;material&gt; value=N（可造档：…；年份闸：≤…）</c>。</summary>
+        private static void LogPick(ItemAsset asset, int year, int cap, List<string> craftable, bool gateUnknown)
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder(160);
+                sb.Append("[列装] 选档：");
+                if (asset == null) sb.Append("无（没有可造且已放开的档）");
+                else sb.Append(MaterialKey(asset)).Append(" value=").Append(asset.equipment_value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append("（可造档：");
+                sb.Append(craftable == null || craftable.Count == 0 ? "无" : string.Join(",", craftable.ToArray()));
+                sb.Append("；年份闸：").Append(YearCapLabel(cap));
+                if (gateUnknown) sb.Append("；城市资源不可读，按不设门槛");
+                sb.Append("） 年=").Append(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                RuntimeLog.Log(sb.ToString());
+            }
+            catch (Exception) { }
         }
 
         private static int UnitCost(ItemAsset asset)
