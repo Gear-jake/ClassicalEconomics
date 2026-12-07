@@ -76,6 +76,13 @@ namespace EconomyMod.Core.Trade
         // 放行间隔必须明显短于轮次，否则「队列刚填好就被下一轮清掉」，一趟都派不出去。
         private const float DispatchIntervalSec = 0.2f;   // 【2026-12-02】0.75 → 0.2：放行更快，商队在场面上的总数随之翻倍
 
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】终点采样次数上限：每次配对最多随机试 24 座全图城市。
+        /// 323 座城两两配对是 5 万对，全扫会卡帧；24 次采样在「敌对国只占少数」时命中率接近 100%，
+        /// 24 次全不中 ⇒ 本年这一趟放弃（计入 <see cref="_statSampleFails"/>，不重试、不做第二圈全扫）。
+        /// </summary>
+        private const int DestSampleTries = 24;
+
         /// <summary>折线最多尝试次数：只在**预算耗尽**这种非结论性失败时重试，成功的折线永不再算。</summary>
         private const int MaxRouteTries = 3;
         private const double RouteRetryRealSec = 0.5;
@@ -142,6 +149,24 @@ namespace EconomyMod.Core.Trade
         private static float _lastNow;
         private static int _staggerSlot;
 
+        // ── 【2026-12-07 · 全图贸易】本轮统计：一轮 = 一个半年度的派发过程 ──
+        //   收尾（派发队列排空 / 下一轮开始）打一行「[商队] 全图贸易：本轮派发 N 条（跨 M 国，敌对跳过 K 次）」，
+        //   便于实机核对全图贸易真的跑起来了。计数器只在内存里，不进存档。
+        private static bool _statOpen;
+        private static int _statDispatched;
+        private static int _statEnemySkips;
+        private static int _statSampleFails;
+        private static readonly HashSet<long> _statForeign = new HashSet<long>();
+        /// <summary>「已启用」只打一次，不随轮次刷屏（换局 Reset 后重新打）。</summary>
+        private static bool _announcedAllMap;
+
+        /// <summary>
+        /// 终点采样用的 xorshift32 种子：**故意不用 UnityEngine.Random** ——
+        /// 那会消耗原版全局随机流，等于让模组的商队配对影响原版事件/战斗的随机结果。
+        /// 每轮（SpawnRound）按年份与轮转起点重播种子 ⇒ 同一年同一轮的采样可复现。
+        /// </summary>
+        private static uint _sampleSeed = 0x9E3779B9u;
+
         // ── 对外门面（面板 / 叠加层 / 年度管线都在用，名字不许改）──
 
         internal static int LandActive { get { return CountOf(false); } }   // 只数陆路
@@ -158,7 +183,8 @@ namespace EconomyMod.Core.Trade
 
         /// <summary>
         /// 年度撮合：每国至少 3 支、全图至少 12 支（配置下限），**同城市对去重**（同向/反向在途都不再派）。
-        /// 目的地默认本国城；只有已签通商协定的伙伴国才允许跨国（NationDiplomacy.HasTradeAccess）。
+        /// 【2026-12-07 · 全图贸易】目的地改为**全图随机采样**（跨国优先、同国兜底），只有**敌对国**被跳过；
+        /// 已签通商协定（NationDiplomacy.HasTradeAccess）的伙伴国仍然优先，但不再是跨国的前提。
         /// </summary>
         /// <summary>【2026-12-02 · 半年商运】当前已派过的那半个年度：year*2 + (month&gt;=6 ? 1 : 0)。</summary>
         private static int _lastRound = -1;
@@ -187,8 +213,8 @@ namespace EconomyMod.Core.Trade
                 TryOpenRound();
             }
 
-            // ② 错峰放行：没有排队就零开销
-            if (_landQueue.Count == 0 && _seaQueue.Count == 0) { _pumpTimer = 0f; return; }
+            // ② 错峰放行：没有排队就零开销（顺手把本轮汇总日志收尾）
+            if (_landQueue.Count == 0 && _seaQueue.Count == 0) { _pumpTimer = 0f; FlushRoundStats(); return; }
             _pumpTimer += dt;
             if (_pumpTimer < DispatchIntervalSec) return;
             _pumpTimer = 0f;
@@ -241,6 +267,27 @@ namespace EconomyMod.Core.Trade
                 // 队列被反复清空却一趟都派不出去（日志里一条「虚拟发货」都没有）。
                 _staggerSlot++;                 // 起点轮转：每轮从不同的城开始挑，避免总派同一条线
 
+                // 【2026-12-07 · 全图贸易】上一轮没能自然收尾（被全局上限清空 / 换季）就先补一行汇总，
+                // 再开本轮的统计窗与采样种子 —— 保证「一轮一行」不丢、也不重复。
+                FlushRoundStats();
+                _statOpen = true;
+                _statDispatched = 0;
+                _statEnemySkips = 0;
+                _statSampleFails = 0;
+                _statForeign.Clear();
+                _sampleSeed = (uint)(year * 2654435761u + (uint)_staggerSlot * 40503u + 0x9E3779B9u);
+                if (_sampleSeed == 0u) _sampleSeed = 0x1u;
+                if (!_announcedAllMap)
+                {
+                    _announcedAllMap = true;
+                    try
+                    {
+                        RuntimeLog.Log("[商队] 全图贸易：已启用（起点取本国城、终点全图随机采样 "
+                            + DestSampleTries + " 次/趟；敌对国跳过；已签通商协定的伙伴国优先）");
+                    }
+                    catch (Exception) { }
+                }
+
                 var cfg = UnrestConfig.Instance;
                 if (cfg == null || !cfg.CaravanEnabled) return;
 
@@ -285,7 +332,8 @@ namespace EconomyMod.Core.Trade
                 {
                     var k = kingdoms[i];
                     if (!UsableKingdom(k)) continue;
-                    if (!HasSeaLane(k)) continue;  // 至少两座能出海的城
+                    // 【2026-12-07 · 全图贸易】只要有 1 座港城就能出海（终点在全图，不再要求国内凑两座）
+                    if (!HasAnySeaPort(k)) continue;
                     _seaQueue.Add(new StaggerJob { Kingdom = k, Remaining = 3, Year = year, Sea = true });   // 【2026-12-02】1 → 3：海商也多几趟
                 }
             }
@@ -354,48 +402,104 @@ namespace EconomyMod.Core.Trade
             return v;
         }
 
-        /// <summary>给一个国家派一趟：先挑国内城市对，逢 4 年给一次通商伙伴的机会。</summary>
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】给一个国家派一趟陆路：起点本国、终点全图。
+        /// 逢 4 年先让「已签通商协定」的伙伴国插队（协定优先），插不上就用采样出来的终点。
+        /// </summary>
         private static bool TryDispatchFor(Kingdom pKingdom, int pYear)
         {
-            City from = null;
-            City to = null;
-            if (!TryPickDomesticPair(pKingdom, out from, out to)) return false;
+            City from;
+            City to;
+            if (!TryPickGlobalPair(pKingdom, false, out from, out to)) return false;
 
             if (pYear % 4 == 0)
             {
                 City partner = PickPartnerCity(pKingdom, from);
-                if (partner != null && !InFlight(CityId(from), CityId(partner))) to = partner;
+                // 伙伴国只做「优先」不做「唯一」：换成伙伴城之前必须先过敌对判据与去重，
+                // 否则撞上一个本年已派/在途的伙伴城会把整趟作废（旧实现在这里直接丢配额）。
+                if (partner != null
+                    && !IsEnemyPair(pKingdom, partner.kingdom)
+                    && PairFree(false, CityId(from), CityId(partner)))
+                {
+                    to = partner;
+                }
             }
             return Dispatch(pKingdom, from, to, pYear, false);
         }
 
-        /// <summary>国内城市对：起点按 _staggerSlot 轮转，跳过在途对（双向都算）。</summary>
-        private static bool TryPickDomesticPair(Kingdom pKingdom, out City pFrom, out City pTo)
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】全图配对（陆路 / 海路同一套）：起点固定本国一座可用城，
+        /// 终点从**全图任意城**里做**有界随机采样**（<see cref="DestSampleTries"/> 次）。
+        ///
+        /// 采样规则：
+        ///   · 跨国优先：命中「可用 + 非同国 + 敌对判据放行 + 本年这一对还没派过」的外国城就立刻用；
+        ///   · 同国兜底：采样里撞到本国城先记下，24 次都没撞到外国城才用它（不必强求跨国）；
+        ///   · 敌对国（<see cref="IsEnemyPair"/>）与本年已派/在途的对**跳过并计数**，继续采下一个；
+        ///   · 24 次全不中 ⇒ 本年这一趟放弃（<see cref="_statSampleFails"/> +1），绝不做第二圈全扫。
+        /// </summary>
+        private static bool TryPickGlobalPair(Kingdom pKingdom, bool pSea, out City pFrom, out City pTo)
         {
             pFrom = null;
             pTo = null;
-            var cities = pKingdom.cities;
-            int n = cities != null ? cities.Count : 0;
-            if (n < 2) return false;
-
-            for (int a = 0; a < n; a++)
+            try
             {
-                var ca = cities[(a + _staggerSlot) % n];
-                if (!UsableCity(ca)) continue;
-                for (int b = 1; b < n; b++)
+                pFrom = PickOriginCity(pKingdom, pSea);
+                if (pFrom == null) return false;
+                long ia = CityId(pFrom);
+                if (ia == 0L) return false;
+
+                var world = World.world;
+                var cities = world != null && world.cities != null ? world.cities.list : null;
+                int n = cities != null ? cities.Count : 0;
+                if (n < 2) return false;
+
+                City sameKingdom = null;
+                for (int t = 0; t < DestSampleTries; t++)
                 {
-                    var cb = cities[(a + _staggerSlot + b) % n];
-                    if (!UsableCity(cb) || ReferenceEquals(cb, ca)) continue;
-                    if (InFlight(CityId(ca), CityId(cb))) continue;   // 同城市对去重
-                    pFrom = ca;
-                    pTo = cb;
-                    return true;
+                    var c = cities[(int)(NextSample() % (uint)n)];
+                    if (!UsableCity(c) || ReferenceEquals(c, pFrom)) continue;
+                    if (pSea && !IsSeaPort(c)) continue;          // 海路终点也必须是港城
+                    long ib = CityId(c);
+                    if (ib == 0L || ib == ia) continue;
+                    if (!PairFree(pSea, ia, ib)) continue;        // 本年已派 / 在途（双向同键）
+                    if (IsEnemyPair(pKingdom, c.kingdom)) { _statEnemySkips++; continue; }
+
+                    if (c.kingdom != null && !ReferenceEquals(c.kingdom, pKingdom))
+                    {
+                        pTo = c;                                  // 跨国优先，命中即用
+                        return true;
+                    }
+                    if (sameKingdom == null) sameKingdom = c;      // 同国兜底，继续找跨国的
                 }
+
+                if (sameKingdom != null) { pTo = sameKingdom; return true; }
+                _statSampleFails++;
             }
+            catch (Exception) { }
             return false;
         }
 
-        /// <summary>找一座「已签通商协定」的伙伴国城市（没有协定就返回 null ⇒ 只走国内）。</summary>
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】起点：本国按 <see cref="_staggerSlot"/> 轮转的第一座可用城
+        /// （海路还要求是港城）。起点留在本国，是为了「每个国家都派得出车」。
+        /// </summary>
+        private static City PickOriginCity(Kingdom pKingdom, bool pSea)
+        {
+            var cities = pKingdom != null ? pKingdom.cities : null;
+            int n = cities != null ? cities.Count : 0;
+            if (n <= 0) return null;
+            for (int i = 0; i < n; i++)
+            {
+                var c = cities[(i + _staggerSlot) % n];
+                if (!UsableCity(c)) continue;
+                if (CityId(c) == 0L) continue;
+                if (pSea && !IsSeaPort(c)) continue;
+                return c;
+            }
+            return null;
+        }
+
+        /// <summary>找一座「已签通商协定」的伙伴国城市（没有协定就返回 null ⇒ 用全图采样出来的终点）。</summary>
         private static City PickPartnerCity(Kingdom pSelf, City pExcludeFrom)
         {
             try
@@ -425,105 +529,31 @@ namespace EconomyMod.Core.Trade
 
         // ═══════════════════════ 海运（2026-12-02 · C） ═══════════════════════
 
-        /// <summary>【C】给一个国家派一趟海路：先挑国内两座港城，逢 4 年再给一次通商伙伴的海外港。</summary>
+        /// <summary>
+        /// 【C · 2026-12-07 全图贸易】给一个国家派一趟海路：起点本国港城、终点全图任意港城（敌对跳过）。
+        /// 逢 4 年同样让通商伙伴的海外港插队。**不再有「国内港对优先 / 全图兜底」两级** ——
+        /// 统一走 <see cref="TryPickGlobalPair"/>，海陆只差一个「两端都要是港城」的端点条件。
+        /// </summary>
         private static bool DispatchSea(Kingdom pKingdom, int pYear)
         {
-            City from = null;
-            City to = null;
-            // 【2026-12-02】国内凑不出两座港城时退到全图港口对：
-            //   很多王国只有一座沿海城，只做「国内港对」的话这类国家永远没有海商 ——
-            //   用户实测「一只海商都看不见」很可能就是这个。
-            if (!TryPickSeaPair(pKingdom, out from, out to) && !TryPickGlobalSeaPair(pKingdom, out from, out to)) return false;
+            City from;
+            City to;
+            if (!TryPickGlobalPair(pKingdom, true, out from, out to)) return false;
 
             if (pYear % 4 == 0)
             {
                 City partner = PickPartnerSeaCity(pKingdom, from);
-                if (partner != null && !SeaInFlight(CityId(from), CityId(partner))) to = partner;
+                if (partner != null
+                    && !IsEnemyPair(pKingdom, partner.kingdom)
+                    && PairFree(true, CityId(from), CityId(partner)))
+                {
+                    to = partner;
+                }
             }
             return Dispatch(pKingdom, from, to, pYear, true);
         }
 
-        /// <summary>
-        /// 全图港口对兜底：任取两座「能出海且可用」的城（优先不同国），端点仍要过 IsSeaPort。
-        /// 只用于「本国凑不出两座港城」的国家；去重与在途判据与国内版一致。
-        /// </summary>
-        private static bool TryPickGlobalSeaPair(Kingdom pKingdom, out City pFrom, out City pTo)
-        {
-            pFrom = null;
-            pTo = null;
-            try
-            {
-                var world = World.world;
-                var cities = world != null && world.cities != null ? world.cities.list : null;
-                if (cities == null || cities.Count < 2) return false;
-
-                // 起点：本国（或任意国）的第一座可用港城
-                for (int i = 0; i < cities.Count && pFrom == null; i++)
-                {
-                    var c = cities[i];
-                    if (!UsableCity(c) || !IsSeaPort(c)) continue;
-                    if (CityId(c) == 0L) continue;
-                    if (pKingdom != null && pKingdom.cities != null && !pKingdom.cities.Contains(c)) continue;
-                    pFrom = c;
-                }
-                if (pFrom == null) return false;   // 本国一座港城都没有 ⇒ 不派
-
-                long ia = CityId(pFrom);
-                for (int j = 0; j < cities.Count; j++)
-                {
-                    var c = cities[j];
-                    if (!UsableCity(c) || !IsSeaPort(c) || ReferenceEquals(c, pFrom)) continue;
-                    long ib = CityId(c);
-                    if (ib == 0L || ib == ia) continue;
-                    if (_seaPairs.Contains(PairKey(ia, ib))) continue;
-                    if (SeaInFlight(ia, ib)) continue;
-                    // 跨国海运仍要过通商协定（与陆路的伙伴国规则一致），只是放宽到「全图港口」而不是死盯同一国
-                    if (c.kingdom != null && !ReferenceEquals(c.kingdom, pKingdom))
-                    {
-                        bool allowed = false;
-                        try { allowed = c.kingdom.data != null && NationDiplomacy.HasTradeAccess(c.kingdom.data.id); } catch (Exception) { }
-                        if (!allowed) continue;
-                    }
-                    pTo = c;
-                    return true;
-                }
-            }
-            catch (Exception) { }
-            return false;
-        }
-
-        /// <summary>国内港口对：两端都要 IsSeaPort，跳过本年已派 / 在途的海路对（双向都算）。</summary>
-        private static bool TryPickSeaPair(Kingdom pKingdom, out City pFrom, out City pTo)
-        {
-            pFrom = null;
-            pTo = null;
-            var cities = pKingdom != null ? pKingdom.cities : null;
-            int n = cities != null ? cities.Count : 0;
-            if (n < 2) return false;
-
-            for (int a = 0; a < n; a++)
-            {
-                var ca = cities[(a + _staggerSlot) % n];
-                if (!UsableCity(ca) || !IsSeaPort(ca)) continue;
-                long ia = CityId(ca);
-                if (ia == 0L) continue;
-                for (int b = 1; b < n; b++)
-                {
-                    var cb = cities[(a + _staggerSlot + b) % n];
-                    if (!UsableCity(cb) || ReferenceEquals(cb, ca) || !IsSeaPort(cb)) continue;
-                    long ib = CityId(cb);
-                    if (ib == 0L) continue;
-                    if (_seaPairs.Contains(PairKey(ia, ib))) continue;
-                    if (SeaInFlight(ia, ib)) continue;
-                    pFrom = ca;
-                    pTo = cb;
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>伙伴国的一座港城（没有通商协定 / 对方没有港城就返回 null ⇒ 只走国内海路）。</summary>
+        /// <summary>伙伴国的一座港城（没有通商协定 / 对方没有港城就返回 null ⇒ 用全图采样出来的终点）。</summary>
         private static City PickPartnerSeaCity(Kingdom pSelf, City pExcludeFrom)
         {
             try
@@ -553,7 +583,7 @@ namespace EconomyMod.Core.Trade
         }
 
         /// <summary>
-        /// 【C】港城判定缓存（城 id → 能不能出海）。一城要扫约 120 格，TryPickSeaPair 又是城对平方级循环，
+        /// 【C】港城判定缓存（城 id → 能不能出海）。一城要扫约 120 格，全图采样的每趟又要对 24 座城反复判，
         /// 不缓存的话「凑不出航线」的国家会在一帧里做上万次 GetTileSimple ⇒ 卡帧。
         /// 年度排程（SpawnSeaYear）与换局（Reset）各清一次：城址与地形一年内不会变。
         /// </summary>
@@ -613,18 +643,19 @@ namespace EconomyMod.Core.Trade
             return false;
         }
 
-        /// <summary>这个国家有没有海路可走：至少两座能出海的城（一座港城凑不成航线）。</summary>
-        private static bool HasSeaLane(Kingdom pKingdom)
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】这个国家有没有海路可走：**至少一座能出海的城**即可。
+        /// 旧口径要求「国内两座港城」（终点只能在国内），全图配对后终点在国外，本国一座港城就够 ——
+        /// 否则大量只有一座沿海城的国家永远派不出海商（与「贸易线会很多」的目标相反）。
+        /// </summary>
+        private static bool HasAnySeaPort(Kingdom pKingdom)
         {
             var cities = pKingdom != null ? pKingdom.cities : null;
             int n = cities != null ? cities.Count : 0;
-            int ports = 0;
             for (int i = 0; i < n; i++)
             {
                 if (!UsableCity(cities[i])) continue;
-                if (!IsSeaPort(cities[i])) continue;
-                ports++;
-                if (ports >= 2) return true;
+                if (IsSeaPort(cities[i])) return true;
             }
             return false;
         }
@@ -718,6 +749,19 @@ namespace EconomyMod.Core.Trade
             _trips.Add(trip);
             if (pSea) _seaPairs.Add(PairKey(a, b));
             else _dispatchedPairs.Add(PairKey(a, b));
+
+            // 【2026-12-07 · 全图贸易】本轮统计（收尾一行汇总，见 FlushRoundStats）
+            _statDispatched++;
+            try
+            {
+                var destKingdom = pTo != null ? pTo.kingdom : null;
+                if (destKingdom != null && pSeller != null && !ReferenceEquals(destKingdom, pSeller))
+                {
+                    long kid = destKingdom.data != null ? destKingdom.data.id : 0L;
+                    if (kid != 0L) _statForeign.Add(kid);      // 「跨 M 国」= 本轮吃进的外国目的地国数
+                }
+            }
+            catch (Exception) { }
 
             // 每 Trip 只算一次折线（失败也不影响结算，只是不画）
             if (pSea) BuildSeaRoute(trip);
@@ -1144,6 +1188,12 @@ namespace EconomyMod.Core.Trade
             }
             catch (Exception) { }
             _staggerSlot = 0;
+            _statOpen = false;          // 【2026-12-07】换局：上一轮的统计窗直接丢弃，不跨局补日志
+            _statDispatched = 0;
+            _statEnemySkips = 0;
+            _statSampleFails = 0;
+            _statForeign.Clear();
+            _announcedAllMap = false;   // 新地图重新打一次「已启用」
             _lastRound = -1;      // 【2026-12-02】换局后重新从"当前半年度"起算
             _counterYear = -1;
             _roundTimer = 0f;
@@ -1208,8 +1258,63 @@ namespace EconomyMod.Core.Trade
         private static bool UsableKingdom(Kingdom pKingdom)
         {
             if (pKingdom == null) return false;
-            try { return !pKingdom.isRekt() && pKingdom.cities != null && pKingdom.cities.Count >= 2; }
+            // 【2026-12-07 · 全图贸易】>= 2 放宽到 >= 1：旧口径要求本国凑得出「两座城」才排队，
+            // 全图配对后终点在国外，一座城也派得出去；否则小国永远没有商队（与「贸易线会很多」相反）。
+            try { return !pKingdom.isRekt() && pKingdom.cities != null && pKingdom.cities.Count >= 1; }
             catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】敌对判据：原版 <c>Kingdom.isEnemy(Kingdom)</c>
+        /// （decomp/base/Kingdom.cs:387，public）。**注意它对 null 返回 true**（Kingdom.cs:389-392），
+        /// 所以两边都先判空再用；同一个国家返回 false（不作对，同国兜底才成立）。
+        /// </summary>
+        private static bool IsEnemyPair(Kingdom a, Kingdom b)
+        {
+            if (a == null || b == null) return false;
+            try { return a.isEnemy(b); } catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】这一对城在本类航线里是否还空着：
+        /// 陆路 = <see cref="_dispatchedPairs"/> + <see cref="InFlight"/>；海路 = <see cref="_seaPairs"/> + <see cref="SeaInFlight"/>。
+        /// 键用 <see cref="PairKey"/> ⇒ 同向/反向算同一对（任务要求「同一年同一对城双向只派一趟」）。
+        /// </summary>
+        private static bool PairFree(bool pSea, long a, long b)
+        {
+            if (a == 0L || b == 0L || a == b) return false;
+            long key = PairKey(a, b);
+            if (pSea) return !_seaPairs.Contains(key) && !SeaInFlight(a, b);
+            return !_dispatchedPairs.Contains(key) && !InFlight(a, b);
+        }
+
+        /// <summary>终点采样用的 xorshift32（确定性；不碰 UnityEngine.Random 的全局随机流）。</summary>
+        private static uint NextSample()
+        {
+            uint x = _sampleSeed;
+            if (x == 0u) x = 0x9E3779B9u;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            _sampleSeed = x;
+            return x;
+        }
+
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】本轮收尾：一行汇总，便于实机核对全图贸易是否真的跑起来了。
+        /// 只在「派发队列排空」或「下一轮开始时」打一次（<see cref="_statOpen"/> 闸住），不会每帧刷屏。
+        /// </summary>
+        private static void FlushRoundStats()
+        {
+            if (!_statOpen) return;
+            _statOpen = false;
+            try
+            {
+                RuntimeLog.Log("[商队] 全图贸易：本轮派发 " + _statDispatched
+                    + " 条（跨 " + _statForeign.Count + " 国，敌对跳过 " + _statEnemySkips + " 次"
+                    + (_statSampleFails > 0 ? "，采样落空 " + _statSampleFails + " 次" : "") + "）");
+            }
+            catch (Exception) { }
         }
 
         /// <summary>同城市对是否已有一趟在途（**双向都算**，任务书要求去重）。</summary>

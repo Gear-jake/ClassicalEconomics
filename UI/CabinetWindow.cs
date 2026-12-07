@@ -52,13 +52,17 @@ namespace EconomyMod.UI
         private static readonly Color BtnBad = new Color(0.45f, 0.28f, 0.28f, 0.9f);
         private static readonly Color TabOn = new Color(0.25f, 0.42f, 0.3f, 0.95f);
         private static readonly Color TabOff = new Color(0.28f, 0.29f, 0.34f, 0.9f);
+        /// <summary>被外部模组接管而不可进入的页签底色（外交大修在场时的「外交」）。</summary>
+        private static readonly Color TabDisabled = new Color(0.2f, 0.2f, 0.22f, 0.8f);
 
         private RectTransform _contentRect;
         private Button[] _tabButtons = new Button[PageCount];
         private readonly GameObject[] _pages = new GameObject[PageCount];
         private readonly List<GameObject>[] _pageLines = new List<GameObject>[PageCount];
         private CabinetPage _page = CabinetPage.Finance;
-        private long _dipTargetId; // 外交详情页目标国（0 = 列表模式）
+        private long _dipTargetId;   // 外交页：右侧操作区当前选中的国家（0 = 未选）
+        private long _dipWarArmedId;  // 外交页：宣战二次确认的目标国（0 = 未待确认）
+        private string _dipSearch = "";   // 外交页：搜索框内容（整页重建后仍保留）
         private bool _refreshing;  // 重入保护：年度刷新恰逢按钮触发时防止双重 Destroy
 
         private List<GameObject> CurLines => _pageLines[(int)_page];
@@ -99,12 +103,36 @@ namespace EconomyMod.UI
             {
                 int page = i;
                 var btn = UIHelpers.CreateButton(UIHelpers.L(PageKeys[i]), tabBar.transform, -1, Fs(28f), _gameFont, TabOff, Fs(12f));
+                // 【纠正一 2026-12-07】外交大修在场时外交页签置灰且不可点：两套外交界面不能并存
+                if (page == (int)CabinetPage.Diplomacy && Core.Compat.ModFlags.Diplomacy)
+                {
+                    btn.interactable = false;
+                    var tabImg = btn.GetComponent<Image>();
+                    if (tabImg != null) tabImg.color = TabDisabled;
+                    var tabLabel = btn.GetComponentInChildren<Text>();
+                    if (tabLabel != null) tabLabel.color = Muted;
+                }
                 btn.onClick.AddListener(() => SwitchPage((CabinetPage)page));
                 _tabButtons[i] = btn;
             }
 
+            // 页签下方一行说明：仅外交大修接管时有；下面的内容区整体让开它的高度，免得压住第一行
+            float noteH = 0f;
+            if (Core.Compat.ModFlags.Diplomacy)
+            {
+                noteH = Fs(16f);
+                var note = UIHelpers.CreateText(UIHelpers.L("cabinet_dip_taken_over"), _panelRect, Fs(11f), Muted, _gameFont, noteH);
+                var nrt = note.GetComponent<RectTransform>();
+                nrt.anchorMin = new Vector2(0f, 1f);
+                nrt.anchorMax = new Vector2(1f, 1f);
+                nrt.pivot = new Vector2(0.5f, 1f);
+                nrt.sizeDelta = new Vector2(-Padding * 2f, noteH);
+                nrt.anchoredPosition = new Vector2(0f, -(BelowTitleOffset + Fs(30f) + 2f));
+            }
+
             // 滚动内容区（页面容器挂这里）
-            var scrollGo = UIHelpers.CreateScrollContent(_panelRect, Padding, BelowTitleOffset + Fs(30f) + 6f, false, SkinBottomInset);
+            var scrollGo = UIHelpers.CreateScrollContent(_panelRect, Padding,
+                BelowTitleOffset + Fs(30f) + 6f + (noteH > 0f ? noteH + 2f : 0f), false, SkinBottomInset);
             _content = scrollGo.gameObject;
             _contentRect = scrollGo;
 
@@ -132,6 +160,8 @@ namespace EconomyMod.UI
 
         private void SwitchPage(CabinetPage page)
         {
+            // 【纠正一 2026-12-07】外交大修接管时不进入外交页（页签已置灰，这里是双保险）
+            if (page == CabinetPage.Diplomacy && Core.Compat.ModFlags.Diplomacy) return;
             _page = page;
             _leaveArmed = false;   // 切页复位"退出扮演"的待确认态
             for (int i = 0; i < PageCount; i++)
@@ -146,7 +176,12 @@ namespace EconomyMod.UI
             {
                 if (_tabButtons[i] == null) continue;
                 var img = _tabButtons[i].GetComponent<Image>();
-                if (img != null) img.color = i == (int)_page ? TabOn : TabOff;
+                if (img != null)
+                {
+                    // 外交大修接管时外交页签恒为「禁用色」——否则每次切页都会被 TabOn/TabOff 覆盖回来
+                    bool locked = i == (int)CabinetPage.Diplomacy && Core.Compat.ModFlags.Diplomacy;
+                    img.color = locked ? TabDisabled : (i == (int)_page ? TabOn : TabOff);
+                }
             }
         }
 

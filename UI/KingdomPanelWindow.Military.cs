@@ -11,13 +11,16 @@ namespace EconomyMod.UI
         private static long _milSelectedArmyId;
 
         /// <summary>
-        /// 军事页：左栏 = 军队一览（点行选中），中栏 = 花钱列装 / 军队动员，右栏 = 行军指挥。
+        /// 军事页：左栏 = 军队一览（点行选中），中栏 = 军队动员，右栏 = 行军指挥。
         /// 三个能力各自的业务都在 Core/Military 里，这里只做「显示 + 一次调用」。
         /// </summary>
         private void BuildMilitary(Kingdom kingdom)
         {
             // 【纪律】页面每次都整块重建：先把心跳叫醒，读档后第一次进这页就能补跑到期/上浮。
             try { ArmyMobilization.EnsureTicker(); } catch (Exception) { }
+            // 【2026-12-07 用户纠正】「花国库钱列装」已搬到**原版军队窗口**（Core/ArmyWindowIntegration.cs），
+            //   这里只做一次幂等挂接兜底：[RuntimeInitializeOnLoadMethod] 不保证在 NML 程序集里被调用。
+            try { ArmyWindowIntegration.TryInstall(); } catch (Exception) { }
 
             var armies = new List<Army>();
             if (kingdom != null && World.world != null && World.world.armies != null)
@@ -41,7 +44,6 @@ namespace EconomyMod.UI
 
             BuildMilitaryRoster(armies, selected);
             UseColumn(1);
-            BuildProcurement(kingdom);
             BuildMobilization(kingdom);
             UseColumn(2);
             BuildMarch(selected);
@@ -90,61 +92,7 @@ namespace EconomyMod.UI
             Lines(UIHelpers.L("kp_mil_caption"));
         }
 
-        // ===== 中栏①：花钱列装 =====
-
-        private void BuildProcurement(Kingdom kingdom)
-        {
-            Header(UIHelpers.L("kp_mil_proc_title"));
-            if (kingdom == null)
-            {
-                Lines(UIHelpers.L("kp_mil_no_data"));
-                return;
-            }
-
-            string block = EquipProcurement.BlockReason();
-            int count = 0, unitCost = 0;
-            long total = 0L;
-            string weapon = string.Empty;
-            try { EquipProcurement.Estimate(kingdom, out count, out unitCost, out total, out weapon); }
-            catch (Exception) { }
-
-            Row(UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "-" : weapon, Cyan);
-            Row(UIHelpers.L("kp_mil_proc_price"), unitCost.ToString("N0") + " " + UIHelpers.L("kp_mil_gold"));
-            Row(UIHelpers.L("kp_mil_proc_count"), count.ToString("N0") + " " + UIHelpers.L("kp_mil_people"));
-            Row(UIHelpers.L("kp_mil_proc_total"), total.ToString("N0") + " " + UIHelpers.L("kp_mil_gold"), Gold);
-
-            bool can = string.IsNullOrEmpty(block);
-            MakeButton(_page, UIHelpers.L("kp_mil_proc_btn"), can ? NavOn : NavOff, _colX, _y, _colW, 30f, () =>
-            {
-                int done;
-                long spent;
-                int price;
-                string name;
-                var r = EquipProcurement.Procure(kingdom, out done, out spent, out price, out name);
-                NotifyProcurement(kingdom, r, done, spent);
-                RefreshNow();
-            });
-            _y += 34f; AdvanceBottom();
-
-            if (block == "yield") Lines(UIHelpers.L("kp_mil_yield"));
-            else if (block == "notreasury") Lines(UIHelpers.L("kp_mil_no_treasury"));
-            else if (count <= 0) Lines(UIHelpers.L("kp_mil_nothing"));
-            Sep();
-        }
-
-        private static void NotifyProcurement(Kingdom kingdom, EquipProcurement.Result r, int done, long spent)
-        {
-            try
-            {
-                if (r == EquipProcurement.Result.Ok)
-                    GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(kingdom), done, spent);
-                else if (r == EquipProcurement.Result.Poor)
-                    GameHelpers.NotifyLocalized("toast_mil_poor");
-            }
-            catch (Exception) { }
-        }
-
-        // ===== 中栏②：军队动员 =====
+        // ===== 中栏：军队动员 =====
 
         private void BuildMobilization(Kingdom kingdom)
         {

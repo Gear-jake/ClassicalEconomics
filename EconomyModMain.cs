@@ -637,6 +637,8 @@ namespace EconomyMod
                 {
                     _civProbeNextAt = nowSec + 2f;
                     Core.Compat.CivMetrics.ProbeNow();
+                    // 【2026-12-07】原版军队窗口「列装」注入：NML 不保证触发 RuntimeInitializeOnLoadMethod，启动显式装一次。
+                    Core.ArmyWindowIntegration.TryInstall();
                 }
             }
             catch (System.Exception) { }

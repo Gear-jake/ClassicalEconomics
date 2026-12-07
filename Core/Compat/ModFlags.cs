@@ -159,7 +159,7 @@ namespace EconomyMod.Core.Compat
         /// <summary>
         /// 【2026-12-06 用户拍板】会**重排/重画原版国家窗口**的大型模组是否在场。
         ///
-        /// 这三家（春秋 AW3 / 帝国盒子 / 近代战争）都会改写 KingdomWindow 的行与页签，
+        /// 这四家（春秋 AW3 / 帝国盒子 / 近代战争 / 外交大修）都会改写 KingdomWindow 的行与页签，
         /// 我们的「王国面板」是**寄宿**在原版窗口里重排内容的，两边同时改同一块界面必然互相踩。
         /// 用户口径：这种时候**整个停用我们的王国面板**，用原版面板 + 我们的附加面板（内阁/侧栏）。
         /// </summary>
@@ -167,7 +167,10 @@ namespace EconomyMod.Core.Compat
         {
             // 【2026-12-06 用户追加】Civilizations 也计入：它虽然不改国家窗口行结构，
             //   但加时代/政体/建筑/科技一大片，叠在我们重排后的面板上易互相遮挡；用户要求一并停用。
-            get { return Aw3 || Empirecraft || ModernWar || Civilizations; }
+            // 【2026-12-07 用户纠正一】外交大修也计入：它接管了原版外交面板（KingdomWindow 的外交页签），
+            //   我们再往同一个窗口里塞自己的外交界面 = 两套外交 UI 并存。与上面三家同样处置：
+            //   停用我们的王国面板，只留原版窗口 + 我们的附加面板（内阁/侧栏）。
+            get { return Aw3 || Empirecraft || ModernWar || Civilizations || Diplomacy; }
         }
 
         /// <summary>未在场的模组名（设置面板用；都不缺时返回空串）。</summary>

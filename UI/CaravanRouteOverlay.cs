@@ -25,11 +25,27 @@ namespace EconomyMod.UI
         private static readonly Color SeaColor = new Color(0.66f, 0.36f, 0.92f, 0.78f);
         private const float LineWidth = 2f;
 
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】一次最多画多少条路线（40~60 可调，现取 50）。
+        /// 全图贸易后商队从十几条涨到几十条，每条又拆成「逐段 × 每 18px 一个虚线块」，
+        /// 不设上限会一次生成上千个 Image 拖帧。超限时**按路程从短到长取前 N 条**：
+        /// 短线在屏幕上的信息密度更高，也不容易把地图糊满。
+        /// </summary>
+        private const int MaxDrawnRoutes = 50;
+
+        /// <summary>虚线块池上限（50 条 × 40 块余量）：超出部分本轮不画，绝不为它扩容。</summary>
+        private const int MaxLineQuads = MaxDrawnRoutes * 40;
+
         private Canvas _canvas;
         private RectTransform _root;
         private readonly List<RectTransform> _lines = new List<RectTransform>(64);
         private readonly List<Image> _images = new List<Image>(64);
         private readonly List<GameObject> _markers = new List<GameObject>(32);
+
+        // ── 【2026-12-07 · 全图贸易】绘制上限用的排序缓冲（每帧复用，不分配）──
+        private static readonly List<int> _order = new List<int>(MaxDrawnRoutes);
+        private static readonly List<float> _lens = new List<float>(MaxDrawnRoutes);
+        private static readonly Comparison<int> _byLen = CompareByLen;
         private Sprite _markerSprite;
         private bool _markerTried;
         private Sprite _seaMarkerSprite;
@@ -113,10 +129,8 @@ namespace EconomyMod.UI
                 // 【2026-11-30】改画 A* 折线（世界经济就是把寻路结果直接画出来），不再画两点直线
                 MerchantUnits.CollectPolylines(_poly);
                 MerchantUnits.CollectRoutes(_routes);
-                int needLines = Mathf.Min(400, _routes.Count * 24);
-                SyncPool(needLines);
-                SyncMarkers(_routes.Count);
-                if (_routes.Count == 0)
+                int total = _routes.Count;
+                if (total == 0)
                 {
                     // 【2026-12-02 · 实机修】没有在途商队时必须把线/标记全部藏掉。
                     //   原实现在这里直接 return，跳过了下面的回收循环 ⇒ 最后一批商队结算后，
@@ -125,9 +139,21 @@ namespace EconomyMod.UI
                     return;
                 }
 
+                // 【2026-12-07 · 全图贸易】绘制上限：未超限按原序画（零排序开销），
+                // 超限才按路程从短到长排序、只取前 MaxDrawnRoutes 条。
+                int draw = total;
+                if (total > MaxDrawnRoutes) { BuildOrder(total); draw = MaxDrawnRoutes; }
+
+                int needLines = Mathf.Min(MaxLineQuads, draw * 40);
+                SyncPool(needLines);
+                SyncMarkers(draw);
+
                 int used = 0;
-                for (int i = 0; i < _routes.Count; i++)
+                int markersUsed = 0;
+                for (int k = 0; k < draw; k++)
                 {
+                    int i = (draw == total) ? k : (k < _order.Count ? _order[k] : -1);
+                    if (i < 0 || i >= total) continue;
                     var r = _routes[i];
                     var col = r.Sea ? SeaColor : LandColor;
 
@@ -170,9 +196,11 @@ namespace EconomyMod.UI
                     if (a.z < 0f) continue;
                     Vector2 p1 = new Vector2(a.x, a.y);
 
-                    if (i < _markers.Count)
+                    // 【2026-12-07 · 全图贸易】标记与虚线同批：画了线才画标记，避免「有标记没线」的割裂感
+                    if (markersUsed < _markers.Count)
                     {
-                        var mk = _markers[i];
+                        var mk = _markers[markersUsed];
+                        markersUsed++;
                         if (mk != null)
                         {
                             var mrt = mk.GetComponent<RectTransform>();
@@ -191,10 +219,48 @@ namespace EconomyMod.UI
 
                 for (int i = used; i < _lines.Count; i++)
                     if (_lines[i] != null && _lines[i].gameObject.activeSelf) _lines[i].gameObject.SetActive(false);
-                for (int i = _routes.Count; i < _markers.Count; i++)
+                for (int i = markersUsed; i < _markers.Count; i++)
                     if (_markers[i] != null && _markers[i].activeSelf) _markers[i].SetActive(false);
             }
             catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 【2026-12-07 · 全图贸易】按路程从短到长排出绘制顺序（复用缓冲，不每帧分配）。
+        /// 路程口径：优先用**折线长度**（与屏幕上实际画出来的长度一致），没有折线才退回两端点直线。
+        /// 异常时清空顺序表 ⇒ 调用方按 <c>_order.Count</c> 为空跳过，绝不画错位的一条。
+        /// </summary>
+        private void BuildOrder(int pTotal)
+        {
+            try
+            {
+                _lens.Clear();
+                _order.Clear();
+                for (int i = 0; i < pTotal; i++)
+                {
+                    float len = 0f;
+                    var poly = (i < _poly.Count) ? _poly[i] : null;
+                    if (poly != null && poly.Count >= 2)
+                    {
+                        for (int s = 0; s < poly.Count - 1; s++) len += Vector3.Distance(poly[s], poly[s + 1]);
+                    }
+                    else if (i < _routes.Count)
+                    {
+                        len = Vector3.Distance(_routes[i].From, _routes[i].To);
+                    }
+                    _lens.Add(len);
+                    _order.Add(i);
+                }
+                _order.Sort(_byLen);
+            }
+            catch (Exception) { _order.Clear(); }
+        }
+
+        private static int CompareByLen(int a, int b)
+        {
+            float x = (a >= 0 && a < _lens.Count) ? _lens[a] : 0f;
+            float y = (b >= 0 && b < _lens.Count) ? _lens[b] : 0f;
+            return x < y ? -1 : (x > y ? 1 : 0);
         }
 
         /// <summary>把全部虚线与标记藏起来（没有在途商队时调用）。</summary>

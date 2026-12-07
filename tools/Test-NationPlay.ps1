@@ -143,7 +143,10 @@ if (-not (Test-Path -LiteralPath $diplomacyPath -PathType Leaf)) {
     Assert ($nation -match 'NationDiplomacy\.RunAnnual') 'annual pipeline must charge bilateral pact fees'
     Assert ($nation -match 'NationDiplomacy\.Reset') 'nation reset must clear diplomacy state'
     Assert ($cabinet -match 'BuildDiplomacyPage|BuildDiplomacyList') 'cabinet must render the diplomacy page'
-    Assert ($cabinet -match 'BuildDiplomacyDetail') 'cabinet must render the diplomacy detail page'
+    # 2026-12-07 diplomacy page rewrite: detail page removed -> search box + full kingdom list + action pane
+    # war declaration now needs a second confirmation; BuildDiplomacyDetail no longer exists
+    Assert ($cabinet -match '_dipSearch') 'cabinet diplomacy page must offer a name search box'
+    Assert ($cabinet -match '_dipWarArmedId') 'war declaration must require a second confirmation'
     Assert ($cabinet -match 'BuildLawEffectSummary') 'cabinet codex page must show the aggregate effect summary'
     Assert ($cabinet -match 'BuildGdpChart') 'finance page must render the nation GDP chart'
     Assert ($cabinet -match '_dipTargetId') 'diplomacy list rows must navigate into detail (RulerBox-style two-level)'
