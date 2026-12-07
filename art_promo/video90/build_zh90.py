@@ -217,6 +217,7 @@ def load_src():
     SRC["pol"] = Image.open(SHOTS2 / "14-policy-page.png").convert("RGB")
     SRC["brd"] = Image.open(ART / "overview" / "overview_zh.png").convert("RGB")
     SRC["cov"] = Image.open(ART / "cover_source.png").convert("RGB")
+    SRC["v1"] = Image.open(ART / "_verify2" / "V1-kingdom-7tabs.png").convert("RGB")
     return SRC
 
 
@@ -708,9 +709,11 @@ def build_stages():
     # S07 按 K 认领
     st["S07"] = cover_fit(ov.crop((700, 200, 2340, 1122)), SW, SH).convert("RGBA")
 
-    # S08 信息条放大
-    stg = backdrop("map", blur=18, dark=0.34).copy()
-    place(stg, card(kb, 430, rect=(10, 0, 1030, 208), gain=1.06), 0.500, 0.400)
+    # S08 王国面板（拟真化 UI · 7 页签）：去掉标题栏与金框，只留面板本体
+    # 面板本体约 1.99:1，硬裁 16:9 会切掉「城市 / 富足」与「外交·战争」页签，
+    # 故按本片既有卡片语法放在压暗地图上 —— 成片仍是 16:9。
+    stg = backdrop("map", blur=20, dark=0.30).copy()
+    place(stg, card(s["v1"], 740, rect=(322, 424, 2226, 1332), gain=1.02), 0.500, 0.460)
     st["S08"] = stg
 
     # S09 御前页 + 阶层圈选
@@ -766,7 +769,7 @@ CAM = {
     "S05": ((1.00, 0.47, 0.52), (1.05, 0.50, 0.50)),
     "S06": ((1.00, 0.50, 0.50), (1.06, 0.52, 0.48)),
     "S07": ((1.06, 0.48, 0.52), (1.14, 0.53, 0.50)),
-    "S08": ((1.00, 0.50, 0.40), (1.05, 0.52, 0.40)),
+    "S08": ((1.00, 0.50, 0.460), (1.03, 0.51, 0.460)),
     "S09": ((1.00, 0.48, 0.42), (1.05, 0.49, 0.43)),
     "S10": ((1.02, 0.50, 0.43), (1.08, 0.52, 0.44)),
     "S11": ((1.00, 0.50, 0.50), (1.04, 0.50, 0.50)),
@@ -832,9 +835,6 @@ def decor(k, img, tl, dur, t_abs, z, cx, cy):
         gx, gy = to_scr(SW * 0.545, SH * 0.520, z, cx, cy)
         lay.alpha_composite(fade(glow_layer(gx, gy, 260, 200, 78), fadeio(tl, dur, 0.5, 0.3)))
         lay.alpha_composite(fade(claim_chip_layer(tl), fadeio(tl, dur, 0.5, 0.3)))
-    elif k == "S08":
-        lay.alpha_composite(fade(tag_layer("认领之后，数字属于你", "八格逐一亮起"),
-                                 fadeio(tl, dur, 0.45, 0.30)))
     elif k == "S10":
         lay.alpha_composite(fade(tag_layer("四个阶层，四条税率", "收得多，动荡跟着涨", 762),
                                  fadeio(tl, dur, 0.45, 0.30)))
@@ -1233,12 +1233,12 @@ def main():
         d = loudnorm(TMP / "mix.wav", TMP / "mix_norm.wav")
         print("loudnorm 前 %s LUFS / TP %s" % (d.get("input_i"), d.get("input_tp")), flush=True)
     if mode in ("all", "mux"):
-        out = HERE / "zh_90s_v1.mp4"
+        out = HERE / "zh_90s_v2.mp4"
         sh([FF, "-y", "-v", "error", "-i", str(TMP / "video_raw.mp4"), "-i", str(TMP / "mix_norm.wav"),
             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
             "-shortest", "-movflags", "+faststart", str(out)])
         write_srt(all_cues, HERE / "zh.srt")
-        picks = [2.0, 21.0, 27.5, 37.0, 46.5, 56.5, 66.0, 88.5]
+        picks = [2.0, 27.5, 32.5, 37.0, 46.5, 56.5, 66.0, 88.5]
         for i, t in enumerate(picks, 1):
             sh([FF, "-y", "-v", "error", "-ss", "%.2f" % t, "-i", str(out),
                 "-frames:v", "1", str(QC / ("qc_%02d_t%05.1f.png" % (i, t)))])
