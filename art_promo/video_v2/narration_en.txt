@@ -1,0 +1,66 @@
+Classical Economics - 90-second narration (English)
+v2.0 - 2026-12-07 - one-to-one with S01-S20 in storyboard.md
+Same meaning as the Chinese script, rewritten for English rhythm - not a literal translation.
+Read at roughly 145 wpm. Anything in [brackets] is a direction, never spoken.
+
+--------------------------------------------------------------------
+0.0-8.0 | Hook (S01-S02)
+--------------------------------------------------------------------
+In vanilla, borders are just stacked squares - all jaggies.
+Here, they are drawn.
+
+--------------------------------------------------------------------
+8.0-20.0 | The map (S03-S05)
+--------------------------------------------------------------------
+The line follows the land.
+Kingdom names curve along their own territory.
+Caravans run real paths - red on land, violet at sea. Pull in, and the markers grow with you.
+
+--------------------------------------------------------------------
+20.0-40.0 | Running the state (S06-S09)
+--------------------------------------------------------------------
+Put the cursor on any territory, press K, and that country is yours.
+Name, year, people, army, stability, land - one bar tells you all of it.
+Seven pages: overview, economy, cities, population, policy, military, diplomacy.
+Every city holds four estates - nobles, soldiers, citizens, commoners - and you drag each rate yourself.
+Take more, and unrest answers.
+
+--------------------------------------------------------------------
+40.0-60.0 | Treasury, policy, diplomacy (S10-S13)
+--------------------------------------------------------------------
+Five ledgers: the state treasury, the city vaults, the king's own purse, your purse, the national debt. Every entry written down.
+At year's end the books reconcile themselves, and money that came from nowhere gets flagged.
+Policies you can turn on, upgrade, and shut off - each one priced on the label.
+Declare war, make peace, form an alliance, sign, gift - all on one page.
+
+--------------------------------------------------------------------
+60.0-78.0 | The army (S14-S17)
+--------------------------------------------------------------------
+The army keeps books too: every legion's captain, garrison, weapons, record - one line each.
+That road is not finished - equipment, mobilisation, march orders come next.
+
+--------------------------------------------------------------------
+78.0-90.0 | Close (S18-S20)
+--------------------------------------------------------------------
+Load it beside six major mods. Where we collide, we step aside.
+Classical Economics. A real ledger for WorldBox.
+Press K. Claim a nation.
+
+--------------------------------------------------------------------
+[REPLACEMENT] when the three military features ship - swap the 60.0-78.0 block only
+--------------------------------------------------------------------
+The army keeps books too: every legion's captain, garrison, weapons, record - one line each.
+Want to fight? You equip first, and you pay for it. Short on men? Mobilise. Where they march, you pick on the map.
+
+(Chinese counterpart lives in narration_zh.txt. Replace both in the same pass - never one side alone.)
+
+--------------------------------------------------------------------
+Recording notes
+--------------------------------------------------------------------
+1. 220 words. At 150 wpm that is about 88 seconds, so the six seams below only get 2 seconds between them - read at 155 wpm, or cut 6-8 filler words in rehearsal instead of rushing the facts.
+2. Pause 0.6-0.8 s at the six seams: 8.0 / 20.0 / 40.0 / 60.0 / 78.0.
+3. Press K: say the letter K, not kay-ay. Stress lands on claim a nation.
+4. The five-ledger run is one breath. Breaking it makes it sound like a shopping list.
+5. That road is not finished - drop volume, slow down, do not close the sentence like an ending. Three words follow it.
+6. Final line falls flat on purpose. No upward lilt.
+7. Never add best, only, or greatest on the fly.

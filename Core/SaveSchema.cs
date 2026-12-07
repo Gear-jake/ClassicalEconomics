@@ -252,6 +252,24 @@ namespace EconomyMod.Core
         /// <para>纯追加键；此前以字面量写在 LawEngine 里（门禁"字面量收口"因此常红）。</para></summary>
         public const string LawSet = "rb_laws";
 
+        // ===== 【2026-12-07 · 军事页】动员与列装（纯追加键；缺失 = 未动员 / 本年没列装过）=====
+
+        /// <summary>
+        /// 军队动员状态（<c>kingdom.data</c> 字符串，格式 "起始年;结束年;上浮已结年;征集人数"）。
+        /// <para>写读实现：<c>Core\Military\ArmyMobilization.cs</c>。空串 = 未动员/已解除。
+        /// 为什么要落盘：动员期军饷上浮 30% 与到期复原都靠它，只放内存时"存档→读档"会把
+        /// 多收的饷金和系数一起丢掉，玩家看到的是"动员了好几年，账上一分没多"。</para>
+        /// </summary>
+        public const string MilitaryMobilization = "rb_mil_mob";
+
+        /// <summary>
+        /// 本年已列装的单位 id 名单（<c>kingdom.data</c> 字符串，格式 "年;id,id,..."）。
+        /// <para>写读实现：<c>Core\Military\EquipProcurement.cs</c>。年份不符即视为空
+        /// （跨年自动作废，不需要清理逻辑）。为什么要落盘：不落盘时玩家「存档→读档」
+        /// 就能把同一批军人再收一遍钱，而且界面上完全看不出来。</para>
+        /// </summary>
+        public const string MilitaryEquipYear = "rb_mil_equip";
+
         /// <summary>存档 envelope 自己的结构版本（<c>Core.Save.SaveEnvelope</c> 写进王国 data 的那个键）。
         /// <para>与 <see cref="SchemaVersion"/>（rb_schema_ver，本模组整体档龄诊断）**不是同一个键**，别合并：
         /// 合并会同时破坏"档龄判定"与老档里已有的节版本号。之所以另起名字而不是也叫 SchemaVersion —— 
@@ -303,6 +321,9 @@ namespace EconomyMod.Core
             // 【2026-11-30 收口】律条位掩码 + envelope 节版本：同样是散落在引擎里的字面量
             LawSet,
             EnvelopeSchemaVersion,
+            // 【2026-12-07 军事页】动员状态 + 本年列装名单（纯追加键）
+            MilitaryMobilization,
+            MilitaryEquipYear,
         };
 
         /// <summary>全部**参数化键前缀**。</summary>
