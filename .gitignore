@@ -58,3 +58,11 @@ backups/archive-evidence-20261201/
 gates-contract*.log
 eco*.log
 gates-*.log
+# 宣传物料（大体积二进制，不入库；交付走 art_promo/ 本地目录）
+art_promo/*.png
+art_promo/*.jpg
+art_promo/shots/
+art_promo/video/
+art_promo/_raw/
+art_promo/_tools/_check/
+art_promo/ref/
