@@ -12,7 +12,9 @@ namespace EconomyMod.Core.Military
     /// 一句话：玩家点一下，**国库出钱**，把本国军人各配一件**原版可锻造武器**（不新建任何 ItemAsset）。
     ///
     /// 口径（用户定，不要自行改）：
-    ///   · 单价 = 2 + equipment_value / 2（原版装备价值折算，与 SpendingEngine 的档位价同一量级）；
+    ///   · **只花金币、不耗材料**（2026-12-07 用户要求）：单价 = max(3, ceil(原版造价 × 1.5))，
+    ///     原版造价 = cost_gold + cost_coins_resources + 材料数量 × 资源单价（见 <see cref="UnitCost"/> 与 <see cref="RawCost"/>）；
+    ///     列装是「花钱买现成」，比自己在城里造贵，所以乘溢价；不再校验、也不消耗城市库存；
     ///   · 每个单位每次只发一件，同一游戏年内同一单位不可重复购买；
     ///   · **钱只走账本 API**：扣款 = <see cref="KingdomTreasury.Withdraw"/>（不足返回 0、不部分扣款），
     ///     扣成之后用 <see cref="LedgerTransfer.RecordSink"/> 记一笔「钱真实流出流通」（原版 spendMoney 语义）。
@@ -37,8 +39,33 @@ namespace EconomyMod.Core.Military
             Failed,       // 其他失败（未扣款，或已扣的全额退回）
         }
 
-        /// <summary>基础工费：单价 = <see cref="BaseCost"/> + equipment_value / 2。</summary>
-        private const int BaseCost = 2;
+        // ===== 列装定价（2026-12-07 用户要求：只花金币，且单价必须高于原版制造这件装备的总代价）=====
+
+        /// <summary>列装溢价：列装是「花钱买现成」，省了材料与工期，所以比自己造贵 50%。</summary>
+        private const float EquipPremium = 1.5f;
+
+        /// <summary>单价保底（金）：避免 bones 这类原料价极低的装备白送。</summary>
+        private const int MinUnitPrice = 3;
+
+        /// <summary>未列入 <see cref="ResourcePrice"/> 的资源，按 8 金/单位折算。</summary>
+        private const int DefaultResourcePrice = 8;
+
+        /// <summary>
+        /// 资源单价表（金 / 单位）：把「材料」折算成金币的口径。
+        /// 与 <c>ResourceAsset.money_cost</c> 无关——原版那个字段所有资源都是 2，会把 adamantine 算得比铜还便宜。
+        /// </summary>
+        private static readonly Dictionary<string, int> ResourcePrice = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            { "bones", 3 },
+            { "wood", 2 },
+            { "stone", 2 },
+            { "leather", 2 },
+            { "common_metals", 6 },
+            { "gems", 15 },
+            { "silver", 20 },
+            { "mythril", 45 },
+            { "adamantine", 70 },
+        };
 
         /// <summary>本年名单上限（超出按"已列装"处理，避免存档字符串无限增长）。</summary>
         private const int CacheLimit = 20000;
@@ -343,18 +370,17 @@ namespace EconomyMod.Core.Military
         private const int YearSteel = 250;
         private const int YearExotic = 400;
 
-        /// <summary>稀有档补充门槛：原版 mythril/adamantine 的 minimum_city_storage_resource_1 留空(=0)，这里补默认库存线。</summary>
-        private const int ExoticMinResource = 15;
+        // 【2026-12-07】稀有档库存线随「城市库存门槛」一起停用（见下方 Craftable 处的注释）；留着只为回滚。
+        // private const int ExoticMinResource = 15;
 
         /// <summary>
-        /// 选品：按「该国当前能造的最高材质档」挑一件，不再伪随机。
+        /// 选品：按「年份闸已放开的最高材质档」挑一件，不再伪随机。
         ///
         /// 口径（原版 <c>ItemLibrary</c> 已核实）：
         ///   · 材质与 equipment_value 严格单调：bone 5 · copper 10 · bronze 15 · silver 20 · iron 30 · steel 40 ·
         ///     mythril 50 · adamantine 70（护甲另有 leather 5，与 bone 同档）；
-        ///   · 每条装备自带 <c>minimum_city_storage_resource_1</c>（bronze/iron/steel 需城市 common_metals），
-        ///     这就是原版「能不能造」的库存门槛；资源 id 取 <c>cost_resource_id_1</c>（与 setCost 同源）；
-        ///   · 年份闸只是玩家节奏，与库存门槛取交集后，在「可造 ∩ 已放开」里取最高档，同档取 equipment_value 最高。
+        ///   · 2026-12-07 起不再看 <c>minimum_city_storage_resource_1</c>（城市库存门槛已停用，见下方注释）；
+        ///   · 选档只看年份闸：在已放开的档里取最高档，同档取 equipment_value 最高。
         /// </summary>
         /// <param name="writeLog">true 时打一行「选档」日志（只给真实列装走，面板预估不刷日志）。</param>
         private static EquipmentAsset PickAsset(Kingdom k, int year, bool writeLog = false)
@@ -366,20 +392,16 @@ namespace EconomyMod.Core.Military
             EquipmentAsset best = null;
             int bestTier = -1;
             int bestValue = int.MinValue;
-            var craftable = new List<string>(MaterialLadder.Length);
-            var stockCache = new Dictionary<string, int>(8);
-            bool gateUnknown = false;
 
+            // 2026-12-07 用户要求：列装只花金币，不再有「城市库存够不够」这道门槛 ⇒ k 不参与选档了
+            //（形参保留，避免动上游两处调用点；原门槛实现留痕见下方 Craftable 注释）。
             for (int tier = 0; tier < MaterialLadder.Length; tier++)
             {
-                bool tierCraftable = false;
                 for (int i = 0; i < _pool.Count; i++)
                 {
                     var a = _pool[i];
                     if (a == null) continue;
                     if (TierOf(a) != tier) continue;
-                    if (!Craftable(k, a, tier, stockCache, ref gateUnknown)) continue;
-                    tierCraftable = true;                      // 可造档：只要该档有一件库存够，就记进日志
                     if (tier > cap) continue;                  // 年份闸：该档还没放开
                     if (tier > bestTier || (tier == bestTier && a.equipment_value > bestValue))
                     {
@@ -388,10 +410,9 @@ namespace EconomyMod.Core.Military
                         bestValue = a.equipment_value;
                     }
                 }
-                if (tierCraftable) craftable.Add(MaterialLadder[tier]);
             }
 
-            if (writeLog) LogPick(best, year, cap, craftable, gateUnknown);
+            if (writeLog) LogPick(best, year, cap);
             return best;
         }
 
@@ -426,26 +447,35 @@ namespace EconomyMod.Core.Military
             catch (Exception) { return string.Empty; }
         }
 
+        // ---------------------------------------------------------------------------------------------------
+        // 【2026-12-07 用户要求】列装只花金币，不再校验/消耗材料，此处停用（原实现留档，不要直接删）。
+        //
+        //   · 原口径：该档材质若带 minimum_city_storage_resource_1，就要求「本国所有城市里该资源库存的最大值」
+        //     ≥ 门槛；mythril/adamantine 原版留空(=0)，另补一条默认库存线 ExoticMinResource=15；
+        //   · 为什么停用：列装的语义是「花钱买现成」，材料由卖方出，本国城市库存与这件事无关。
+        //     留着这道门槛，会让「国库有钱但城里没矿」的玩家永远列装不了高档件；
+        //   · 停用后：选档只看材质阶梯 + 年份闸；单价改为按原版造价折算（见 UnitCost），
+        //     扣款 / 退款 / 每年每单位限一次的路径一律不变。
+        // ---------------------------------------------------------------------------------------------------
+        // private static bool Craftable(Kingdom k, ItemAsset a, int tier, Dictionary<string, int> stockCache, ref bool gateUnknown)
+        // {
+        //     int need = 0;
+        //     try { need = a != null ? a.minimum_city_storage_resource_1 : 0; } catch (Exception) { need = 0; }
+        //     if (need <= 0 && (tier == TierMythril || tier == TierAdamantine)) need = ExoticMinResource;
+        //     if (need <= 0) return true;
+        //
+        //     string res = ResourceFor(a);
+        //     if (string.IsNullOrEmpty(res)) { gateUnknown = true; return true; }
+        //
+        //     int stock = MaxCityResource(k, res, stockCache);
+        //     if (stock < 0) { gateUnknown = true; return true; }
+        //     return stock >= need;
+        // }
+
         /// <summary>
-        /// 库存门槛判定：该档材质若带 minimum_city_storage_resource_1，就要求「本国所有城市里该资源库存的最大值」≥ 门槛。
-        /// 读不到资源 id / 读不到城市库存 ⇒ 当作不设门槛（日志里注明），绝不因此把高档件锁死。
+        /// 装备的对应资源 id：优先原版 <c>cost_resource_id_1</c>（与 setCost 同源），退化为材质 → 资源映射。
+        /// 库存门槛停用后，它只作为**定价**时「材料 id 缺失」的兜底（见 <see cref="MaterialCost"/>）。
         /// </summary>
-        private static bool Craftable(Kingdom k, ItemAsset a, int tier, Dictionary<string, int> stockCache, ref bool gateUnknown)
-        {
-            int need = 0;
-            try { need = a != null ? a.minimum_city_storage_resource_1 : 0; } catch (Exception) { need = 0; }
-            if (need <= 0 && (tier == TierMythril || tier == TierAdamantine)) need = ExoticMinResource;
-            if (need <= 0) return true;
-
-            string res = ResourceFor(a);
-            if (string.IsNullOrEmpty(res)) { gateUnknown = true; return true; }
-
-            int stock = MaxCityResource(k, res, stockCache);
-            if (stock < 0) { gateUnknown = true; return true; }
-            return stock >= need;
-        }
-
-        /// <summary>装备的对应资源 id：优先原版 <c>cost_resource_id_1</c>（与 setCost 同源），退化为材质 → 资源映射。</summary>
         private static string ResourceFor(ItemAsset a)
         {
             try
@@ -471,38 +501,36 @@ namespace EconomyMod.Core.Military
             }
         }
 
-        /// <summary>
-        /// 本国所有城市里某资源库存的最大值（原版 <c>City.getResourcesAmount(id)</c>，与 CityTreasury/NationalMarket 同一读法）。
-        /// 返回 -1 = 读不到（没有城市 / 读取抛异常）⇒ 调用方按「不设门槛」处理。
-        /// </summary>
-        private static int MaxCityResource(Kingdom k, string resId, Dictionary<string, int> stockCache)
-        {
-            int cached;
-            if (stockCache != null && stockCache.TryGetValue(resId, out cached)) return cached;
-            int max = -1;
-            try
-            {
-                var cities = k != null ? k.cities : null;
-                if (cities != null && cities.Count > 0)
-                {
-                    max = 0;
-                    for (int i = 0; i < cities.Count; i++)
-                    {
-                        var c = cities[i];
-                        if (c == null) continue;
-                        try
-                        {
-                            int v = c.getResourcesAmount(resId);
-                            if (v > max) max = v;
-                        }
-                        catch (Exception) { }
-                    }
-                }
-            }
-            catch (Exception) { max = -1; }
-            if (stockCache != null) stockCache[resId] = max;
-            return max;
-        }
+        // 【2026-12-07 用户要求】城市库存读取随之停用（它是上面 Craftable 门槛的数据源，门槛没了它就没用了）。
+        // 留档原因：这条读法（City.getResourcesAmount(id) 取全国最大值）以后做「资源市场」类功能还能复用。
+        // private static int MaxCityResource(Kingdom k, string resId, Dictionary<string, int> stockCache)
+        // {
+        //     int cached;
+        //     if (stockCache != null && stockCache.TryGetValue(resId, out cached)) return cached;
+        //     int max = -1;
+        //     try
+        //     {
+        //         var cities = k != null ? k.cities : null;
+        //         if (cities != null && cities.Count > 0)
+        //         {
+        //             max = 0;
+        //             for (int i = 0; i < cities.Count; i++)
+        //             {
+        //                 var c = cities[i];
+        //                 if (c == null) continue;
+        //                 try
+        //                 {
+        //                     int v = c.getResourcesAmount(resId);
+        //                     if (v > max) max = v;
+        //                 }
+        //                 catch (Exception) { }
+        //             }
+        //         }
+        //     }
+        //     catch (Exception) { max = -1; }
+        //     if (stockCache != null) stockCache[resId] = max;
+        //     return max;
+        // }
 
         /// <summary>年份闸：返回当前年份允许的最高阶梯下标。</summary>
         private static int YearCapIndex(int year)
@@ -525,29 +553,131 @@ namespace EconomyMod.Core.Military
             }
         }
 
-        /// <summary>一行选档日志：<c>[列装] 选档：&lt;material&gt; value=N（可造档：…；年份闸：≤…）</c>。</summary>
-        private static void LogPick(ItemAsset asset, int year, int cap, List<string> craftable, bool gateUnknown)
+        /// <summary>
+        /// 一行选档日志，格式固定以便**对账**：
+        /// <c>[列装] 选档：steel value=40 原料价=38（金0+资源22+材料16）列装价=57（×1.5）年=312</c>。
+        /// 「金 + 资源 + 材料 = 原料价」与「列装价 = max(3, ceil(原料价 × 溢价))」必须能照着日志当场验算，
+        /// 所以三段拆开写、溢价原样写、年份写在最后。
+        /// </summary>
+        private static void LogPick(ItemAsset asset, int year, int cap)
         {
             try
             {
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
                 var sb = new System.Text.StringBuilder(160);
                 sb.Append("[列装] 选档：");
-                if (asset == null) sb.Append("无（没有可造且已放开的档）");
-                else sb.Append(MaterialKey(asset)).Append(" value=").Append(asset.equipment_value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                sb.Append("（可造档：");
-                sb.Append(craftable == null || craftable.Count == 0 ? "无" : string.Join(",", craftable.ToArray()));
-                sb.Append("；年份闸：").Append(YearCapLabel(cap));
-                if (gateUnknown) sb.Append("；城市资源不可读，按不设门槛");
-                sb.Append("） 年=").Append(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (asset == null)
+                {
+                    sb.Append("无（年份闸：").Append(YearCapLabel(cap)).Append("）");
+                }
+                else
+                {
+                    int gold, coins, materials;
+                    RawCost(asset, out gold, out coins, out materials);
+                    int raw = gold + coins + materials;
+                    sb.Append(MaterialKey(asset))
+                      .Append(" value=").Append(asset.equipment_value.ToString(ci))
+                      .Append(" 原料价=").Append(raw.ToString(ci))
+                      .Append("（金").Append(gold.ToString(ci))
+                      .Append("+资源").Append(coins.ToString(ci))
+                      .Append("+材料").Append(materials.ToString(ci))
+                      .Append("）列装价=").Append(UnitCost(asset).ToString(ci))
+                      .Append("（×").Append(EquipPremium.ToString("0.##", ci))
+                      .Append("）");
+                }
+                sb.Append("年=").Append(year.ToString(ci));
                 RuntimeLog.Log(sb.ToString());
             }
             catch (Exception) { }
         }
 
+        // ===== 定价：列装只花金币，单价必须高于「原版制造这件装备的总代价」（2026-12-07 用户要求）=====
+
+        /// <summary>
+        /// 列装单价 = max(<see cref="MinUnitPrice"/>, ceil(原料金币价 × <see cref="EquipPremium"/>))。
+        /// 原料金币价 = <c>cost_gold</c> + <c>cost_coins_resources</c> + 材料数量 × <see cref="ResourceUnitPrice"/>。
+        /// 为什么还要乘溢价：列装是「花钱买现成」，省了材料与工期，所以必然比自己在城里造贵。
+        /// </summary>
         private static int UnitCost(ItemAsset asset)
         {
-            int value = asset != null ? asset.equipment_value : 0;
-            return BaseCost + value / 2;
+            int gold, coins, materials;
+            RawCost(asset, out gold, out coins, out materials);
+            int raw = gold + coins + materials;
+            if (raw < 0) raw = 0;
+            int price = (int)Math.Ceiling(raw * (double)EquipPremium);
+            return price < MinUnitPrice ? MinUnitPrice : price;
+        }
+
+        /// <summary>
+        /// 原版造价拆三段（<c>ItemAsset</c> 字段已对 ref719/decomp 核实）：
+        ///   · 金 = <c>cost_gold</c>；
+        ///   · 资源 = <c>cost_coins_resources</c>（原版 <c>ItemLibrary.post_init</c> 按 <c>ResourceAsset.money_cost</c>
+        ///     折算的两种资源金币价，注意它**不含数量**）；
+        ///   · 材料 = 两种材料数量 × 本模组的资源单价。
+        /// 原版 <c>get_total_cost</c> 只等于「金 + 资源」，不含材料估值；补上材料段才算「自己造这件装备的总代价」。
+        /// </summary>
+        private static void RawCost(ItemAsset asset, out int gold, out int coins, out int materials)
+        {
+            gold = 0;
+            coins = 0;
+            materials = 0;
+            if (asset == null) return;
+            try { gold = asset.cost_gold; } catch (Exception) { gold = 0; }
+            try { coins = asset.cost_coins_resources; } catch (Exception) { coins = 0; }
+            if (gold < 0) gold = 0;
+            if (coins < 0) coins = 0;
+            materials = MaterialCost(asset);
+            if (materials < 0) materials = 0;
+        }
+
+        /// <summary>材料段：两种材料数量 × 资源单价；资源 id 为 none/空的那一路不计价（没有对应资源可估）。</summary>
+        private static int MaterialCost(ItemAsset asset)
+        {
+            if (asset == null) return 0;
+            int sum = 0;
+            for (int slot = 1; slot <= 2; slot++)
+            {
+                int qty = CostResourceAmount(asset, slot);
+                if (qty <= 0) continue;
+                string id = CostResourceId(asset, slot);
+                if (string.IsNullOrEmpty(id) && slot == 1) id = ResourceFor(asset);   // 兜底：原版池内每件都带 id
+                if (string.IsNullOrEmpty(id)) continue;
+                sum += qty * ResourceUnitPrice(id);
+            }
+            return sum;
+        }
+
+        /// <summary>该装备第 1/2 路材料的资源 id（规范化：小写去空白；"none"/空 ⇒ 空串）。</summary>
+        private static string CostResourceId(ItemAsset asset, int slot)
+        {
+            try
+            {
+                string id = slot == 2 ? asset.cost_resource_id_2 : asset.cost_resource_id_1;
+                if (string.IsNullOrEmpty(id)) return string.Empty;
+                id = id.Trim().ToLowerInvariant();
+                return string.Equals(id, "none", StringComparison.Ordinal) ? string.Empty : id;
+            }
+            catch (Exception) { return string.Empty; }
+        }
+
+        /// <summary>该装备第 1/2 路材料的数量（读不到 = 0）。</summary>
+        private static int CostResourceAmount(ItemAsset asset, int slot)
+        {
+            try { return slot == 2 ? asset.cost_resource_2 : asset.cost_resource_1; }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>资源单价（金/单位）：查 <see cref="ResourcePrice"/>，未列出的按 <see cref="DefaultResourcePrice"/>。</summary>
+        private static int ResourceUnitPrice(string resourceId)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(resourceId)) return DefaultResourcePrice;
+                int price;
+                if (ResourcePrice.TryGetValue(resourceId.Trim().ToLowerInvariant(), out price)) return price;
+            }
+            catch (Exception) { }
+            return DefaultResourcePrice;
         }
 
         private static string AssetName(ItemAsset asset)
