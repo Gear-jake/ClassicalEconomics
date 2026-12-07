@@ -3875,5 +3875,9 @@
     "royal_trust_difficulty Description":  "寬鬆：漲得快跌得慢、王命寬鬆；嚴厲：跌得快、王命苛刻、低信任懲罰更重",
     "royal_trust_enabled":  "國王信任度（宰相玩法）",
     "royal_trust_enabled Description":  "關掉後不計算國王信任、不下王命、不會罷相，等同舊行為",
-    "toast_nation_pick_hint":  "選國模式：左鍵點地圖上的國家即可扮演；懸停某國按 L 也可以；右鍵取消"
+    "toast_nation_pick_hint":  "選國模式：左鍵點地圖上的國家即可扮演；懸停某國按 L 也可以；右鍵取消",
+    "paper_mil_issue_free":  "免費分發武器（只補空手）",
+    "paper_mil_issue_hint":  "徵兵依原版每城上限；建軍走原版軍團系統。免費分發只補空手戰士；要依武器池發新裝備，用左頁「花錢列裝」（國庫出錢）。",
+    "paper_mil_proc_done":  "列裝：{0} 人 · 支出 {1} 金",
+    "paper_mil_proc_failed":  "列裝失敗（未扣款，詳見日誌）"
 }

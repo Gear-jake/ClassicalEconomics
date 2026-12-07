@@ -1,3 +1,4 @@
+// 【已停用 2026-12-07】本类已停用（EconomyUI 不再 Create），改动仅供历史参考，功能以 CabinetPaperWindow 为准
 using System.Collections.Generic;
 using EconomyMod.Core;
 using EconomyMod.Core.Nation;

@@ -3874,5 +3874,9 @@
     "royal_trust_difficulty Description":  "緩い：上がりやすく下がりにくい、王命も穏やか。厳しい：下がりやすく、王命は厳格、低信頼の罰が重い",
     "royal_trust_enabled":  "国王の信頼度（宰相プレイ）",
     "royal_trust_enabled Description":  "オフにすると国王の信頼を計算せず、王命も出さず、宰相罷免もなし（旧動作と同じ）",
-    "toast_nation_pick_hint":  "国家選択モード：地図上の国を左クリックでプレイ、ホバーして L でも可、右クリックで取消"
+    "toast_nation_pick_hint":  "国家選択モード：地図上の国を左クリックでプレイ、ホバーして L でも可、右クリックで取消",
+    "paper_mil_issue_free":  "無償で武器を配布（素手のみ）",
+    "paper_mil_issue_hint":  "徴兵はバニラの都市ごとの上限どおり、建軍はバニラの軍団システム。無償配布は素手の兵だけ。武器プールから新装備を配るには左頁の装備購入ボタン（国庫負担）を使う。",
+    "paper_mil_proc_done":  "装備：{0} 人 · 支出 {1} 金",
+    "paper_mil_proc_failed":  "装備の購入に失敗（引き落としなし、ログ参照）"
 }

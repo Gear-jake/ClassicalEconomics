@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using EconomyMod.Core;
 using EconomyMod.Core.Market;
+using EconomyMod.Core.Military;
 using EconomyMod.Core.Trade;
 using EconomyMod.Core.Trust;
 using EconomyMod.Models;
@@ -42,6 +43,18 @@ namespace EconomyMod.UI
         private Text _subtitle;
         private Text _footer;
         private readonly List<GameObject> _rows = new List<GameObject>();
+
+        // 【2026-12-07 · 外交页】搜索框 + 全量国家列表
+        private const float DipSearchH = 26f;      // 搜索框高
+        private const float DipListH = 336f;       // 列表视口高（左列剩余空间）
+        private static string _dipSearch;          // 搜索词（静态：整页重建后仍保留玩家输入）
+        private RectTransform _dipListContent;     // 列表滚动内容（筛选只重建这里，不碰输入框 ⇒ 不丢焦点）
+        private static readonly Color RowSel = new Color32(255, 226, 156, 255);   // 选中行文字（按钮底是深色）
+
+        // 【2026-12-07 · 军队页】选中军团 + 行军签名
+        private static long _armySelectedId;       // 只存 id，对象每次现取（军团会被回收）
+        private string _armySig;                   // 上次渲染时「选中 / 选点中 / 目标格」的签名
+        private float _armyPollAt;                 // 下次轮询签名的时间点
 
         internal static bool IsOpen { get { return _instance != null && _instance._visible; } }
         internal static int CurrentPage { get { return _page; } }
@@ -180,6 +193,26 @@ namespace EconomyMod.UI
             TrackWindowPosition();
         }
 
+        /// <summary>
+        /// 军队页签名轮询：行军令是**地图侧**改的（选点完成 / 抵达清除），面板收不到任何回调，
+        /// 所以每 0.35s 比一次签名（选中军团 + 是否选点中 + 目标格），变了才整页重画。
+        /// 为什么不每帧无条件重画：Rebuild 会销毁重建整页（含按钮），每帧重建会把点击与悬停全打断。
+        /// </summary>
+        private void PollArmyPage()
+        {
+            try
+            {
+                if (_page != 4) return;
+                if (CabinetRailWindow.CurrentKingdom() == null) return;   // 未认领/世界卸载时签名恒变，别在这里重画
+                if (Time.unscaledTime < _armyPollAt) return;
+                _armyPollAt = Time.unscaledTime + 0.35f;
+                string sig = ArmySignature();
+                if (sig == null || sig == _armySig) return;
+                Rebuild();
+            }
+            catch (Exception) { }
+        }
+
         protected override void BuildPanel()
         {
             base.BuildPanel();
@@ -243,6 +276,7 @@ namespace EconomyMod.UI
                 Destroy(go);
             }
             _rows.Clear();
+            _dipListContent = null;   // 页面被销毁 ⇒ 列表内容容器一起没了，清掉引用防旧句柄写坏
             if (_left == null) return;
 
             _header.text = CabinetRailWindow.Pages[Mathf.Clamp(_page, 0, 5)];
@@ -616,45 +650,51 @@ namespace EconomyMod.UI
             if (festOk) Action(_right, "颁布 庆典", () => { try { NationEngine.TryFestival(year); } catch (Exception) { } });
         }
 
+        // ===== 军队页 =====
+        // 左页：军团一览（点一行选中）+ 花钱列装；右页：军令（原版接口）+ 行军指挥。
+        // 三条纪律：①钱只走 EquipProcurement（Withdraw + RecordSink 已在那边收口）；
+        //          ②行军只调 MarchOrders（选点/叠加层/滞回/取消都在那边）；③本页只显示 + 一次调用。
         private void PageArmy(Kingdom k)
         {
-            Section(_left, "军团");
-            int n = 0, units = 0;
-            try
-            {
-                var list = World.world.armies != null ? World.world.armies.list : null;
-                if (list != null)
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        var a = list[i];
-                        if (a == null) continue;
-                        // 【2026-11-30 修】只统计本国军团（原来把全世界的军团都列进来了）
-                        try
-                        {
-                            var armyCap = a.getCaptain();
-                            if (armyCap == null || armyCap.kingdom != k) continue;
-                        }
-                        catch (Exception) { continue; }
-                        n++;
-                        try { units += a.units != null ? a.units.Count : 0; } catch (Exception) { }
-                        string cap = "-";
-                        try { var c = a.getCaptain(); if (c != null) cap = c.getName(); } catch (Exception) { }
-                        string where = "";
-                        try { var c2 = a.getCaptain(); if (c2 != null) where = c2.getName(); } catch (Exception) { }
-                        int cnt = 0;
-                        try { cnt = a.units != null ? a.units.Count : 0; } catch (Exception) { }
-                        // 【2026-11-30 用户要求】用军团真名，不再 1/2/3 编号
-                        string armyName = "";
-                        try { armyName = a.name; } catch (Exception) { }
-                        if (string.IsNullOrEmpty(armyName)) { try { armyName = a.data != null ? a.data.name : null; } catch (Exception) { } }
-                        if (string.IsNullOrEmpty(armyName)) armyName = "未命名军团 " + n;
-                        Line(_left, armyName + "（" + cnt + " 人）", cap);
-                    }
-            }
-            catch (Exception) { }
-            Line(_left, "合计", n + " 支 · " + units + " 人");
+            // 进页先叫醒动员心跳：行军令的滞回重发与抵达清除都由它驱动（读档后第一次进这页也要补跑）
+            try { ArmyMobilization.EnsureTicker(); } catch (Exception) { }
 
-            // 【2026-11-30 用户要求】右栏改成对军队下指令（全部走原版接口：makeWarrior / armies.newArmy / City.giveItem）
+            var armies = OwnArmies(k);
+            if (_armySelectedId != 0L && SelectedArmy(armies) == null) _armySelectedId = 0L;
+            var selected = SelectedArmy(armies);
+
+            // ===== 左页上半：军团一览（点一行 = 选中，右页「行军指挥」对它生效）=====
+            Section(_left, "军团");
+            if (armies.Count == 0) Note(_left, UIHelpers.L("kp_mil_armies_none"));
+            for (int i = 0; i < armies.Count && i < 10; i++)
+            {
+                var army = armies[i];
+                if (army == null) continue;
+                long armyId = ArmyId(army);
+                bool sel = armyId != 0L && armyId == _armySelectedId;
+                int cnt = 0;
+                try { cnt = army.units != null ? army.units.Count : 0; } catch (Exception) { }
+                string captain = string.Empty;
+                try { var c = army.getCaptain(); if (c != null) captain = c.getName(); } catch (Exception) { }
+                string label = (sel ? "▶ " : string.Empty)
+                    + UIHelpers.Lf("army_label_fmt", ArmyName(army), cnt)
+                    + (string.IsNullOrEmpty(captain) ? string.Empty : " · " + captain);
+                long pick = armyId;
+                _rows.Add(MakeButton(_left, label, sel ? RowSel : UnityEngine.Color.white, true,
+                    () => { _armySelectedId = pick; }, true).gameObject);
+            }
+            int totalUnits = 0;
+            for (int i = 0; i < armies.Count; i++)
+            {
+                try { if (armies[i] != null && armies[i].units != null) totalUnits += armies[i].units.Count; }
+                catch (Exception) { }
+            }
+            Line(_left, "合计", armies.Count + " 支 · " + totalUnits + " 人");
+
+            // ===== 左页下半：花钱列装（本批装备 / 每件单价 / 待列装人数 / 本次应支 + 按钮）=====
+            ArmyProcureSection(k);
+
+            // ===== 右页上半：军令（原版接口，业务不动；免费分发与花钱列装的区别写在按钮与脚注里）=====
             Section(_right, "军令");
             Line(_right, "上次结果", _armyResult ?? "—");
 
@@ -671,17 +711,23 @@ namespace EconomyMod.UI
             });
             Action(_right, "王国动员（征兵 + 建军）", () =>
             {
-                int armies;
-                int raised = EconomyMod.Core.Military.ArmyCommands.Mobilize(k, out armies);
-                _armyResult = "王国动员：+" + raised + " 人 · 新编 " + armies + " 军团";
+                int newArmies;
+                int raised = EconomyMod.Core.Military.ArmyCommands.Mobilize(k, out newArmies);
+                _armyResult = "王国动员：+" + raised + " 人 · 新编 " + newArmies + " 军团";
             });
-            Action(_right, "分发武器（补齐战士装备）", () =>
+            Action(_right, UIHelpers.L("paper_mil_issue_free"), () =>
             {
                 int given = EconomyMod.Core.Military.ArmyCommands.IssueWeapons(k);
                 _armyResult = "分发武器：补发 " + given + " 件";
             });
 
-            Note(_right, "征兵按原版每城上限；建军走原版军团系统；发武器只补“空手”的战士。");
+            Note(_right, UIHelpers.L("paper_mil_issue_hint"));
+
+            // ===== 右页下半：行军指挥（选点 / 目标叠加层 / 滞回 / 取消全部在 MarchOrders）=====
+            ArmyMarchSection(selected);
+
+            // 记下本页签名：Update 里发现签名变化才重画（地图选点完成后目标格要立刻出现）
+            _armySig = ArmySignature();
         }
 
         /// <summary>【2026-11-30 用户要求】外交改成"先选国家 → 再操作"。</summary>
@@ -689,28 +735,16 @@ namespace EconomyMod.UI
         // 且宣战与停战必须二次确认（用户要求，避免误点开战）。
         private void PageDiplomacy(Kingdom k)
         {
+            // ===== 左页：搜索框 + 全量国家列表（筛选只重建列表 Content，输入框保留 ⇒ 不丢输入焦点）=====
             Section(_left, "选择国家");
-            var list = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
-            if (list == null) { Note(_left, "没有其他国家"); return; }
-            int shown = 0;
-            for (int i = 0; i < list.Count && shown < 10; i++)
-            {
-                var o = list[i];
-                if (o == null || o == k || o.isRekt()) continue;
-                int c = 0;
-                try { c = o.cities != null ? o.cities.Count : 0; } catch (Exception) { }
-                bool en = false;
-                try { en = k.isEnemy(o); } catch (Exception) { }
-                bool ally = false;
-                try { ally = k.hasAlliance() && o.hasAlliance() && k.getAlliance() == o.getAlliance(); } catch (Exception) { }
-                var other = o;
-                string tag = en ? " · 交战" : (ally ? " · 同盟" : "");
-                string label = (o.id == _diploTargetId ? "▶ " : "") + o.name + "（" + c + " 城" + tag + "）";
-                Action(_left, label, () => { _diploTargetId = other.id; _diploPending = 0; });
-                shown++;
-            }
+            BuildDipSearch(_left);
+            _dipListContent = BuildDipListView(_left);
+            RebuildDipList();
 
+            // ===== 右页：动作区（宣战 / 停战 / 结盟 / 赠礼 / 视角，业务与二次确认逻辑不动）=====
             Section(_right, "操作");
+            var list = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
+            if (list == null) { Note(_right, "没有其他国家"); return; }
             Kingdom target = null;
             for (int i = 0; i < list.Count; i++)
             {
@@ -857,6 +891,469 @@ namespace EconomyMod.UI
             }
             catch (Exception) { }
         }
+
+        // ===== 外交页：搜索框 + 列表 + 关系 =====
+
+        /// <summary>搜索框：按国名子串过滤（大小写不敏感，输入即筛）。</summary>
+        private void BuildDipSearch(RectTransform col)
+        {
+            try
+            {
+                var go = new GameObject("DipSearch", typeof(RectTransform), typeof(Image), typeof(InputField));
+                go.transform.SetParent(col, false);
+                var le = go.AddComponent<LayoutElement>();
+                le.preferredHeight = DipSearchH;
+                le.minHeight = DipSearchH;
+                le.flexibleHeight = 0f;
+
+                var img = go.GetComponent<Image>();
+                img.sprite = null;
+                img.type = Image.Type.Simple;
+                img.color = new Color32(246, 241, 226, 255);
+                img.raycastTarget = true;
+
+                var txt = DipInputText(go.transform, Ink, 13f);
+                var ph = DipInputText(go.transform, Muted, 13f);
+                ph.text = UIHelpers.L("cabinet_dip_search_hint");
+
+                var input = go.GetComponent<InputField>();
+                input.targetGraphic = img;
+                input.textComponent = txt;
+                input.placeholder = ph;
+                input.lineType = InputField.LineType.SingleLine;
+                input.characterLimit = 24;
+                // 先写值再挂监听：程序性赋值不能触发一次过滤（否则每次进页都重建一遍列表）
+                input.text = _dipSearch ?? string.Empty;
+                input.onValueChanged.AddListener(s =>
+                {
+                    try
+                    {
+                        _dipSearch = s ?? string.Empty;
+                        RebuildDipList();
+                    }
+                    catch (Exception) { }
+                });
+                _rows.Add(go);
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>输入框内部文本（content 与 placeholder 共用）。</summary>
+        private Text DipInputText(Transform parent, Color color, float size)
+        {
+            var go = new GameObject("Text", typeof(RectTransform), typeof(UnityEngine.UI.Text));
+            go.transform.SetParent(parent, false);
+            var t = go.GetComponent<UnityEngine.UI.Text>();
+            t.supportRichText = false;
+            t.color = color;
+            t.fontSize = Mathf.RoundToInt(size);
+            t.alignment = TextAnchor.MiddleLeft;
+            t.raycastTarget = false;
+            if (_gameFont != null) t.font = _gameFont;
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(8f, 1f);
+            rt.offsetMax = new Vector2(-8f, -1f);
+            return t;
+        }
+
+        /// <summary>列表视口（ScrollRect + RectMask2D），返回内容容器；之后只重建这个容器里的行。</summary>
+        private RectTransform BuildDipListView(RectTransform col)
+        {
+            var viewGo = new GameObject("DipList", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
+            viewGo.transform.SetParent(col, false);
+            var le = viewGo.AddComponent<LayoutElement>();
+            le.preferredHeight = DipListH;
+            le.minHeight = DipListH;
+            le.flexibleHeight = 0f;
+
+            var viewRt = viewGo.GetComponent<RectTransform>();
+            // 这张图只当「滚轮命中区」：α=1/255（肉眼不可见，但 raycastTarget 有效；α=0 会连遮罩一起废掉）
+            var vimg = viewGo.GetComponent<Image>();
+            vimg.color = new Color(0f, 0f, 0f, 1f / 255f);
+            vimg.raycastTarget = true;
+
+            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            var contentRt = contentGo.GetComponent<RectTransform>();
+            contentRt.SetParent(viewRt, false);
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.sizeDelta = Vector2.zero;
+            contentRt.anchoredPosition = Vector2.zero;
+
+            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(2, 2, 2, 2);
+            vlg.spacing = 2f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            var csf = contentGo.GetComponent<ContentSizeFitter>();
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            var sr = viewGo.GetComponent<ScrollRect>();
+            sr.content = contentRt;
+            sr.viewport = viewRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 20f;
+
+            _rows.Add(viewGo);
+            return contentRt;
+        }
+
+        /// <summary>重建列表内容（搜索词/选中变化时调用）。不碰输入框 ⇒ 输入焦点不丢。</summary>
+        private void RebuildDipList()
+        {
+            if (_dipListContent == null) return;
+            for (int i = _dipListContent.childCount - 1; i >= 0; i--)
+            {
+                var ch = _dipListContent.GetChild(i);
+                if (ch == null) continue;
+                Destroy(ch.gameObject);
+            }
+
+            Kingdom mine = null;
+            try { mine = CabinetRailWindow.CurrentKingdom(); } catch (Exception) { }
+
+            var found = new List<Kingdom>();
+            try
+            {
+                var all = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
+                if (all == null)
+                {
+                    DipInfoRow(UIHelpers.L("cabinet_dip_empty"));
+                    return;
+                }
+                // 全量遍历（不再只取前 10 行）：排除当前国、已灭亡国、无城国
+                string q = (_dipSearch ?? string.Empty).Trim();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var o = all[i];
+                    if (o == null || o.data == null) continue;
+                    if (mine != null && o == mine) continue;
+                    if (DipIsGone(o)) continue;
+                    string nm = DipName(o);
+                    if (q.Length > 0 && nm.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    found.Add(o);
+                }
+            }
+            catch (Exception)
+            {
+                DipInfoRow(UIHelpers.L("cabinet_dip_empty"));
+                return;
+            }
+
+            found.Sort((a, b) => string.Compare(DipName(a), DipName(b), StringComparison.CurrentCultureIgnoreCase));
+            if (found.Count == 0) { DipInfoRow(UIHelpers.L("cabinet_dip_empty")); return; }
+            DipInfoRow(UIHelpers.Lf("cabinet_dip_list_count", found.Count));
+            for (int i = 0; i < found.Count; i++) DipRow(found[i]);
+        }
+
+        /// <summary>列表一行：国名 · 城市 N · 关系（整行可点 = 选中目标）。</summary>
+        private void DipRow(Kingdom o)
+        {
+            long id = 0L;
+            // 与选中判定（o.id == _diploTargetId）用同一个来源，避免两条 id 不一致时高亮错位
+            try { id = o.id; } catch (Exception) { try { id = o.data.id; } catch (Exception) { return; } }
+            string rel;
+            Color relColor;
+            DipRelation(o, out rel, out relColor);
+            int cities = -1;
+            try { cities = o.countCities(); } catch (Exception) { }
+            string citiesTxt = cities >= 0 ? cities.ToString() : "—";
+            bool sel = id == _diploTargetId;
+            string label = (sel ? "▶ " : string.Empty) + UIHelpers.Lf("cabinet_dip_row", DipName(o), citiesTxt, rel);
+            long pick = id;
+            // 行挂在列表容器里，由 RebuildDipList 统一回收，故不进 _rows
+            MakeButton(_dipListContent, label, sel ? RowSel : UnityEngine.Color.white, true,
+                () => { _diploTargetId = pick; _diploPending = 0; }, true);
+        }
+
+        /// <summary>列表里的纯文本行（计数/空态提示）。</summary>
+        private void DipInfoRow(string text)
+        {
+            if (_dipListContent == null) return;
+            var go = new GameObject("info", typeof(RectTransform));
+            go.transform.SetParent(_dipListContent, false);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = 18f;
+            le.minHeight = 18f;
+            le.flexibleHeight = 0f;
+            var t = UIHelpers.CreateText(text, go.transform, 11f, Muted, _gameFont, 18f);
+            Stretch(t);
+            var tt = t.GetComponent<UnityEngine.UI.Text>();
+            if (tt != null) tt.alignment = TextAnchor.MiddleLeft;
+        }
+
+        /// <summary>关系：读得到给「敌对/中立/同盟」，读不到显示「—」（绝不猜）。</summary>
+        private static void DipRelation(Kingdom o, out string text, out Color color)
+        {
+            text = UIHelpers.L("cabinet_dip_relation_unknown");
+            color = Muted;
+            try
+            {
+                var mine = CabinetRailWindow.CurrentKingdom();
+                if (mine == null || o == null || o.data == null) return;
+                bool enemy = false;
+                try { enemy = mine.isEnemy(o); } catch (Exception) { }
+                if (enemy)
+                {
+                    text = UIHelpers.L("cabinet_dip_relation_war");
+                    color = Red;
+                    return;
+                }
+                bool ally;
+                try { ally = mine.hasAlliance() && o.hasAlliance() && mine.getAlliance() == o.getAlliance(); }
+                catch (Exception) { return; }   // 联盟读不到 ⇒ 保持「—」
+                if (ally)
+                {
+                    text = UIHelpers.L("cabinet_dip_relation_ally");
+                    color = new Color32(40, 108, 72, 255);
+                    return;
+                }
+                text = UIHelpers.L("cabinet_dip_relation_neutral");
+                color = Muted;
+            }
+            catch (Exception) { }
+        }
+
+        private static string DipName(Kingdom o)
+        {
+            try
+            {
+                string n = GameHelpers.SafeKingdomName(o);
+                if (!string.IsNullOrEmpty(n)) return n;
+            }
+            catch (Exception) { }
+            try { if (o != null && o.data != null && !string.IsNullOrEmpty(o.data.name)) return o.data.name; }
+            catch (Exception) { }
+            return "?";
+        }
+
+        /// <summary>已灭亡（isRekt / 无城）的国家不列出；读不到也当不可交互。</summary>
+        private static bool DipIsGone(Kingdom o)
+        {
+            try
+            {
+                if (o.isRekt()) return true;
+                if (!o.hasCities()) return true;
+            }
+            catch (Exception) { return true; }
+            return false;
+        }
+
+        // ===== 军队页：军团 / 列装 / 行军（业务全在 Core/Military，这里只显示 + 一次调用）=====
+
+        /// <summary>整行按钮 + 不可用原因（原因只在禁用时另起一行红字，不挤行内文本）。</summary>
+        private void ButtonRow(RectTransform col, string label, bool enabled, string why, Action onClick)
+        {
+            _rows.Add(MakeButton(col, label, UnityEngine.Color.white, enabled, onClick, true).gameObject);
+            if (!enabled && !string.IsNullOrEmpty(why)) Warn(col, why);
+        }
+
+        private static long ArmyId(Army a)
+        {
+            try { return a != null && a.data != null ? a.data.id : 0L; }
+            catch (Exception) { return 0L; }
+        }
+
+        /// <summary>军团真名（原版军团名；取不到才用「无名军」，绝不显示序号）。</summary>
+        private static string ArmyName(Army a)
+        {
+            try
+            {
+                string n = ArmyRegistry.LabelOf(a);
+                if (!string.IsNullOrEmpty(n)) return n;
+            }
+            catch (Exception) { }
+            try { if (a != null && !string.IsNullOrEmpty(a.name)) return a.name; } catch (Exception) { }
+            try { if (a != null && a.data != null && !string.IsNullOrEmpty(a.data.name)) return a.data.name; }
+            catch (Exception) { }
+            return UIHelpers.L("army_unnamed");
+        }
+
+        /// <summary>本国存活军团（只列自己的，不把全世界的军团都列进来）。</summary>
+        private static List<Army> OwnArmies(Kingdom k)
+        {
+            var res = new List<Army>();
+            try
+            {
+                if (k == null || World.world == null || World.world.armies == null) return res;
+                var list = World.world.armies.list;
+                if (list == null) return res;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var a = list[i];
+                    if (a == null) continue;
+                    try { if (a.isRekt()) continue; } catch (Exception) { continue; }
+                    bool mine = false;
+                    try { mine = a.getKingdom() == k; }
+                    catch (Exception)
+                    {
+                        try { var cap = a.getCaptain(); mine = cap != null && cap.kingdom == k; }
+                        catch (Exception) { mine = false; }
+                    }
+                    if (mine) res.Add(a);
+                }
+            }
+            catch (Exception) { }
+            return res;
+        }
+
+        private static Army SelectedArmy(List<Army> armies)
+        {
+            if (_armySelectedId == 0L || armies == null) return null;
+            for (int i = 0; i < armies.Count; i++)
+            {
+                var a = armies[i];
+                if (a != null && ArmyId(a) == _armySelectedId) return a;
+            }
+            return null;
+        }
+
+        private static Army FindArmy(long id)
+        {
+            try
+            {
+                if (id == 0L || World.world == null || World.world.armies == null) return null;
+                var a = World.world.armies.get(id);
+                if (a == null || a.isRekt()) return null;
+                return a;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>行军相关的「行签名」：选中的军团 + 是否选点中 + 目标格；变了才重画。</summary>
+        private static string ArmySignature()
+        {
+            long id = _armySelectedId;
+            if (id == 0L) return "0";
+            var a = FindArmy(id);
+            if (a == null) return id.ToString() + "|gone";
+            int tx = 0, ty = 0;
+            bool has = false;
+            try { has = MarchOrders.TryGetTarget(a, out tx, out ty); } catch (Exception) { }
+            bool picking = false;
+            try { picking = MarchOrders.IsPicking; } catch (Exception) { }
+            return id.ToString() + "|" + (picking ? "1" : "0") + "|" + (has ? tx + "," + ty : "-");
+        }
+
+        /// <summary>
+        /// 花钱列装：只显示「本批装备 / 每件单价 / 待列装人数 / 本次应支」并调一次 EquipProcurement。
+        /// 钱不经这里：KingdomTreasury.Withdraw + LedgerTransfer.RecordSink + 失败全额退回都在那边收口。
+        /// </summary>
+        private void ArmyProcureSection(Kingdom k)
+        {
+            Section(_left, UIHelpers.L("kp_mil_proc_title"));
+
+            string block = string.Empty;
+            int count = 0, unitCost = 0;
+            long total = 0L;
+            string weapon = string.Empty;
+            try { block = EquipProcurement.BlockReason() ?? string.Empty; }
+            catch (Exception) { block = "failed"; }
+            try { EquipProcurement.Estimate(k, out count, out unitCost, out total, out weapon); }
+            catch (Exception) { }
+
+            string gold = UIHelpers.L("kp_mil_gold");
+            string people = UIHelpers.L("kp_mil_people");
+            Line(_left, UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "—" : weapon);
+            Line(_left, UIHelpers.L("kp_mil_proc_price"), unitCost > 0 ? unitCost + " " + gold : "—");
+            Line(_left, UIHelpers.L("kp_mil_proc_count"), count + " " + people);
+            Line(_left, UIHelpers.L("kp_mil_proc_total"), total > 0L ? total.ToString("N0") + " " + gold : "—",
+                total > 0L ? Gold : (Color?)null);
+
+            bool ready = block.Length == 0 && count > 0 && total > 0L;
+            string why = block.Length > 0 ? ProcBlockText(block) : (count > 0 ? null : UIHelpers.L("kp_mil_nothing"));
+            ButtonRow(_left, UIHelpers.L("kp_mil_proc_btn"), ready, why, () => ProcureEquip(k));
+        }
+
+        /// <summary>EquipProcurement.BlockReason 的码 → 玩家文案（码只有三种，别在这里加新码）。</summary>
+        private static string ProcBlockText(string code)
+        {
+            try
+            {
+                if (code == "yield") return UIHelpers.L("kp_mil_yield");
+                if (code == "notreasury") return UIHelpers.L("kp_mil_no_treasury");
+            }
+            catch (Exception) { }
+            return UIHelpers.L("paper_mil_proc_failed");
+        }
+
+        /// <summary>点一次列装：调 EquipProcurement.Procure（扣款/记账/退回都在那边），结果写进「上次结果」。</summary>
+        private static void ProcureEquip(Kingdom k)
+        {
+            try
+            {
+                int done = 0, price = 0;
+                long spent = 0L;
+                string weapon = string.Empty;
+                var r = EquipProcurement.Procure(k, out done, out spent, out price, out weapon);
+                if (r == EquipProcurement.Result.Ok)
+                {
+                    _armyResult = UIHelpers.Lf("paper_mil_proc_done", done, spent.ToString("N0"));
+                    try { GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(k), done, spent); }
+                    catch (Exception) { }
+                }
+                else if (r == EquipProcurement.Result.Poor) _armyResult = UIHelpers.L("toast_mil_poor");
+                else if (r == EquipProcurement.Result.NoUnits) _armyResult = UIHelpers.L("kp_mil_nothing");
+                else if (r == EquipProcurement.Result.Yielded) _armyResult = UIHelpers.L("kp_mil_yield");
+                else if (r == EquipProcurement.Result.NoTreasury) _armyResult = UIHelpers.L("kp_mil_no_treasury");
+                else _armyResult = UIHelpers.L("paper_mil_proc_failed");
+            }
+            catch (Exception) { _armyResult = UIHelpers.L("paper_mil_proc_failed"); }
+        }
+
+        /// <summary>
+        /// 行军指挥：选中军团 → 下令行军（地图选点）→ 面板显示目标格 / 取消。
+        /// 选点模式、目标叠加层、滞回重发、抵达清除全在 MarchOrders 收口，这里只读它、只调它。
+        /// </summary>
+        private void ArmyMarchSection(Army selected)
+        {
+            Section(_right, UIHelpers.L("kp_mil_march_title"));
+            if (selected == null)
+            {
+                Note(_right, UIHelpers.L("kp_mil_none_selected"));
+                Note(_right, UIHelpers.L("kp_mil_march_hint"));
+                return;
+            }
+
+            Line(_right, UIHelpers.L("kp_mil_selected"), ArmyName(selected));
+
+            int tx = 0, ty = 0;
+            bool has = false;
+            bool picking = false;
+            try { has = MarchOrders.TryGetTarget(selected, out tx, out ty); } catch (Exception) { }
+            try { picking = MarchOrders.IsPicking; } catch (Exception) { }
+
+            if (picking) Note(_right, UIHelpers.L("kp_mil_march_pick"));
+            else if (has) Line(_right, UIHelpers.L("kp_mil_march_target"), tx + " , " + ty, Gold);
+            else Line(_right, UIHelpers.L("kp_mil_march_target"), UIHelpers.L("kp_mil_march_none"));
+
+            var army = selected;
+            ButtonRow(_right, UIHelpers.L("kp_mil_march_btn"), !picking, null, () =>
+            {
+                try { MarchOrders.BeginPick(army); } catch (Exception) { }
+            });
+            ButtonRow(_right, UIHelpers.L("kp_mil_march_cancel"), has || picking, null, () =>
+            {
+                try
+                {
+                    MarchOrders.Cancel(army);
+                    MarchOrders.EndPick();
+                }
+                catch (Exception) { }
+            });
+            Note(_right, UIHelpers.L("kp_mil_march_hint"));
+        }
+
 
         // ===== 控件 =====
 

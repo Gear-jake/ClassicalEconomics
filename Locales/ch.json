@@ -3876,5 +3876,9 @@
     "toast_mil_poor": "[军事] 国库不足，本次未扣款",
     "toast_mil_mob_empty": "[军事] 各城兵力已满，没有可征的平民",
     "toast_mil_pick_hint": "[军事] 点地图选目标格；右键取消",
-    "toast_mil_march": "[军事] {0} 的 {1} 已奉命开拔"
+    "toast_mil_march": "[军事] {0} 的 {1} 已奉命开拔",
+    "paper_mil_issue_free": "免费分发武器（只补空手）",
+    "paper_mil_issue_hint": "征兵按原版每城上限；建军走原版军团系统。免费分发只补空手战士；要按武器池发新装备，用左页「花钱列装」（国库出钱）。",
+    "paper_mil_proc_done": "列装：{0} 人 · 支出 {1} 金",
+    "paper_mil_proc_failed": "列装失败（未扣款，详见日志）"
 }

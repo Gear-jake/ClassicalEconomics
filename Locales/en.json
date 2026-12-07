@@ -3874,5 +3874,9 @@
     "royal_trust_difficulty Description":  "Lenient: trust rises fast and falls slowly, royal orders are mild. Strict: trust falls fast, orders are harsh, and low trust is punished harder",
     "royal_trust_enabled":  "Royal trust (chancellor gameplay)",
     "royal_trust_enabled Description":  "Off: no royal trust, no royal orders, no chancellor dismissal - behaves like the old version",
-    "toast_nation_pick_hint":  "Nation pick: left-click a kingdom on the map to play it; hover one and press L; right-click to cancel"
+    "toast_nation_pick_hint":  "Nation pick: left-click a kingdom on the map to play it; hover one and press L; right-click to cancel",
+    "paper_mil_issue_free":  "Issue weapons for free (unarmed soldiers only)",
+    "paper_mil_issue_hint":  "Conscription keeps the vanilla per-city cap and armies are raised by the vanilla system. The free issue only arms unarmed soldiers; for new weapons from the pool use the Equipment purchase button on the left page (paid by the treasury).",
+    "paper_mil_proc_done":  "Equipped {0} soldiers · spent {1} gold",
+    "paper_mil_proc_failed":  "Equipment purchase failed (nothing was charged; see the log)"
 }

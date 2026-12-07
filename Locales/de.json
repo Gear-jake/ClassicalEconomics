@@ -3874,5 +3874,9 @@
     "royal_trust_difficulty Description":  "Locker: Vertrauen steigt schnell und sinkt langsam, Befehle sind mild. Streng: sinkt schnell, Befehle sind hart, Strafe bei niedrigem Vertrauen härter",
     "royal_trust_enabled":  "Königliches Vertrauen (Kanzler-Spielweise)",
     "royal_trust_enabled Description":  "Aus: kein Vertrauen, keine Befehle, keine Entlassung des Kanzlers - wie die alte Version",
-    "toast_nation_pick_hint":  "Nationsauswahl: Linksklick auf ein Königreich; mit der Maus darauf und L drücken; Rechtsklick zum Abbrechen"
+    "toast_nation_pick_hint":  "Nationsauswahl: Linksklick auf ein Königreich; mit der Maus darauf und L drücken; Rechtsklick zum Abbrechen",
+    "paper_mil_issue_free":  "Waffen kostenlos ausgeben (nur Unbewaffnete)",
+    "paper_mil_issue_hint":  "Die Rekrutierung folgt dem Vanilla-Limit pro Stadt, Armeen entstehen über das Vanilla-System. Die kostenlose Ausgabe bewaffnet nur Unbewaffnete; neue Waffen aus dem Pool gibt es über die Schaltfläche Ausrüstung kaufen auf der linken Seite (auf Kosten der Staatskasse).",
+    "paper_mil_proc_done":  "{0} Soldaten ausgerüstet · Ausgabe {1} Gold",
+    "paper_mil_proc_failed":  "Ausrüstungskauf fehlgeschlagen (nichts abgebucht, siehe Log)"
 }
