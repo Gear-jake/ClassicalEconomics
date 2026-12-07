@@ -96,6 +96,21 @@ namespace EconomyMod.UI
         private float _colW;
         private float _maxBottom;   // 用于算页面高度
 
+        // ===== 【2026-12-08 · A 方案】本页自己的竖向滚动 + 固定页签栏 =====
+        private RectTransform _pageView;      // 滚动视口（RectMask2D）：只有它裁剪与滚动
+        private RectTransform _pageContent;   // 滚动内容：高度 = 页面**视觉**高度（设计稿 × ui_scale）
+        private ScrollRect _pageScroll;       // 竖向、Clamped
+        private RectTransform _navRail;       // 左侧页签栏：挂在面板根上、不进滚动内容 ⇒ 固定不滚
+        private readonly List<GameObject> _navRailItems = new List<GameObject>();
+        private float _pageScale = 1.2f;      // 页内设计稿 → 画布单位倍率（= ui_scale）
+        private float _navPitch = 32f;        // 页签行距（可压缩，判定标准见 BuildNavRail）
+        private int _navVisible = NavKeys.Length;   // 实测可见页签数（写日志用）
+        private float _contentUnitH;          // 内容高（画布单位）
+        private float _viewUnitH;             // 可视高（画布单位）
+        private bool _scrollOn;               // 内容高 > 可视高 ⇒ 需要滚动
+        private int _lastScrollTab = -1;
+        private float _lastScrollH = -1f;
+
         protected override string WindowName { get { return "EconomyKingdomPanel"; } }
         protected override float SortingOrder { get { return 10004f; } }
         protected override string TitleKey { get { return "kingdom_panel_title"; } }
@@ -495,24 +510,39 @@ namespace EconomyMod.UI
             // 实机预期（uiScale = 1.2 默认）：
             //   窄面板：宿主 700 画布单位 ⇒ availableDesignW ≈ 533 ⇒ **单列**，正文 18px（旧实现 8.8px，糊成一团）；
             //   宽面板：宿主 1400 画布单位 ⇒ availableDesignW ≈ 1117 ⇒ **三列**，正文同样 18px。
-            // 单列后页面必然变长，这交给本页自己的滚动（EnsurePageHeight 撑高 Content，外层 ScrollRect 滚动），
+            // 单列后页面必然变长，这交给本页自己的滚动（KpPageView 视口 + KpPageContent 撑高，见 EnsurePageScroll），
             // 不用缩字、也不在本页里再套一层横向滚动来兜。
             int pageColumns = availableDesignW >= 960f ? 3 : (availableDesignW >= 700f ? 2 : 1);
             _pageColumns = pageColumns;   // 数据格区也要按它减格数（见 BuildTiles）
+            // 数据格行数先按同一公式估出来（BuildTiles 里会再算一次，结果一致）：页签栏要靠它定位。
+            _tilesH = (pageColumns <= 1 ? 2 : 1) * TilesRowH + 6f;
+            float navY0 = HeadH + _tilesH;
+
+            EnsurePageScroll();   // A 方案：本页自己的 ScrollRect 视口（宿主不参与本页滚动，见方法注释）
+            // 【A + B 兜底】页内倍率：正常 = ui_scale；只有「头部 + 数据格 + 7 个页签」在当前视口放不下时
+            //   才按比例收缩（req 的 B「压缩回可视高度」的自校准版，见 ResolvePageScale）。
+            _pageScale = ResolvePageScale(uiScale, navY0 + NavKeys.Length * 32f + 16f);
+            // 页面宽度按**收缩后**的倍率换算：缩放变小 ⇒ 设计稿可用宽变大，页面仍然铺满视口（不会两边留黑）
+            float availableScaledW = Mathf.Max(1f, canvasW / _pageScale - Padding * 2f - 18f);
             // 极端窄面板（连「导航 150 + 缝 14 + 正文 320」都放不下）的兜底下限：宁可让页面比视口宽一点点，
-            // 也不把正文压成 100 多单位宽的一根线；正常宿主（≥ 560 画布单位）走不到这条。
-            _pageW = Mathf.Max(availableDesignW, NavW + ColGap + 320f);
+            // 也不把正文压成 100 多单位宽的一根线。
+            _pageW = Mathf.Max(availableScaledW, NavW + ColGap + 320f);
             var pageGo = new GameObject("KpPage", typeof(RectTransform));
-            pageGo.transform.SetParent(_content.transform, false);
+            // 页面挂在**滚动内容**里（不是基类那条 VLG 内容）；视口万一没建起来就退回基类内容，绝不让刷新抛异常
+            Transform pageParent = _pageContent != null ? (Transform)_pageContent : (_content != null ? _content.transform : (Transform)_panelRect);
+            pageGo.transform.SetParent(pageParent, false);
             var prt = pageGo.GetComponent<RectTransform>();
             prt.anchorMin = prt.anchorMax = new Vector2(0f, 1f);
             prt.pivot = new Vector2(0f, 1f);
             prt.anchoredPosition = new Vector2(0f, 0f);
-            prt.sizeDelta = new Vector2(_pageW * uiScale, 400f * uiScale);
-            pageGo.transform.localScale = Vector3.one * uiScale;   // 只跟 ui_scale：整页不再被面板宽度压缩
+            // 【2026-12-08 双重缩放修复】页面自身 localScale = 页内倍率，若 sizeDelta 再乘一次同一倍率，
+            //   视觉高 = 设计高 × 倍率²，而滚动内容只按 × 倍率算高度 ⇒ 末段永远滚不出来。
+            //   这里 sizeDelta 只写**设计稿尺寸**，视觉高度交给 localScale；滚动内容高度另算（ApplyPageScroll）。
+            prt.sizeDelta = new Vector2(_pageW, 400f);
+            pageGo.transform.localScale = Vector3.one * _pageScale;   // = ui_scale（放不下时按比例收缩，见 ResolvePageScale）
             var ple0 = pageGo.AddComponent<LayoutElement>();
-            ple0.preferredWidth = _pageW * uiScale;
-            ple0.preferredHeight = 400f * uiScale;
+            ple0.preferredWidth = _pageW;
+            ple0.preferredHeight = 400f * _pageScale;
             _page = pageGo.transform;
             _lines.Add(pageGo);   // 必须登记：FloatingWindow.ClearContent 只回收 _lines 里的对象，否则每次刷新都留一层旧页面（实机表现为「后面的面板不消失」）
 
@@ -521,20 +551,19 @@ namespace EconomyMod.UI
 
             // v5 内置页签：外部模块入口只作为跳转按钮，不成为扩展内容页。
             float navY = HeadH + _tilesH;
-            for (int i = 0; i < NavKeys.Length; i++)
-            {
-                int idx = i;
-                NavItem(navY + i * 32f, UIHelpers.L(NavKeys[i]), i == _tab, () => { _tab = idx; RefreshNow(); });
-            }
+            // 【2026-12-08 · A 方案】页签从页内搬到 _navRail（挂在面板根上、不在滚动内容里）⇒ 页签栏固定不滚；
+            //   竖向起点仍是 navY（头部 + 数据格之下），行距由可视高度自适应（见 BuildNavRail 的判定标准）。
+            float navPitch = BuildNavRail(navY, _pageScale);
+            float navHeight = NavKeys.Length * navPitch;
             // 导航与正文之间的一道细竖线：给左栏和正文分出层次
-            var navRule = MakeImage(_page, NavW + ColGap * 0.5f, navY, 1f, Mathf.Max(80f, NavKeys.Length * 32f + 40f),
+            var navRule = MakeImage(_page, NavW + ColGap * 0.5f, navY, 1f, Mathf.Max(80f, navHeight + 40f),
                 new Color(0.72f, 0.58f, 0.34f, 0.30f));
             navRule.GetComponent<Image>().raycastTarget = false;
 
             EconomyMod.Services.UiPrefs.Load();
             var moduleLinks = EconomyMod.Services.UiPrefs.KingdomPanelLinksEnabled
                 ? KingdomPanelActionRegistry.GetAvailable(k) : new KingdomPanelAction[0];
-            float moduleY = navY + NavKeys.Length * 32f + 12f;
+            float moduleY = navY + navHeight + 12f;
             if (moduleLinks.Length > 0)
             {
                 Text(_page, 0f, moduleY, NavW, 18f, "模组面板", 9f, Muted, TextAnchor.MiddleLeft);
@@ -569,39 +598,321 @@ namespace EconomyMod.UI
                 default: BuildOverview(k); break;
             }
             CloseCard();   // 卡片收口：本页最后一节也要撑开底板
-            float navBottom = navY + NavKeys.Length * 32f + 66f;
+            float navBottom = navY + navHeight + 66f;
             float moduleBottom = moduleLinks.Length > 0 ? moduleY + 8f : navBottom;
             float pageH = Mathf.Max(_maxBottom + 48f, Mathf.Max(navBottom, moduleBottom));
-            prt.sizeDelta = new Vector2(_pageW * uiScale, pageH * uiScale);
+            prt.sizeDelta = new Vector2(_pageW, pageH);   // 设计稿尺寸；视觉高度由 localScale 承担
+            ApplyPageScroll(pageH, _pageScale);           // 滚动内容高度 / 复位 / 记录实测值
+            var ple = pageGo.GetComponent<LayoutElement>();
+            if (ple == null) ple = pageGo.AddComponent<LayoutElement>();
+            ple.preferredWidth = _pageW;
+            ple.preferredHeight = pageH * _pageScale;
+            ple.minHeight = pageH * _pageScale;
+            ple.flexibleHeight = 0f;
+            EnsurePageHeight(pageH * _pageScale);
             if (Time.unscaledTime - _lastDiag > 5f)
             {
                 _lastDiag = Time.unscaledTime;
-                // 实机核对口径（写进 Mods/古典经济学/runtime.log）：分档阈值与生效列数一眼可见。
-                // 字号基准 = 正文 15 设计稿 × ui_scale（不再乘任何面板宽度系数）。
+                // 实机核对口径（Mods/古典经济学/runtime.log）：
+                //   页签可见=n/7 —— **判定标准：宿主窗口 1080p、ui_scale=1.0 时 n 必须为 7**；
+                //   内容高 / 可视高都是画布单位（内容高 = 页面视觉高 = 设计稿高 × ui_scale）。
                 try
                 {
-                    RuntimeLog.Log(string.Format("[王国面板] 可用宽={0:F0} 列数={1} 字号基准={2:F0}",
-                        availableDesignW, pageColumns, Fs(15f)));
+                    RuntimeLog.Log(string.Format("[王国面板] 页签可见={0}/7 内容高={1:F0} 可视高={2:F0} 滚动={3}",
+                        _navVisible, _contentUnitH, _viewUnitH, _scrollOn ? "开" : "关"));
+                    RuntimeLog.Log(string.Format("[王国面板] 可用宽={0:F0} 列数={1} 字号基准={2:F0} 页签行距={3:F0} 页高={4:F0} 页内倍率={5:F2}",
+                        availableDesignW, pageColumns, Fs(15f), _navPitch, pageH, _pageScale));
                 }
                 catch (Exception) { }
             }
-            var ple = pageGo.GetComponent<LayoutElement>();
-            if (ple == null) ple = pageGo.AddComponent<LayoutElement>();
-            ple.preferredWidth = _pageW * uiScale;
-            ple.preferredHeight = pageH * uiScale;
-            ple.minHeight = pageH * uiScale;
-            ple.flexibleHeight = 0f;
-            EnsurePageHeight(pageH * uiScale);
         }
 
-        /// <summary>内容超出窗口可视高度时，把 Page 撑高（由外层 ScrollRect 滚动）。</summary>
+        /// <summary>
+        /// 内容超出窗口可视高度时，把**滚动内容**撑到页面视觉高度（滚动范围与画面同源，末端不会再滚不出来）。
+        /// 基类那条 _content 已不承载本页内容（页面挂在 _pageContent 下），这里只做兼容保持。
+        /// </summary>
         private void EnsurePageHeight(float pageH)
         {
             try
             {
-                if (_content == null) return;
-                var crt = _content.GetComponent<RectTransform>();
-                if (crt != null && crt.sizeDelta.y < pageH) crt.sizeDelta = new Vector2(crt.sizeDelta.x, pageH + (24f));
+                if (_pageContent != null && _pageContent.sizeDelta.y < pageH)
+                    _pageContent.sizeDelta = new Vector2(_pageContent.sizeDelta.x, pageH);
+                if (_content != null)
+                {
+                    var crt = _content.GetComponent<RectTransform>();
+                    if (crt != null && crt.sizeDelta.y < pageH) crt.sizeDelta = new Vector2(crt.sizeDelta.x, pageH);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        // 【2026-12-08 · 王国面板内容被裁的修法 A】本页自己的竖向滚动 + 固定页签栏
+        //
+        // 为什么不复用基类 UIHelpers.CreateScrollContent 那条：
+        //   ① 它用 Mask（模板图 α=1/255 写 stencil）裁剪；本窗口是**嵌套 Canvas**（CreateHostedWindow），
+        //      stencil 与父级原版窗口的遮罩叠加时不可靠，实机表现是「明明内容更高，却整块被裁掉」；
+        //   ② 它的内容区是 VerticalLayoutGroup + ContentSizeFitter，而本页是**绝对定位**（Page 一个子物体），
+        //      CSF 只认 LayoutElement 的数字，与 localScale 的视觉高度对不上 ⇒ 滚动范围偏短，滚不到底。
+        //   所以这里自建：视口(RectMask2D + ScrollRect, Clamped) → 内容(KpPageContent, 手工设高) →
+        //     Page(设计稿坐标 + localScale=页内倍率)。
+        //   内容高度 = 页面视觉高度（ApplyPageScroll），这是 ContentSizeFitter(vertical=PreferredSize) 的等价物：
+        //   本页没有 VLG 子集，CSF 单独挂着只会读到自身 sizeDelta（空操作），所以直接写高度、结果可预测。
+        //
+        // 宿主冲突核查（req 里 B 方案的前提）：KingdomPanelHost 只把原版 ScrollWindow 当挂载点，
+        //   原版 Tabs / 原生内容都被 SetActive(false) 或 α=0 收掉，宿主**不参与**本页滚动；
+        //   本页嵌套 Canvas 自带 GraphicRaycaster，滚轮/拖拽由本层 ScrollRect 接住。⇒ 不需要退到 B。
+        //
+        // 判定标准（实机按 runtime.log 的「页签可见=n/7」核对）：
+        //   宿主窗口 1080p、ui_scale=1.0 时，左栏 7 个页签必须全部可见；
+        //   任何缩放档位下若「头部 + 数据格 + 7 × 32 设计稿行距」放不进可视高度，先压页签行距
+        //   （32 → 最低 18），仍放不下就把页签栏整体上移贴视口底 ⇒ 页签恒为 7/7
+        //   （代价是它与头部/数据格重叠，只有极端 ui_scale 才会触发）。
+        // ════════════════════════════════════════════════════════════════════════
+
+        /// <summary>视口顶部避让：与 TightenContentTop / 基类 BelowTitleOffset 同源，只是给「自己的视口」用。</summary>
+        private float ContentTopInset()
+        {
+            try
+            {
+                if (_customChromeBuilt) return Padding + Fs(TitleLineHeight) + Fs(8f);
+                return BelowTitleOffset;
+            }
+            catch (Exception) { return 48f; }
+        }
+
+        /// <summary>
+        /// 页内设计稿 → 画布单位的倍率（页签「全部可见」这条硬指标的自校准入口）。
+        /// 正常情况 = ui_scale（不缩字）；只有「头部 + 数据格 + 7 × 32 页签行距 + 16 留白」在**当前视口**里
+        /// 放不下时，才按比例收缩 —— 这就是 req 的 B「压缩回可视高度」，只是把写死的 22/20/18 换成按需算：
+        ///   宿主可视高 239 画布单位、需要 388 设计稿单位 ⇒ 0.62；
+        ///   宿主可视高 713（1080p、ui_scale=1.0 的宽面板）⇒ 需要 348 ⇒ 不收缩（1.00）。
+        /// 下限 0.62：再小说明宿主本身就装不下，改由页签栏压行距 / 上移兜底，实数写进 runtime.log 便于复核。
+        /// </summary>
+        private float ResolvePageScale(float uiScale, float needDesignH)
+        {
+            try
+            {
+                float viewUnits = _pageView != null ? _pageView.rect.height : 0f;
+                if (viewUnits < 40f) viewUnits = Mathf.Max(120f, Size.y - ContentTopInset() - Padding);
+                float needScale = viewUnits / Mathf.Max(1f, needDesignH);
+                float floor = Mathf.Min(0.62f, uiScale);
+                return Mathf.Clamp(Mathf.Min(uiScale, needScale), floor, uiScale);
+            }
+            catch (Exception) { return uiScale; }
+        }
+
+        private void ApplyViewInset(float topInset)
+        {
+            if (_pageView == null) return;
+            _pageView.anchorMin = Vector2.zero;
+            _pageView.anchorMax = Vector2.one;
+            _pageView.offsetMin = new Vector2(Padding, Padding);
+            _pageView.offsetMax = new Vector2(-Padding, -topInset);
+        }
+
+        /// <summary>幂等：建好（并复核内缩）本页的滚动视口；已存在则只重算内缩。</summary>
+        private void EnsurePageScroll()
+        {
+            try
+            {
+                float topInset = ContentTopInset();
+                if (_pageView != null && _pageContent != null && _pageScroll != null)
+                {
+                    ApplyViewInset(topInset);
+                    return;
+                }
+                if (_panelRect == null) return;
+
+                var viewGo = new GameObject("KpPageView", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
+                viewGo.transform.SetParent(_panelRect, false);
+                _pageView = viewGo.GetComponent<RectTransform>();
+                var vimg = viewGo.GetComponent<Image>();
+                vimg.sprite = null;
+                vimg.type = Image.Type.Simple;
+                // α=1/255：肉眼看不见，但滚轮/拖拽一定打得中（与外交页那个视口同口径）
+                vimg.color = new Color(0f, 0f, 0f, 1f / 255f);
+                vimg.raycastTarget = true;
+                ApplyViewInset(topInset);
+
+                var contentGo = new GameObject("KpPageContent", typeof(RectTransform));
+                _pageContent = contentGo.GetComponent<RectTransform>();
+                _pageContent.SetParent(_pageView, false);
+                _pageContent.anchorMin = new Vector2(0f, 1f);
+                _pageContent.anchorMax = new Vector2(1f, 1f);
+                _pageContent.pivot = new Vector2(0.5f, 1f);
+                _pageContent.anchoredPosition = Vector2.zero;
+                _pageContent.sizeDelta = new Vector2(0f, 0f);
+
+                _pageScroll = viewGo.GetComponent<ScrollRect>();
+                _pageScroll.content = _pageContent;
+                _pageScroll.viewport = _pageView;
+                _pageScroll.horizontal = false;
+                _pageScroll.vertical = true;
+                _pageScroll.movementType = ScrollRect.MovementType.Clamped;   // 不许拖出界
+                _pageScroll.inertia = true;
+                _pageScroll.decelerationRate = 0.12f;
+                _pageScroll.scrollSensitivity = 60f;   // 一格 ≈ 3–4 行正文（ApplyPageScroll 里按页内倍率复核）
+
+                BuildPageScrollbar();
+
+                // 基类那条 ScrollRect 已被本页接管：它里面没有内容，留着会抢滚轮/拖拽
+                try
+                {
+                    var baseScroll = _content != null ? _content.transform.parent : null;
+                    if (baseScroll != null)
+                    {
+                        var bsr = baseScroll.GetComponent<ScrollRect>();
+                        if (bsr != null) { bsr.vertical = false; bsr.horizontal = false; bsr.enabled = false; }
+                        var bimg = baseScroll.GetComponent<Image>();
+                        if (bimg != null) bimg.raycastTarget = false;
+                    }
+                }
+                catch (Exception) { }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>右侧细滚动条（纯色块，不依赖贴图）：给玩家「这里能滚」的可视凭据。</summary>
+        private void BuildPageScrollbar()
+        {
+            try
+            {
+                if (_pageScroll == null || _pageView == null) return;
+                var barGo = new GameObject("KpScrollBar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+                barGo.transform.SetParent(_pageView, false);
+                var brt = barGo.GetComponent<RectTransform>();
+                brt.anchorMin = new Vector2(1f, 0f);
+                brt.anchorMax = new Vector2(1f, 1f);
+                brt.pivot = new Vector2(1f, 0.5f);
+                brt.offsetMin = new Vector2(-9f, 2f);
+                brt.offsetMax = new Vector2(-2f, -2f);
+                var bimg = barGo.GetComponent<Image>();
+                bimg.sprite = null;
+                bimg.type = Image.Type.Simple;
+                bimg.color = new Color(1f, 1f, 1f, 0.05f);
+                bimg.raycastTarget = true;
+
+                var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+                handleGo.transform.SetParent(barGo.transform, false);
+                var hrt = handleGo.GetComponent<RectTransform>();
+                hrt.anchorMin = Vector2.zero;
+                hrt.anchorMax = Vector2.one;
+                hrt.offsetMin = Vector2.zero;
+                hrt.offsetMax = Vector2.zero;
+                var himg = handleGo.GetComponent<Image>();
+                himg.sprite = null;
+                himg.type = Image.Type.Simple;
+                himg.color = new Color(0.78f, 0.62f, 0.36f, 0.55f);
+                himg.raycastTarget = false;
+
+                var sb = barGo.GetComponent<Scrollbar>();
+                sb.targetGraphic = bimg;
+                sb.handleRect = hrt;
+                sb.direction = Scrollbar.Direction.BottomToTop;
+                sb.size = 0.35f;
+                _pageScroll.verticalScrollbar = sb;
+                _pageScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            }
+            catch (Exception) { }
+        }
+
+        private void ClearNavRail()
+        {
+            try
+            {
+                for (int i = 0; i < _navRailItems.Count; i++)
+                    if (_navRailItems[i] != null) Destroy(_navRailItems[i]);
+                _navRailItems.Clear();
+                if (_navRail != null) { Destroy(_navRail.gameObject); _navRail = null; }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 左栏页签（固定不滚）。返回实际行距（设计稿单位），供页面高度/模块入口落点复用。
+        /// 判定标准见文件内 A 方案注释：1080p + ui_scale=1.0 时 7 个页签必须全见；放不下就压行距，
+        /// 压到 18 仍放不下才把整栏上移贴视口底（保证「7/7」这条硬指标）。
+        /// </summary>
+        private float BuildNavRail(float navY, float pageScale)
+        {
+            try
+            {
+                ClearNavRail();
+                if (_panelRect == null) return 32f;
+                float scale = Mathf.Max(0.4f, pageScale);
+                float viewH = _pageView != null ? _pageView.rect.height : 0f;
+                if (viewH < 40f) viewH = Mathf.Max(120f, Size.y - ContentTopInset() - Padding);
+                int n = NavKeys.Length;
+
+                float target = 32f;
+                float fit = (viewH / scale - navY) / Mathf.Max(1, n);
+                float pitch = Mathf.Clamp(Mathf.Min(target, fit), 18f, target);
+                float railH = n * pitch;
+                float topUnits = navY * scale;
+                float maxTop = Mathf.Max(0f, viewH - railH * scale);
+                if (topUnits > maxTop) topUnits = maxTop;   // 仍放不下 ⇒ 整栏上移，宁可压住头部也不丢页签
+
+                var railGo = new GameObject("KpNavRail", typeof(RectTransform));
+                railGo.transform.SetParent(_panelRect, false);
+                var rrt = railGo.GetComponent<RectTransform>();
+                rrt.anchorMin = rrt.anchorMax = new Vector2(0f, 1f);
+                rrt.pivot = new Vector2(0f, 1f);
+                rrt.sizeDelta = new Vector2(NavW, railH);
+                rrt.anchoredPosition = new Vector2(Padding, -(ContentTopInset() + topUnits));
+                railGo.transform.localScale = Vector3.one * scale;
+                var rbg = railGo.AddComponent<Image>();
+                rbg.sprite = null;
+                rbg.type = Image.Type.Simple;
+                rbg.color = BodyColorC;    // 与面板底盘同色：滚上去的内容不会从页签缝里透出来
+                rbg.raycastTarget = false;
+                _navRail = rrt;
+
+                float itemH = Mathf.Max(16f, pitch - 2f);
+                for (int i = 0; i < n; i++)
+                {
+                    int idx = i;
+                    var item = NavItemTo(_navRail, i * pitch, itemH, UIHelpers.L(NavKeys[i]), i == _tab,
+                        () => { _tab = idx; RefreshNow(); });
+                    if (item != null) _navRailItems.Add(item);
+                }
+                _navPitch = pitch;
+                _navVisible = Mathf.Clamp(
+                    Mathf.FloorToInt((viewH - topUnits) / Mathf.Max(1f, pitch * scale) + 0.02f), 0, n);
+                return pitch;
+            }
+            catch (Exception) { return 32f; }
+        }
+
+        /// <summary>
+        /// 设定滚动内容高度（= 页面**视觉**高度）、复核滚动参数、换页时复位到顶部，并记录实机核对用的三个数。
+        /// 关键：内容高必须等于 pageH × 页内倍率（与 localScale 的视觉高度同源），否则末段永远滚不出来。
+        /// </summary>
+        private void ApplyPageScroll(float pageH, float pageScale)
+        {
+            try
+            {
+                float scale = Mathf.Max(0.4f, pageScale);
+                float pageUnits = Mathf.Max(0f, pageH) * scale;
+                if (_pageContent != null)
+                    _pageContent.sizeDelta = new Vector2(0f, pageUnits);
+                float viewUnits = _pageView != null ? _pageView.rect.height : 0f;
+                if (_pageScroll != null)
+                {
+                    _pageScroll.vertical = true;
+                    _pageScroll.movementType = ScrollRect.MovementType.Clamped;
+                    _pageScroll.scrollSensitivity = 60f * scale;
+                    _scrollOn = pageUnits > viewUnits + 0.5f;
+                    // 只有换页 / 内容高度变了才回顶部：按钮触发的重建不该把玩家的滚动位置弹回去
+                    if (_tab != _lastScrollTab || Mathf.Abs(pageUnits - _lastScrollH) > 1f)
+                    {
+                        _lastScrollTab = _tab;
+                        _lastScrollH = pageUnits;
+                        try { _pageScroll.verticalNormalizedPosition = 1f; } catch (Exception) { }
+                    }
+                }
+                _contentUnitH = pageUnits;
+                _viewUnitH = viewUnits;
             }
             catch (Exception) { }
         }
@@ -2127,41 +2438,59 @@ namespace EconomyMod.UI
             return go;
         }
 
-        /// <summary>左侧竖排导航：选中项用铜金左标 + 深青底，未选中是极淡底 + 暗青左标。</summary>
+        /// <summary>左侧竖排导航（兼容入口：页内 30 高）。</summary>
         private void NavItem(float y, string label, bool active, Action onClick)
         {
-            var go = new GameObject("KpNav", typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(_page, false);
-            var img = go.GetComponent<Image>();
-            // 原版页签材质：选中=tab_on、未选中=tab_off（和原版窗口完全同一张图）
-            bool skinned = false;
+            NavItemTo(_page, y, 30f, label, active, onClick);
+        }
+
+        /// <summary>
+        /// 左侧竖排导航：选中项用铜金左标 + 深青底，未选中是极淡底 + 暗青左标。
+        /// 【2026-12-08】加 parent / 行高参数：页签栏已挂在固定的 _navRail 上（不随内容滚动），
+        ///   行距与行高由 BuildNavRail 按可视高度算出，压行距时不缩字号（15 号在 16–30 高里都放得下）。
+        /// </summary>
+        private GameObject NavItemTo(Transform parent, float y, float h, string label, bool active, Action onClick)
+        {
             try
             {
-                var sp = active ? VanillaSkin.TabOnSprite : VanillaSkin.TabOffSprite;
-                if (sp != null)
+                if (parent == null) parent = _page;
+                float itemH = Mathf.Max(14f, h);
+                var go = new GameObject("KpNav", typeof(RectTransform), typeof(Image), typeof(Button));
+                go.transform.SetParent(parent, false);
+                var img = go.GetComponent<Image>();
+                // 原版页签材质：选中=tab_on、未选中=tab_off（和原版窗口完全同一张图）
+                bool skinned = false;
+                try
                 {
-                    img.sprite = sp;
-                    img.type = Image.Type.Sliced;
-                    img.pixelsPerUnitMultiplier = WideKit.VanillaBorderMultiplier;
-                    img.color = Color.white;
-                    skinned = true;
+                    var sp = active ? VanillaSkin.TabOnSprite : VanillaSkin.TabOffSprite;
+                    if (sp != null)
+                    {
+                        img.sprite = sp;
+                        img.type = Image.Type.Sliced;
+                        img.pixelsPerUnitMultiplier = WideKit.VanillaBorderMultiplier;
+                        img.color = Color.white;
+                        skinned = true;
+                    }
                 }
+                catch (Exception) { }
+                if (!skinned) img.color = active ? new Color32(31, 64, 62, 245) : new Color(1f, 1f, 1f, 0.014f);
+                Place(go, 0f, y, NavW, itemH);
+                if (!skinned)
+                {
+                    float accentH = Mathf.Max(8f, itemH - 6f);
+                    var accentLegacy = MakeImage(go.transform, 0f, 3f, 3f, accentH,
+                        active ? new Color32(226, 192, 122, 255) : new Color32(60, 96, 100, 210));
+                    accentLegacy.GetComponent<Image>().raycastTarget = false;
+                }
+                Text(go.transform, 12f, 0f, NavW - 16f, itemH, label, 15f,
+                    active ? new Color32(246, 230, 190, 255) : new Color32(158, 176, 180, 255),
+                    TextAnchor.MiddleLeft);
+                var btn = go.GetComponent<Button>();
+                btn.targetGraphic = img;
+                btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } });
+                return go;
             }
-            catch (Exception) { }
-            if (!skinned) img.color = active ? new Color32(31, 64, 62, 245) : new Color(1f, 1f, 1f, 0.014f);
-            Place(go, 0f, y, NavW, 30f);
-            if (!skinned)
-            {
-                var accentLegacy = MakeImage(go.transform, 0f, 3f, 3f, 24f,
-                    active ? new Color32(226, 192, 122, 255) : new Color32(60, 96, 100, 210));
-                accentLegacy.GetComponent<Image>().raycastTarget = false;
-            }
-            Text(go.transform, 12f, 0f, NavW - 16f, 30f, label, 15f,
-                active ? new Color32(246, 230, 190, 255) : new Color32(158, 176, 180, 255),
-                TextAnchor.MiddleLeft);
-            var btn = go.GetComponent<Button>();
-            btn.targetGraphic = img;
-            btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } });
+            catch (Exception) { return null; }
         }
 
         private GameObject MakeButton(Transform parent, string label, Color bg, float x, float y, float w, float h, Action onClick)
