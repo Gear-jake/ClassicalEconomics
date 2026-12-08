@@ -4008,5 +4008,8 @@
     "settings_log_level_0": "オフ",
     "settings_log_level_1": "エラーのみ",
     "settings_log_level_2": "重要",
-    "settings_log_level_3": "すべて"
+    "settings_log_level_3": "すべて",
+    "settings_log_off":  "オフ",
+    "settings_log_brief":  "簡略",
+    "settings_log_all":  "すべて"
 }

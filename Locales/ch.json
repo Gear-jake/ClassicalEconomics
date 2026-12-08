@@ -4010,5 +4010,8 @@
     "settings_log_level_0": "关",
     "settings_log_level_1": "仅错",
     "settings_log_level_2": "重要",
-    "settings_log_level_3": "全部"
+    "settings_log_level_3": "全部",
+    "settings_log_off":  "关闭",
+    "settings_log_brief":  "简略",
+    "settings_log_all":  "全部"
 }

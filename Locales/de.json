@@ -4008,5 +4008,8 @@
     "settings_log_level_0": "Aus",
     "settings_log_level_1": "Nur Fehler",
     "settings_log_level_2": "Wichtig",
-    "settings_log_level_3": "Alles"
+    "settings_log_level_3": "Alles",
+    "settings_log_off":  "Aus",
+    "settings_log_brief":  "Kurz",
+    "settings_log_all":  "Alles"
 }

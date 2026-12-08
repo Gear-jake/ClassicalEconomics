@@ -4008,5 +4008,8 @@
     "settings_log_level_0": "Выкл.",
     "settings_log_level_1": "Только ошибки",
     "settings_log_level_2": "Важное",
-    "settings_log_level_3": "Всё"
+    "settings_log_level_3": "Всё",
+    "settings_log_off":  "Выкл.",
+    "settings_log_brief":  "Кратко",
+    "settings_log_all":  "Всё"
 }

@@ -258,7 +258,7 @@ namespace EconomyMod.UI
 
             // ── 调试 ──
             Section(root, "settings_group_debug");
-            CycleRow(root, "settings_log_verbosity", LogVerbosityText(), () => WriteLogVerbosity(ReadLogVerbosity() + 1));
+            CycleRow(root, "settings_log_verbosity", LogVerbosityText(), () => WriteLogVerbosity(NextLogVerbosity(ReadLogVerbosity())));
         }
 
         /// <summary>
@@ -769,9 +769,24 @@ namespace EconomyMod.UI
             SelfProveLogVerbosity(_lvFallback);
         }
 
+        // 【2026-12-08 用户要求】三档即可：关闭 / 简略 / 全部（后端仍用 0–3 阈值，1「仅错误」不再暴露给玩家）
+        private const int VerbosityOff = 0;
+        private const int VerbosityBrief = 2;    // Error + Warn + Info
+        private const int VerbosityFull = 3;     // 含 Debug
+
+        /// <summary>三档循环：关闭 → 简略 → 全部 → 关闭。</summary>
+        private static int NextLogVerbosity(int pCurrent)
+        {
+            if (pCurrent <= VerbosityOff) return VerbosityBrief;
+            if (pCurrent < VerbosityFull) return VerbosityFull;
+            return VerbosityOff;
+        }
+
         private static string LogVerbosityText()
         {
-            return UIHelpers.L("settings_log_level_" + ReadLogVerbosity());
+            int v = ReadLogVerbosity();
+            string key = v <= VerbosityOff ? "settings_log_off" : (v >= VerbosityFull ? "settings_log_all" : "settings_log_brief");
+            return UIHelpers.L(key);
         }
 
         /// <summary>写档后打一行自证（runtime.log 里能看到「日志详细度=N」，方便实机核对这一行真的接上了）。</summary>

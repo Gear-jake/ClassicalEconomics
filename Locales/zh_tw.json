@@ -4009,5 +4009,8 @@
     "settings_log_level_0": "關",
     "settings_log_level_1": "僅錯",
     "settings_log_level_2": "重要",
-    "settings_log_level_3": "全部"
+    "settings_log_level_3": "全部",
+    "settings_log_off":  "關閉",
+    "settings_log_brief":  "簡略",
+    "settings_log_all":  "全部"
 }

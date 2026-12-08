@@ -4008,5 +4008,8 @@
     "settings_log_level_0": "Off",
     "settings_log_level_1": "Errors",
     "settings_log_level_2": "Important",
-    "settings_log_level_3": "All"
+    "settings_log_level_3": "All",
+    "settings_log_off":  "Off",
+    "settings_log_brief":  "Brief",
+    "settings_log_all":  "All"
 }
