@@ -25,7 +25,9 @@ namespace EconomyMod.UI
     ///
     /// ## 写入口
     ///   配置写回一律走 <see cref="SettingsWindow"/> 的 static 方法或本页的 ToggleCfg/StepCfg；
-    ///   本页**不新增** config.json 键位（NML 设置面 ≤ 10 项的纪律不破），新键只做 Best-effort 写回。
+    ///   【2026-12-08 已作废的旧纪律】本页原先遵守「NML 设置面 ≤ 10 项」⇒ 不新增 config.json 键位。
+    ///   用户现在明确要求**所有设置都进 NML**，所以 NML 侧已有 economy_general（10 项）+ economy_advanced（24 项）
+    ///   两个分组；本页改成同一批键的**镜像 / 兜底**入口（NML 未装时它是唯一入口，功能一个都不删）。
     ///
     /// ## 生命周期
     ///   <see cref="Open"/> 建窗、<see cref="CloseAndDestroy"/> 关窗即销毁；
@@ -156,6 +158,11 @@ namespace EconomyMod.UI
         {
             var root = MakeScrollArea();
             if (root == null) return;
+
+            // 【2026-12-08 用户要求】所有项已并入 NML 的模组设置（管理模组 → 齿轮 → economy_general /
+            //   economy_advanced 两个分组）。本页保留成**镜像 / 兜底**：NML 未装时它是唯一入口，
+            //   装了就以 NML 那边为准（两边读写的是同一批 UnrestConfig 字段，不会各存一份状态）。
+            NoteRow(root, UIHelpers.L("settings_nml_mirror_note"));
 
             // ── 画面 ──
             Section(root, "settings_group_visual");
@@ -685,7 +692,12 @@ namespace EconomyMod.UI
             catch (Exception) { return "?"; }
         }
 
-        /// <summary>动员期军饷上浮倍率（ArmyMobilization.UpliftRate 是 const，只能看不能调 ⇒ 只读说明行）。</summary>
+        /// <summary>
+        /// 动员期军饷**倍率**（1.30 = 上浮 30%）。
+        /// 【2026-12-08】倍率本身已由 NML 高级设置 mobilize_salary_mult 驱动（ArmyMobilization.UpliftRate
+        /// 不再是 const，而是从 UnrestConfig.MobilizeSalaryMultiplier 派生的上浮比例），
+        /// 所以这里读到的就是**当前生效值**；本页只做只读展示，改去 NML 那边改。
+        /// </summary>
         private static string UpliftText()
         {
             try { return (1f + Core.Military.ArmyMobilization.UpliftRate).ToString("F2"); }

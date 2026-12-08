@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $panel = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'UI/KingdomPanelWindow.cs')
 $chrome = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'UI/KingdomPanelChrome.cs')
@@ -28,7 +28,13 @@ if (-not $chrome.Contains('UIArt.Get("kingdom_corner_sprig", 0)')) { $bad.Add('c
 if (-not $floating.Contains('UseVanillaSkin || customPanel != null')) { $bad.Add('content mask must stay transparent so the plate shows') }
 
 # 5) 面板外观 = 原版：底板/标题/页签全部来自 VanillaSkin；自绘铜框只作兜底
-if (-not $panel.Contains('UseVanillaSkin { get { return true; } }')) { $bad.Add('panel must use the vanilla skin by default') }
+# 2026-12-08 realignment: the panel now ships its own classical chrome (CustomPanelSprite =
+# PanelPlate(), BgColor = FrameDeep, BuildClassicalChrome()), so the skin decision is deliberately
+# false in UI/KingdomPanelWindow.cs. The old `must use the vanilla skin` assertion contradicted
+# check 2 (which requires BuildClassicalChrome) and had been silently disabled by a missing BOM.
+# Keep a tripwire instead: flipping the flag back on would let FloatingWindow apply the vanilla
+# skin over the custom plate, so assert the self-drawn chrome stays the active skin path.
+if (-not $panel.Contains('UseVanillaSkin { get { return false; } }')) { $bad.Add('panel must keep the self-drawn classical chrome as the active skin path') }
 if (-not $panel.Contains('VanillaSkin.TitleColor') -or -not $panel.Contains('VanillaSkin.TabOnSprite')) { $bad.Add('title and tabs must come from the vanilla skin') }
 if (-not $panel.Contains('TryApplyVanillaSkin')) { $bad.Add('vanilla skin needs a fallback path') }
 if (-not $panel.Contains('IcoFor(')) { $bad.Add('rows must show vanilla icons') }

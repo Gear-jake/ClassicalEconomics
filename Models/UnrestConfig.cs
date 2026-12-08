@@ -546,6 +546,30 @@ namespace EconomyMod.Models
         /// <summary>【排障开关】军队名牌/兵力数字接管（PatchArmyLabel）。默认 false：一旦它和原版列表窗口打架，关掉即可排除。</summary>
         public bool ArmyLabelEnabled = true;   // 【2026-11-20】恢复默认开启（之前默认 false 导致「地图军队名牌」设置看起来失效）
 
+        /// <summary>
+        /// 【2026-12-08 · 并回 NML 模组设置】地图铭牌上的 GDP 后缀开关。
+        ///
+        /// 原先只有 Core.NameplateGdp.Enabled 一个 public static 字段（自绘设置页直接翻它）。
+        /// 现在 NML 设置面（economy_advanced 组的 gdp_nameplate 键）只认本字段：
+        /// NameplateGdp.Enabled 已改成**委托本字段**的读写属性（名牌每帧读它），
+        /// 所以这里才是唯一真源，两边不会各存一份状态。
+        /// </summary>
+        public bool GdpNameplateEnabled = true;
+
+        /// <summary>
+        /// 【2026-12-08 · 并回 NML 模组设置】列装溢价：军械单价 = max(MinUnitPrice, ⌈原料金币价 × 本值⌉)。
+        /// 原先是 EquipProcurement.EquipPremium 的 private const 1.5f，现在由 equip_premium 键驱动；
+        /// 读取点仍只有 EquipProcurement 一处（每件装备报价算一次，不在热路径）。
+        /// </summary>
+        public float EquipPremium = 1.5f;
+
+        /// <summary>
+        /// 【2026-12-08 · 并回 NML 模组设置】动员期军饷倍率：动员中的军队军饷 × 本值（未动员恒 1.0）。
+        /// 原先是 ArmyMobilization.UpliftRate = 0.30f（上浮 30%，等价 1.3 倍）；这里按**倍率**存，
+        /// 因为设置界面写「1.3 倍」比「上浮 30%」更不容易被误读成绝对值。
+        /// </summary>
+        public float MobilizeSalaryMultiplier = 1.3f;
+
         // ===== 【战乱 · 控制力】每一场进行中的战争给非首都城市控制力的惩罚 =====
         /// <summary>每多一场进行中的战争，非首都城市控制力 ×(1 − 该值)。</summary>
         public float WarControlPenaltyPerWar = 0.06f;

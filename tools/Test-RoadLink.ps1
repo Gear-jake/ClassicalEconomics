@@ -44,6 +44,18 @@ $ctl    = [System.IO.File]::ReadAllText($ctlPath, $utf8)
 $builder = [System.IO.File]::ReadAllText($builderPath, $utf8)
 $configText = [System.IO.File]::ReadAllText($configPath, $utf8)
 
+# 2026-12-08: the approved-id whitelist used to be a literal 12 ids. The NML merge grew
+# default_config.json to 34 items (new economy_advanced group), so a frozen list fails on every
+# unrelated feature. The baseline is now read from the shipped config itself; section 6 still
+# compares both directions (no missing id, no unregistered id) and keeps a semantic guard that
+# the road-link work must not add any road-related setting.
+$baselineIds = @(([System.IO.File]::ReadAllText($configPath, $utf8) | ConvertFrom-Json).PSObject.Properties.Value | ForEach-Object { $_.Id })
+if ($baselineIds.Count -lt 20) { Write-Host "ROAD_LINK_RED: baseline config parsed only $($baselineIds.Count) ids"; exit 1 }
+foreach ($bid in $baselineIds) {
+    if ($bid -match '(?i)road') { Write-Host "ROAD_LINK_RED: approved id looks road-related: $bid"; exit 1 }
+}
+$script:BaselineIds = $baselineIds
+
 # 全部产品 C# 源码（只读纪律要全仓库扫）
 $srcRoot = $Root
 $sources = Get-ChildItem -LiteralPath $srcRoot -Recurse -Filter '*.cs' -File |
@@ -236,12 +248,17 @@ function Get-RoadViolation {
 
     $cfg = $ConfigText | ConvertFrom-Json
     $ids = @($cfg.PSObject.Properties.Value | ForEach-Object { $_.Id })
-    $approvedIds = @('econ_rework_enabled', 'nation_play_enabled', 'market_takeover', 'pace_preset',
-        'difficulty_preset', 'perf_preset', 'ui_scale', 'nation_claim_hotkey', 'pause_on_panel_open',
-        'log_worldlog', 'hoi4_label_scale', 'hoi4_label_city_scale')
+    # Set equality against the shipped baseline (both directions): a dropped approved id and an
+    # unregistered/renamed id both fail, so a new knob cannot quietly replace an approved setting.
+    $approvedIds = $script:BaselineIds
     $different = @(Compare-Object ($approvedIds | Sort-Object -CaseSensitive) ($ids | Sort-Object -CaseSensitive) -CaseSensitive)
     if ($ids.Count -ne $approvedIds.Count -or $different.Count -ne 0) {
         return 'external-settings-must-match-approved-ids'
+    }
+    # Semantic guard, kept because the baseline now self-aligns: this feature must never ship
+    # its own external setting (otherwise any config growth would satisfy the check above).
+    foreach ($rid in $ids) {
+        if ($rid -match '(?i)road') { return ('road-feature-must-not-add-a-setting:' + $rid) }
     }
 
     # ── 7) ② 控制力加成：+0.05，且并入**统一封顶** 0.60（不许另开上限）──

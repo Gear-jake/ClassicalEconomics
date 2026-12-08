@@ -24,10 +24,44 @@ foreach ($f in @('EstatesRecomputeYears', 'MarketRecomputeYears')) {
 $ids = @('estates_recompute_years', 'market_recompute_years')
 $def = ReadT 'default_config.json'
 $cb = ReadT 'Services\ConfigCallbacks.cs'
-foreach ($id in $ids) {
-    # 【2026-10-16 设置精简】这两个键已改为内部调参（不再出现在设置界面）；
-    # 但仍必须能从 config.json 读到（解析在），默认值由 UnrestConfig 决定。
-    if ($cb -notmatch ('TryGetValue\("' + $id + '"')) { Bad "ConfigCallbacks 缺 $id 解析" }
+
+# Returns the reasons the scalar keys are not really wired from config into UnrestConfig.
+# 2026-12-08: SyncFromModConfig went from per-key hand-written TryGetValue to
+#   foreach (var group in AllGroups(cfg)) foreach (var kvp in group) { switch (kvp.Key) { case "...": ... } }
+# so the old `TryGetValue("<id>"` probe now matches nothing. The assertion is NOT relaxed to
+# "the key name appears somewhere": it must prove the loop+switch is reachable and that the case
+# parses v.TextVal (the value from default_config.json / NML) into the exact UnrestConfig field
+# and keeps the 1..10 clamp. Writing a constant instead of parsing must still turn this RED
+# (see the self-mutation below).
+$KeyPairs = @(
+    @('estates_recompute_years', 'EstatesRecomputeYears'),
+    @('market_recompute_years', 'MarketRecomputeYears')
+)
+function Get-ConfigParseViolations {
+    param([string]$CbText)
+    $out = New-Object System.Collections.Generic.List[string]
+    if ($CbText -notmatch 'foreach \(var kvp in [A-Za-z_][A-Za-z0-9_]*\)') {
+        $out.Add('ConfigCallbacks 缺「按项遍历分组字典」的循环：switch 里的 case 不可达')
+    }
+    if ($CbText -notmatch 'switch \(kvp\.Key\)') {
+        $out.Add('ConfigCallbacks 缺 switch (kvp.Key)：标量键没有统一解析入口')
+    }
+    foreach ($pair in $KeyPairs) {
+        $id = $pair[0]; $field = $pair[1]
+        $caseRe = 'case "' + $id + '":\s*u\.' + $field + '\s*=\s*ParseInt\(v\.TextVal,\s*u\.' + $field + '\s*,\s*1\s*,\s*10\s*\)'
+        if ($CbText -notmatch $caseRe) {
+            $out.Add('ConfigCallbacks 缺 ' + $id + ' → UnrestConfig.' + $field + ' 的赋值（要求 case "' + $id + '": u.' + $field + ' = ParseInt(v.TextVal, u.' + $field + ', 1, 10)）')
+        }
+    }
+    return $out
+}
+foreach ($m in (Get-ConfigParseViolations $cb)) { Bad $m }
+
+# Self-mutation: replacing the parse with a constant must turn RED (keeps this item from
+# degrading into a "key name exists" check).
+$deadCase = $cb -replace ('case "estates_recompute_years": u\.EstatesRecomputeYears = ParseInt\(v\.TextVal, u\.EstatesRecomputeYears, 1, 10\);'), 'case "estates_recompute_years": u.EstatesRecomputeYears = 3;'
+if ((Get-ConfigParseViolations $deadCase).Count -eq 0) {
+    Bad '自证失败：把 estates_recompute_years 的 case 改成写死常数 3 后本项仍判绿（断言只看了键名）'
 }
 if ($cb -notmatch 'OnEstatesRecomputeChanged') { Bad '缺 OnEstatesRecomputeChanged 回调' }
 if ($cb -notmatch 'OnMarketRecomputeChanged') { Bad '缺 OnMarketRecomputeChanged 回调' }

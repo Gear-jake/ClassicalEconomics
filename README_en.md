@@ -1,8 +1,12 @@
-## Settings (10 items)
+## Settings (NML mod settings, two groups: 10 + 24 items)
 
-`default_config.json` keeps only these 10 items (the other ~140 values are **internal tuning**: the defaults are the
-tuned recommended values, applied in groups by the two presets below, and can still be overridden by hand in the game
-folder's `config.json` — they are simply no longer shown in the settings UI):
+**The main entry point is the NML mod settings screen** (main menu -> Manage Mods -> the gear on this mod).
+It has two groups: `economy_general` (10 everyday items, table below) and `economy_advanced`
+(24 advanced items, next section). The mod's own settings window stays as a **mirror / fallback**
+(it is the only entry point without NML); both write the same fields.
+
+The other ~140 values are still **internal tuning**: the defaults are the tuned recommended values, applied in groups
+by the two presets below, and can still be overridden by hand in the game folder's `config.json`.
 
 | Setting | Meaning |
 |---|---|
@@ -18,6 +22,39 @@ folder's `config.json` — they are simply no longer shown in the settings UI):
 | `nation_claim_hotkey` | Hotkey to claim a nation (default G) |
 | `pause_on_panel_open` | Pause the game while a panel is open |
 | `log_worldlog` | World log (diagnostics) |
+
+### Advanced settings (NML `economy_advanced`, 24 items)
+
+The same NML mod settings screen has a second group holding every knob you normally should not touch
+(the old bubble sizes and phase lengths live there). Every item writes the same config singleton and is mirrored by
+the in-game page, which stays the only entry point when NML is not installed.
+
+| Setting | Meaning |
+|---|---|
+| `hoi4_label_scale` | Country / alliance name size multiplier (0.5-8.0, default 1.0) |
+| `hoi4_label_city_scale` | City name size multiplier (0.2-4.0, default 0.42) |
+| `army_map_label` | Army map labels: names and strength (default on) |
+| `gdp_nameplate` | Append GDP to kingdom/city nameplates (default on) |
+| `smooth_border_over_steelatlas` | Keep this mod smooth borders when Steel Atlas is installed (default on) |
+| `caravan_visible` | Draw caravan routes and markers (dispatch unaffected, default on) |
+| `caravan_enabled` | Spawn and dispatch caravans (default on) |
+| `caravan_per_kingdom` | Caravans dispatched per kingdom each round (0-40, default 9) |
+| `caravan_max_inflight` | Worldwide cap of caravans in transit (0 = unlimited, default 200) |
+| `sea_trade_enabled` | Sea trade (default on) |
+| `boom_bubble_factor` | Bubble accumulated per gold of boom stimulus (0.05-0.5, default 0.15) |
+| `bubble_threshold` | Bubble burst threshold; the larger of it and annual bubble x boom years is used (default 40000) |
+| `inflation_bubble_boost` | Extra bubble while CPI is above 1 (0-0.5, default 0.1) |
+| `boom_years` | **Boom years**: maximum boom length before a recession (2-5000, default 50) |
+| `bust_years` | **Recession years**: maximum recession length before a depression (1-5000, default 50) |
+| `cycle_enabled` | Economic cycle state machine master switch (default on) |
+| `price_level_enabled` | Price level (price revolution, default on) |
+| `estates_recompute_years` | Recompute the four estates every N years (1-10, default 3) |
+| `market_recompute_years` | Recompute market prices and demand every N years (1-10, default 3) |
+| `royal_trust_enabled` | Royal trust system (default on) |
+| `royal_trust_difficulty` | Royal trust difficulty 0 = lenient / 1 = standard / 2 = harsh (default 1) |
+| `equip_premium` | Equipment premium: price multiplier when equipping for gold (1.0-4.0, default 1.5) |
+| `mobilize_salary_mult` | Mobilization pay multiplier (1.0-3.0, default 1.3; 1.0 = no uplift) |
+| `log_verbosity` | runtime.log level: 0 = off, 1 = errors, 2 = important, 3 = all (default 2) |
 
 **A recession is not just one crash**: recession/depression phases now apply continuous pressure — wages are scaled by
 the phase multiplier (boom 1.10 / recovery 0.90 / recession 0.80 / depression 0.55) and coins are deflated every year

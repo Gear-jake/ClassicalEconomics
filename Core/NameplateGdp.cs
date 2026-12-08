@@ -57,8 +57,37 @@ namespace EconomyMod.Core
     public static class NameplateGdp
     {
         /// <summary>名牌 GDP 的会话开关（默认开）。关闭 ⇒ `SuffixFor` 立刻返回 null，原版文本一字不改。
-        /// 独立于经济总开关：它只是"看不看得到"这个数字，关掉不影响任何经济行为。</summary>
-        public static bool Enabled = true;
+        /// 独立于经济总开关：它只是"看不看得到"这个数字，关掉不影响任何经济行为。
+        ///
+        /// 【2026-12-08 · 并回 NML 模组设置】改成**委托 <see cref="UnrestConfig.GdpNameplateEnabled"/>** 的读写属性：
+        /// NML 高级设置里那一项只写配置字段，名牌每帧读这里 ⇒ 全局只有一份状态，不会「设置页关了、地图上还在写」。
+        /// 进世界前（UnrestConfig.Instance 尚未建立）落到 <see cref="_enabledFallback"/>，实例建好后自动以配置为准。</summary>
+        public static bool Enabled
+        {
+            get
+            {
+                try
+                {
+                    var c = UnrestConfig.Instance;
+                    if (c != null) return c.GdpNameplateEnabled;
+                }
+                catch (System.Exception) { }
+                return _enabledFallback;
+            }
+            set
+            {
+                _enabledFallback = value;
+                try
+                {
+                    var c = UnrestConfig.Instance;
+                    if (c != null) c.GdpNameplateEnabled = value;
+                }
+                catch (System.Exception) { }
+            }
+        }
+
+        /// <summary>配置实例不可用时的回落值（只在进世界前被读到）。</summary>
+        private static bool _enabledFallback = true;
 
         // ===== 本地化（2026-10-19：六语）=====
         //

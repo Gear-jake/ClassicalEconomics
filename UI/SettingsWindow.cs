@@ -22,6 +22,11 @@ namespace EconomyMod.UI
     /// 就只存在一处，不会因为搬到二级页面而漏写。
     ///
     /// 全部只读+本地写入，不碰游戏状态；异常静默（设置窗口不许把游戏搞崩）。
+    ///
+    /// 【2026-12-08 · 主入口换位】用户要求「我说的模组设置不是这个自己做的设置，是 NML 带的模组设置，
+    /// 把所有设置都并入 NML 里面去」。因此**主入口 = NML 模组设置**（游戏主菜单 → 管理模组 → 齿轮），
+    /// 本窗口与 <see cref="SettingsAdvancedWindow"/> 降级为**镜像 / 兜底**（NML 未装时仍可用）。
+    /// 两边写的是同一批 UnrestConfig 字段，不存在第二份状态。
     /// </summary>
     public class SettingsWindow : FloatingWindow
     {
@@ -108,6 +113,12 @@ namespace EconomyMod.UI
         private void BuildContent()
         {
             var cfg = UnrestConfig.Instance;
+
+            // ⓪ 【2026-12-08 用户要求】本窗口不再是主入口：所有设置项已并入 NML 的**模组设置**
+            //    （游戏主菜单 → 管理模组 → 本模组那一行的齿轮）。这里保留成**镜像 / 兜底**：
+            //    NML 未安装或设置界面打不开时，它是唯一入口，所以功能一个都不删。
+            AddLine(UIHelpers.L("settings_nml_mirror_note"), Muted, 11f);
+            AddDivider(UIStyles.Divider);
 
             // ① 界面缩放（滚动/按钮调节）
             float scale = cfg != null ? cfg.UiScale : 1.2f;

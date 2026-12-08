@@ -48,6 +48,9 @@ $economy  = Read-T 'Core\EconomyEngine.cs'
 $docs     = Read-T 'docs\patches.md'
 $buildPs1 = Read-T 'build_local.ps1'
 $auditPs1 = Read-T 'performance_audit.ps1'
+# 2026-12-08: the kill switch now delegates to UnrestConfig.GdpNameplateEnabled, so the
+# mirror field must be checked here too (it is the single source of the on/off state).
+$unrestCfg = Read-T 'Models\UnrestConfig.cs'
 
 # 【2026-10-19 六语本地化】六个语言文件原文 + 解析后的键值（名牌标签必须来自这里）
 $LocaleFiles = @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')
@@ -253,7 +256,16 @@ function Get-Violation {
     if ($PatchRaw -notmatch '_old_text') { return 'patch-must-explain-why-idempotency-is-free' }
 
     # ═══ 7) 会话开关 + 规则文档在册 ═══
-    if ($Engine -notmatch 'public static bool Enabled = true;') { return 'kill-switch-missing' }
+    # 2026-12-08: the switch is no longer a `const/field = true`; it is a read/write property
+    # that delegates to UnrestConfig.GdpNameplateEnabled (NML advanced settings write that field).
+    # A name-only match would let the old bug back in (settings page off, nameplate still drawn),
+    # so every link of the chain is asserted: a closable entry exists, getter reads the field,
+    # setter writes it back, the field is really declared and defaults to on, and SuffixFor
+    # still short-circuits on it.
+    if ($Engine -notmatch 'public static bool Enabled\s*\{') { return 'kill-switch-missing' }
+    if ($Engine -notmatch 'if \(c != null\) return c\.GdpNameplateEnabled;') { return 'kill-switch-must-read-the-nml-field' }
+    if ($Engine -notmatch 'if \(c != null\) c\.GdpNameplateEnabled = value;') { return 'kill-switch-setter-must-write-the-nml-field' }
+    if ($script:UnrestRaw -notmatch 'public bool GdpNameplateEnabled = true;') { return 'kill-switch-field-must-exist-and-default-on' }
     if ($Engine -notmatch '(?s)if \(!Enabled\) return null;') { return 'suffix-must-honor-the-kill-switch' }
     if ($Docs -notmatch 'PatchNameplateGdp') { return 'docs-must-document-the-patch' }
     if ($Docs -notmatch 'com\.classicaleconomics\.nameplategdp') { return 'docs-must-record-the-harmony-id' }
@@ -290,6 +302,7 @@ $script:EconomyRaw = $economy
 $script:DocsRaw = $docs
 $script:BuildRaw = $buildPs1
 $script:AuditRaw = $auditPs1
+$script:UnrestRaw = $unrestCfg
 
 $v = Get-Violation (Strip-Comments $engine) (Strip-Comments $patch) (Strip-Comments $installer) `
                    (Strip-Comments $collect) (Strip-Comments $worker) (Strip-Comments $cityData) `
@@ -383,6 +396,10 @@ Test-Mutation 'prefix-asks-wrong-source' (New-Sources -P ($patch -replace 'Namep
 Test-Mutation 'patch-not-registered' (New-Sources -I ($installer -replace 'Patches\.PatchNameplateGdp\.TryInstall\(\)', ''))
 Test-Mutation 'patch-suffix-throws' (New-Sources -E ($engine -replace $script:NeverThrowPattern, '${1}catch (Exception) { throw; }'))
 Test-Mutation 'kill-switch-ignored' (New-Sources -E ($engine -replace 'if \(!Enabled\) return null;', ''))
+# 2026-12-08: the switch must stay tied to the NML field; freezing it on (or a dead setter)
+# is exactly the regression the delegation was introduced to prevent.
+Test-Mutation 'kill-switch-ignores-nml-field' (New-Sources -E ($engine -replace 'if \(c != null\) return c\.GdpNameplateEnabled;', 'if (c != null) return true;'))
+Test-Mutation 'kill-switch-setter-is-noop' (New-Sources -E ($engine -replace 'if \(c != null\) c\.GdpNameplateEnabled = value;', 'if (c != null) { }'))
 
 # ⑧b 【任务2 宽度契约】变异：任何"回去写渲染字段 / 手工重排 / 手改尺寸"的做法都必须变红
 Test-Mutation 'patch-writes-rendered-text'      (New-Sources -P ($patch -replace 'pNewText = pNewText \+ suffix;', 'pNewText = pNewText + suffix; var t = __instance.GetComponentInChildren<UnityEngine.UI.Text>(); t.text = pNewText;'))

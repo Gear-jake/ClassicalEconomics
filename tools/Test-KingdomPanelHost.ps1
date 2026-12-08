@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $registry = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'UI/KingdomPanelActionRegistry.cs')
 $adapter = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'UI/KingdomPanelLegacyAdapters.cs')

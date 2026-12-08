@@ -1,76 +1,211 @@
 {
-    "economy_general":  [
-                            {
-                                "Id":  "econ_rework_enabled",
-                                "Type":  "SWITCH",
-                                "BoolVal":  true,
-                                "Callback":  "EconomyConfigCallbacks:OnEconReworkEnabledChanged"
-                            },
-                            {
-                                "Id":  "nation_play_enabled",
-                                "Type":  "SWITCH",
-                                "BoolVal":  true,
-                                "Callback":  "EconomyConfigCallbacks:OnNationPlayEnabledChanged"
-                            },
-                            {
-                                "Id":  "market_takeover",
-                                "Type":  "SWITCH",
-                                "BoolVal":  false,
-                                "Callback":  "EconomyConfigCallbacks:OnMarketTakeoverChanged"
-                            },
-                            {
-                                "Id":  "pace_preset",
-                                "Type":  "TEXT",
-                                "TextVal":  "1",
-                                "Callback":  "EconomyConfigCallbacks:OnPacePresetChanged"
-                            },
-                            {
-                                "Id":  "difficulty_preset",
-                                "Type":  "TEXT",
-                                "TextVal":  "1",
-                                "Callback":  "EconomyConfigCallbacks:OnDifficultyPresetChanged"
-                            },
-                            {
-                                "Id":  "perf_preset",
-                                "Type":  "TEXT",
-                                "TextVal":  "1",
-                                "Callback":  "EconomyConfigCallbacks:OnPerfPresetChanged"
-                            },
-                            {
-                                "Id":  "ui_scale",
-                                "Type":  "TEXT",
-                                "TextVal":  "1.2",
-                                "Callback":  "EconomyConfigCallbacks:OnUiScaleChanged"
-                            },
-                            {
-                                "Id":  "nation_claim_hotkey",
-                                "Type":  "TEXT",
-                                "TextVal":  "K",
-                                "Callback":  "EconomyConfigCallbacks:OnNationClaimHotkeyChanged"
-                            },
-                            {
-                                "Id":  "pause_on_panel_open",
-                                "Type":  "SWITCH",
-                                "BoolVal":  false,
-                                "Callback":  "EconomyConfigCallbacks:OnPauseOnPanelOpenChanged"
-                            },
-                            {
-                                "Id":  "log_worldlog",
-                                "Type":  "SWITCH",
-                                "BoolVal":  false,
-                                "Callback":  "EconomyConfigCallbacks:OnLogChanged"
-                            },
+    "economy_general": [
         {
-            "Id":  "hoi4_label_scale",
-            "Type":  "TEXT",
-            "TextVal":  "1.0",
-            "Callback":  "EconomyConfigCallbacks:OnHoi4LabelScaleChanged"
+            "Id": "econ_rework_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnEconReworkEnabledChanged"
         },
         {
-            "Id":  "hoi4_label_city_scale",
-            "Type":  "TEXT",
-            "TextVal":  "0.42",
-            "Callback":  "EconomyConfigCallbacks:OnHoi4LabelCityScaleChanged"
+            "Id": "nation_play_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnNationPlayEnabledChanged"
+        },
+        {
+            "Id": "market_takeover",
+            "Type": "SWITCH",
+            "BoolVal": false,
+            "Callback": "EconomyConfigCallbacks:OnMarketTakeoverChanged"
+        },
+        {
+            "Id": "pace_preset",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnPacePresetChanged"
+        },
+        {
+            "Id": "difficulty_preset",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnDifficultyPresetChanged"
+        },
+        {
+            "Id": "perf_preset",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnPerfPresetChanged"
+        },
+        {
+            "Id": "ui_scale",
+            "Type": "TEXT",
+            "TextVal": "1.2",
+            "Callback": "EconomyConfigCallbacks:OnUiScaleChanged"
+        },
+        {
+            "Id": "nation_claim_hotkey",
+            "Type": "TEXT",
+            "TextVal": "K",
+            "Callback": "EconomyConfigCallbacks:OnNationClaimHotkeyChanged"
+        },
+        {
+            "Id": "pause_on_panel_open",
+            "Type": "SWITCH",
+            "BoolVal": false,
+            "Callback": "EconomyConfigCallbacks:OnPauseOnPanelOpenChanged"
+        },
+        {
+            "Id": "log_worldlog",
+            "Type": "SWITCH",
+            "BoolVal": false,
+            "Callback": "EconomyConfigCallbacks:OnLogChanged"
         }
-                        ]
+    ],
+
+    "economy_advanced": [
+        {
+            "Id": "hoi4_label_scale",
+            "Type": "TEXT",
+            "TextVal": "1.0",
+            "Callback": "EconomyConfigCallbacks:OnHoi4LabelScaleChanged"
+        },
+        {
+            "Id": "hoi4_label_city_scale",
+            "Type": "TEXT",
+            "TextVal": "0.42",
+            "Callback": "EconomyConfigCallbacks:OnHoi4LabelCityScaleChanged"
+        },
+        {
+            "Id": "army_map_label",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnArmyMapLabelChanged"
+        },
+        {
+            "Id": "gdp_nameplate",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnGdpNameplateChanged"
+        },
+        {
+            "Id": "smooth_border_over_steelatlas",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnSmoothBorderOverSteelAtlasChanged"
+        },
+        {
+            "Id": "caravan_visible",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnCaravanVisibleChanged"
+        },
+        {
+            "Id": "caravan_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnCaravanEnabledChanged"
+        },
+        {
+            "Id": "caravan_per_kingdom",
+            "Type": "TEXT",
+            "TextVal": "9",
+            "Callback": "EconomyConfigCallbacks:OnCaravanPerKingdomChanged"
+        },
+        {
+            "Id": "caravan_max_inflight",
+            "Type": "TEXT",
+            "TextVal": "200",
+            "Callback": "EconomyConfigCallbacks:OnCaravanMaxInflightChanged"
+        },
+        {
+            "Id": "sea_trade_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnSeaTradeEnabledChanged"
+        },
+        {
+            "Id": "boom_bubble_factor",
+            "Type": "TEXT",
+            "TextVal": "0.15",
+            "Callback": "EconomyConfigCallbacks:OnBubbleFactorChanged"
+        },
+        {
+            "Id": "bubble_threshold",
+            "Type": "TEXT",
+            "TextVal": "40000",
+            "Callback": "EconomyConfigCallbacks:OnBubbleThresholdChanged"
+        },
+        {
+            "Id": "inflation_bubble_boost",
+            "Type": "TEXT",
+            "TextVal": "0.1",
+            "Callback": "EconomyConfigCallbacks:OnInflationBubbleBoostChanged"
+        },
+        {
+            "Id": "boom_years",
+            "Type": "TEXT",
+            "TextVal": "50",
+            "Callback": "EconomyConfigCallbacks:OnBoomMaxDurationChanged"
+        },
+        {
+            "Id": "bust_years",
+            "Type": "TEXT",
+            "TextVal": "50",
+            "Callback": "EconomyConfigCallbacks:OnRecessionMaxDurationChanged"
+        },
+        {
+            "Id": "cycle_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnCycleEnabledChanged"
+        },
+        {
+            "Id": "price_level_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnPriceLevelEnabledChanged"
+        },
+        {
+            "Id": "estates_recompute_years",
+            "Type": "TEXT",
+            "TextVal": "3",
+            "Callback": "EconomyConfigCallbacks:OnEstatesRecomputeChanged"
+        },
+        {
+            "Id": "market_recompute_years",
+            "Type": "TEXT",
+            "TextVal": "3",
+            "Callback": "EconomyConfigCallbacks:OnMarketRecomputeChanged"
+        },
+        {
+            "Id": "royal_trust_enabled",
+            "Type": "SWITCH",
+            "BoolVal": true,
+            "Callback": "EconomyConfigCallbacks:OnRoyalTrustEnabledChanged"
+        },
+        {
+            "Id": "royal_trust_difficulty",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnRoyalTrustDifficultyChanged"
+        },
+        {
+            "Id": "equip_premium",
+            "Type": "TEXT",
+            "TextVal": "1.5",
+            "Callback": "EconomyConfigCallbacks:OnEquipPremiumChanged"
+        },
+        {
+            "Id": "mobilize_salary_mult",
+            "Type": "TEXT",
+            "TextVal": "1.3",
+            "Callback": "EconomyConfigCallbacks:OnMobilizeSalaryMultChanged"
+        },
+        {
+            "Id": "log_verbosity",
+            "Type": "TEXT",
+            "TextVal": "2",
+            "Callback": "EconomyConfigCallbacks:OnLogVerbosityChanged"
+        }
+    ]
 }

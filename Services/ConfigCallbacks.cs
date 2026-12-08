@@ -14,6 +14,21 @@ namespace EconomyMod.Services
         private const string GroupId = "economy_general";
 
         /// <summary>
+        /// 【2026-12-08 · 用户要求「所有设置都并进 NML 的模组设置」】高级分组 id。
+        ///
+        /// 它同时是 NML 配置窗口里的**分组标题本地化键**（已按 NeoModLoader.dll 1.2.1.1 逆向确认：
+        /// ModConfigureWindow/ModConfigGrid.Setup 里做的是 title.text = LM.Get(groupId)），
+        /// 所以 Locales 里必须有 "economy_advanced" 这一条，否则标题会显示成裸 id。
+        ///
+        /// 分组本身没有项数上限：OnNormalEnable 是 foreach 遍历 _config 的每个 group 建一格，
+        /// Setup 里对 items 也是 foreach，中间没有任何计数/截断。
+        /// </summary>
+        private const string AdvancedGroupId = "economy_advanced";
+
+        /// <summary>读取顺序：general（一级门面）先落地，advanced（平时不该碰的）后覆盖。</summary>
+        private static readonly string[] GroupIds = { GroupId, AdvancedGroupId };
+
+        /// <summary>
         /// 将本模组 Locales/*.json 注册到 NML 多语言系统，
         /// 使模组设置窗口中的分组/配置项标签显示中文。
         /// zh/ch/cz 均注册中文（cz 为本机当前游戏语言码），en 注册英文。
@@ -77,6 +92,31 @@ namespace EconomyMod.Services
             "nation_claim_hotkey",      // 认领国家快捷键
             "pause_on_panel_open",      // 打开面板时自动暂停
             "log_worldlog",             // 世界日志（诊断）
+            // ── 【2026-12-08 · 用户要求「经济的各种泡沫多少、时期多长等旧版设置也做进 NML 高级设置」】──
+            // 以下全部属于 economy_advanced 分组（default_config.json）。纪律不变：
+            // Id 一经发布不许改名（玩家 config.json 按 Id 存值），新增只能追加。
+            "army_map_label",                   // 地图军队名牌（原 UiPrefs.army_map_label 镜像进来）
+            "gdp_nameplate",                    // 地图铭牌 GDP 后缀
+            "smooth_border_over_steelatlas",    // 钢铁图志在场时平滑边境优先
+            "caravan_visible",                  // 商队路线/标记是否绘制
+            "caravan_enabled",                  // 商队是否派发
+            "caravan_per_kingdom",              // 每国每轮派出商队数
+            "caravan_max_inflight",             // 全图同时在途商队上限
+            "sea_trade_enabled",                // 海运贸易
+            "boom_bubble_factor",               // 泡沫系数
+            "bubble_threshold",                 // 泡沫破裂阈值
+            "inflation_bubble_boost",           // 通胀加速泡沫
+            "boom_years",                       // 繁荣最长年数
+            "bust_years",                       // 衰退最长年数
+            "cycle_enabled",                    // 经济周期总开关
+            "price_level_enabled",              // 物价水平（价格革命）
+            "estates_recompute_years",          // 阶层重算间隔（年）
+            "market_recompute_years",           // 市场重算间隔（年）
+            "royal_trust_enabled",              // 国王信任
+            "royal_trust_difficulty",           // 国王信任难度 0/1/2
+            "equip_premium",                    // 列装溢价倍率
+            "mobilize_salary_mult",             // 动员期军饷倍率
+            "log_verbosity",                    // runtime.log 分级阈值 0/1/2/3
         };
 
         /// <summary>
@@ -90,8 +130,9 @@ namespace EconomyMod.Services
         {
             try
             {
-                // 分组名
+                // 分组名（两个分组各自一条：分组 id 即标题本地化键）
                 LM.AddToCurrentLocale(GroupId, LocalizationService.Get(GroupId));
+                LM.AddToCurrentLocale(AdvancedGroupId, LocalizationService.Get(AdvancedGroupId));
                 // 全部配置项（Id + Description）
                 foreach (var id in AllConfigIds)
                 {
@@ -220,10 +261,17 @@ namespace EconomyMod.Services
             {
                 var cfg = EconomyModMain.Instance?.GetConfig();
                 if (cfg == null) return false;
-                var group = cfg[GroupId];
-                if (group == null) return false;
-                if (!group.TryGetValue(pKey, out var item) || item == null) return false;
-                item.SetValue(pValue, true);
+                // 【2026-12-08】两个分组都要找：高级项（log_verbosity 等）只存在于 economy_advanced，
+                // 只认 GroupId 会让自绘设置页对这些键的写回静默失败。
+                object item = null;
+                foreach (var gid in GroupIds)
+                {
+                    var g = cfg[gid];
+                    if (g == null) continue;
+                    if (g.TryGetValue(pKey, out var found) && found != null) { item = found; break; }
+                }
+                if (item == null) return false;
+                ((NeoModLoader.api.ModConfigItem)item).SetValue(pValue, true);
                 cfg.Save();
                 return true;
             }
@@ -274,14 +322,23 @@ namespace EconomyMod.Services
             {
                 var cfg = EconomyModMain.Instance?.GetConfig();
                 if (cfg == null) return;
-                var group = cfg[GroupId];
-                if (group == null) return;
+                // 一级门面分组（economy_general）：下面手写的特殊键（热键 / 特产 / 贸易上限）只认它。
+                var gen = cfg[GroupId];
+                if (gen == null) return;
 
                 var u = UnrestConfig.Instance;
 
                 // 【设置精简】预设先落地：之后再逐项读（手工改过 config.json 的单项值优先于预设）。
-                if (group.TryGetValue("pace_preset", out var ppv))       ApplyPacePreset(u, ParseInt(ppv.TextVal, u.PacePreset, 0, 2));
-                if (group.TryGetValue("difficulty_preset", out var dpv)) ApplyDifficultyPreset(u, ParseInt(dpv.TextVal, u.DifficultyPreset, 0, 2));
+                if (gen.TryGetValue("pace_preset", out var ppv))       ApplyPacePreset(u, ParseInt(ppv.TextVal, u.PacePreset, 0, 2));
+                if (gen.TryGetValue("difficulty_preset", out var dpv)) ApplyDifficultyPreset(u, ParseInt(dpv.TextVal, u.DifficultyPreset, 0, 2));
+                // 【2026-12-08】perf_preset 从「循环之后」提到这里：它会把 estates/market 重算间隔**成组改写**，
+                // 而这两项现在是 economy_advanced 里的逐个可调项 —— 预设必须先落地、逐项读取后落地，
+                // 否则玩家在高级设置里填的间隔会在同一轮同步里被预设覆盖（表现为「设置不生效」）。
+                if (gen.TryGetValue("perf_preset", out var pp))
+                {
+                    u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
+                    EconomyConfigCallbacks.ApplyPerfPreset(u, u.PerfPreset);
+                }
 
                 // ─────────────────────────────────────────────────────────────────────
                 // 【W3.1 配置单一来源】本段**由生成脚本产出**：一个 switch 覆盖全部标量配置键。
@@ -291,6 +348,10 @@ namespace EconomyMod.Services
                 //   布尔键 → v.Bool / v.BoolVal（保持原写法）
                 // 特殊逻辑（预设、字符串热键、多行分支）仍留在下面手写，不受本段影响。
                 // ─────────────────────────────────────────────────────────────────────
+                // 【2026-12-08 · 双分组】外层按分组走（economy_general → economy_advanced），内层按项走。
+                // 写成两条连排 foreach（而不是一条遍历合并列表）是为了让**同一个 switch** 同时覆盖两个分组：
+                // 键只存在于其中一个分组，所以不会重复命中；而 case 里的下限/上限钳制只有一份，不会两处分叉。
+                foreach (var group in AllGroups(cfg))
                 foreach (var kvp in group)
                 {
                     var v = kvp.Value;
@@ -425,26 +486,52 @@ namespace EconomyMod.Services
                     case "market_demand_commoner": u.MarketDemandCommoner = ParseFloat(v.TextVal, u.MarketDemandCommoner, 0f, 3f); break;
                     case "market_demand_soldier": u.MarketDemandSoldier = ParseFloat(v.TextVal, u.MarketDemandSoldier, 0f, 3f); break;
                     case "market_takeover": u.MarketTakeover = v.BoolVal; break;
+
+                    // ─────────────────────────────────────────────────────────────────
+                    // 【2026-12-08 · economy_advanced：地图 / 商队 / 经济周期 / 信任 / 军事 / 调试】
+                    // 这些键原先只是 UnrestConfig 的「内部调参」（默认值就是推荐值），
+                    // 现在按用户要求全部并进 NML 模组设置的高级分组，逐项可调。
+                    // 钳制区间与本类各 On*Changed 回调**同源**，改一处必须两处一起改。
+                    // ─────────────────────────────────────────────────────────────────
+                    // 地图
+                    case "army_map_label": u.ArmyLabelEnabled = v.BoolVal; SyncArmyMapLabel(u.ArmyLabelEnabled); break;
+                    case "gdp_nameplate": u.GdpNameplateEnabled = v.BoolVal; break;
+                    case "smooth_border_over_steelatlas": u.SmoothBorderOverSteelAtlas = v.BoolVal; break;
+                    // 商队
+                    case "caravan_visible": u.CaravanVisible = v.BoolVal; break;
+                    case "caravan_enabled": u.CaravanEnabled = v.BoolVal; break;
+                    case "caravan_per_kingdom": u.CaravanPerKingdom = ParseInt(v.TextVal, u.CaravanPerKingdom, 0, 40); break;
+                    case "caravan_max_inflight": u.CaravanGlobalMax = ParseInt(v.TextVal, u.CaravanGlobalMax, 0, 1000); break;
+                    case "sea_trade_enabled": u.SeaTradeEnabled = v.BoolVal; break;
+                    // 经济周期（泡沫多少 / 时期多长 —— 用户点名的「旧版设置」）
+                    // 注意：boom_bubble_factor / bubble_threshold / inflation_bubble_boost / cycle_enabled
+                    // 这 4 个键的 case 在**上面的生成段里早就有了**（W3.1 时期就写好了，只是当时没进 json），
+                    // 所以这里绝不能再写一遍 —— 同一个 switch 里两个同名 case 直接编译报错。
+                    // 它们现在落在 economy_advanced 分组，照样被同一个 switch 命中，钳制区间只有一份。
+                    case "boom_years": u.BoomMaxDuration = ParseInt(v.TextVal, u.BoomMaxDuration, 2, 5000); break;
+                    case "bust_years": u.RecessionMaxDuration = ParseInt(v.TextVal, u.RecessionMaxDuration, 1, 5000); break;
+                    case "price_level_enabled": u.PriceLevelEnabled = v.BoolVal; break;
+                    case "estates_recompute_years": u.EstatesRecomputeYears = ParseInt(v.TextVal, u.EstatesRecomputeYears, 1, 10); break;
+                    case "market_recompute_years": u.MarketRecomputeYears = ParseInt(v.TextVal, u.MarketRecomputeYears, 1, 10); break;
+                    // 国王信任
+                    case "royal_trust_enabled": u.RoyalTrustEnabled = v.BoolVal; break;
+                    case "royal_trust_difficulty": u.RoyalTrustDifficulty = ParseInt(v.TextVal, u.RoyalTrustDifficulty, 0, 2); break;
+                    // 军事
+                    case "equip_premium": u.EquipPremium = ParseFloat(v.TextVal, u.EquipPremium, 1f, 4f); break;
+                    case "mobilize_salary_mult": u.MobilizeSalaryMultiplier = ParseFloat(v.TextVal, u.MobilizeSalaryMultiplier, 1f, 3f); break;
+                    // 调试
+                    case "log_verbosity": u.LogVerbosity = ParseInt(v.TextVal, u.LogVerbosity, 0, 3); break;
                     }
                 }
 
-                if (group.TryGetValue("specialty_output_base", out var vA))
+                if (gen.TryGetValue("specialty_output_base", out var vA))
                     u.SpecialtyOutputBase = ParseInt(vA.TextVal, u.SpecialtyOutputBase, 1, 200);
-                if (group.TryGetValue("specialty_scarcity_factor", out var vB))
+                if (gen.TryGetValue("specialty_scarcity_factor", out var vB))
                     u.SpecialtyScarcityFactor = ParseFloat(vB.TextVal, u.SpecialtyScarcityFactor, 0f, 5f);
-                if (group.TryGetValue("specialty_price_max", out var vC))
+                if (gen.TryGetValue("specialty_price_max", out var vC))
                     u.SpecialtyPriceMax = ParseFloat(vC.TextVal, u.SpecialtyPriceMax, 1f, 10f);
-                if (group.TryGetValue("national_trade_max_per_city", out var vD))
+                if (gen.TryGetValue("national_trade_max_per_city", out var vD))
                     u.NationalTradeMaxPerCity = ParseInt(vD.TextVal, u.NationalTradeMaxPerCity, 1, 20);
-                if (group.TryGetValue("perf_preset", out var pp))
-                {
-                    u.PerfPreset = ParseInt(pp.TextVal, u.PerfPreset, 0, 2);
-                    EconomyConfigCallbacks.ApplyPerfPreset(u, u.PerfPreset);
-                }
-                if (group.TryGetValue("estates_recompute_years", out var ery))
-                    u.EstatesRecomputeYears = ParseInt(ery.TextVal, u.EstatesRecomputeYears, 1, 10);
-                if (group.TryGetValue("market_recompute_years", out var mry))
-                    u.MarketRecomputeYears = ParseInt(mry.TextVal, u.MarketRecomputeYears, 1, 10);
                 // 国家政策（降基尼）
                 // M6：批量导入同样保持 high > low 不变量（与 OnGiniHigh/LowChanged 单个回调路径一致），
                 // 防止配置异常值（含 NaN/Infinity 被拒绝后走 fallback）破坏周期状态机
@@ -469,7 +556,7 @@ namespace EconomyMod.Services
                 // 年度收尾性能诊断（计划任务 1）
                 // 自动内存清理（MemoryCleanupEngine）
                 // 中央银行家（NationEngine）
-                if (group.TryGetValue("nation_claim_hotkey", out var nch) && !string.IsNullOrWhiteSpace(nch.TextVal)) u.NationClaimHotkey = nch.TextVal.Trim().ToUpperInvariant();
+                if (gen.TryGetValue("nation_claim_hotkey", out var nch) && !string.IsNullOrWhiteSpace(nch.TextVal)) u.NationClaimHotkey = nch.TextVal.Trim().ToUpperInvariant();
                 // UI 缩放（内阁字体/按钮）
                 // 【W2.8】打开面板暂停游戏
                 // 王国抉择事件（频率）
@@ -483,6 +570,158 @@ namespace EconomyMod.Services
             {
                 UnityEngine.Debug.LogWarning($"[ClassicalEconomics] 从 ModConfig 同步配置失败: {e.Message}");
             }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // 【2026-12-08 · economy_advanced 高级分组】
+        // 用户要求：「经济的各种泡沫多少、时期多长等等旧版本的设置内容也做进 NML 模组设置里的高级设置」。
+        // 契约（与本类其余回调一致）：
+        //   ① 一律 try/catch —— NML 在**设置窗口关闭时逐个回调**，抛出去会打断后面的项；
+        //   ② 解析失败保留原值（ParseFloat/ParseInt 的 fallback 就是当前值，绝不写 0）；
+        //   ③ 钳制区间必须与 SyncFromModConfig 同名 case **逐字一致**，否则「关窗生效 / 进世界失效」。
+        // 复用已有回调（不要再造一份）：boom_bubble_factor→OnBubbleFactorChanged、
+        // bubble_threshold→OnBubbleThresholdChanged、inflation_bubble_boost→OnInflationBubbleBoostChanged、
+        // cycle_enabled→OnCycleEnabledChanged、boom_years→OnBoomMaxDurationChanged、
+        // bust_years→OnRecessionMaxDurationChanged、estates_recompute_years→OnEstatesRecomputeChanged、
+        // market_recompute_years→OnMarketRecomputeChanged。
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>回调失败统一出口：只留一行 Warning，绝不把异常抛回 NML 的设置窗口。</summary>
+        private static void LogCallbackFail(string pKey, System.Exception pError)
+        {
+            try
+            {
+                UnityEngine.Debug.LogWarning("[ClassicalEconomics] 模组设置回调失败（" + pKey + "），已保留原值: " + (pError == null ? "?" : pError.Message));
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>
+        /// army_map_label 的**第二落点**。
+        /// 地图军队铭牌真正的开关是 ArmyRegistry.MapLabelEnabled（读 UiPrefs、setter 立即落盘 ui_prefs.json）；
+        /// UnrestConfig.ArmyLabelEnabled 只是同语义的镜像位（PatchArmyLabel 的安装门槛读它）。
+        /// 两处必须一起翻，否则会出现「NML 里关了、地图上军队铭牌还在画」。
+        /// </summary>
+        private static void SyncArmyMapLabel(bool pEnabled)
+        {
+            try { Core.Military.ArmyRegistry.MapLabelEnabled = pEnabled; }
+            catch (System.Exception e) { LogCallbackFail("army_map_label(Mirror)", e); }
+        }
+
+        /// <summary>
+        /// 【双分组取项】按 <see cref="GroupIds"/> 的顺序交出各分组的项字典。
+        /// 老存档 / 玩家手删分组时 cfg[gid] 会抛 KeyNotFound，这里吃掉并跳过：
+        /// 「少一个分组」绝不能变成「整份配置读不进来」。
+        /// </summary>
+        private static System.Collections.Generic.IEnumerable<System.Collections.Generic.Dictionary<string, NeoModLoader.api.ModConfigItem>> AllGroups(NeoModLoader.api.ModConfig pConfig)
+        {
+            foreach (var gid in GroupIds)
+            {
+                System.Collections.Generic.Dictionary<string, NeoModLoader.api.ModConfigItem> g = null;
+                try { g = pConfig[gid]; }
+                catch (System.Exception) { g = null; }
+                if (g != null) yield return g;
+            }
+        }
+
+        // ── 地图 ──
+
+        public static void OnArmyMapLabelChanged(bool pValue)
+        {
+            try
+            {
+                UnrestConfig.Instance.ArmyLabelEnabled = pValue;
+                SyncArmyMapLabel(pValue);
+            }
+            catch (System.Exception e) { LogCallbackFail("army_map_label", e); }
+        }
+
+        public static void OnGdpNameplateChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.GdpNameplateEnabled = pValue; }
+            catch (System.Exception e) { LogCallbackFail("gdp_nameplate", e); }
+        }
+
+        public static void OnSmoothBorderOverSteelAtlasChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.SmoothBorderOverSteelAtlas = pValue; }
+            catch (System.Exception e) { LogCallbackFail("smooth_border_over_steelatlas", e); }
+        }
+
+        // ── 商队 / 海贸 ──
+
+        public static void OnCaravanVisibleChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.CaravanVisible = pValue; }
+            catch (System.Exception e) { LogCallbackFail("caravan_visible", e); }
+        }
+
+        public static void OnCaravanEnabledChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.CaravanEnabled = pValue; }
+            catch (System.Exception e) { LogCallbackFail("caravan_enabled", e); }
+        }
+
+        public static void OnCaravanPerKingdomChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.CaravanPerKingdom = ParseInt(pValue, UnrestConfig.Instance.CaravanPerKingdom, 0, 40); }
+            catch (System.Exception e) { LogCallbackFail("caravan_per_kingdom", e); }
+        }
+
+        public static void OnCaravanMaxInflightChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.CaravanGlobalMax = ParseInt(pValue, UnrestConfig.Instance.CaravanGlobalMax, 0, 1000); }
+            catch (System.Exception e) { LogCallbackFail("caravan_max_inflight", e); }
+        }
+
+        public static void OnSeaTradeEnabledChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.SeaTradeEnabled = pValue; }
+            catch (System.Exception e) { LogCallbackFail("sea_trade_enabled", e); }
+        }
+
+        // ── 经济周期 ──
+
+        public static void OnPriceLevelEnabledChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.PriceLevelEnabled = pValue; }
+            catch (System.Exception e) { LogCallbackFail("price_level_enabled", e); }
+        }
+
+        // ── 国王信任 ──
+
+        public static void OnRoyalTrustEnabledChanged(bool pValue)
+        {
+            try { UnrestConfig.Instance.RoyalTrustEnabled = pValue; }
+            catch (System.Exception e) { LogCallbackFail("royal_trust_enabled", e); }
+        }
+
+        public static void OnRoyalTrustDifficultyChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.RoyalTrustDifficulty = ParseInt(pValue, UnrestConfig.Instance.RoyalTrustDifficulty, 0, 2); }
+            catch (System.Exception e) { LogCallbackFail("royal_trust_difficulty", e); }
+        }
+
+        // ── 军事 ──
+
+        public static void OnEquipPremiumChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.EquipPremium = ParseFloat(pValue, UnrestConfig.Instance.EquipPremium, 1f, 4f); }
+            catch (System.Exception e) { LogCallbackFail("equip_premium", e); }
+        }
+
+        public static void OnMobilizeSalaryMultChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.MobilizeSalaryMultiplier = ParseFloat(pValue, UnrestConfig.Instance.MobilizeSalaryMultiplier, 1f, 3f); }
+            catch (System.Exception e) { LogCallbackFail("mobilize_salary_mult", e); }
+        }
+
+        // ── 调试 ──
+
+        public static void OnLogVerbosityChanged(string pValue)
+        {
+            try { UnrestConfig.Instance.LogVerbosity = ParseInt(pValue, UnrestConfig.Instance.LogVerbosity, 0, 3); }
+            catch (System.Exception e) { LogCallbackFail("log_verbosity", e); }
         }
 
         // ===== 解析辅助（TEXT 输入框存字符串，解析失败保留原值）=====

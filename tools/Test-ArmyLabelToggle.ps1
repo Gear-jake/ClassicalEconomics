@@ -2,32 +2,37 @@
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 门禁：地图军队名牌开关（用户 2026-10-20 原话「将军队名称和数字显示改为可选，默认开启」）
+# -----------------------------------------------------------------------------
+# Gate: optional map army name plate (user 2026-10-20: army name + troop count must be
+# optional and default ON).
 #
-# 这个门禁只管**开关本身**的正确性；Transpiler/Prefix 的渲染契约仍由
-# tools\Test-ArmyMapLabel.ps1 负责（那边已改为断言"属性存在 + 经由 UiPrefs"）。
+# This gate owns only the toggle. The Transpiler/Prefix rendering contract still belongs to
+# tools\Test-ArmyMapLabel.ps1 (it asserts property-exists + goes-through-UiPrefs).
 #
-# 锁住的不变式（每一条都配一条能真变红的变异）：
-#  1. **默认开**：UiPrefs 字段 `= true`，且 **DTO 属性初值也是 true**
-#     —— Newtonsoft 对 JSON 缺失键不赋值，老玩家的 ui_prefs.json（只有 4 个键）
-#        反序列化后就是 DTO 初值；初值写成 false 会把"默认开启"直接冲成关闭。
-#  2. **读写成对**：Load() 必须 `ArmyMapLabel = dto.ArmyMapLabel;`，Save() 必须写回
-#     —— 这个文件历史上读写各漏过一次（ControlMapOn），不能再犯。
-#  3. **开关是属性**：getter 读 UiPrefs、setter 立刻落盘 ⇒ 两处按钮点一下即生效且重启保持。
-#  4. **Transpiler 不许有安装期判定**：Harmony 只装一次，安装期若按开关早退，
-#     「存成关 → 进游戏 → 再打开」这条路径下名称将永远不出现。
-#  5. **运行时两处判定必须在**：IsOnPrefix（关 ⇒ 放行原开发者模式门槛）、
-#     ArmyLabel（关 ⇒ 返回纯数字）。
-#  6. **设置窗口暴露**该开关（用户要的"可选"入口），六语键齐全且带 {0} 占位。
-#  7. **不许进 NML 配置**：用户铁律「设置精简到 10 项以内」⇒ default_config.json 里
-#     不许出现任何 army 配置项（本开关走 ui_prefs.json sidecar）。
+# Locked invariants (each backed by a mutation that really turns RED):
+#  1) Default ON: the UiPrefs field is `= true` AND the DTO initialiser is `= true`.
+#     Newtonsoft does not assign missing JSON keys, so an old ui_prefs.json (4 keys) lands on
+#     the DTO initialiser; a false initialiser silently flips the default to OFF.
+#  2) Read/write pair: Load() must assign `ArmyMapLabel = dto.ArmyMapLabel;`, Save() must write
+#     it back (this file has missed each side once before: ControlMapOn).
+#  3) The toggle is a property: the getter reads UiPrefs and the setter persists immediately,
+#     so a click takes effect both ways and survives a restart.
+#  4) No install-time gating in the Transpiler: Harmony installs once, so gating there would
+#     keep names hidden forever on the saved-off -> launch -> turn-on path.
+#  5) Both runtime gates stay: IsOnPrefix (off => vanilla developer-mode gate applies) and
+#     ArmyLabel (off => plain numbers only).
+#  6) The settings window exposes it (the optional entry the user asked for): 6 locale keys,
+#     each carrying a {0} placeholder.
+#  7) 2026-12-08 rule reversal: it MUST now live in the NML config. Every setting was merged into
+#     NML, so the old `army_map_label must never be a config item` rule is void; the new
+#     assertion is `if it is listed, it must be really wired` (Id in economy_advanced + callback).
 #
-# 教训（本次真实踩到）：用编辑工具改过 .ps1 后**必须**跑 tools\Fix-Ps1Bom.ps1，
-# 否则 BOM 丢失 ⇒ PowerShell 5.1 按 ANSI 读中文注释 ⇒ 紧跟其后的断言被吞进注释，
-# 变异静默变成 no-op（表现为"mutation did not turn RED"，极难自查）。
-# ─────────────────────────────────────────────────────────────────────────────
-
+# Hard lesson (hit twice in this repo): keep the UTF-8 BOM after editing a .ps1
+# (tools\Fix-Ps1Bom.ps1; tools\Test-Ps1Bom.ps1 guards it). Without a BOM PowerShell 5.1
+# decodes the file as ANSI, the tail byte of a CJK comment swallows the next newline, and the
+# assertion on the following line becomes part of the comment - the mutation then becomes a
+# silent no-op ("mutation did not turn RED"). Comments are English for the same reason.
+# -----------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 
@@ -64,32 +69,34 @@ function Strip-Comments([string]$s) {
 function Get-Violation {
     param([string]$Prefs, [string]$Reg, [string]$Patch, [string]$Set, [string]$Cfg, [hashtable]$Langs)
 
-    # ── 1) 默认开 ──
+    # 1) default on
     if ($Prefs -notmatch 'internal static bool ArmyMapLabel = true;') { return 'pref-default-must-be-true' }
     if ($Prefs -notmatch 'public bool ArmyMapLabel \{ get; set; \} = true;') { return 'dto-default-must-be-true' }
 
-    # ── 2) 读写成对 ──
+    # 2) read/write pair
     if ($Prefs -notmatch 'ArmyMapLabel = dto\.ArmyMapLabel;') { return 'load-must-read-the-key' }
     if ($Prefs -notmatch 'ArmyMapLabel = ArmyMapLabel,') { return 'save-must-write-the-key' }
 
-    # ── 3) 开关是属性：读 UiPrefs + setter 落盘 ──
+    # 3) the toggle is a property: getter reads UiPrefs, setter persists
     if ($Reg -notmatch 'internal static bool MapLabelEnabled\s*\{') { return 'toggle-must-be-a-property' }
-    # getter 必须**真的返回**偏好值：只匹配 'UiPrefs.ArmyMapLabel' 不够 —— setter 里也有这串，
-    # 变异"getter 改成 return true"会漏过去（本次就是这样抓到的，故锁到 return 语句本身）。
+    # The getter must REALLY return the pref: matching 'UiPrefs.ArmyMapLabel' alone is not enough
+    # because the setter contains the same text, so `return true` in the getter would slip through
+    # (that is exactly how this hole was found). Pin the return statement itself.
     if ($Reg -notmatch 'return EconomyMod\.Services\.UiPrefs\.ArmyMapLabel;') { return 'toggle-getter-must-return-the-pref' }
     if ($Reg -notmatch 'EconomyMod\.Services\.UiPrefs\.ArmyMapLabel = value;') { return 'toggle-setter-must-write-the-pref' }
     if ($Reg -notmatch 'UiPrefs\.Save\(\)') { return 'toggle-must-persist-on-set' }
     if ($Reg -notmatch 'internal static bool MapLabelActive\(\) => MapLabelEnabled && Enabled\(\);') { return 'map-label-active-must-combine-toggle-and-gate' }
 
-    # ── 4) Transpiler 不许有安装期判定（Harmony 只装一次）──
+    # 4) no install-time gating in the Transpiler (Harmony installs once)
     if ($Patch -match 'if \(!Core\.Military\.ArmyRegistry\.MapLabelActive\(\)\) return list;') { return 'transpiler-must-not-gate-at-install-time' }
 
-    # ── 5) 运行时两处判定必须在（IsOnPrefix + ArmyLabel）──
+    # 5) both runtime gates must stay (IsOnPrefix + ArmyLabel)
     $gateCount = ([regex]::Matches($Patch, 'if \(!Core\.Military\.ArmyRegistry\.MapLabelActive\(\)\)')).Count
     if ($gateCount -lt 2) { return ('runtime-gates-must-stay:' + $gateCount) }
 
-    # ── 6) 设置窗口暴露 + 六语 ──
-    # 锁带引号的键：裸子串会让 "settings_armylabel_typo" 也算通过（本次变异就是这样漏过的）
+    # 6) settings window exposure + 6 locales
+    # Pin the quoted key: a bare substring would let "settings_armylabel_typo" pass (that is how
+    # the settings-row mutation slipped through once).
     if ($Set -notmatch '"settings_armylabel"') { return 'settings-window-must-expose-the-toggle' }
     if ($Set -notmatch 'Core\.Military\.ArmyRegistry\.MapLabelEnabled = !Core\.Military\.ArmyRegistry\.MapLabelEnabled;') { return 'settings-window-toggle-must-flip-the-property' }
     foreach ($lf in @('ch.json', 'zh_tw.json', 'en.json', 'ja.json', 'ru.json', 'de.json')) {
@@ -98,10 +105,15 @@ function Get-Violation {
         if ($body -notmatch '"settings_armylabel"\s*:\s*"[^"]*\{0\}') { return ('locale-key-missing-or-no-placeholder:' + $lf) }
     }
 
-    # ── 7) 不许新增 NML 配置项（铁律：≤10 项）──
-    if ($Cfg -match 'army') { return 'must-not-add-an-11th-config-item' }
+    # 7) 2026-12-08 rule reversal: army_map_label MUST be in the NML economy_advanced group.
+    #    The old `settings surface <= 10 items / army label must not be in NML` rule was replaced
+    #    by the user request to merge every setting into NML. The new criterion is not `do not add`
+    #    but `if you add it, it must be wired`: Id inside the advanced group + matching callback.
+    if ($Cfg -notmatch '"Id"\s*:\s*"army_map_label"') { return 'advanced-group-must-expose-army_map_label' }
+    if ($Cfg -notmatch '"Callback"\s*:\s*"EconomyConfigCallbacks:OnArmyMapLabelChanged"') { return 'army-map-label-callback-must-be-OnArmyMapLabelChanged' }
 
-    # 【2026-10-26】每帧每支军队都会调 ArmyLabel：必须按军队缓存，否则每帧两次字符串分配（大起义时军队多）
+    # 2026-10-26: ArmyLabel runs per army per frame, so it must be cached per army (two string
+    # allocations per frame with many armies during a big uprising otherwise).
     if ($Patch -notmatch '_labelCache\.TryGetValue\(key, out hit\)') { return 'label-must-be-cached-per-army' }
     if ($Patch -notmatch 'hit\.Count == n && hit\.Name == name') { return 'label-cache-must-invalidate-on-count-or-name' }
     if ($Patch -notmatch 'internal const int LabelCacheMax = 512;') { return 'label-cache-must-be-bounded' }
@@ -112,7 +124,7 @@ function Get-Violation {
 
 $v = Get-Violation (Strip-Comments $prefs) (Strip-Comments $reg) (Strip-Comments $patch) (Strip-Comments $set) $cfg $langs
 if ($v -ne '') { Write-Host "TOGGLE_RED: $v"; exit 1 }
-Write-Host 'ARMY_LABEL_TOGGLE_GREEN: 地图军队名牌可选且默认开（DTO 初值 true ⇒ 老文件缺键也算开）+ 读写成对 + 属性读写即落盘 + Transpiler 无安装期判定（双向即时生效）+ 运行时两处判定 + 设置窗口与六语入口 + 不占 NML 那 10 项'
+Write-Host 'ARMY_LABEL_TOGGLE_GREEN: optional map army name plate, default ON (DTO initialiser true so an old file without the key is still ON) + read/write pair + property persists on set + no install-time Transpiler gate (both directions live) + two runtime gates + settings window and 6 locale entries + wired into the NML economy_advanced group (the old do-not-add rule is void)'
 
 $script:MutationCount = 0
 function Test-Mutation {
@@ -129,7 +141,8 @@ function Test-Mutation {
 $langsNoKey = @{}
 foreach ($lf in $LangFiles) { $langsNoKey[$lf] = ($langs[$lf] -replace '"settings_armylabel"\s*:[^\r\n]*', '') }
 
-# 老文件缺键 ⇒ DTO 初值决定默认值：初值 false 就等于"默认关闭"，直接违背用户口径
+# An old file without the key falls back to the DTO initialiser: an initialiser of false means
+# `default off`, which contradicts the user requirement.
 Test-Mutation -Name 'dto-default-dropped' -Prefs2 ($prefs.Replace('public bool ArmyMapLabel { get; set; } = true;', 'public bool ArmyMapLabel { get; set; }')) -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 $cfg -Langs2 $langs
 Test-Mutation -Name 'field-default-false' -Prefs2 ($prefs.Replace('internal static bool ArmyMapLabel = true;', 'internal static bool ArmyMapLabel = false;')) -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 $cfg -Langs2 $langs
 Test-Mutation -Name 'load-does-not-read' -Prefs2 ($prefs.Replace('ArmyMapLabel = dto.ArmyMapLabel;', '')) -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 $cfg -Langs2 $langs
@@ -140,7 +153,7 @@ Test-Mutation -Name 'install-time-gate-back' -Prefs2 $prefs -Reg2 $reg -Patch2 (
 Test-Mutation -Name 'runtime-gate-dropped' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('if (!Core.Military.ArmyRegistry.MapLabelActive()) return true;', 'if (false) return true;')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
 Test-Mutation -Name 'settings-row-missing' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 ($set.Replace('settings_armylabel', 'settings_armylabel_typo')) -Cfg2 $cfg -Langs2 $langs
 Test-Mutation -Name 'locale-key-missing' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 $cfg -Langs2 $langsNoKey
-Test-Mutation -Name 'eleventh-config-item' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 ($cfg -replace '"log_worldlog"', '"army_map_label": true, "log_worldlog"') -Langs2 $langs
+Test-Mutation -Name 'army-map-label-item-removed' -Prefs2 $prefs -Reg2 $reg -Patch2 $patch -Set2 $set -Cfg2 ($cfg -replace '"Id":\s*"army_map_label"', '"Id": "army_map_label_gone"') -Langs2 $langs
 
 Test-Mutation -Name 'label-cache-dropped' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('_labelCache.TryGetValue(key, out hit)', 'false')) -Set2 $set -Cfg2 $cfg -Langs2 $langs
 Test-Mutation -Name 'label-cache-not-invalidated' -Prefs2 $prefs -Reg2 $reg -Patch2 ($patch.Replace('hit.Count == n && hit.Name == name', 'hit.Count == n')) -Set2 $set -Cfg2 $cfg -Langs2 $langs

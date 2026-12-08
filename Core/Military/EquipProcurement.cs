@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EconomyMod.Core.Compat;
 using EconomyMod.Core.Treasury;
+using EconomyMod.Models;
 
 namespace EconomyMod.Core.Military
 {
@@ -41,8 +42,25 @@ namespace EconomyMod.Core.Military
 
         // ===== 列装定价（2026-12-07 用户要求：只花金币，且单价必须高于原版制造这件装备的总代价）=====
 
-        /// <summary>列装溢价：列装是「花钱买现成」，省了材料与工期，所以比自己造贵 50%。</summary>
-        private const float EquipPremium = 1.5f;
+        /// <summary>列装溢价：列装是「花钱买现成」，省了材料与工期，所以比自己造贵 50%。
+        ///
+        /// 【2026-12-08 · 并回 NML 模组设置】本来是 private const 1.5f，现改为读
+        /// <see cref="UnrestConfig.EquipPremium"/>（NML 高级设置 equip_premium，默认 1.5）。
+        /// 报价只在「面板刷新 / 真的列装」时各算一次，不在每帧路径，所以每次读配置没有性能代价。</summary>
+        private static float EquipPremium
+        {
+            get
+            {
+                try
+                {
+                    var c = UnrestConfig.Instance;
+                    if (c == null) return 1.5f;
+                    float v = c.EquipPremium;
+                    return (float.IsNaN(v) || float.IsInfinity(v) || v < 1f) ? 1.5f : v;
+                }
+                catch (System.Exception) { return 1.5f; }
+            }
+        }
 
         /// <summary>单价保底（金）：避免 bones 这类原料价极低的装备白送。</summary>
         private const int MinUnitPrice = 3;

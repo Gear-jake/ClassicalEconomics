@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using EconomyMod.Core.Treasury;
+using EconomyMod.Models;
 
 namespace EconomyMod.Core.Military
 {
@@ -35,8 +36,30 @@ namespace EconomyMod.Core.Military
         /// <summary>军人年饷基数（每人每年，金）——"上浮 30%" 就是在这个基数上算，不改既有的城主秩禄。</summary>
         internal const int AnnualPayPerHead = 10;
 
-        /// <summary>动员期军饷上浮比例。</summary>
-        internal const float UpliftRate = 0.30f;
+        /// <summary>
+        /// 动员期军饷**上浮比例**（= 倍率 − 1）。
+        ///
+        /// 【2026-12-08 · 并回 NML 模组设置】原先是 const 0.30f，现改为由
+        /// <see cref="UnrestConfig.MobilizeSalaryMultiplier"/>（NML 高级设置 mobilize_salary_mult，默认 1.3 倍）派生：
+        /// 设置面写「1.3 倍」比写「上浮 30%」更不容易被当成绝对金额。
+        /// 1.0 倍 ⇒ 上浮 0（动员不再加钱）；配置读不到 ⇒ 回落原来的 30%。
+        /// </summary>
+        internal static float UpliftRate
+        {
+            get
+            {
+                try
+                {
+                    var c = UnrestConfig.Instance;
+                    if (c == null) return 0.30f;
+                    float mult = c.MobilizeSalaryMultiplier;
+                    if (float.IsNaN(mult) || float.IsInfinity(mult)) return 0.30f;
+                    if (mult <= 1f) return 0f;
+                    return mult - 1f;
+                }
+                catch (System.Exception) { return 0.30f; }
+            }
+        }
 
         internal enum Result
         {

@@ -1,4 +1,4 @@
-Add-Type -AssemblyName System.Drawing
+﻿Add-Type -AssemblyName System.Drawing
 param([string]$tag='w')
 $f = 'C:\Users\Administrator\AppData\LocalLow\mkarpenko\WorldBox.real\Player.log'
 for ($i=1; $i -le 20; $i++) {

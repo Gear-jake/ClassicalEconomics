@@ -1,4 +1,4 @@
-param([int]$X=0, [int]$Y=0, [switch]$NoClick)
+﻿param([int]$X=0, [int]$Y=0, [switch]$NoClick)
 $ErrorActionPreference='Stop'
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Threading;

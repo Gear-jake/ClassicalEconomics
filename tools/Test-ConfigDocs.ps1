@@ -3,12 +3,15 @@
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 【设置面契约】2026-10-16 用户要求：「设置太复杂了 … 把设置精简到 10 个以内吧」
+# 【设置面契约】2026-10-16 立规 → 2026-12-08 用户改口后重写
 #
-# 本门禁取代原来"每个键都必须出现在设置界面"的 130 行大表，改成三条：
-#   1. **设置面 ≤ 10 项**：default_config.json / AllConfigIds 只许有这 10 个键，多一个即 RED；
-#   2. 这 10 个键必须**五处齐备**：json 项（类型/默认值/回调）+ UnrestConfig 字段 +
-#      AllConfigIds + 有界解析 + 回调方法 + 六语言（键与描述）+ 两个 README 提到该键；
+# 【2026-12-08 用户要求（原话）】「我说的模组设置不是这个自己做的设置，是 nml 带的模组设置，你把所有设置
+# 都并入到 nml 的里面去，还有，经济的各种泡沫多少，时期多长等等旧版本的设置内容也做入 nml 模组设置里的高级设置」。
+# 于是旧规「设置面 ≤ 10 项、多一个即 RED」作废，改成**分组契约 + 逐键五处齐备**：
+#   1. 只许两个分组：economy_general（一级门面，≤ 12 项）与 economy_advanced（高级设置，不限项数）；
+#      分组 id 即界面上的分组标题本地化键（NML 侧 title.text = LM.Get(groupId)）；
+#   2. 每个暴露键必须**五处齐备**：json 项（类型/回调名）+ UnrestConfig 字段（从回调体解析出来的那个）+ 
+#      AllConfigIds + 有界解析（case 或 TryGetValue）+ 回调方法 + 六语言（键与描述）+ 两个 README 提到该键；
 #   3. **内部调参不许被删**：UnrestConfig 字段总数仍然 ≥ 142（只是不再出现在设置界面）。
 #      2026-11-12 Wave1：国债/皇店整块移除后，9 个专属字段（NationDebt*/RoyalVenture*）按 D6 决策
 #      一并删掉，阈值随之从 150 校准到 142 —— 这是**有意的功能性删除**，不是调参被误删。
@@ -40,23 +43,35 @@ foreach ($loc in @('ch.json', 'en.json', 'zh_tw.json', 'ru.json', 'de.json', 'ja
     $langs[$loc] = [System.IO.File]::ReadAllText((Join-Path $Root "Locales\$loc"), $utf8)
 }
 
-# 暴露集（唯一真源：这张表）
-$Exposed = @(
-    @{ Id = 'econ_rework_enabled';  Type = 'SWITCH'; Val = 'true';  Field = 'EconReworkEnabled';  Callback = 'OnEconReworkEnabledChanged' },
-    @{ Id = 'nation_play_enabled';  Type = 'SWITCH'; Val = 'true';  Field = 'NationPlayEnabled';  Callback = 'OnNationPlayEnabledChanged' },
-    @{ Id = 'market_takeover';      Type = 'SWITCH'; Val = 'false'; Field = 'MarketTakeover';      Callback = 'OnMarketTakeoverChanged' },
-    @{ Id = 'pace_preset';          Type = 'TEXT';   Val = '1';     Field = 'PacePreset';         Callback = 'OnPacePresetChanged' },
-    @{ Id = 'difficulty_preset';    Type = 'TEXT';   Val = '1';     Field = 'DifficultyPreset';   Callback = 'OnDifficultyPresetChanged' },
-    @{ Id = 'perf_preset';          Type = 'TEXT';   Val = '1';     Field = 'PerfPreset';         Callback = 'OnPerfPresetChanged' },
-    @{ Id = 'ui_scale';             Type = 'TEXT';   Val = '1.2';   Field = 'UiScale';            Callback = 'OnUiScaleChanged' },
-    # 【Wave1 · 1-C】热键默认值 G -> K：G 被 719 原版 control_unit 占用（HotkeyLibrary.cs:617），
-    # 719 空闲字母仅 B/I/J/K/L，B 被 Supower、L 被 avbsConfigurations 占 ⇒ K。
-    @{ Id = 'nation_claim_hotkey';  Type = 'TEXT';   Val = 'K';     Field = 'NationClaimHotkey';  Callback = 'OnNationClaimHotkeyChanged' },
-    @{ Id = 'pause_on_panel_open';  Type = 'SWITCH'; Val = 'false'; Field = 'PauseOnPanelOpen';   Callback = 'OnPauseOnPanelOpenChanged' },
-    @{ Id = 'log_worldlog';         Type = 'SWITCH'; Val = 'false'; Field = 'LogToWorldLog';      Callback = 'OnLogChanged' }
-    @{ Id = 'hoi4_label_scale';      Type = 'TEXT';   Val = '1.0';   Field = 'Hoi4LabelScale';     Callback = 'OnHoi4LabelScaleChanged' },
-    @{ Id = 'hoi4_label_city_scale'; Type = 'TEXT';   Val = '0.42';  Field = 'Hoi4LabelCityScale'; Callback = 'OnHoi4LabelCityScaleChanged' }
-)
+# 暴露集（唯一真源 = default_config.json 本身）
+#
+# 【2026-12-08 · 用户要求「把所有设置都并入 NML 模组设置」】
+# 旧版这里是一张 12 行硬编码表，外加「设置面 ≤ 10/12 项」的硬上限。用户已明确改口：
+#   「我说的模组设置不是这个自己做的设置，是 nml 带的模组设置，你把所有设置都并入到 nml 的里面去，
+#     还有，经济的各种泡沫多少，时期多长等等旧版本的设置内容也做入 nml 模组设置里的高级设置」。
+# 因此上限改成**分组契约**：
+#   · economy_general  = 一级门面（日常只需要这几个）≤ $GeneralMaxItems 项；
+#   · economy_advanced = 高级设置（"平时不该碰"的全部可调项）不限项数。
+# 逐键的 Type / 回调名从 json 现读；"回调是否真的写进 UnrestConfig 字段"由 Get-Violation
+# 从**回调体**里解析（见第 2 节），所以新增一个键仍然只需要"五处齐备"，不用再回头改本表。
+$GeneralGroup = 'economy_general'
+$AdvancedGroup = 'economy_advanced'
+$GeneralMaxItems = 12
+
+$Exposed = @()
+$cfgSeed = $null
+try {
+    $cfgSeed = $jsonText | ConvertFrom-Json
+    foreach ($gname in @($AdvancedGroup, $GeneralGroup)) {
+        $prop = $cfgSeed.PSObject.Properties | Where-Object { $_.Name -eq $gname } | Select-Object -First 1
+        if ($null -eq $prop) { continue }
+        foreach ($it in @($prop.Value)) {
+            if ($null -ne $it.Id) {
+                $Exposed += @{ Id = $it.Id; Type = $it.Type; Callback = (($it.Callback -split ':')[-1]) }
+            }
+        }
+    }
+} catch { }
 
 function Get-Violation {
     param([string]$Json, [string]$Unrest, [string]$Cb, [string]$Readme, [string]$ReadmeEn, [hashtable]$Langs, [object[]]$Exposed)
@@ -67,34 +82,54 @@ function Get-Violation {
     foreach ($prop in $cfg.PSObject.Properties) { foreach ($it in @($prop.Value)) { if ($null -ne $it.Id) { $items += $it } } }
     if ($items.Count -eq 0) { return 'config-has-no-items' }
 
-    # ── 1) 设置面 ≤ 10 项，且恰好是这 10 个 ──
-    if ($items.Count -gt 12) { return "settings-surface-too-big: default_config.json has $($items.Count) items (max 12)" }
-    $jsonIds = @($items | ForEach-Object { $_.Id } | Sort-Object)
-    $wantIds = @($Exposed | ForEach-Object { $_.Id } | Sort-Object)
-    if (($jsonIds -join ',') -ne ($wantIds -join ',')) { return "settings-surface-mismatch: [$($jsonIds -join ',')] != [$($wantIds -join ',')]" }
+    # ── 1) 分组契约（取代旧的「设置面 ≤ 10/12 项」硬上限）──
+    #   economy_general  = 一级门面，≤ $GeneralMaxItems 项；
+    #   economy_advanced = 高级设置，不限项数（"平时不该碰"的全部可调项都在这里）。
+    # 分组 id 同时是 NML 配置窗口里的**分组标题本地化键**（已按 NeoModLoader.dll 1.2.1.1 逆向确认：
+    # ModConfigGrid.Setup 做的是 title.text = LM.Get(groupId)），所以只许这两组、且必须和代码里的常量一致。
+    $groupNames = @($cfg.PSObject.Properties | ForEach-Object { $_.Name })
+    if ($groupNames -notcontains $GeneralGroup) { return "group-missing: $GeneralGroup" }
+    if ($groupNames -notcontains $AdvancedGroup) { return "group-missing: $AdvancedGroup" }
+    foreach ($gname in $groupNames) {
+        if (($gname -ne $GeneralGroup) -and ($gname -ne $AdvancedGroup)) { return "group-not-allowed: $gname" }
+    }
+    $generalItems  = @($cfg.PSObject.Properties[$GeneralGroup].Value  | Where-Object { $null -ne $_.Id })
+    $advancedItems = @($cfg.PSObject.Properties[$AdvancedGroup].Value | Where-Object { $null -ne $_.Id })
+    if ($generalItems.Count -gt $GeneralMaxItems) { return "general-group-too-big: $($generalItems.Count) items (max $GeneralMaxItems)" }
+    if ($advancedItems.Count -lt 1) { return 'advanced-group-empty' }
+    $dupIds = @($items | Group-Object Id | Where-Object { $_.Count -gt 1 })
+    if ($dupIds.Count -gt 0) { return "config-duplicate-id: $($dupIds[0].Name)" }
 
     if (-not [regex]::IsMatch($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};')) { return 'allConfigIds-block-missing' }
     $idsBlock = [regex]::Match($Cb, 'AllConfigIds\s*=\s*\{[\s\S]*?\};').Value
-    $allIds = @([regex]::Matches($idsBlock, '"([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
-    if ($allIds.Count -gt 12) { return "allConfigIds-too-big: $($allIds.Count) ids (max 10)" }
-    if (($allIds -join ',') -ne ($wantIds -join ',')) { return "allConfigIds-mismatch: [$($allIds -join ',')]" }
+    $allIds = @([regex]::Matches($idsBlock, '"([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($allIds.Count -ne $items.Count) { return "allConfigIds-count-mismatch: $($allIds.Count) ids vs $($items.Count) config items" }
 
     # ── 2) 每个暴露键五处齐备 ──
     foreach ($e in $Exposed) {
         $item = @($items | Where-Object { $_.Id -eq $e.Id })
-        if ($item.Count -ne 1) { return "config-missing: $($e.Id)" }
+        if ($item.Count -ne 1) { return "config-missing-or-duplicated: $($e.Id)" }
         if ($item[0].Type -ne $e.Type) { return "config-wrong-type: $($e.Id) must be $($e.Type)" }
-        $v = if ($e.Type -eq 'SWITCH') { ([string]$item[0].BoolVal).ToLower() } else { [string]$item[0].TextVal }
-        if ($v -ne $e.Val) { return "config-wrong-default: $($e.Id) must be $($e.Val) (got $v)" }
         if ($item[0].Callback -ne ('EconomyConfigCallbacks:' + $e.Callback)) { return "config-wrong-callback: $($e.Id)" }
 
-        if (-not [regex]::IsMatch($Unrest, 'public\s+(bool|float|int|string)\s+' + [regex]::Escape($e.Field) + '\s*=')) {
-            return "unrest-field-missing: $($e.Field)"
-        }
-        if (-not $Cb.Contains($Q + $e.Id + $Q)) { return "allConfigIds-missing: $($e.Id)" }
+        if ($allIds -notcontains $e.Id) { return "allConfigIds-missing: $($e.Id)" }
         if (-not ($Cb.Contains('case "' + $e.Id + '"') -or $Cb.Contains('TryGetValue("' + $e.Id + '"'))) { return "sync-parse-missing: $($e.Id)" }
-        if (-not [regex]::IsMatch($Cb, 'public\s+static\s+void\s+' + [regex]::Escape($e.Callback) + '\s*\(')) {
-            return "callback-method-missing: $($e.Callback)"
+
+        # 回调方法必须存在，且**回调体**里真的写了 UnrestConfig 的字段（该字段还得在 UnrestConfig 里声明）
+        $decl = [regex]::Match($Cb, 'public\s+static\s+void\s+' + [regex]::Escape($e.Callback) + '\s*\([^)]*\)\s*\{([\s\S]*?)\n        \}')
+        if ($decl.Length -eq 0) { return "callback-method-missing: $($e.Callback)" }
+        $body = $decl.Groups[1].Value
+        $fields = @()
+        foreach ($f in [regex]::Matches($body, 'UnrestConfig\.Instance\.([A-Za-z_][A-Za-z0-9_]*)')) { $fields += $f.Groups[1].Value }
+        foreach ($al in [regex]::Matches($body, 'var\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*UnrestConfig\.Instance\s*;')) {
+            foreach ($f in [regex]::Matches($body, [regex]::Escape($al.Groups[1].Value) + '\.([A-Za-z_][A-Za-z0-9_]*)')) { $fields += $f.Groups[1].Value }
+        }
+        $fields = @($fields | Sort-Object -Unique)
+        if ($fields.Count -eq 0) { return "callback-writes-nothing: $($e.Callback)" }
+        foreach ($fname in $fields) {
+            if (-not [regex]::IsMatch($Unrest, 'public\s+(bool|float|int|string)\s+' + [regex]::Escape($fname) + '\s*=')) {
+                return "unrest-field-missing: $fname (callback $($e.Callback))"
+            }
         }
         foreach ($loc in ($Langs.Keys | Sort-Object)) {
             $text = $Langs[$loc]
@@ -130,7 +165,15 @@ function Get-Violation {
 
 $violation = Get-Violation $jsonText $unrest $cb $readme $readmeEn $langs $Exposed
 if ($violation -ne '') { Write-Host "CONFIG_DOCS_RED: $violation"; exit 1 }
-Write-Host 'CONFIG_DOCS_GREEN: 设置面恰好 12 项（json 与 AllConfigIds 一致），逐键五处齐备，内部调参 154 项仍在，两个预设成组下发'
+$nGen = 0
+$nAdv = 0
+if ($null -ne $cfgSeed) {
+    $pGen = $cfgSeed.PSObject.Properties | Where-Object { $_.Name -eq $GeneralGroup } | Select-Object -First 1
+    $pAdv = $cfgSeed.PSObject.Properties | Where-Object { $_.Name -eq $AdvancedGroup } | Select-Object -First 1
+    if ($null -ne $pGen) { $nGen = @($pGen.Value | Where-Object { $null -ne $_.Id }).Count }
+    if ($null -ne $pAdv) { $nAdv = @($pAdv.Value | Where-Object { $null -ne $_.Id }).Count }
+}
+Write-Host ("CONFIG_DOCS_GREEN: 两分组契约成立（economy_general {0} 项 / economy_advanced {1} 项，json 与 AllConfigIds 一致，无重复 Id），逐键五处齐备，内部调参仍在，两个预设成组下发" -f $nGen, $nAdv)
 
 $script:MutationCount = 0
 function Test-Mutation {

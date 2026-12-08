@@ -1,4 +1,4 @@
-# 统一解析 C# 编译器：避免门禁硬编码 Visual Studio 路径（本机 VS18 BuildTools 不存在）。
+﻿# 统一解析 C# 编译器：避免门禁硬编码 Visual Studio 路径（本机 VS18 BuildTools 不存在）。
 # 优先级：Roslyn csc.exe（若存在）→ dotnet SDK 的 csc.dll（用 dotnet exec 调用）→ 旧 .NET Framework csc.exe（仅兜底）。
 # 用法：dot-source 本文件，然后 & $csc @cscPre <参数>。
 
