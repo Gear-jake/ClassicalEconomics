@@ -97,7 +97,7 @@ namespace EconomyMod.Core
             try
             {
                 if (!_logged.Add(pMsg)) return;
-                Core.RuntimeLog.Log("[国家窗口] " + pMsg);
+                Core.RuntimeLog.Debug("[国家窗口] " + pMsg);
             }
             catch (System.Exception) { }
         }

@@ -39,6 +39,8 @@ namespace EconomyMod.Core.Military
             {
                 int cap = -1;
                 try { cap = city.getMaxWarriors(); } catch (Exception) { cap = -1; }
+                // 【2026-12-08】军械法：每城征兵上限 +N（原版无「军团数上限」，所以把 ArmyCapBonus 消费在这里）
+                try { if (cap > 0) cap += EconomyMod.Core.Nation.LawEngine.ArmyCapBonus; } catch (Exception) { }
                 // 【2026-11-30 规范审查】读不到上限时**不能**当"无上限"处理（否则整城被征兵）
                 if (cap <= 0) return 0;
                 int cur = 0;

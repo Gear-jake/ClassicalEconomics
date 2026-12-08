@@ -43,10 +43,10 @@ namespace EconomyMod.UI
 
         UseColumn(1);
         Header("性别");
-        Row("男", male.ToString("N0"));
-        Row("女", female.ToString("N0"));
+        Row("男", male.ToString("0"));
+        Row("女", female.ToString("0"));
         Sep();
-        Row("合计", (male + female).ToString("N0"), Gold);
+        Row("合计", (male + female).ToString("0"), Gold);
     }
     }
 }

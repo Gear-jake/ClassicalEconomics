@@ -87,8 +87,8 @@ namespace EconomyMod.UI
                 chart.SetChartData(new float[][] { values }, new[] { UIStyles.Gold }, null,
                     phases, 1, vmin - pad, vmax2 + pad, true, false, 0f, 0f);
                 AddLine(UIHelpers.Lf("cabinet_gdp_chart_now",
-                    values[values.Length - 1].ToString("N0"),
-                    vmin.ToString("N0"), vmax2.ToString("N0")), Muted, 11f);
+                    values[values.Length - 1].ToString("0"),
+                    vmin.ToString("0"), vmax2.ToString("0")), Muted, 11f);
             }
             catch (System.Exception) { }
         }

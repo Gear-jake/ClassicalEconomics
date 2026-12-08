@@ -315,8 +315,8 @@ namespace EconomyMod.UI
                 case RoyalDirectiveKind.TreasuryTarget:
                     {
                         string now = string.Empty;
-                        try { now = "（现 " + TrustEngine.TreasuryNow().ToString("N0") + " 金）"; } catch (Exception) { }
-                        return "国库达到 " + d.TargetValue.ToString("N0") + " 金" + now;
+                        try { now = "（现 " + TrustEngine.TreasuryNow().ToString("0") + " 金）"; } catch (Exception) { }
+                        return "国库达到 " + d.TargetValue.ToString("0") + " 金" + now;
                     }
                 case RoyalDirectiveKind.Conquest:
                     {

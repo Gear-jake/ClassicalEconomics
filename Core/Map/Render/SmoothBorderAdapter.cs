@@ -19,11 +19,11 @@ namespace EconomyMod.Core.Map.Render
             try
             {
                 var target = AccessTools.Method(typeof(ZoneCalculator), "applyMetaColorsToZone");
-                if (target == null) { Core.RuntimeLog.Log("平滑边境 v3：未找到 applyMetaColorsToZone（跳过）"); return; }
+                if (target == null) { Core.RuntimeLog.Warn("平滑边境 v3：未找到 applyMetaColorsToZone（跳过）"); return; }
                 new Harmony(HarmonyId).Patch(target, prefix: new HarmonyMethod(typeof(SmoothBorderAdapter), nameof(OnColorZone)));
                 Core.RuntimeLog.Log("平滑边境 v3：已接管 applyMetaColorsToZone（四层结构）");
             }
-            catch (Exception e) { Core.RuntimeLog.Log("平滑边境 v3 安装失败：" + e.Message); }
+            catch (Exception e) { Core.RuntimeLog.Error("平滑边境 v3 安装失败：" + e.Message); }
         }
 
         internal static bool Enabled
@@ -59,7 +59,7 @@ namespace EconomyMod.Core.Map.Render
                 if (++_errors >= 20)
                 {
                     _tripped = true;
-                    Core.RuntimeLog.Log("平滑边境 v3 熔断：连续 20 次异常，已停用本图层渲染（游戏可继续）。首个异常：" + e.GetType().Name + " " + e.Message);
+                    Core.RuntimeLog.Error("平滑边境 v3 熔断：连续 20 次异常，已停用本图层渲染（游戏可继续）。首个异常：" + e.GetType().Name + " " + e.Message);
                 }
                 return true;
             }

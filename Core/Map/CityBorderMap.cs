@@ -112,7 +112,7 @@ namespace EconomyMod.Core.Map
             if (!_mapYieldLogged)
             {
                 _mapYieldLogged = true;
-                Core.RuntimeLog.Log("[地图] 大型模组在场 ⇒ 平滑边境整体让位（不再接管 ZoneCalculator）");
+                Core.RuntimeLog.Warn("[地图] 大型模组在场 ⇒ 平滑边境整体让位（不再接管 ZoneCalculator）");
             }
             return true;
         }
@@ -141,7 +141,7 @@ namespace EconomyMod.Core.Map
                 _paintWatch += pDelta;
                 if (_paintWatch < 60f) return;
                 _paintWarned = true;
-                Core.RuntimeLog.Log("[地图][警告] 帝盒在场且 60 秒内 applyMetaColorsToZone 前缀一次都没执行 —— 平滑边境被它的同名前缀压掉（Harmony 先到先得）。");
+                Core.RuntimeLog.Warn("[地图][警告] 帝盒在场且 60 秒内 applyMetaColorsToZone 前缀一次都没执行 —— 平滑边境被它的同名前缀压掉（Harmony 先到先得）。");
             }
             catch (System.Exception) { }
         }
@@ -736,7 +736,7 @@ namespace EconomyMod.Core.Map
             _diagAt=Time.unscaledTime+60f;
             try
             {
-                Core.RuntimeLog.Log("城市边界基础版：layer="+(layer!=null?layer.map_mode.ToString():"null")
+                Core.RuntimeLog.Debug("城市边界基础版：layer="+(layer!=null?layer.map_mode.ToString():"null")
                     +" zones="+(calculator!=null&&calculator.zones!=null?calculator.zones.Count:0)
                     +" 色板="+colors.Count+" 待重建="+reshape.Count+" 脏块="+repaint.Count
                     +" 几何="+GeometryBuilds+" 上传="+PaintPasses+" 视区待采样="+visibleShapes.Count+" 待发布="+stagedZones.Count+" 围攻="+capturePlans.Count+" 推进块="+occupation.Count);
@@ -747,7 +747,7 @@ namespace EconomyMod.Core.Map
         {
             if(_faultLogged)return;
             _faultLogged=true;
-            try{Core.RuntimeLog.Log("城市边界：发布异常 "+e.GetType().Name+": "+e.Message);}catch(Exception){}
+            try{Core.RuntimeLog.Error("城市边界：发布异常 "+e.GetType().Name+": "+e.Message);}catch(Exception){}
         }
     }
 }

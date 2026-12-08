@@ -413,7 +413,7 @@ namespace EconomyMod.Core
             try
             {
                 if (!_logged.Add(pMessage)) return;
-                RuntimeLog.Log("[军队窗口] " + pMessage);
+                RuntimeLog.Warn("[军队窗口] " + pMessage);
             }
             catch (Exception) { }
         }

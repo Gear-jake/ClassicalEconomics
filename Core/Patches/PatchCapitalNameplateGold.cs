@@ -27,13 +27,13 @@ namespace EconomyMod.Core.Patches
             try
             {
                 var m = AccessTools.Method(typeof(NameplateText), "showTextCity");
-                if (m == null) { RuntimeLog.Log("[铭牌] 拿不到 showTextCity"); return; }
+                if (m == null) { RuntimeLog.Warn("[铭牌] 拿不到 showTextCity"); return; }
                 _textField = AccessTools.Field(typeof(NameplateText), "_text_name");
                 var harmony = new Harmony("com.classicaleconomics.capitalgold");
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(PatchCapitalNameplateGold), nameof(Postfix)));
                 RuntimeLog.Log("[铭牌] 首都金边补丁已安装");
             }
-            catch (Exception e) { RuntimeLog.Log("[铭牌] 首都金边补丁失败：" + e.Message); }
+            catch (Exception e) { RuntimeLog.Error("[铭牌] 首都金边补丁失败：" + e.Message); }
         }
 
         private static void Postfix(NameplateText __instance, City pMetaObject)
@@ -54,7 +54,7 @@ namespace EconomyMod.Core.Patches
                     outline = text.gameObject.AddComponent<Outline>();
                     outline.effectDistance = new Vector2(1f, -1f);
                     outline.effectColor = Gold;
-                    try { RuntimeLog.Log("[铭牌] 给首都名字补了描边组件：" + pMetaObject.name); } catch (Exception) { }
+                    try { RuntimeLog.Debug("[铭牌] 给首都名字补了描边组件：" + pMetaObject.name); } catch (Exception) { }
                     return;
                 }
 

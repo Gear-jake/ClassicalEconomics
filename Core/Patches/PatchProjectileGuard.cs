@@ -56,7 +56,7 @@ namespace EconomyMod.Core.Patches
                 _logged = true;
                 try
                 {
-                    Core.RuntimeLog.Log("抛射物兜底：捕获 " + __exception.GetType().Name + "（" + __exception.Message
+                    Core.RuntimeLog.Warn("抛射物兜底：捕获 " + __exception.GetType().Name + "（" + __exception.Message
                         + "）；后续同类异常静默吞掉，累计计数见运行时诊断");
                 }
                 catch (Exception) { }

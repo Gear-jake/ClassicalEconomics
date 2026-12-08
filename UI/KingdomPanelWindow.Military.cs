@@ -76,7 +76,7 @@ namespace EconomyMod.UI
                 bool isSel = selected != null && SafeArmyId(selected) == id;
 
                 LinkRow(ArmyRegistry.LabelOf(army),
-                    (isSel ? "▶ " : string.Empty) + count.ToString("N0") + " " + UIHelpers.L("kp_mil_people"),
+                    (isSel ? "▶ " : string.Empty) + count.ToString("0") + " " + UIHelpers.L("kp_mil_people"),
                     () => { _milSelectedArmyId = SafeArmyId(army); RefreshNow(); }, army, "army");
 
                 if (!isSel) continue;
@@ -118,7 +118,7 @@ namespace EconomyMod.UI
             {
                 Row(UIHelpers.L("kp_mil_mob_state"),
                     UIHelpers.Lf("kp_mil_mob_active", start, end), Cyan);
-                Row(UIHelpers.L("kp_mil_mob_conscripts"), conscripts.ToString("N0") + " " + UIHelpers.L("kp_mil_people"));
+                Row(UIHelpers.L("kp_mil_mob_conscripts"), conscripts.ToString("0") + " " + UIHelpers.L("kp_mil_people"));
                 Row(UIHelpers.L("kp_mil_mob_pay"),
                     "×" + ArmyMobilization.SalaryMultiplier(kingdom).ToString("F2"), Gold);
 
@@ -133,7 +133,7 @@ namespace EconomyMod.UI
             {
                 Row(UIHelpers.L("kp_mil_mob_state"), UIHelpers.L("kp_mil_mob_idle"), Muted);
                 Row(UIHelpers.L("kp_mil_mob_cost"),
-                    ArmyMobilization.BountyPerHead.ToString("N0") + " " + UIHelpers.L("kp_mil_gold") + " / " + UIHelpers.L("kp_mil_people"), Gold);
+                    ArmyMobilization.BountyPerHead.ToString("0") + " " + UIHelpers.L("kp_mil_gold") + " / " + UIHelpers.L("kp_mil_people"), Gold);
 
                 MakeButton(_page, UIHelpers.L("kp_mil_mob_btn"), NavOn, _colX, _y, _colW, 30f, () =>
                 {

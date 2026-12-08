@@ -85,7 +85,7 @@ namespace EconomyMod.Core.Patches
                     if (!_logged)
                     {
                         _logged = true;
-                        try { Core.RuntimeLog.Log("手持物渲染兜底：发现空手部贴图集合，已跳过（避免 Parallel 内 NRE 卡死）"); } catch (Exception) { }
+                        try { Core.RuntimeLog.Warn("手持物渲染兜底：发现空手部贴图集合，已跳过（避免 Parallel 内 NRE 卡死）"); } catch (Exception) { }
                     }
                     __result = null;
                     return false;

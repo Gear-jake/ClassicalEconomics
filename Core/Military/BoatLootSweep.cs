@@ -59,7 +59,7 @@ namespace EconomyMod.Core.Military
                 if (total > 0L)
                 {
                     try { EconomyMod.Core.Treasury.NationTreasury.Instance.Credit(total, "boat_loot_sweep"); } catch (Exception) { }
-                    try { RuntimeLog.Log("[船只] 战利品收归国库：" + boats + " 艘 · " + total + " 金（" + year + " 年）"); } catch (Exception) { }
+                    try { RuntimeLog.Debug("[船只] 战利品收归国库：" + boats + " 艘 · " + total + " 金（" + year + " 年）"); } catch (Exception) { }
                 }
             }
             catch (Exception) { }

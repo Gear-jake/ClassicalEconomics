@@ -85,7 +85,7 @@ namespace EconomyMod.Core
                                 parts.AppendFormat(CultureInfo.InvariantCulture, " {0}={1:F1}ms", childNames[j], childMs);
                         }
                         FrameScriptProbe.AppendFrame(parts, previousScriptFrame);
-                        RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+                        RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                             "性能·PlayerLoop：当前帧号={0} 间隔={1:F1}ms{2} 脚本帧号={3}", Time.frameCount, interval, parts, previousScriptFrame));
                     }
                     for (int j = 0; j < childTicks.Count; j++) childTicks[j] = 0;

@@ -100,7 +100,7 @@ namespace EconomyMod.Core.Patches
             //   两边都往里塞会互相盖。GDP 只是我们的一条读数 ⇒ 它在家时让位。
             if (Core.Compat.ModFlags.Diplomacy)
             {
-                Core.RuntimeLog.Log("[铭牌] 外交大修在场 ⇒ GDP 铭牌让位（不挂 NameplateText.setText）");
+                Core.RuntimeLog.Warn("[铭牌] 外交大修在场 ⇒ GDP 铭牌让位（不挂 NameplateText.setText）");
                 return;
             }
 

@@ -55,20 +55,20 @@ namespace EconomyMod.Core.Patches
                     if (!HasHarmonyPatch(type)) continue;
                     if (IsCovered(type)) continue;
                     string name = string.IsNullOrEmpty(type.FullName) ? type.Name : type.FullName;
-                    RuntimeLog.Log("[补丁] 未登记: " + name);
+                    RuntimeLog.Warn("[补丁] 未登记: " + name);
                     Debug.LogWarning("[ClassicalEconomics] [补丁] 未登记: " + name);
                     unregistered++;
                 }
                 if (unregistered > 0)
                 {
                     string line = "[补丁] 未登记合计 " + unregistered + " 个注解补丁类型（只告警：补丁能装，但健康表看不见它）";
-                    RuntimeLog.Log(line);
+                    RuntimeLog.Warn(line);
                     Debug.LogWarning("[ClassicalEconomics] " + line);
                 }
             }
             catch (Exception e)
             {
-                try { RuntimeLog.Log("[补丁] 未登记自检跳过：" + e.Message); } catch (Exception) { }
+                try { RuntimeLog.Warn("[补丁] 未登记自检跳过：" + e.Message); } catch (Exception) { }
             }
         }
 

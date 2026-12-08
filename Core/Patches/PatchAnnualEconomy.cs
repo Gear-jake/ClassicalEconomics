@@ -45,7 +45,7 @@ namespace EconomyMod.Core.Patches
                 _watch += pDelta;
                 if (_watch < 120f) return;
                 _warned = true;
-                Core.RuntimeLog.Log("[年度][警告] 大型模组在场且 120 秒内 MapBox.updateObjectAge 的后缀一次都没跑 —— 年度经济被它的同名前缀压掉了（Harmony 先到先得）。");
+                Core.RuntimeLog.Warn("[年度][警告] 大型模组在场且 120 秒内 MapBox.updateObjectAge 的后缀一次都没跑 —— 年度经济被它的同名前缀压掉了（Harmony 先到先得）。");
             }
             catch (System.Exception) { }
         }

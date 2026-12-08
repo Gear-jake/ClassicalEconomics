@@ -22,7 +22,7 @@ namespace EconomyMod.Core.Patches
             //   我们的商队换皮只是观感 ⇒ 它们在场时整体让位，避免路径互相覆盖出空贴图。
             if (Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Civilizations)
             {
-                Core.RuntimeLog.Log("[商队] 帝盒/Civilizations 在场 ⇒ 商队换皮让位（不挂 getUnitTexturePath）");
+                Core.RuntimeLog.Warn("[商队] 帝盒/Civilizations 在场 ⇒ 商队换皮让位（不挂 getUnitTexturePath）");
                 return;
             }
 
@@ -31,12 +31,12 @@ namespace EconomyMod.Core.Patches
             try
             {
                 var m = AccessTools.Method(typeof(ActorTextureSubAsset), "getUnitTexturePath");
-                if (m == null) { RuntimeLog.Log("[商队] 换贴图补丁：拿不到 getUnitTexturePath"); return; }
+                if (m == null) { RuntimeLog.Warn("[商队] 换贴图补丁：拿不到 getUnitTexturePath"); return; }
                 var harmony = new Harmony(HarmonyId);
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(PatchCaravanStateSkin), nameof(Postfix)));
                 RuntimeLog.Log("[商队] 状态换贴图补丁已安装");
             }
-            catch (Exception e) { RuntimeLog.Log("[商队] 换贴图补丁失败：" + e.Message); }
+            catch (Exception e) { RuntimeLog.Error("[商队] 换贴图补丁失败：" + e.Message); }
         }
 
         /// <summary>载货时把皮肤路径的最后一档换成另一套（原版 skin 变体），空载时保持原样。</summary>

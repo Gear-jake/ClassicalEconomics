@@ -51,7 +51,7 @@ namespace EconomyMod.Core.Patches
             if (!_logged)
             {
                 _logged = true;
-                try { Core.RuntimeLog.Log("死亡检查兜底：捕获 " + __exception.GetType().Name + "（" + __exception.Message + "），后续同类静默"); } catch (Exception) { }
+                try { Core.RuntimeLog.Warn("死亡检查兜底：捕获 " + __exception.GetType().Name + "（" + __exception.Message + "），后续同类静默"); } catch (Exception) { }
             }
             return null;
         }

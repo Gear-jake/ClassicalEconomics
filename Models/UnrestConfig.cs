@@ -458,6 +458,19 @@ namespace EconomyMod.Models
         /// <summary>商队开关（线 P4，往返制）。</summary>
         public bool CaravanEnabled = true;
 
+        /// <summary>
+        /// 【2026-12-08 · 用户问「为什么商队无法隐藏」】地图上**商队路线与标记**的显示开关。
+        ///
+        /// 与 <see cref="CaravanEnabled"/> 是两件事，不要合并：
+        ///   · <c>CaravanEnabled</c> 管**生成/派发** —— 关掉只是不再派出新商队，已在途的那批照旧画完；
+        ///   · <c>CaravanVisible</c> 管**画面** —— 关掉立刻把已画出来的路线与标记全部藏起来，派发照旧，
+        ///     再打开时按当前在途商队完整重画（关一次再开必须能恢复，见 <see cref="UI.CaravanRouteOverlay"/>）。
+        ///
+        /// 读取点：UI/CaravanRouteOverlay.LateUpdate（每帧首判）；写入口：二级设置页「商队 → 商队显示」。
+        /// 持久化走 config.json 的 <c>caravan_visible</c> 键（EconomyConfigCallbacks.SetConfigBool）。
+        /// </summary>
+        public bool CaravanVisible = true;
+
         // ===== 【M2 航海贸易】内部调参（不进 default_config.json）=====
         /// <summary>海运贸易模块总开关。</summary>
         public bool SeaTradeEnabled = true;
@@ -521,6 +534,14 @@ namespace EconomyMod.Models
         // ===== 【日志】默认只留年度摘要；逐人/逐城明细需手动打开 =====
         /// <summary>明细日志开关（逐市民消费、逐城市价/进贡、金库结算、锻造失败、死亡遗产）。默认 false。</summary>
         public bool LogVerbose = false;
+
+        /// <summary>
+        /// 【2026-12-08 用户要求】runtime.log 的**分级阈值**（0–3）：
+        /// 0=关闭（一行都不写）/ 1=仅错误 / 2=重要（Error+Warn+Info，**默认**）/ 3=全部（含 Debug 高频诊断）。
+        /// 过滤在 RuntimeLog 写盘前判定：低于阈值的一律不落盘；带 Func&lt;string&gt; 的惰性重载连字符串都不拼。
+        /// 界面键名 settings_log_verbosity（UI 由 settings-advanced 接线）。
+        /// </summary>
+        public int LogVerbosity = 2;
 
         /// <summary>【排障开关】军队名牌/兵力数字接管（PatchArmyLabel）。默认 false：一旦它和原版列表窗口打架，关掉即可排除。</summary>
         public bool ArmyLabelEnabled = true;   // 【2026-11-20】恢复默认开启（之前默认 false 导致「地图军队名牌」设置看起来失效）

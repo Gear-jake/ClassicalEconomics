@@ -57,7 +57,7 @@ namespace EconomyMod.Core
                     }
                 }
             }
-            catch (System.Exception e) { RuntimeLog.Log("性能·原版探针安装失败：" + e.Message); }
+            catch (System.Exception e) { RuntimeLog.Warn("性能·原版探针安装失败：" + e.Message); }
         }
 
         private static double _updateEntryInterval;
@@ -120,7 +120,7 @@ namespace EconomyMod.Core
             if (ms >= 110)
             {
                 int previousFrame = Time.frameCount - 1;
-                RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+                RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                     "性能·长间隔：帧号={0} 间隔={1:F1}ms 上帧MapUpdate={2:F1}ms",
                     previousFrame, ms, _frame == previousFrame ? _nativeUpdate : -1));
             }
@@ -147,12 +147,12 @@ namespace EconomyMod.Core
             }
             double p95 = _comparisonMs[Mathf.CeilToInt(count * .95f) - 1];
             double p99 = _comparisonMs[Mathf.CeilToInt(count * .99f) - 1];
-            RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+            RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                 "性能·帧分布：时长={0:F2}s 样本={1} P95={2:F2}ms P99={3:F2}ms 最大={4:F2}ms >=50ms:{5} >=110ms:{6} 显示={7} {8}×{9} 同步={10} 帧率上限={11}",
                 seconds, count, p95, p99, _comparisonMs[count - 1], above50, above110,
                 _comparisonMode, _comparisonWidth, _comparisonHeight, _comparisonSync, _comparisonCap) +
                 (partial ? " 窗口=部分" : " 窗口=完整"));
-            if (_unityTimings != null) RuntimeLog.Log("性能·Unity计时：本窗口有效样本=" + _timingCount);
+            if (_unityTimings != null) RuntimeLog.Debug("性能·Unity计时：本窗口有效样本=" + _timingCount);
             _timingCount = 0;
         }
 
@@ -170,7 +170,7 @@ namespace EconomyMod.Core
                 if (!FrameTimingManager.IsFeatureEnabled())
                 {
                     _timingUnavailable = true;
-                    RuntimeLog.Log("性能·Unity计时：当前构建未启用 Frame Timing Stats");
+                    RuntimeLog.Warn("性能·Unity计时：当前构建未启用 Frame Timing Stats");
                     return;
                 }
                 _unityTimings = new FrameTiming[1];
@@ -185,7 +185,7 @@ namespace EconomyMod.Core
             if (timing.cpuFrameTime < 50 && timing.gpuFrameTime < 50) return;
             if (_loggedUnitySpikes >= 20) return;
             _loggedUnitySpikes++;
-            RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+            RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                 "性能·Unity计时：读取帧={0} 时间戳={1} CPU帧={2:F1}ms 主线程={3:F1}ms 渲染线程={4:F1}ms 呈现等待={5:F1}ms GPU={6:F1}ms",
                 Time.frameCount, timing.frameStartTimestamp, timing.cpuFrameTime, timing.cpuMainThreadFrameTime,
                 timing.cpuRenderThreadFrameTime, timing.cpuMainThreadPresentWaitTime, timing.gpuFrameTime));
@@ -196,7 +196,7 @@ namespace EconomyMod.Core
             if (__state == 0) return;
             double ms = (Stopwatch.GetTimestamp() - __state) * 1000d / Stopwatch.Frequency;
             if (ms < 15) return;
-            RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+            RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                 "性能·启动回调：帧号={0} 方法={1}.{2} 耗时={3:F1}ms", Time.frameCount,
                 __originalMethod.DeclaringType.Name, __originalMethod.Name, ms) +
                 (__originalMethod.DeclaringType == typeof(SmoothLoader) ? " 加载步骤=" + SmoothLoader.latest_called_id : ""));
@@ -254,7 +254,7 @@ namespace EconomyMod.Core
                 if (_frame == frame - 1 && elapsed >= 50f && Time.unscaledTime >= _nextLog)
                 {
                     _nextLog = Time.unscaledTime + 2f;
-                    RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+                    RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                         "性能·低帧：帧={0:F1}ms runner={1:F1}ms 地图={2:F1}ms 铭牌={3:F1}ms 前台={4} 加载={5} 子段={6}:{7:F1}ms GC={8}/{9}/{10} 模拟={11:F1}ms 绘制={12:F1}ms 年界经济={13:F1}ms MapUpdate={14:F1}ms MapLateUpdate={15:F1}ms Map入口间隔={16:F1}ms 帧号={17}",
                         elapsed, _runner, _map, _labels, _foreground, _loading || _mapRanLoadingThisFrame,
                         hasDetail ? _detailNames[previousSlot] ?? "-" : "-", hasDetail ? _detailMs[previousSlot] : 0, gc0 - _gc0, gc1 - _gc1, gc2 - _gc2, _simulation, _render, _economyAgeHook,

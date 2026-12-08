@@ -107,7 +107,7 @@ namespace EconomyMod.Core
             if (ms < 12 || _reported >= MaxReports || !Application.isFocused ||
                 !Names.TryGetValue(__originalMethod, out string name)) return;
             _reported++;
-            RuntimeLog.Log(string.Format(CultureInfo.InvariantCulture,
+            RuntimeLog.Debug(string.Format(CultureInfo.InvariantCulture,
                 "性能·脚本回调：帧号={0} 耗时={1:F1}ms 加载={2} 方法={3}",
                 Time.frameCount, ms, SmoothLoader.isLoading(), name));
         }

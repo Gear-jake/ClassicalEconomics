@@ -355,7 +355,7 @@ namespace EconomyMod.Core
             if (score < AllianceScoreNeeded)
             {
                 msgKey = "toast_dip_alliance_refused";
-                RuntimeLog.Log("[外交] 结盟被拒：" + b.name + " 关系 " + score + " < " + AllianceScoreNeeded);
+                RuntimeLog.Debug("[外交] 结盟被拒：" + b.name + " 关系 " + score + " < " + AllianceScoreNeeded);
                 return false;
             }
 
@@ -431,7 +431,7 @@ namespace EconomyMod.Core
             if (pactScore < PactScoreNeeded)
             {
                 msgKey = "toast_dip_alliance_refused";
-                RuntimeLog.Log("[外交] 通商协定被拒：" + target.name + " 关系 " + pactScore + " < " + PactScoreNeeded);
+                RuntimeLog.Debug("[外交] 通商协定被拒：" + target.name + " 关系 " + pactScore + " < " + PactScoreNeeded);
                 return false;
             }
 

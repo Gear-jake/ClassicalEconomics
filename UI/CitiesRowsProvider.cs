@@ -47,7 +47,7 @@ namespace EconomyMod.UI
                 try { zones = city.zones != null ? city.zones.Count : 0; } catch (Exception) { }
                 try { loyalty = city.getLoyalty(pForceRecalc: true); } catch (Exception) { }
 
-                string value = pop.ToString("N0") + " 人 · " + army + " 军 · " + zones + " 区 · "
+                string value = pop.ToString("0") + " 人 · " + army + " 军 · " + zones + " 区 · "
                     + (loyalty >= 0 ? loyalty + "%" : "-");
 
                 canvas.LinkRow((capital ? "★ " : "") + EconomyMod.Core.GameHelpers.SafeCityName(city), value, null, city, "city");

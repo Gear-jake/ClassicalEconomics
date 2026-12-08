@@ -45,7 +45,14 @@ namespace EconomyMod.UI
         // 数据格区：1 行 = 46（8 格）；窄面板（单列档）拆成 2 行 × 4 格 = 86 —— 窄了就减格数，不缩字
         private const float TilesRowH = 40f;
         private float _tilesH = 46f;
-        private int _pageColumns = 3;   // 内容分栏档位（3/2/1），RefreshNow 按面板可用宽算出
+        private int _pageColumns = 3;   // **正文分栏**档位（3/2/1），RefreshNow 按面板可用宽算出
+        // 【2026-12-08 · 统计区】判据与正文分栏解耦：只看「8 格的最小宽是否放得下」——
+        //   8 × TilesMinW + 7 × TileGap <= 可用设计宽 ⇒ 单行 8 格；否则 2 × 4（每格更宽，绝不挤）。
+        private const float TilesMinW = 92f;   // 单格最小宽（图标 22 + 文本区）
+        private const float TileGap = 6f;      // 格间距（旧实现每格 w-6 硬减，等于没有间距）
+        private int _tilesPerRow = 8;          // 每行格数（8 / 4）：RefreshNow 定，BuildTiles 只读
+        private int _tilesRows = 1;            // 统计区行数（1 / 2）
+        private string _tilesLogSig;           // 诊断日志去重签名
 
         // 科技页随科技树整块移除（与其他模组冲突），分页恢复到 7 个
         private static readonly string[] NavKeys = { "kp_tab_overview", "kp_tab_econ", "kp_tab_city", "kp_tab_pop", "kp_tab_policy", "kp_tab_military", "kp_tab_diplo_war" };
@@ -108,6 +115,11 @@ namespace EconomyMod.UI
         private float _contentUnitH;          // 内容高（画布单位）
         private float _viewUnitH;             // 可视高（画布单位）
         private bool _scrollOn;               // 内容高 > 可视高 ⇒ 需要滚动
+        // 【2026-12-08 · 滚动条可见】条宽 ≥ 6 画布单位才看得见；条必须 Permanent 常显
+        private const float ScrollBarW = 10f;
+        private Scrollbar _pageBar;           // 接在 _pageScroll.verticalScrollbar 上的条
+        private Image _pageBarTrack;
+        private Image _pageBarHandle;
         private int _lastScrollTab = -1;
         private float _lastScrollH = -1f;
 
@@ -513,9 +525,16 @@ namespace EconomyMod.UI
             // 单列后页面必然变长，这交给本页自己的滚动（KpPageView 视口 + KpPageContent 撑高，见 EnsurePageScroll），
             // 不用缩字、也不在本页里再套一层横向滚动来兜。
             int pageColumns = availableDesignW >= 960f ? 3 : (availableDesignW >= 700f ? 2 : 1);
-            _pageColumns = pageColumns;   // 数据格区也要按它减格数（见 BuildTiles）
-            // 数据格行数先按同一公式估出来（BuildTiles 里会再算一次，结果一致）：页签栏要靠它定位。
-            _tilesH = (pageColumns <= 1 ? 2 : 1) * TilesRowH + 6f;
+            _pageColumns = pageColumns;   // 只决定**正文分栏**，统计区行数不再跟它走（见下）
+            // 【2026-12-08 修复 · 统计区被压成 2×4】判据从「pageColumns」换成「8 格放不放得下」：
+            //   旧实现在 2 列档（<960）时仍一行画 8 格 —— 每格宽 = _pageW/8，格子被压到 1/8 面板宽；
+            //   宽面板因此永远只看到挤在一起的 8 格，窄面板又被硬拆成 2×4。现在只看数据格自己的最小宽。
+            // 8 格放得下就单行（每格至少 TilesMinW，间距 TileGap），放不下才 2 行 × 4 格 ——
+            // 行数一旦确定就写进字段，BuildTiles 只读不重算（否则页签栏 navY 会压到统计区上）。
+            _tilesPerRow = TilesFitsSingleRow(availableDesignW) ? 8 : 4;
+            _tilesRows = 8 / _tilesPerRow;
+            _tilesH = _tilesRows * TilesRowH + 6f;   // 单行 = 46（与旧常量一致），双行 = 86
+            LogTilesLayout(availableDesignW, pageColumns);   // 实机核对：可用设计宽 / 列数 / 统计区行数 / 滚动条
             float navY0 = HeadH + _tilesH;
 
             EnsurePageScroll();   // A 方案：本页自己的 ScrollRect 视口（宿主不参与本页滚动，见方法注释）
@@ -720,6 +739,7 @@ namespace EconomyMod.UI
                 if (_pageView != null && _pageContent != null && _pageScroll != null)
                 {
                     ApplyViewInset(topInset);
+                    EnsurePageScrollbar();   // 自愈：条被销毁/被 AutoHide 关掉，这里重建回常显
                     return;
                 }
                 if (_panelRect == null) return;
@@ -755,6 +775,7 @@ namespace EconomyMod.UI
                 _pageScroll.scrollSensitivity = 60f;   // 一格 ≈ 3–4 行正文（ApplyPageScroll 里按页内倍率复核）
 
                 BuildPageScrollbar();
+                EnsurePageScrollbar();
 
                 // 基类那条 ScrollRect 已被本页接管：它里面没有内容，留着会抢滚轮/拖拽
                 try
@@ -785,12 +806,12 @@ namespace EconomyMod.UI
                 brt.anchorMin = new Vector2(1f, 0f);
                 brt.anchorMax = new Vector2(1f, 1f);
                 brt.pivot = new Vector2(1f, 0.5f);
-                brt.offsetMin = new Vector2(-9f, 2f);
+                brt.offsetMin = new Vector2(-(ScrollBarW + 2f), 2f);   // 宽 = 10 画布单位（≥6 才看得见）
                 brt.offsetMax = new Vector2(-2f, -2f);
                 var bimg = barGo.GetComponent<Image>();
                 bimg.sprite = null;
                 bimg.type = Image.Type.Simple;
-                bimg.color = new Color(1f, 1f, 1f, 0.05f);
+                bimg.color = new Color(0.08f, 0.07f, 0.05f, 0.35f);   // 轨道：深色 35%（旧值 5% 白，实机等于没有）
                 bimg.raycastTarget = true;
 
                 var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
@@ -803,16 +824,53 @@ namespace EconomyMod.UI
                 var himg = handleGo.GetComponent<Image>();
                 himg.sprite = null;
                 himg.type = Image.Type.Simple;
-                himg.color = new Color(0.78f, 0.62f, 0.36f, 0.55f);
-                himg.raycastTarget = false;
+                himg.color = new Color(0.90f, 0.72f, 0.38f, 0.95f);   // handle：亮铜金 95%（旧值 55% 太淡）
+                himg.raycastTarget = true;    // 手柄要能拖（旧值 false ⇒ 只能靠滚轮，且看起来像死的）
 
                 var sb = barGo.GetComponent<Scrollbar>();
                 sb.targetGraphic = bimg;
                 sb.handleRect = hrt;
                 sb.direction = Scrollbar.Direction.BottomToTop;
-                sb.size = 0.35f;
+                sb.size = 0.5f;
+                sb.value = 1f;
+                sb.interactable = true;
+                _pageBar = sb;
+                _pageBarTrack = bimg;
+                _pageBarHandle = himg;
                 _pageScroll.verticalScrollbar = sb;
-                _pageScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+                // Permanent：AutoHide 会在「换算出的滚动量」为 0 的那一帧把整条 SetActive(false)，
+                // 而本页内容高是手动写的，ScrollRect 偶尔先算到 0 ⇒ 条一闪就没。常显最稳。
+                _pageScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+                EnsurePageScrollbar();
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 幂等复核（每次进 EnsurePageScroll / 换页 / 重建都跑）：条必须存在、常显、画在内容之上、且接在 ScrollRect 上。
+        /// 条被销毁或被打回 AutoHide 隐藏时能自愈 —— 这是「看不到滚动条」的兜底。
+        /// </summary>
+        private void EnsurePageScrollbar()
+        {
+            try
+            {
+                if (_pageScroll == null || _pageView == null) return;
+                if (_pageBar == null || _pageBar.gameObject == null)
+                {
+                    var found = _pageView.Find("KpScrollBar");
+                    _pageBar = found != null ? found.GetComponent<Scrollbar>() : null;
+                }
+                if (_pageBar == null) BuildPageScrollbar();
+                if (_pageBar == null) return;
+                _pageBar.gameObject.SetActive(true);
+                _pageBar.enabled = true;
+                _pageBar.transform.SetAsLastSibling();   // 内容之后画 ⇒ 不被页面盖住
+                // 对比色每次复核：任何重建路径都不会把条退回旧版的 5% 白 / 55% 淡金
+                if (_pageBarTrack != null) _pageBarTrack.color = new Color(0.08f, 0.07f, 0.05f, 0.35f);
+                if (_pageBarHandle != null) _pageBarHandle.color = new Color(0.90f, 0.72f, 0.38f, 0.95f);
+                if (_pageScroll.verticalScrollbar != _pageBar) _pageScroll.verticalScrollbar = _pageBar;
+                if (_pageScroll.verticalScrollbarVisibility != ScrollRect.ScrollbarVisibility.Permanent)
+                    _pageScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
             }
             catch (Exception) { }
         }
@@ -913,6 +971,8 @@ namespace EconomyMod.UI
                 }
                 _contentUnitH = pageUnits;
                 _viewUnitH = viewUnits;
+                EnsurePageScrollbar();   // 换页/重建后复核：条必须在、常显、画在最上层
+                if (_pageScroll != null) _pageScroll.enabled = true;
             }
             catch (Exception) { }
         }
@@ -1141,10 +1201,10 @@ namespace EconomyMod.UI
 
         private void BuildTiles(Kingdom k)
         {
-            // 窄面板（单列档）把 8 格拆成 2 行 × 4 格：格子变宽、字不缩；宽面板仍是一行 8 格。
-            int perRow = _pageColumns <= 1 ? 4 : 8;
+            // 行数**只认 RefreshNow 算好的 _tilesPerRow**（判据：8 × TilesMinW + 7 × TileGap <= 可用设计宽）。
+            int perRow = _tilesPerRow > 0 ? _tilesPerRow : 8;
             int rows = (8 + perRow - 1) / perRow;
-            float w = _pageW / (float)perRow;
+            float w = (_pageW - TileGap * (perRow - 1)) / (float)perRow;   // 间距折进来，不再 w-6
             _tilesH = rows * TilesRowH + 6f;   // 单行 = 46（与旧常量一致），双行 = 86
             string[] names = { "人口", "军队", "编制", "城市", "上限", "领土", "幸福", "富足" };
             string[] TileIcons =
@@ -1178,12 +1238,15 @@ namespace EconomyMod.UI
             {
                 int row = i / perRow, col = i % perRow;
                 float y = (HeadH + 2f) + row * TilesRowH;
-                var cell = MakeImage(_page, col * w, y, w - (6f), (38f), new Color(1f, 1f, 1f, 0.035f));
+                float x = col * (w + TileGap);
+                var cell = MakeImage(_page, x, y, w, (38f), new Color(1f, 1f, 1f, 0.035f));
                 cell.GetComponent<Image>().raycastTarget = false;
-                var cellRule = MakeImage(cell.transform, 0f, (37f), w - (6f), 1f, new Color(0.72f, 0.58f, 0.34f, 0.30f));
+                var cellRule = MakeImage(cell.transform, 0f, (37f), w, 1f, new Color(0.72f, 0.58f, 0.34f, 0.30f));
                 cellRule.GetComponent<Image>().raycastTarget = false;
-                Text(cell.transform, 0f, 3f, w - (6f), (14f), names[i], 12f, Muted, TextAnchor.MiddleCenter);
-                Text(cell.transform, 0f, (17f), w - (6f), (20f), vals[i], 20f, Gold, TextAnchor.MiddleCenter);
+                // 文本区让开左侧图标（图标 22 宽 + 6 边距 = 30）：窄格下数字才不会压在图标上
+                float tx = 30f, tw = Mathf.Max(24f, w - 34f);
+                Text(cell.transform, tx, 3f, tw, (14f), names[i], 12f, Muted, TextAnchor.MiddleCenter);
+                Text(cell.transform, tx, (17f), tw, (20f), vals[i], 20f, Gold, TextAnchor.MiddleCenter);
                 Tip(cell, names[i], tips[i]);
                 try
                 {
@@ -1201,6 +1264,52 @@ namespace EconomyMod.UI
                 }
                 catch (Exception) { }
             }
+        }
+
+        /// <summary>统计区判据：8 格 + 7 个间距能否在可用设计宽内并排放下。放不下才走 2 行 × 4 格。</summary>
+        private static bool TilesFitsSingleRow(float availableW)
+        {
+            return 8f * TilesMinW + 7f * TileGap <= availableW;
+        }
+
+        /// <summary>
+        /// 实机核对日志（同签名只打一次，不随 RefreshNow 刷屏）：
+        ///   [王国面板] 可用设计宽=… 列数=… 统计区=1行/2行 …
+        /// 尾巴那一串滚动条实测串用来一次分清「没建条 / 没接上 / 太细 / 太透明 / 被 AutoHide 关掉」。
+        /// </summary>
+        private void LogTilesLayout(float availableDesignW, int pageColumns)
+        {
+            try
+            {
+                int barOn = _pageBar != null && _pageBar.gameObject.activeSelf ? 1 : 0;
+                string sig = Mathf.RoundToInt(availableDesignW) + "|" + pageColumns + "|" + _tilesPerRow + "|" + barOn;
+                if (sig == _tilesLogSig) return;
+                _tilesLogSig = sig;
+                RuntimeLog.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "[王国面板] 可用设计宽={0:F0} 列数={1} 统计区={2}行 单行格数={3} 单行需求宽={4:F0} 滚动条={5}",
+                    availableDesignW, pageColumns, _tilesRows, _tilesPerRow,
+                    8f * TilesMinW + 7f * TileGap, ScrollbarDiag()));
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>滚动条诊断串：一眼分辨「没条 / 没接上 / 太细 / 太透明 / 被关掉」。</summary>
+        private string ScrollbarDiag()
+        {
+            try
+            {
+                if (_pageScroll == null) return "无ScrollRect";
+                if (_pageBar == null) return "未建";
+                float bw = -1f, ha = -1f, ta = -1f;
+                try { var brt2 = _pageBar.GetComponent<RectTransform>(); if (brt2 != null) bw = brt2.rect.width; } catch (Exception) { }
+                if (_pageBarHandle != null) ha = _pageBarHandle.color.a;
+                if (_pageBarTrack != null) ta = _pageBarTrack.color.a;
+                string hook = _pageScroll.verticalScrollbar == _pageBar ? "已接" : "未接";
+                return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}(w={1:F0},handleα={2:F2},trackα={3:F2},size={4:F2},active={5})",
+                    hook, bw, ha, ta, _pageBar.size, _pageBar.gameObject.activeSelf ? 1 : 0);
+            }
+            catch (Exception) { return "诊断异常"; }
         }
 
         // ===== 分区 =====
@@ -1222,9 +1331,9 @@ namespace EconomyMod.UI
             UseColumn(1);
             Header("整个连通国土");
             BuildTerritoryMap(k);
-            Row("城市", (k.cities != null ? k.cities.Count : 0).ToString("N0") + " 座", Gold);
-            Row("原版地块区", k.countZones().ToString("N0"));
-            Row("陆地区块", TerritoryGroundTiles(k).ToString("N0") + " 格");
+            Row("城市", (k.cities != null ? k.cities.Count : 0).ToString("0") + " 座", Gold);
+            Row("原版地块区", k.countZones().ToString("0"));
+            Row("陆地区块", TerritoryGroundTiles(k).ToString("0") + " 格");
             LinkRow("核心城市", Safe(() => k.capital != null ? GameHelpers.SafeCityName(k.capital) : "-"), () => JumpCity(k), k.capital, "city");
 
             UseColumn(2);
@@ -1233,10 +1342,10 @@ namespace EconomyMod.UI
             Row("年龄", Safe(() => k.king != null ? k.king.getAge().ToString() : "-"));
             Row("性格", Safe(() => k.king != null && k.king.s_personality != null ? k.king.s_personality.getTranslatedName() : "-"));
             Row("在位年", Safe(() => Date.getYearsSince(k.data.timestamp_king_rule).ToString()));
-            Row("领袖财富", Safe(() => (k.king != null ? k.king.money : 0).ToString("N0")), Gold);
+            Row("领袖财富", Safe(() => (k.king != null ? k.king.money : 0).ToString("0")), Gold);
             Sep();
             Header("国家指标");
-            Row("国库", TreasuryOf(k).ToString("N0") + " 金", Gold);
+            Row("国库", TreasuryOf(k).ToString("0") + " 金", Gold);
             // 【2026-12-05 帝盒兼容】它有自己的 long 国库，与我们这套互不可见；
             //   帝盒在场时把它的读数并排显示，避免玩家看到"两个国库"却不知道哪个算数。
             try
@@ -1244,7 +1353,7 @@ namespace EconomyMod.UI
                 if (EconomyMod.Core.Compat.ModFlags.Empirecraft)
                 {
                     long ec = EconomyMod.Core.Compat.EmpirecraftAdapter.TreasuryOf(k);
-                    string txt = (ec == EconomyMod.Core.Compat.EmpirecraftAdapter.Unknown) ? "—（读不到）" : ec.ToString("N0") + " 金";
+                    string txt = (ec == EconomyMod.Core.Compat.EmpirecraftAdapter.Unknown) ? "—（读不到）" : ec.ToString("0") + " 金";
                     Row("帝盒国库", txt, Gold);
                 }
             }
@@ -1264,7 +1373,7 @@ namespace EconomyMod.UI
             Row("GDP", Safe(() =>
             {
                 KingdomStats stats;
-                return EconomyEngine.KingdomStats.TryGetValue(k.id, out stats) && stats != null ? stats.GDP.ToString("N0") : "-";
+                return EconomyEngine.KingdomStats.TryGetValue(k.id, out stats) && stats != null ? stats.GDP.ToString("0") : "-";
             }), Cyan);
             Row("人均财富", WealthOf(k));
             Row("贫富差距", GiniOf(k));
@@ -1988,7 +2097,7 @@ namespace EconomyMod.UI
             Sep();
             bool ext = false;
             try { ext = Core.Compat.CompatMode.Active; } catch (Exception) { }
-            Row("王室金库", TreasuryOf(k).ToString("N0") + " 金", Gold);
+            Row("王室金库", TreasuryOf(k).ToString("0") + " 金", Gold);
             Row("税链", ext ? "外部接管（外交大修/帝盒）" : "本模组", ext ? Muted : Cyan);
             Row("上年收支", FlowOf(k), Cyan);
             Row("财富 / 人口", WealthOf(k));
@@ -2020,7 +2129,7 @@ namespace EconomyMod.UI
                 var kind = (NationEngine.PolicyKind)i;
                 int tier = playerNation ? NationEngine.GetPolicyTier(kind) : -1;
                 string state = tier >= 0 ? ("第 " + (tier + 1) + " 档") : (playerNation ? "未启用" : "仅玩家国");
-                string fee = playerNation ? ((long)NationEngine.PolicyAnnualCost(kind, Math.Max(0, tier))).ToString("N0") + " / 年" : "";
+                string fee = playerNation ? ((long)NationEngine.PolicyAnnualCost(kind, Math.Max(0, tier))).ToString("0") + " / 年" : "";
                 Row(NationEngine.PolicyName(kind), state + (fee.Length > 0 ? " · " + fee : ""), tier >= 0 ? Cyan : Muted);
                 if (playerNation)
                 {
@@ -2046,7 +2155,7 @@ namespace EconomyMod.UI
             // 科技政策已随科技树整块移除
             Row("国家稳定度", EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id).ToString(), Cyan);
             if (playerNation && UnrestConfig.Instance != null && UnrestConfig.Instance.CorruptionEnabled)
-                Row("本年挪用总额（全局）", EconomyMod.Core.Cabinet.CorruptionEngine.EmbezzledThisYear.ToString("N0"), Muted);
+                Row("本年挪用总额（全局）", EconomyMod.Core.Cabinet.CorruptionEngine.EmbezzledThisYear.ToString("0"), Muted);
 
             UseColumn(2);
             Header("一次性法令");
@@ -2154,8 +2263,8 @@ namespace EconomyMod.UI
                     var fb = MakeImage(_page, _colX + _colW - numW - barMax, by + 1.5f, fw, bandH - 3f, femaleCol);
                     fb.GetComponent<Image>().raycastTarget = false;
                 }
-                Text(_page, _colX, by, numW - 4f, bandH, maleBins[bi] > 0 ? maleBins[bi].ToString("N0") : "", 9f, maleCol, TextAnchor.MiddleRight);
-                Text(_page, _colX + _colW - numW + 4f, by, numW - 4f, bandH, femaleBins[bi] > 0 ? femaleBins[bi].ToString("N0") : "", 9f, femaleCol, TextAnchor.MiddleLeft);
+                Text(_page, _colX, by, numW - 4f, bandH, maleBins[bi] > 0 ? maleBins[bi].ToString("0") : "", 9f, maleCol, TextAnchor.MiddleRight);
+                Text(_page, _colX + _colW - numW + 4f, by, numW - 4f, bandH, femaleBins[bi] > 0 ? femaleBins[bi].ToString("0") : "", 9f, femaleCol, TextAnchor.MiddleLeft);
                 _y += bandH + bandGap;
             }
             AdvanceBottom();
@@ -2163,10 +2272,10 @@ namespace EconomyMod.UI
 
             UseColumn(1);
             Header("性别");
-            Row("男", male.ToString("N0"));
-            Row("女", female.ToString("N0"));
+            Row("男", male.ToString("0"));
+            Row("女", female.ToString("0"));
             Sep();
-            Row("合计", (male + female).ToString("N0"), Gold);
+            Row("合计", (male + female).ToString("0"), Gold);
         }
 
         /// <summary>
@@ -2178,7 +2287,7 @@ namespace EconomyMod.UI
         {
             if (v >= 1000000L) return (v / 1000000f).ToString("F1") + "m";
             if (v >= 10000L) return (v / 1000f).ToString("F1") + "k";
-            return v.ToString("N0");
+            return v.ToString("0");
         }
 
 
@@ -2285,9 +2394,7 @@ namespace EconomyMod.UI
             Stripe();
             // 长数值（如「长柄武器 2 · 近战武器 2」）会越过自己的矩形压到左边的标签上。
             // 先把标签列收到 44%，再按可用宽度自动缩字号 / 截断加省略号。
-            float labelW = _colW * 0.44f, valueW = _colW - labelW;
-            float valueSize;
-            string shown = FitValue(value, valueW, out valueSize);
+            // 【文本统一】标签列只留 44%，剩余交给数值列；两边各自收口，数值只会缩字/截断，压不到标签上。
             float labelX = _colX;
             var ico = IcoFor(label);
             if (ico != null)
@@ -2295,10 +2402,14 @@ namespace EconomyMod.UI
                 var ib = MakeImage(_page, _colX, _y + ((RowH) - 14f) * 0.5f, 14f, 14f, Color.white);
                 var ii = ib.GetComponent<Image>();
                 ii.sprite = ico; ii.preserveAspect = true; ii.raycastTarget = false;
-                labelX += 19f; labelW -= 19f;
+                labelX += 19f;
             }
-            Text(_page, labelX, _y, labelW, (RowH), label, 15f, Soft, TextAnchor.MiddleLeft);
-            Text(_page, _colX + _colW * 0.44f, _y, valueW, (RowH), shown, valueSize, valueColor ?? Value, TextAnchor.MiddleRight);
+            // 【文本统一】一行两段走 TextLayout.PairRowAt：标签/数值靠锚点分列，
+            // 数值列宽写死 56%，标签右边界 = 行右 − 数值列宽 − 8px ⇒ 只会缩字/截断，压不到标签上。
+            float avail = _colW - (labelX - _colX);
+            float valueW = Mathf.Min(_colW * 0.56f, Mathf.Max(24f, avail - 8f));
+            TextLayout.PairRowAt((RectTransform)_page, labelX, _y, avail, RowH, label, value,
+                FontOrNull(), 15f, 15f, Soft, valueColor ?? Value, valueW);
             _y += (RowH);
             AdvanceBottom();
         }
@@ -2366,9 +2477,10 @@ namespace EconomyMod.UI
             var btn = hit.AddComponent<Button>();
             btn.targetGraphic = hitImg;
             btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } });
+            // 【文本统一】可跳转行与 Row 同口径：标签/数值各自收口，青色数值同样缩字/截断。
             float linkLabelW = _colW * 0.44f, linkValueW = _colW - linkLabelW;
-            float linkSize;
-            string linkShown = FitValue(value, linkValueW, out linkSize);
+            float linkSize = 15f;
+            string linkShown = value ?? string.Empty;
             Text(_page, _colX, _y, linkLabelW, (RowH), label, 15f, Soft, TextAnchor.MiddleLeft);
             Text(_page, _colX + linkLabelW, _y, linkValueW, (RowH), linkShown, linkSize, Cyan, TextAnchor.MiddleRight);
             if (obj != null && !string.IsNullOrEmpty(kind)) ObjTip(hit, obj, kind);
@@ -2435,7 +2547,16 @@ namespace EconomyMod.UI
             t.raycastTarget = false;
             try { t.font = LocalizedTextManager.current_font; } catch (Exception) { }
             Place(go, x, y, w, h);
+            // 【文本统一】绝对定位的文本也收口：按设计宽 w 缩字 → 再超就截断加省略号，
+            // 结构上画不出自己的矩形（原来 Overflow 会直接压到邻居身上）。
+            try { TextLayout.FitSingle(t, Fs(w)); } catch (Exception) { }
             return go;
+        }
+
+        /// <summary>当前本地化字体（取不到就交给 Text 用默认字体，绝不抛）。</summary>
+        private static Font FontOrNull()
+        {
+            try { return LocalizedTextManager.current_font; } catch (Exception) { return null; }
         }
 
         /// <summary>左侧竖排导航（兼容入口：页内 30 高）。</summary>
@@ -2573,7 +2694,7 @@ namespace EconomyMod.UI
                         if (c == null) continue;
                         try { sum += c.getTotalFood(); } catch (Exception) { }
                     }
-                return sum.ToString("N0");
+                return sum.ToString("0");
             }
             catch (Exception) { return "-"; }
         }
@@ -2582,8 +2703,8 @@ namespace EconomyMod.UI
         private void BuildGov(Kingdom k)
         {
             Header("命运");
-            Row("研究点", 0.ToString("N0"));
-            Row("民怨", Cabinet.CabinetPressure.Get(k).ToString("N0"));
+            Row("研究点", 0.ToString("0"));
+            Row("民怨", Cabinet.CabinetPressure.Get(k).ToString("0"));
             // 【C3 2026-11-19】稳定系统已实装
             int kStab = 100;
             try { kStab = Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { }
@@ -2746,7 +2867,7 @@ namespace EconomyMod.UI
                 try { bonus = 0f; } catch (Exception) { }
                 if (bonus <= 0f) bonus = 1f;
                 long income = (long)Math.Round(Math.Max(1, cfg.SeaTradeRouteIncome) * bonus) * routes;
-                return income.ToString("N0") + " 金";
+                return income.ToString("0") + " 金";
             }
             catch (Exception) { return "-"; }
         }
@@ -2828,7 +2949,7 @@ namespace EconomyMod.UI
             try
             {
                 var f = Treasury.MoneyFlow.Aggregate(k);
-                return "+" + f.Inflow.ToString("N0") + " / −" + f.Outflow.ToString("N0");
+                return "+" + f.Inflow.ToString("0") + " / −" + f.Outflow.ToString("0");
             }
             catch (Exception) { return "-"; }
         }
@@ -2839,7 +2960,7 @@ namespace EconomyMod.UI
             {
                 KingdomStats st;
                 if (EconomyEngine.KingdomStats.TryGetValue(k.id, out st) && st != null)
-                    return "人均 " + st.AvgWealth.ToString("F1") + " · " + st.ActorCount.ToString("N0") + " 人";
+                    return "人均 " + st.AvgWealth.ToString("F1") + " · " + st.ActorCount.ToString("0") + " 人";
             }
             catch (Exception) { }
             return "-";

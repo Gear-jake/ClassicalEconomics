@@ -85,7 +85,13 @@ namespace EconomyMod.Core.Map
         {
             get
             {
-                if (Core.Compat.ModFlags.SteelAtlas) return false;   // 钢铁图志自带 HOI4 风格浮动国名 ⇒ 让位，避免两套国名叠字
+                // 【2026-12-08 用户要求】钢铁图志在场时默认仍用我们的铭牌（与平滑边境同一个开关），
+                //   否则「国名/城市名字号」两项设置会整体失效。只有显式选择让位时才关。
+                if (Core.Compat.ModFlags.SteelAtlas)
+                {
+                    var saCfg = Models.UnrestConfig.Instance;
+                    if (saCfg != null && !saCfg.SmoothBorderOverSteelAtlas) return false;
+                }
                 try { var c = Models.UnrestConfig.Instance; return c == null || c.Hoi4LabelsEnabled; }
                 catch (Exception) { return true; }
             }
@@ -120,7 +126,7 @@ namespace EconomyMod.Core.Map
             Reset();
             _ready = false;
             Init();
-            Core.RuntimeLog.Log("铭牌：字号 " + ScaleText + " / 城市 " + CityScale.ToString("F2") + "×");
+            Core.RuntimeLog.Debug("铭牌：字号 " + ScaleText + " / 城市 " + CityScale.ToString("F2") + "×");
         }
 
         internal static void CycleFont()
@@ -135,7 +141,7 @@ namespace EconomyMod.Core.Map
                 fonts = fontsOut;
                 c.Hoi4LabelFontIndex = (Mathf.Clamp(c.Hoi4LabelFontIndex, 0, fonts.Count - 1) + 1) % fonts.Count;
                 Reset(); _ready = false; Init();
-                Core.RuntimeLog.Log("铭牌字体 → " + FontName);
+                Core.RuntimeLog.Debug("铭牌字体 → " + FontName);
             }
             catch (Exception) { }
         }
@@ -541,7 +547,7 @@ namespace EconomyMod.Core.Map
             PruneStaleLabels(_pendingMode == "kingdom" ? "K" : _pendingMode == "alliance" ? "A" : "C");
             if (Core.PerfSwitches.On("fpslog", false) && _reusedLayouts > 0 && Time.unscaledTime >= _nextReuseLog)
             {
-                Core.RuntimeLog.Log($"性能·铭牌复用：图层={_pendingMode} 复用={_reusedLayouts} 重排={_rebuiltLayouts}");
+                Core.RuntimeLog.Debug($"性能·铭牌复用：图层={_pendingMode} 复用={_reusedLayouts} 重排={_rebuiltLayouts}");
                 _nextReuseLog = Time.unscaledTime + 10f;
                 _reusedLayouts = _rebuiltLayouts = 0;
             }

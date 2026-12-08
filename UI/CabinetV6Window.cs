@@ -657,10 +657,10 @@ namespace EconomyMod.UI
             if (_subText != null) _subText.text = "第 " + Date.getCurrentYear() + " 年 · " + (k != null && k.king != null ? k.king.getName() : "-");
             if (_moodText != null) _moodText.text = PriceLevel.IndexPercent > 110 ? "物价偏高" : "物价平稳";
 
-            SetCell(0, treasury.ToString("N0"), Gold);
-            SetCell(1, (income - expense).ToString("N0"), Cyan);
+            SetCell(0, treasury.ToString("0"), Gold);
+            SetCell(1, (income - expense).ToString("0"), Cyan);
             SetCell(2, cities.ToString(), Text);
-            SetCell(3, pop.ToString("N0"), Text);
+            SetCell(3, pop.ToString("0"), Text);
             SetCell(4, army.ToString(), Text);
             SetCell(5, "100", Text);
             SetCell(6, (cities * 8).ToString(), Text);

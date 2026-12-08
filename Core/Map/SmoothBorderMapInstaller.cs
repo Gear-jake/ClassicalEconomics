@@ -32,7 +32,7 @@ namespace EconomyMod.Core.Map
             }
             catch (Exception e)
             {
-                Core.RuntimeLog.Log("平滑边境 v3 安装失败: " + e.Message);
+                Core.RuntimeLog.Error("平滑边境 v3 安装失败: " + e.Message);
             }
         }
     }

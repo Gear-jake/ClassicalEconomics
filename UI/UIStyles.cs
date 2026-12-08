@@ -217,6 +217,35 @@ namespace EconomyMod.UI
 
         // ── 数值排版（右对齐 + 千分位 + 单位弱化）──
 
+        /// <summary>
+        /// 合成值判定：一行里出现**多个数字段**（"3 人 · 忠诚 128 · 稳定 99"）或结构化分隔符（· / | →）。
+        /// 这种串不是"一个数 + 一个单位"，绝不能进 GroupDigits —— 那条路会按**每 3 个字符**插逗号
+        /// （实机事故：城名行渲染成「3,人·忠,诚12,8·稳,定99」）。
+        /// </summary>
+        public static bool IsCompositeValue(string pRaw)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pRaw)) return false;
+                if (pRaw.IndexOf('·') >= 0 || pRaw.IndexOf('/') >= 0
+                    || pRaw.IndexOf('|') >= 0 || pRaw.IndexOf('→') >= 0) return true;
+                int runs = 0;
+                bool inRun = false, prevDigit = false;
+                for (int i = 0; i < pRaw.Length; i++)
+                {
+                    char c = pRaw[i];
+                    bool digit = c >= '0' && c <= '9';
+                    // 逗号/小数点接在数字后面算同一个数字段（"1,234" 仍是 1 段）
+                    bool numChar = digit || (prevDigit && (c == ',' || c == '.'));
+                    if (numChar) { if (!inRun) { runs++; inRun = true; } }
+                    else inRun = false;
+                    prevDigit = digit;
+                }
+                return runs > 1;
+            }
+            catch (System.Exception) { return false; }
+        }
+
         /// <summary>把 "1,234金 / 12% / -3.5" 这类显示串拆成「数字主体」与「单位」。
         /// 单位 = 数字两侧的非数字装饰（%、金、人、年、辆…），渲染时用弱一档的颜色。</summary>
         public static void SplitValue(string pRaw, out string pNumber, out string pUnit)
@@ -226,6 +255,8 @@ namespace EconomyMod.UI
             try
             {
                 if (string.IsNullOrEmpty(pNumber)) return;
+                // 合成值：整串原样交回（不拆、不分组），由调用方按"纯文本"右对齐排
+                if (IsCompositeValue(pNumber)) return;
                 int first = -1, last = -1;
                 for (int i = 0; i < pNumber.Length; i++)
                 {
@@ -254,6 +285,8 @@ namespace EconomyMod.UI
                 string s = pCore.Replace(",", string.Empty).Replace(" ", string.Empty).Replace("_", string.Empty);
                 bool neg = s.StartsWith("-", System.StringComparison.Ordinal);
                 if (neg) s = s.Substring(1);
+                // 只给**纯数字**加千分位：带字母/汉字/多段数字的串原样返回（见 IsCompositeValue）
+                if (!IsPlainDigits(s)) return pCore;
                 int dot = s.IndexOf('.');
                 string ip = dot >= 0 ? s.Substring(0, dot) : s;
                 string fp = dot >= 0 ? s.Substring(dot) : string.Empty;
@@ -267,6 +300,25 @@ namespace EconomyMod.UI
                 return (neg ? "-" : string.Empty) + sb.ToString();
             }
             catch (System.Exception) { return pCore; }
+        }
+
+        /// <summary>纯数字判定（可带一个小数点）：GroupDigits 的唯一放行条件。</summary>
+        private static bool IsPlainDigits(string pS)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pS)) return false;
+                bool any = false, dot = false;
+                for (int i = 0; i < pS.Length; i++)
+                {
+                    char c = pS[i];
+                    if (c >= '0' && c <= '9') { any = true; continue; }
+                    if (c == '.' && !dot) { dot = true; continue; }
+                    return false;
+                }
+                return any;
+            }
+            catch (System.Exception) { return false; }
         }
 
         /// <summary>容忍千分位与空格的整数解析（解析失败返回 false，调用方按纯文本处理）。</summary>

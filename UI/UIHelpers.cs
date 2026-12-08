@@ -171,6 +171,8 @@ namespace EconomyMod.UI
             var lrt = labelGo.GetComponent<RectTransform>();
             lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
             lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+            // 【文本统一】按钮文字也走同一层：超宽缩字、再超截断，绝不画到按钮外面
+            try { TextLayout.FitSingle(lt, 0f); } catch (System.Exception) { }
             return btn;
         }
 

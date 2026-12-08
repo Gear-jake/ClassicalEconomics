@@ -198,7 +198,7 @@ namespace EconomyMod.Core.Military
             }
             catch (Exception e)
             {
-                try { RuntimeLog.Log("[军事] 动员异常：" + e.Message); } catch (Exception) { }
+                try { RuntimeLog.Error("[军事] 动员异常：" + e.Message); } catch (Exception) { }
                 return Result.Failed;
             }
         }
@@ -296,7 +296,7 @@ namespace EconomyMod.Core.Military
                 }
                 if (total > 0L)
                 {
-                    try { RuntimeLog.Log("[军事] 动员期军饷上浮 " + year + " 年：实付 " + total + " 金 王国=" + GameHelpers.SafeKingdomName(k)); }
+                    try { RuntimeLog.Debug("[军事] 动员期军饷上浮 " + year + " 年：实付 " + total + " 金 王国=" + GameHelpers.SafeKingdomName(k)); }
                     catch (Exception) { }
                 }
             }

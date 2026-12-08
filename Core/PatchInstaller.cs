@@ -275,7 +275,7 @@ namespace EconomyMod.Core
                 {
                     string id = IdAt(i);
                     if (Patches.PatchRegistry.Has(id)) continue;
-                    RuntimeLog.Log("[补丁] 健康表缺项: " + id);
+                    RuntimeLog.Warn("[补丁] 健康表缺项: " + id);
                     Debug.LogWarning("[ClassicalEconomics] [补丁] 健康表缺项: " + id);
                 }
             }
@@ -314,7 +314,7 @@ namespace EconomyMod.Core
             {
                 _failed.Add(id);
                 string message = "启动 [" + _scope + "/" + id + "] 失败: " + e;
-                RuntimeLog.Log(message);
+                RuntimeLog.Error(message);
                 Debug.LogError("[ClassicalEconomics] " + message);
                 return false;
             }

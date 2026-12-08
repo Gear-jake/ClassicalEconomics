@@ -88,7 +88,7 @@ namespace EconomyMod.Core.NewSystems
             if (failed <= 0) return;
             var bad = new List<string>(4);
             for (int i = 0; i < _entries.Count; i++) if (_entries[i].Failed && bad.Count < 5) bad.Add(_entries[i].Stage.Id);
-            try { RuntimeLog.Log("[年度阶段] " + failed + " 个阶段抛异常：" + string.Join(",", bad.ToArray())); } catch (Exception) { }
+            try { RuntimeLog.Error("[年度阶段] " + failed + " 个阶段抛异常：" + string.Join(",", bad.ToArray())); } catch (Exception) { }
         }
 
         // ===== 【P8 · 2026-12-02】跨帧阶段组 =====

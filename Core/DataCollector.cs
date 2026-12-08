@@ -182,7 +182,7 @@ namespace EconomyMod.Core
                 double ticksToMs = 1000d / System.Diagnostics.Stopwatch.Frequency;
                 double actorMs = (System.Diagnostics.Stopwatch.GetTimestamp() - actorsStamp) * ticksToMs;
                 if (actorMs >= 20)
-                    RuntimeLog.Log(System.FormattableString.Invariant($"性能·角色采集：耗时={actorMs:F1}ms 工资={wageTicks * ticksToMs:F1}ms 调用={wageCalls} 存活={aliveList?.Count ?? 0}"));
+                    RuntimeLog.Debug(System.FormattableString.Invariant($"性能·角色采集：耗时={actorMs:F1}ms 工资={wageTicks * ticksToMs:F1}ms 调用={wageCalls} 存活={aliveList?.Count ?? 0}"));
             }
             PerfSections.End("CollectActors", actorsStamp);
             long kingdomsStamp = PerfSections.Begin();

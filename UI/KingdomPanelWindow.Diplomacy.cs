@@ -157,7 +157,7 @@ namespace EconomyMod.UI
         Header("商路");
         Row("港口", Core.Trade.SeaTrade.PortsOf(k) + " 座", Core.Trade.SeaTrade.PortsOf(k) > 0 ? Cyan : Muted);
         Row("航线", Core.Trade.SeaTrade.RoutesOf(k) + " 条");
-        Row("年海运收益", Core.Trade.SeaTrade.RouteIncomeOf(k).ToString("N0") + " 金", Gold);
+        Row("年海运收益", Core.Trade.SeaTrade.RouteIncomeOf(k).ToString("0") + " 金", Gold);
         MakeButton(_page, Core.Trade.SeaTrade.HasPolicy(k, Core.Trade.SeaTrade.PolicyNavigationAct) ? "航海法案：开" : "航海法案：关",
             Core.Trade.SeaTrade.HasPolicy(k, Core.Trade.SeaTrade.PolicyNavigationAct) ? NavOn : NavOff,
             _colX, _y, _colW, 26f, () =>

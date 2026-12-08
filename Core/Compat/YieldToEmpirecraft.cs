@@ -27,7 +27,7 @@ namespace EconomyMod.Core.Compat
             try
             {
                 if (_logged.Add(pModule))
-                    Core.RuntimeLog.Log("[帝盒] 让渡：" + pModule + " 由帝盒接管，本模组该子系统本轮起停用");
+                    Core.RuntimeLog.Warn("[帝盒] 让渡：" + pModule + " 由帝盒接管，本模组该子系统本轮起停用");
             }
             catch (Exception) { }
             return true;

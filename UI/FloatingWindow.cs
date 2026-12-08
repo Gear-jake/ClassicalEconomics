@@ -211,7 +211,7 @@ namespace EconomyMod.UI
                 if (pText == null) return;
                 if (!UIFx.AnimationsEnabled || pFrom == pTo || pDuration <= 0.001f)
                 {
-                    pText.text = pTo.ToString("N0");
+                    pText.text = pTo.ToString("0");
                     return;
                 }
                 var co = StartCoroutine(AnimateNumberCo(pText, pFrom, pTo, pDuration));
@@ -233,7 +233,7 @@ namespace EconomyMod.UI
                 long prev = 0L;   // 短路求值时 out 不会赋值，必须先给初值（CS0165）
                 bool has = pKey != null && _numCache.TryGetValue(pKey, out prev);
                 if (pKey != null) _numCache[pKey] = pTo;
-                if (!has || prev == pTo) { pText.text = pTo.ToString("N0"); return; }
+                if (!has || prev == pTo) { pText.text = pTo.ToString("0"); return; }
                 AnimateNumber(pText, prev, pTo, pDuration);
             }
             catch (System.Exception) { }
@@ -249,10 +249,10 @@ namespace EconomyMod.UI
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / pDuration));
                 long v = pFrom + (long)System.Math.Round((pTo - pFrom) * (double)k);
-                if (v != shown) { shown = v; pText.text = v.ToString("N0"); }
+                if (v != shown) { shown = v; pText.text = v.ToString("0"); }
                 yield return null;
             }
-            try { if (pText != null) pText.text = pTo.ToString("N0"); } catch (System.Exception) { }
+            try { if (pText != null) pText.text = pTo.ToString("0"); } catch (System.Exception) { }
         }
 
         private void PruneNumCos()
@@ -642,6 +642,15 @@ namespace EconomyMod.UI
             {
                 go = UIHelpers.CreateText(text, _content.transform, Fs(size), color, _gameFont, Fs(22f), "Line");
                 PerfCounters.AddUiCreated(1);
+            }
+            // 【文本统一 · 关键】池化行复用必须**先复位字号基线**再收口：
+            // 上一次缩过的字号会留在对象身上，导致"点开一次缩一次、再也回不去"（实机现象）。
+            var lineTxt = go.GetComponent<Text>();
+            if (lineTxt != null)
+            {
+                TextLayout.ResetBaseline(lineTxt, Fs(size));
+                // 说明行允许换行：行高按换行后的真实高度撑开（短文案就是一行，长文案不会被裁掉、也不会压下一行）
+                TextLayout.WrapRow(go, lineTxt, Fs(22f));
             }
             _lines.Add(go);
         }

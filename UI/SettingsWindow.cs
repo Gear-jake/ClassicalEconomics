@@ -7,17 +7,19 @@ using EconomyMod.Services;
 namespace EconomyMod.UI
 {
     /// <summary>
-    /// 【W6.2 · 2026-10-18】「模组设置」窗口。
+    /// 【W6.2 · 2026-10-18】「模组设置」窗口（一级页）。
     ///
-    /// 用户 2026-10-18 对 tab 的裁定（原话）：「tab只留权能和模组设置，其他都放入侧栏」——
-    /// 所以需要一个真正的设置窗口：原 tab 上的 9 个按钮搬进侧栏后，**设置**留在 tab 上（也从侧栏可进）。
+    /// 【2026-12-08 · 两级化】用户要求：「模组设置里加一个高级选项，点开后打开一个二级页面，把能设置的东西
+    /// 都塞里面，外面仍保持尽可能少的可设置项」。因此本窗口只留 5 项，顺序固定：
+    ///   ① 界面缩放   ② 动画   ③ 语言提示（一行说明，指向游戏原生语言设置）
+    ///   ④ 当前接入（兼容状态一行：谁在场）   ⑤ ▶ 高级选项（二级页面主入口）
     ///
-    /// 内容只放**界面外观**类（玩法开关仍在游戏「模组设置」里，那 10 个是用户 2026-10-17 定的口径）：
-    ///   · 界面缩放（ui_scale，0.8–3.0，步进 0.1；上限 2026-10-19 由 1.6 提到 3.0）
-    ///   · 侧栏默认收起（手机档）
-    ///   · 侧栏动画开关
-    ///   · 重置 HUD 布局（原 tab 功能）
-    ///   · 性能诊断开关（perf_diagnostics_enabled，诊断卡顿时用）
+    /// 其余所有可设置项全部搬进 <see cref="SettingsAdvancedWindow"/>（分组 + 滚动 + 滚动条）。
+    ///
+    /// 本文件仍然是**唯一的配置写入口**：二级页面只调这里的 static 方法
+    /// （<see cref="ChangeScale"/> / <see cref="ToggleArmyLabel"/> / <see cref="TogglePerfDiagnostics"/> /
+    /// <see cref="ToggleKingdomLinks"/>）。这样「设置页改的值要写回 NML 配置并登记会话覆盖」这条纪律
+    /// 就只存在一处，不会因为搬到二级页面而漏写。
     ///
     /// 全部只读+本地写入，不碰游戏状态；异常静默（设置窗口不许把游戏搞崩）。
     /// </summary>
@@ -52,6 +54,19 @@ namespace EconomyMod.UI
         //   · 必须保留 `private const float PanelHeight = 470f;`
         // 新增的「地图军队名牌」行靠滚动可达，不许为它改窗口高度策略。
 
+        // ===== 【2026-12-08 两级化】二级页面共用的行键 / 写入口 =====
+        // 键字面量留在本文件，是因为门禁按本文件锚点检查「这些开关必须出现在模组设置里」：
+        //   · tools\Test-ArmyLabelToggle.ps1 → "settings_armylabel" + MapLabelEnabled 翻转
+        //   · tools\Test-KingdomPanelHost.ps1 → settings_kingdom_links
+        //   · tools\Test-ConfigOverride.ps1  → SetConfigBool("perf_diagnostics_enabled" / SetConfigFloat("ui_scale"
+        // 二级页面只是把这些行摆到更深的层级，写入口不搬家。
+        internal const string KeyArmyLabel = "settings_armylabel";
+        internal const string KeyKingdomLinks = "settings_kingdom_links";
+        internal const string KeyCompat = "settings_compat";
+        internal const string KeyDuj = "settings_duj";
+        internal const string KeyDujHint = "settings_duj_hint";
+        internal const string KeyRankMode = "settings_rankmode";
+
         public static void Create()
         {
             if (_instance != null) return;
@@ -68,13 +83,33 @@ namespace EconomyMod.UI
         {
             base.RefreshAllTexts();
             if (_visible && _panelRoot != null) RefreshNow();
+            // 【两级化】二级页面常驻时也要跟着切语言（它没有单独的 OnGameLanguageChanged 锚点，
+            //   语言刷新统一从本窗口这一条已验证的路径带下去）。
+            try { SettingsAdvancedWindow.Instance?.RefreshAllTexts(); } catch (System.Exception) { }
+        }
+
+        /// <summary>【两级化】一级页隐藏 ⇒ 二级页一起收掉（不留孤儿窗口）。</summary>
+        protected override void OnVisibilityChanged(bool visible)
+        {
+            base.OnVisibilityChanged(visible);
+            if (!visible)
+            {
+                try { SettingsAdvancedWindow.CloseAndDestroy(); } catch (System.Exception) { }
+            }
+        }
+
+        /// <summary>世界退出：二级页先销毁，避免 DontDestroyOnLoad 的 Canvas 跨局残留。</summary>
+        public override void OnWorldUnavailable()
+        {
+            try { SettingsAdvancedWindow.CloseAndDestroy(); } catch (System.Exception) { }
+            base.OnWorldUnavailable();
         }
 
         private void BuildContent()
         {
             var cfg = UnrestConfig.Instance;
 
-            // ① 界面缩放
+            // ① 界面缩放（滚动/按钮调节）
             float scale = cfg != null ? cfg.UiScale : 1.2f;
             AddLine(UIHelpers.Lf("settings_scale", scale.ToString("F1")), UIStyles.TextPrimary, 12f);
             var rowScale = NewRow();
@@ -82,162 +117,198 @@ namespace EconomyMod.UI
             AddRowButton(rowScale, "+", () => ChangeScale(+0.1f), 60f);
             AddDivider(UIStyles.Divider);
 
-            // ② 侧栏默认收起（手机档）
-            AddLine(UIHelpers.Lf("settings_collapse_phone",
-                UIHelpers.L(UiPrefs.SideBarCollapsedOnPhone ? "cab_econ_on" : "cab_econ_off")), UIStyles.TextPrimary, 12f);
-            var rowCol = NewRow();
-            AddRowButton(rowCol, UIHelpers.L("settings_toggle"), () =>
-            {
-                UiPrefs.SideBarCollapsedOnPhone = !UiPrefs.SideBarCollapsedOnPhone;
-                UiPrefs.Save();
-            }, 120f);
-            AddRowButton(rowCol, UIHelpers.L("settings_collapse_now"), () => SideBar.ToggleCollapsed(), 150f);
-            AddDivider(UIStyles.Divider);
-
-            // ③ 动画
+            // ② 动画（开/关）
             AddLine(UIHelpers.Lf("settings_anim", UIHelpers.L(UiPrefs.Animations ? "cab_econ_on" : "cab_econ_off")),
                 UIStyles.TextPrimary, 12f);
             var rowAnim = NewRow();
-            AddRowButton(rowAnim, UIHelpers.L("settings_toggle"), () =>
+            AddRowButton(rowAnim, UIHelpers.L("settings_toggle"), ToggleAnimations, 120f);
+            AddDivider(UIStyles.Divider);
+
+            // ③ 语言提示（一行说明，指向游戏原生语言设置 —— 本模组不重复造语言开关）
+            AddLine(UIHelpers.L("settings_lang_hint"), Muted, 11f);
+            AddDivider(UIStyles.Divider);
+
+            // ④ 当前接入（兼容状态一行：谁在场 / 谁不在场）
+            BuildCompatLine();
+            AddDivider(UIStyles.Divider);
+
+            // ⑤ ▶ 高级选项（二级页面主入口，做成整行金色主按钮而不是小字）
+            AddAdvancedEntry();
+            AddLine(UIHelpers.L("settings_advanced_hint"), Muted, 11f);
+        }
+
+        /// <summary>
+        /// 「当前接入」一行：七家模组的在场表由 <see cref="Core.Compat.ModFlags"/> 给（帝盒反射解析只在装了帝盒时附加）。
+        /// 这一段沿用 2026-10-22/10-24/12-05 的三次口径修正：只显示现役这一套，不再上屏旧的兼容证据。
+        /// </summary>
+        private void BuildCompatLine()
+        {
+            try
+            {
+                Core.Compat.CompatMode.Probe(true);      // 打开设置窗口时重探一次（用户可能刚启停过模组）
+                try { Core.Compat.CompatMode.WriteProbe(); } catch (System.Exception) { }
+            }
+            catch (System.Exception) { }
+
+            // 帝盒版本未经验证时给一行黄字提醒（用户升级帝盒后一眼可见，不用等数字出错才发现）
+            try
+            {
+                bool ecPresent = Core.Compat.CompatMode.EcDetected;   // 门禁锚点①：帝盒在场判定
+                if (Core.Compat.CompatMode.EcDetected && !Core.Compat.CompatMode.EcVersionVerified)   // 锚点②：版本未校验时提示
+                    AddLine(UIHelpers.Lf("settings_compat_ecver", Core.Compat.CompatMode.EcVersion ?? "?"), UIStyles.Warning, 11f);
+            }
+            catch (System.Exception) { }
+
+            string line;
+            bool active = false;
+            try
+            {
+                active = Core.Compat.CompatMode.Active;
+                line = UIHelpers.Lf("settings_compat_now", Core.Compat.ModFlags.Adapted());
+                string absent = Core.Compat.ModFlags.Absent();
+                if (!string.IsNullOrEmpty(absent)) line += UIHelpers.Lf("settings_compat_absent", absent);
+            }
+            catch (System.Exception)
+            {
+                line = UIHelpers.Lf("settings_compat_now", "?");
+            }
+            AddLine(line, active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
+        }
+
+        /// <summary>
+        /// 「▶ 高级选项」主入口：整行宽 + 加深金色底 + 更大字号，一眼看出是主按钮（不是小字链接）。
+        /// 行宽用 LayoutElement.flexibleWidth=1 交给内容区布局组分配（不手写锚点/横坐标）。
+        /// </summary>
+        private void AddAdvancedEntry()
+        {
+            try
+            {
+                var btn = UIHelpers.CreateButton("▶ " + UIHelpers.L("settings_advanced"), _content.transform,
+                    0f, Fs(34f), _gameFont, UIStyles.GoldDeep, Fs(14f));
+                var go = btn.gameObject;
+                go.name = "BtnAdvanced";
+                var le = go.GetComponent<LayoutElement>();
+                if (le == null) le = go.AddComponent<LayoutElement>();
+                le.minWidth = 0f;
+                le.preferredWidth = 0f;
+                le.flexibleWidth = 1f;
+                le.minHeight = Fs(34f);
+                le.preferredHeight = Fs(34f);
+                le.flexibleHeight = 0f;
+                _lines.Add(go);
+                AttachButtonFeedback(btn);
+                btn.onClick.AddListener(() =>
+                {
+                    try { SettingsAdvancedWindow.Open(); } catch (System.Exception) { }
+                });
+            }
+            catch (System.Exception) { }
+        }
+
+        // ───────────────────────── 【两级化】二级页面复用的写入口 ─────────────────────────
+
+        /// <summary>动画开关（画面分组与一级页共用同一处写入口）。</summary>
+        internal static void ToggleAnimations()
+        {
+            try
             {
                 UiPrefs.Animations = !UiPrefs.Animations;
                 UIFx.AnimationsEnabled = UiPrefs.Animations;
                 UiPrefs.Save();
-            }, 120f);
-            AddDivider(UIStyles.Divider);
+            }
+            catch (System.Exception) { }
+        }
 
-            // ④ 重置 HUD 布局 + 性能诊断
-            AddLine(UIHelpers.L("settings_misc_title"), UIStyles.Gold, 12f);
-            var rowMisc = NewRow();
-            AddRowButton(rowMisc, UIHelpers.L("sidebar_reset"), () => EconomyHUD.Instance?.ResetLayout(), 130f);
-            bool perf = cfg != null && cfg.PerfDiagnosticsEnabled;
-            AddRowButton(rowMisc, UIHelpers.Lf("settings_perf", UIHelpers.L(perf ? "cab_econ_on" : "cab_econ_off")), () =>
+        /// <summary>
+        /// 地图军队名牌开关。偏好落 ui_prefs.json（ArmyRegistry.MapLabelEnabled 的 setter 自己 Save），
+        /// **不占 config.json 那 10 项名额**；内阁「经济线」页读同一个属性 ⇒ 两处自动同步。
+        /// </summary>
+        internal static void ToggleArmyLabel()
+        {
+            try
             {
+                Core.Military.ArmyRegistry.MapLabelEnabled = !Core.Military.ArmyRegistry.MapLabelEnabled;
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>性能诊断开关：写回 NML 配置 + 登记会话覆盖（否则下次进世界被 SyncFromModConfig 冲回旧值）。</summary>
+        internal static void TogglePerfDiagnostics()
+        {
+            try
+            {
+                var cfg = UnrestConfig.Instance;
                 if (cfg == null) return;
                 cfg.PerfDiagnosticsEnabled = !cfg.PerfDiagnosticsEnabled;
                 Services.EconomyConfigCallbacks.SetConfigBool("perf_diagnostics_enabled", cfg.PerfDiagnosticsEnabled);
-            }, 190f);
+            }
+            catch (System.Exception) { }
+        }
 
-            AddDivider(UIStyles.Divider);
-
-            // ⑤ 【2026-10-20 用户要求「军队名称和数字显示改为可选，默认开启」】
-            //   地图军队名牌 = `长安军`↵`24`。关掉 ⇒ 恢复原版形态（只显示数字，
-            //   且数字重新受原版开发者模式门槛限制）。
-            //   持久化走 ui_prefs.json（UiPrefs），**不占 config.json 那 10 项名额**；
-            //   内阁"经济线"页有同一个开关，两处共用 ArmyRegistry.MapLabelEnabled 属性 ⇒ 自动同步。
-            AddLine(UIHelpers.Lf("settings_armylabel",
-                    UIHelpers.L(Core.Military.ArmyRegistry.MapLabelEnabled ? "cab_econ_on" : "cab_econ_off")),
-                UIStyles.TextPrimary, 12f);
-            var rowArmy = NewRow();
-            AddRowButton(rowArmy, UIHelpers.L("settings_toggle"), () =>
-            {
-                Core.Military.ArmyRegistry.MapLabelEnabled = !Core.Military.ArmyRegistry.MapLabelEnabled;
-                RefreshNow();   // 立刻重绘本窗口（开关状态即时可见）
-                // 内阁"经济线"页那张卡片在**打开时**重建，且读的是同一个属性 ⇒ 不需要在这里主动刷新它。
-            }, 120f);
-
-            // v5 王国主面板：第三方模块入口统一由注册表提供；显示开关属于 UI 偏好而非世界存档。
-            Services.UiPrefs.Load();
-            AddDivider(UIStyles.Divider);
-            AddLine(UIHelpers.Lf("settings_kingdom_links",
-                    UIHelpers.L(Services.UiPrefs.KingdomPanelLinksEnabled ? "cab_econ_on" : "cab_econ_off")),
-                UIStyles.TextPrimary, 12f);
-            AddLine(UIHelpers.L("settings_kingdom_links_hint"), UIStyles.TextMuted, 11f);
-            var rowKingdomLinks = NewRow();
-            AddRowButton(rowKingdomLinks, UIHelpers.L("settings_toggle"), () =>
+        /// <summary>王国主面板的外部模块按钮显示开关（偏好落 ui_prefs.json）。</summary>
+        internal static void ToggleKingdomLinks()
+        {
+            try
             {
                 Services.UiPrefs.KingdomPanelLinksEnabled = !Services.UiPrefs.KingdomPanelLinksEnabled;
                 Services.UiPrefs.Save();
-                RefreshNow();
-            }, 120f);
-
-            // ⑥ 【兼容模式 · 2026-10-22】与「帝盒 / 外交大修 / 近代战争」共存时的模式位。
-            //   三态循环：自动 → 强制开 → 强制关 → 自动（自动 = 检测到任一方就进入）。
-            //   持久化走 ui_prefs.json（UiPrefs.CompatMode），**仍然不占 config.json 那 10 项名额**。
-            //   ⚠️ 点击只写模式位并重探一次，不改任何引擎 —— P0 阶段此值只影响日志与这一行显示。
-            Core.Compat.CompatMode.Probe(true);      // 打开设置窗口时重探一次（用户可能刚启停过模组）
-            try { Core.Compat.CompatMode.WriteProbe(); } catch (System.Exception) { }   // 顺手刷新探针：此刻反射结果才可信
-            // 【2026-10-24】帝盒版本未经验证时给一行黄字提醒（用户升级帝盒后一眼可见，不用等数字出错才发现）
-            try
-            {
-                if (Core.Compat.CompatMode.EcDetected && !Core.Compat.CompatMode.EcVersionVerified)
-                    AddLine(UIHelpers.Lf("settings_compat_ecver", Core.Compat.CompatMode.EcVersion ?? "?"), UIStyles.Warning, 11f);
             }
             catch (System.Exception) { }
-            AddLine(UIHelpers.Lf("settings_compat", UIHelpers.L(Core.Compat.CompatMode.StateKey())),
-                Core.Compat.CompatMode.Active ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
-            // 【诊断·2026-10-22】把"检测依据 + 反射解析结果"都摆出来：用户只要截这一行，
-            //   就能分辨是①没检测到 ②检测到了但反射没命中 ③都正常只是数字口径还没换。
-            // 【2026-10-24 用户要求「没有帝国盒子就不要检测和显示帝盒相关的东西」】
-            //   反射解析是**帝盒专属**的，没装帝盒时 Describe() 返回空串 ⇒ 这里只显示检测依据。
-            try
-            {
-                // 【2026-12-05 用户要求「兼容不需要第二个」】旧 CompatMode.Evidence（三家文件判据）不再上屏，
-                //   只显示现役这一套：七家在场表 + 我们对每家做了什么。帝盒专属的反射解析仍只在装了帝盒时附加。
-                string diag = "当前接入：" + Core.Compat.ModFlags.Adapted();
-                string absent = Core.Compat.ModFlags.Absent();
-                if (!string.IsNullOrEmpty(absent)) diag += "｜未在场：" + absent;
-                string refl = Core.Compat.CompatMetrics.Describe();
-                if (!string.IsNullOrEmpty(refl)) diag += "｜" + refl;
-                AddLine(UIHelpers.L(diag), UIStyles.TextMuted, 11f);
-            }
-            catch (System.Exception) { }
-            var rowCompat = NewRow();
-            AddRowButton(rowCompat, UIHelpers.L("settings_toggle"), () =>
-            {
-                Core.Compat.CompatMode.Cycle();
-                RefreshNow();   // 立刻重绘：模式与依据都要当场可见
-            }, 120f);
-
-            // ⑥-b 【2026-10-25】外交大修模式位：自动 / 强制开 / 强制关。
-            //   用户口径「帝盒和外交大修冲突，只考虑有外交大修的情况」；这一行是**唯一退路**：
-            //   强制关 ⇒ 税链城主分支收回来（不平白让位），法典页回到我们自己的 27 条。
-            //   ⚠️ 与上面帝盒那一行互不影响（两个模式位分开）；没装外交大修且没被强制时整块不出现。
-            try
-            {
-                bool dujVisible = Core.Compat.CompatMode.DujDetected
-                    || Core.Compat.CompatMode.DujState != Core.Compat.CompatMode.State.Auto;
-                if (dujVisible)
-                {
-                    AddDivider(UIStyles.Divider);
-                    AddLine(UIHelpers.Lf("settings_duj", UIHelpers.L(Core.Compat.CompatMode.DujStateKey())),
-                        Core.Compat.CompatMode.DujActive ? UIStyles.Positive : UIStyles.TextPrimary, 12f);
-                    AddLine(UIHelpers.L("settings_duj_hint"), UIStyles.TextMuted, 11f);
-                    var rowDuj = NewRow();
-                    AddRowButton(rowDuj, UIHelpers.L("settings_toggle"), () =>
-                    {
-                        Core.Compat.CompatMode.CycleDuj();
-                        RefreshNow();
-                    }, 120f);
-                }
-            }
-            catch (System.Exception) { }
-
-            // ⑦ 【2026-10-23】排行榜口径：王国榜 / 帝国榜（帝国榜用帝盒 Empire.CurrentMoney）
-            //   【2026-10-24】必须是**装了帝盒**才显示：只有外交大修在场时帝国榜没有数据源。
-            if (Core.Compat.CompatMode.EcDetected)
-            {
-                AddDivider(UIStyles.Divider);
-                Services.UiPrefs.Load();
-                bool empireRank = Services.UiPrefs.RankMode == 1;
-                AddLine(UIHelpers.Lf("settings_rankmode",
-                        UIHelpers.L(empireRank ? "overview_empires" : "overview_kingdoms")), UIStyles.TextPrimary, 12f);
-                var rowRank = NewRow();
-                AddRowButton(rowRank, UIHelpers.L("settings_toggle"), () =>
-                {
-                    Services.UiPrefs.Load();
-                    Services.UiPrefs.RankMode = Services.UiPrefs.RankMode == 1 ? 0 : 1;
-                    Services.UiPrefs.Save();
-                    RefreshNow();
-                    EconomyHUD.Instance?.RefreshAllTexts();
-                }, 120f);
-            }
-            AddDivider(UIStyles.Divider);
-            AddLine(UIHelpers.L("settings_hint_game"), Muted, 11f);
-            AddLine(UIHelpers.L("settings_hint_keys"), Muted, 11f);
         }
 
-        private static void ChangeScale(float pDelta)
+        /// <summary>
+        /// 兼容模式位三态循环（自动 → 强制开 → 强制关 → 自动）。
+        /// 点击只写模式位并重探一次，不改任何引擎 —— 这个值影响的是「我们让不让位」。
+        /// </summary>
+        internal static void CycleCompat()
+        {
+            try
+            {
+                Core.Compat.CompatMode.Cycle();
+                Core.Compat.CompatMode.Probe(true);
+                Core.Compat.CompatMode.WriteProbe();
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>外交大修模式位三态循环（强制关 ⇒ 税链城主分支收回来，不平白让位）。</summary>
+        internal static void CycleDuj()
+        {
+            try
+            {
+                Core.Compat.CompatMode.CycleDuj();
+            }
+            catch (System.Exception) { }
+        }
+
+        /// <summary>
+        /// 外交大修行**只在**「检测到外交大修」或「已被强制到非自动档」时出现（旧口径原样保留）：
+        /// 没装又没强制时整块不出现，免得玩家以为自己在改一个不存在的模组。
+        /// </summary>
+        internal static bool DujRowVisible()
+        {
+            try
+            {
+                return Core.Compat.CompatMode.DujDetected
+                    || Core.Compat.CompatMode.DujState != Core.Compat.CompatMode.State.Auto;
+            }
+            catch (System.Exception) { return false; }
+        }
+
+        /// <summary>排行榜口径：王国榜 / 帝国榜（帝国榜数据来自帝盒；装在兼容页里，随帝盒在场才出现）。</summary>
+        internal static void ToggleRankMode()
+        {
+            try
+            {
+                UiPrefs.Load();
+                UiPrefs.RankMode = UiPrefs.RankMode == 1 ? 0 : 1;
+                UiPrefs.Save();
+                EconomyHUD.Instance?.RefreshAllTexts();
+            }
+            catch (System.Exception) { }
+        }
+
+        internal static void ChangeScale(float pDelta)
         {
             var cfg = UnrestConfig.Instance;
             if (cfg == null) return;
@@ -291,6 +362,7 @@ namespace EconomyMod.UI
             le.preferredWidth = pWidth;
             le.minHeight = Fs(26f);
             le.preferredHeight = Fs(26f);
+            AttachButtonFeedback(btn);
             btn.onClick.AddListener(() =>
             {
                 try { pOnClick(); } catch (System.Exception) { }

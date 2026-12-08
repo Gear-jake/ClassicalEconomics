@@ -62,7 +62,7 @@ namespace EconomyMod.Core
                 string line = "性能A/B：" + (_phase >= 0 && _phase < Names.Length ? Names[_phase] : ("阶段" + _phase))
                               + " FPS≈" + fps.ToString("F0") + "（" + _frames + " 帧）";
                 _results.Add(line);
-                RuntimeLog.Log(line);
+                RuntimeLog.Debug(line);
 
                 _phase++;
                 if (_phase >= Names.Length)

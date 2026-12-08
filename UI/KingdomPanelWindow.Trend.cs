@@ -94,7 +94,7 @@ namespace EconomyMod.UI
             Text(_page, plotLeft + plotW - 90f, plotBottom + 3f, 90f, 16f, years[years.Count - 1].ToString(), 10f, Muted, TextAnchor.MiddleRight);
 
             Text(_page, _colX, plotBottom + 21f, _pageW - _colX - 16f, 18f,
-                "最高 " + ((long)max).ToString("N0") + " · 最新 " + ((long)vals[vals.Count - 1]).ToString("N0")
+                "最高 " + ((long)max).ToString("0") + " · 最新 " + ((long)vals[vals.Count - 1]).ToString("0")
                 + " · " + years[from] + "–" + years[years.Count - 1] + " 年", 11f, Value, TextAnchor.MiddleLeft);
             _y = plotBottom + 44f;
             AdvanceBottom();

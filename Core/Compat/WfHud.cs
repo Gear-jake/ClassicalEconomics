@@ -56,8 +56,8 @@ namespace EconomyMod.Core.Compat
                 _nextDiag = UnityEngine.Time.unscaledTime + 5f;
                 _diagLeft--;
                 Actor h = FirstPersonProbe.PossessedActor;
-                Core.RuntimeLog.Log("[3D] 探测：" + FirstPersonProbe.DebugLine() + " Host=" + (h != null ? h.name : "空"));
-                Core.RuntimeLog.Log("[3D] 全量状态：" + WfStateDump.Dump());
+                Core.RuntimeLog.Debug("[3D] 探测：" + FirstPersonProbe.DebugLine() + " Host=" + (h != null ? h.name : "空"));
+                Core.RuntimeLog.Debug("[3D] 全量状态：" + WfStateDump.Dump());
             }
             catch (Exception) { }
         }
@@ -75,7 +75,7 @@ namespace EconomyMod.Core.Compat
             }
             catch (Exception e)
             {
-                Core.RuntimeLog.Log("[3D] HUD 创建失败：" + e.Message);
+                Core.RuntimeLog.Error("[3D] HUD 创建失败：" + e.Message);
             }
         }
 

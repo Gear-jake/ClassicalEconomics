@@ -14,6 +14,10 @@ namespace EconomyMod.UI
     ///      改为把 Canvas 压到 order=5（地图之上、所有 UI 之下），窗口自己的不透明底自然遮住它。
     ///   2) 每条路线在**当前位置**画一个商队标记（18px），让"是谁在走"一眼看见。
     /// 陆路=红，海路=紫；虚线 14px 实 + 6px 空。
+    ///
+    /// 【2026-12-08 · 用户问「为什么商队无法隐藏」】加了**显示总开关** <c>UnrestConfig.CaravanVisible</c>：
+    /// 每帧首判，关掉即隐藏全部线与标记并跳过本帧绘制（不再加新段），再打开按在途商队完整重画。
+    /// 它只管画面 —— 「生不生成商队」是 <c>UnrestConfig.CaravanEnabled</c>，两个开关互不影响。
     /// </summary>
     internal sealed class CaravanRouteOverlay : MonoBehaviour
     {
@@ -107,6 +111,22 @@ namespace EconomyMod.UI
             try
             {
                 if (_root == null) return;
+
+                // ── 【2026-12-08 · 用户问「为什么商队无法隐藏」】显示总开关 ─────────────────────
+                // 三条纪律，缺一条就会退化成「关不掉」或「关一次永久没线」：
+                //   ① 先 HideAllVisuals() 再 return：只 return 的话最后一帧的画面会**永远钉在屏幕上**
+                //      （这正是原实现里「商队结算完标记还钉着」的同一个坑）；
+                //   ② return 必须发生在 SyncPool/SyncMarkers 之前：关掉期间**不许再往上加新段**；
+                //   ③ 池子与 _routes/_poly 一律保留、不清空 —— 再打开时 LateUpdate 会按当前在途商队
+                //      重新 SetActive(true) 并继续往同一批 Image 上画 ⇒ 关一次再开能**完整恢复**。
+                // 说明：商队是纯数据（CaravanEngine 头注释「全部字段都是数据，没有任何 Actor」、
+                //   CaravanUnits.IsCaravan 恒 false）⇒ 没有可隐藏/恢复的商队**单位**，本条只需管线与标记。
+                if (!CaravanVisibleNow())
+                {
+                    HideAllVisuals();
+                    return;
+                }
+
                 var cam = Camera.main;
             if (cam == null) return;
 
@@ -263,7 +283,21 @@ namespace EconomyMod.UI
             return x < y ? -1 : (x > y ? 1 : 0);
         }
 
-        /// <summary>把全部虚线与标记藏起来（没有在途商队时调用）。</summary>
+        /// <summary>
+        /// 【2026-12-08】显示开关取值（<c>UnrestConfig.CaravanVisible</c>）。
+        /// 取不到配置时**按「显示」处理**：读配置失败不该让整层商队从地图上消失。
+        /// </summary>
+        private static bool CaravanVisibleNow()
+        {
+            try
+            {
+                var cfg = EconomyMod.Models.UnrestConfig.Instance;
+                return cfg == null || cfg.CaravanVisible;
+            }
+            catch (Exception) { return true; }
+        }
+
+        /// <summary>把全部虚线与标记藏起来（没有在途商队 / 显示开关关掉时调用；池子保留，随时可恢复）。</summary>
         private void HideAllVisuals()
         {
             for (int i = 0; i < _lines.Count; i++)

@@ -40,7 +40,7 @@ namespace EconomyMod.Core.Patches
                 var target = AccessTools.Method(typeof(Actor), "isImportantPerson", Type.EmptyTypes);
                 if (target == null)
                 {
-                    Core.RuntimeLog.Log("重要人物护栏：未找到 Actor.isImportantPerson，跳过");
+                    Core.RuntimeLog.Warn("重要人物护栏：未找到 Actor.isImportantPerson，跳过");
                     return;
                 }
                 new Harmony(HarmonyId).Patch(target,
@@ -49,7 +49,7 @@ namespace EconomyMod.Core.Patches
             }
             catch (Exception e)
             {
-                Core.RuntimeLog.Log("重要人物护栏安装失败：" + e.Message);
+                Core.RuntimeLog.Error("重要人物护栏安装失败：" + e.Message);
             }
         }
 
@@ -66,7 +66,7 @@ namespace EconomyMod.Core.Patches
                 if (!_logged)
                 {
                     _logged = true;
-                    try { Core.RuntimeLog.Log("重要人物护栏：命中空 kingdom/data 单位，已短路（后续静默，累计计数见运行时诊断）"); }
+                    try { Core.RuntimeLog.Warn("重要人物护栏：命中空 kingdom/data 单位，已短路（后续静默，累计计数见运行时诊断）"); }
                     catch (Exception) { }
                 }
                 return false;

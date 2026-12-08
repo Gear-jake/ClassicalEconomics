@@ -348,7 +348,7 @@ namespace EconomyMod.UI
                     }
                     catch (System.Exception) { }
                     string line = (c == k.capital ? "★ " : "") + GameHelpers.SafeCityName(c)
-                        + " · " + pop + "人 · " + gold.ToString("N0") + "金"
+                        + " · " + pop + "人 · " + gold.ToString("0") + "金"
                         + (string.IsNullOrEmpty(spec) ? "" : " · " + spec);
                     AddLine(line, c == k.capital ? UIStyles.Gold : Muted, 11f);
                 }

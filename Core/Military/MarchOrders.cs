@@ -128,7 +128,7 @@ namespace EconomyMod.Core.Military
             }
             catch (Exception e)
             {
-                try { RuntimeLog.Log("[军事] 下令行军失败：" + e.Message); } catch (Exception) { }
+                try { RuntimeLog.Error("[军事] 下令行军失败：" + e.Message); } catch (Exception) { }
                 return false;
             }
         }

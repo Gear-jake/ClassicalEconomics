@@ -163,8 +163,8 @@ namespace EconomyMod.Core.NewSystems
 
         private static void Report(int failedStages)
         {
-            try { RuntimeLog.Log("[年度阶段] " + AnnualStages.HealthLine()); } catch (System.Exception) { }
-            if (failedStages > 0) { try { RuntimeLog.Log("[年度阶段] 失败 " + failedStages + " 个"); } catch (System.Exception) { } }
+            try { RuntimeLog.Debug("[年度阶段] " + AnnualStages.HealthLine()); } catch (System.Exception) { }
+            if (failedStages > 0) { try { RuntimeLog.Warn("[年度阶段] 失败 " + failedStages + " 个"); } catch (System.Exception) { } }
         }
 
         private static void NoteYear(int year, int enabled)

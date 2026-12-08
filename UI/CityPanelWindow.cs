@@ -347,9 +347,9 @@ namespace EconomyMod.UI
             {
                 Safe(() => c.getPopulationPeople().ToString()),
                 Safe(() => c.countWarriors().ToString()),
-                Safe(() => c.getTotalFood().ToString("N0")),
+                Safe(() => c.getTotalFood().ToString("0")),
                 Safe(() => (c.zones != null ? c.zones.Count : 0).ToString()),
-                Safe(() => Treasury.CityTreasury.Get(c).ToString("N0")),
+                Safe(() => Treasury.CityTreasury.Get(c).ToString("0")),
                 Safe(() => (Data.CityEconomy.TaxRateOf(c, (int)Core.Estates.EstateSet.Merchant, c.kingdom) * 100f).ToString("F0") + "%")
             };
             string[] icons = { "ui/Icons/iconPopulation", "ui/Icons/iconArmy", "ui/Icons/iconResPie", "ui/Icons/iconVillages", "ui/Icons/iconResGold", "ui/Icons/iconMoney" };
@@ -389,7 +389,7 @@ namespace EconomyMod.UI
                 () => JumpKingdom(c), c.kingdom, "kingdom");
             LinkRow("是否首都", Safe(() => c.kingdom != null && c.kingdom.capital == c ? "是" : "否"),
                 () => JumpCapital(c), c.kingdom != null ? c.kingdom.capital : null, "city");
-            Row("人口", Safe(() => c.getPopulationPeople().ToString("N0")));
+            Row("人口", Safe(() => c.getPopulationPeople().ToString("0")));
             LinkRow("驻军", Safe(() => c.countWarriors() + " 兵" + (c.army != null ? " · 军 " + c.army.data.id : "")),
                 () => JumpArmy(c), c.army, "army");
             LinkRow("文化", Safe(() => c.kingdom != null && c.kingdom.culture != null ? c.kingdom.culture.name : "-"),
@@ -399,10 +399,10 @@ namespace EconomyMod.UI
 
             UseColumn(1);
             Header("经济概况");
-            Row("城库", Treasury.CityTreasury.Get(c).ToString("N0") + " 金", Gold);
+            Row("城库", Treasury.CityTreasury.Get(c).ToString("0") + " 金", Gold);
             Row("特产", Safe(() => SpecialtyName(c)), Cyan);
-            Row("库存", Safe(() => Data.CityEconomy.Of(c).SpecialtyStock.ToString("N0")));
-            Row("食物", Safe(() => c.getTotalFood().ToString("N0")));
+            Row("库存", Safe(() => Data.CityEconomy.Of(c).SpecialtyStock.ToString("0")));
+            Row("食物", Safe(() => c.getTotalFood().ToString("0")));
             Row("税基加成", Safe(() => (Industry.Factory.TaxBaseBonusOf(c) * 100f).ToString("F1") + "%"));
 
             UseColumn(2);
@@ -415,7 +415,7 @@ namespace EconomyMod.UI
             Row("领土", Safe(() => (c.zones != null ? c.zones.Count : 0) + " 格"));
             Row("工厂", FactoryCount(c) + " 座");
             Row("港口", PortsOf(c) > 0 ? "有" : "无", PortsOf(c) > 0 ? Cyan : Muted);
-            Row("年海运收益", SeaIncomeOf(c).ToString("N0") + " 金", Gold);
+            Row("年海运收益", SeaIncomeOf(c).ToString("0") + " 金", Gold);
         }
 
 
@@ -764,12 +764,11 @@ namespace EconomyMod.UI
             }
             // 【P1 修复】数值列不再裸压字：先按可用宽度缩字号，仍放不下就截断加省略号，
             // 并挂 preferredWidth 做宽度兜底（与 KingdomPanelWindow.FitValue 同口径）。
-            float labelW = _colW * 0.52f - dx;
-            float valueW = Mathf.Max(24f, _colW - _colW * 0.52f);
-            float valueSize;
-            string shownValue = FitValue(value, valueW, out valueSize);
-            Text(_page, _colX + dx, _y, labelW, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
-            SetPreferredWidth(Text(_page, _colX + _colW * 0.52f, _y, valueW, RowH, shownValue, valueSize, valueColor ?? Value, TextAnchor.MiddleRight), valueW);
+            // 【文本统一】一行两段走 TextLayout.PairRowAt：锚点分列 + 数值列定宽，
+            // 标签右边界 = 数值列左边界 − 8px ⇒ 长数值只会缩字/截断，压不到标签上。
+            float valueW = Mathf.Max(24f, _colW * 0.48f);
+            TextLayout.PairRowAt((RectTransform)_page, _colX + dx, _y, _colW - dx, RowH, label, value,
+                CpFont(), 14f, 14f, Soft, valueColor ?? Value, valueW);
             _y += RowH;
             AdvanceBottom();
         }
@@ -784,12 +783,10 @@ namespace EconomyMod.UI
             btn.targetGraphic = hitImg;
             btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } });
             // 【P1 修复】可跳转行同上：青色值列压字时玩家分不清点的是哪一行 → 同一套缩字号 + 省略号 + 宽度兜底。
-            float linkLabelW = _colW * 0.52f;
-            float linkValueW = Mathf.Max(24f, _colW - linkLabelW);
-            float linkSize;
-            string linkShown = FitValue(value, linkValueW, out linkSize);
-            Text(_page, _colX, _y, linkLabelW, RowH, label, 14f, Soft, TextAnchor.MiddleLeft);
-            SetPreferredWidth(Text(_page, _colX + _colW * 0.52f, _y, linkValueW, RowH, linkShown, linkSize, Cyan, TextAnchor.MiddleRight), linkValueW);
+            // 【文本统一】可跳转行与 Row 同口径（青色数值同样缩字/截断）。
+            float linkValueW = Mathf.Max(24f, _colW * 0.48f);
+            TextLayout.PairRowAt((RectTransform)_page, _colX, _y, _colW, RowH, label, value,
+                CpFont(), 14f, 14f, Soft, Cyan, linkValueW);
             if (obj != null && !string.IsNullOrEmpty(kind)) ObjTip(hit, obj, kind);
             _y += RowH;
             AdvanceBottom();
@@ -914,7 +911,15 @@ namespace EconomyMod.UI
             t.raycastTarget = false;
             try { t.font = LocalizedTextManager.current_font; } catch (Exception) { }
             Place(go, x, y, w, h);
+            // 【文本统一】绝对定位文本一律按设计宽收口：缩字 → 截断加省略号，画不出自己的矩形。
+            try { TextLayout.FitSingle(t, Fs(w)); } catch (Exception) { }
             return go;
+        }
+
+        /// <summary>当前本地化字体（取不到就交给 Text 用默认字体，绝不抛）。</summary>
+        private static Font CpFont()
+        {
+            try { return LocalizedTextManager.current_font; } catch (Exception) { return null; }
         }
 
         private GameObject MakeButton(Transform parent, string label, Color bg, float x, float y, float w, float h, Action onClick)

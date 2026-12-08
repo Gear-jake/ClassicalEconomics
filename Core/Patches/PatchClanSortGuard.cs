@@ -24,11 +24,11 @@ namespace EconomyMod.Core.Patches
             {
                 var target = AccessTools.Method(typeof(ListSorters), "sortUnitByAgeOldFirst",
                     new[] { typeof(Actor), typeof(Actor) });
-                if (target == null) { Core.RuntimeLog.Log("氏族排序兜底：未找到 sortUnitByAgeOldFirst，跳过"); return; }
+                if (target == null) { Core.RuntimeLog.Warn("氏族排序兜底：未找到 sortUnitByAgeOldFirst，跳过"); return; }
                 new Harmony(HarmonyId).Patch(target, prefix: new HarmonyMethod(typeof(PatchClanSortGuard), nameof(Prefix)));
                 Core.RuntimeLog.Log("氏族排序兜底：已挂 sortUnitByAgeOldFirst 前缀（空 Actor 返回 0）");
             }
-            catch (Exception e) { Core.RuntimeLog.Log("氏族排序兜底安装失败：" + e.Message); }
+            catch (Exception e) { Core.RuntimeLog.Error("氏族排序兜底安装失败：" + e.Message); }
         }
 
         private static bool Prefix(Actor pActor1, Actor pActor2, ref int __result)
@@ -38,7 +38,7 @@ namespace EconomyMod.Core.Patches
                 if (pActor1 == null || pActor2 == null || pActor1.data == null || pActor2.data == null)
                 {
                     __result = 0;
-                    if (!_logged) { _logged = true; Core.RuntimeLog.Log("氏族排序兜底：检测到空 Actor/数据，已跳过比较"); }
+                    if (!_logged) { _logged = true; Core.RuntimeLog.Warn("氏族排序兜底：检测到空 Actor/数据，已跳过比较"); }
                     return false;
                 }
             }

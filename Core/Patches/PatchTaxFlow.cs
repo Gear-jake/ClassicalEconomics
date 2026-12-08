@@ -145,7 +145,7 @@ namespace EconomyMod.Core.Patches
                 _watch += pDelta;
                 if (_watch < 60f) return;
                 _warnedSilent = true;
-                Core.RuntimeLog.Log("[税链][警告] 帝盒在场且 60 秒内本补丁一次都没执行 —— 它删掉了原版 BehActorGiveTax，税链已被接管：我方税率只影响显示，不再产生实际征收。");
+                Core.RuntimeLog.Warn("[税链][警告] 帝盒在场且 60 秒内本补丁一次都没执行 —— 它删掉了原版 BehActorGiveTax，税链已被接管：我方税率只影响显示，不再产生实际征收。");
             }
             catch (System.Exception) { }
         }

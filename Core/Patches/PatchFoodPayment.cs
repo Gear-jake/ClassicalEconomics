@@ -78,7 +78,7 @@ namespace EconomyMod.Core.Patches
                 }
                 else
                 {
-                    Core.RuntimeLog.Log("[打造] AW3 / Civilizations 在场 ⇒ 打造扣款回流让位（不挂 ItemCrafting.craftItem）");
+                    Core.RuntimeLog.Warn("[打造] AW3 / Civilizations 在场 ⇒ 打造扣款回流让位（不挂 ItemCrafting.craftItem）");
                 }
                 // 【2026-12-07 同一方法 AW3 与外交大修也在改 ⇒ 让位】修装备的回流只是记账，它们的修理是玩法本体。
                 if (!(Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Diplomacy))

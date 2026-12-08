@@ -28,8 +28,8 @@ namespace EconomyMod.UI
         UseColumn(1);
         Header("特产与库存");
         Row("特产", Safe(() => SpecialtyName(c)), Cyan);
-        Row("库存", Safe(() => Data.CityEconomy.Of(c).SpecialtyStock.ToString("N0")));
-        Row("城库", Treasury.CityTreasury.Get(c).ToString("N0") + " 金", Gold);
+        Row("库存", Safe(() => Data.CityEconomy.Of(c).SpecialtyStock.ToString("0")));
+        Row("城库", Treasury.CityTreasury.Get(c).ToString("0") + " 金", Gold);
 
         UseColumn(2);
         Header("设施加成");

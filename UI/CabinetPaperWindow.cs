@@ -1,8 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 using EconomyMod.Core;
+// 【2026-12-08 法令页兼容接口】三个长名收成别名：律条引擎 / 帝盒兼容探针 / 外交大修反射读头。
+using Laws = EconomyMod.Core.Nation.LawEngine;
+using CompatApi = EconomyMod.Core.Compat.CompatMode;
+using DujApi = EconomyMod.Core.Compat.DujMetrics;
+// 【2026-12-08 法条数据层】反射探测已搬进 Core/Nation/LawSource.cs，页面只读这一个入口。
+using LawSrc = EconomyMod.Core.Nation.LawSource;
 using EconomyMod.Core.Market;
 using EconomyMod.Core.Military;
 using EconomyMod.Core.Trade;
@@ -64,6 +71,10 @@ namespace EconomyMod.UI
         private const float ScrollRowGap = 2f;
         private const float ScrollPadH = 6f;
         private const float ArmyListMaxH = 250f;   // 军团列表封顶：给「合计 + 花钱列装」留出高度预算
+
+        // 【文本统一 · 税率行】两个增减按钮的固定设计宽。宽度只由这个常量决定、永不随文本变化，
+        //   "-2%" 变 "+10%" 也不会把按钮撑大（实机踩过：按钮忽宽忽窄，还"反着点回不去"）。
+        private const float TaxBtnW = 56f;
 
         // 【2026-12-07 · 军队页】选中军团 + 行军签名
         private static long _armySelectedId;       // 只存 id，对象每次现取（军团会被回收）
@@ -293,7 +304,7 @@ namespace EconomyMod.UI
         /// 数值变化时走 AnimateNumber 滚动（0.3s）；首帧直接落值（不闪）。带语义色（红/绿）时不滚动，
         /// 因为那种值是"警告读数"，滚动反而让人看不出严重程度。
         /// </summary>
-        private RectTransform ValueCell(Transform parent, string value, Color? color, string label, float width)
+        private RectTransform ValueCell(Transform parent, string value, Color? color, string label, float width, float maxWidth = 0f)
         {
             var host = new GameObject("val", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             host.transform.SetParent(parent, false);
@@ -301,7 +312,7 @@ namespace EconomyMod.UI
             hg.childAlignment = TextAnchor.MiddleRight;
             hg.childControlWidth = true;
             hg.childControlHeight = false;
-            hg.childForceExpandWidth = false;
+            hg.childForceExpandWidth = true;   // 数值列宽度是定值：子文本必须吃满这一列，不许自己长宽
             hg.childForceExpandHeight = false;
             hg.spacing = 2f;
             var le = host.AddComponent<LayoutElement>();
@@ -309,8 +320,37 @@ namespace EconomyMod.UI
             le.minWidth = Fs(width);
             le.flexibleWidth = 0f;
 
-            string num, unit;
-            UIStyles.SplitValue(value, out num, out unit);
+            // 【2026-12-08 修复 · 城名行逗号】合成值（"3 人 · 忠诚 128 · 稳定 99"）不进 SplitValue：
+            //   那条链路会对"数字主体"调 GroupDigits 插千分位，而合成串里混着汉字 —— GroupDigits 会按
+            //   **每 3 个字符**插一个逗号，实机渲染成「3,人·忠,诚12,8·稳,定99」（用户截图里那串乱逗号）。
+            //   这里整串只画一次、右对齐，宽度按 measured 给足（上限 maxWidth）⇒ 数字不会被城名挤成叠字。
+            if (UIStyles.IsCompositeValue(value))
+            {
+                var cgo = UIHelpers.CreateText(value, host.transform, Fs(14f), color ?? Ink, _gameFont, Fs(UIStyles.PaperRowH));
+                var ct = cgo.GetComponent<UnityEngine.UI.Text>();
+                ct.alignment = TextAnchor.MiddleRight;
+                ct.horizontalOverflow = HorizontalWrapMode.Overflow;
+                ct.fontStyle = FontStyle.Normal;
+                float measured = Fs(width);
+                try { measured = Mathf.Max(measured, ct.preferredWidth + Fs(4f)); } catch (Exception) { }
+                float cap = maxWidth > 0f ? Fs(maxWidth) : measured;
+                float need = Mathf.Min(measured, cap);
+                le.preferredWidth = need;
+                le.minWidth = need;        // 下行组不再压缩它
+                le.flexibleWidth = 0f;
+                // 只有真放不下（实测 > 上限）才改成截断：此时宁可省略号，也绝不向左溢出压城名
+                // 真放不下就交给 FitText 收口（缩字 → 截断加省略号）。
+                // 注意：HorizontalWrapMode 只有 Wrap / Overflow，"Truncate" 在 VerticalWrapMode 上，写错会 CS0117。
+                TextLayout.FitSingle(ct, cap);
+                return host.GetComponent<RectTransform>();
+            }
+
+            // 【文本统一 · 2026-12-08】不再拆「数字 + 单位」两个 Text：
+            // 两段各自 Overflow ⇒ 变宽时互相穿插；复合值还会被 GroupDigits 每 3 字符插一个逗号
+            // （实机 "3 人 · 128 军 · 5 区 · 99%" 被打成 "3人，·忠诚,128,1·稳定,99" 就是这条路）。
+            // 现在整串一段右对齐，由 FitText 收口（缩字 → 再超截断），数值列宽写死 ⇒ 画不到左边标签上。
+            string num = value == null ? string.Empty : value.Trim();
+            string unit = string.Empty;
 
             // 纯文字值（"未启用 / 无 / 高"）：不拆、不滚动，整串按正文排
             if (string.IsNullOrEmpty(num))
@@ -318,7 +358,7 @@ namespace EconomyMod.UI
                 var tgo0 = UIHelpers.CreateText(value, host.transform, Fs(14f), color ?? Ink, _gameFont, Fs(UIStyles.PaperRowH));
                 var tt0 = tgo0.GetComponent<UnityEngine.UI.Text>();
                 tt0.alignment = TextAnchor.MiddleRight;
-                tt0.horizontalOverflow = HorizontalWrapMode.Overflow;
+                TextLayout.FitSingle(tt0, Fs(width));
                 return host.GetComponent<RectTransform>();
             }
 
@@ -326,7 +366,8 @@ namespace EconomyMod.UI
             var tt = tgo.GetComponent<UnityEngine.UI.Text>();
             tt.alignment = TextAnchor.MiddleRight;
             tt.fontStyle = FontStyle.Bold;
-            tt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // 数值列宽是**已知参数**，直接按它收口：FitText 会缩字、再超就截断加省略号
+            TextLayout.FitSingle(tt, Fs(width));
             long parsed;
             if (color == null && UIStyles.TryParseLong(num, out parsed))
                 AnimateNumber(tt, _page + "|" + label, parsed, 0.3f);
@@ -655,16 +696,16 @@ namespace EconomyMod.UI
         private void PageOverview(Kingdom k)
         {
             Section(_left, "本年账目");
-            Line(_left, "收入", "+" + ((long)NationEngine.LastIncome).ToString("N0"), new Color32(24, 92, 108, 255));
-            Line(_left, "支出", "-" + ((long)NationEngine.LastExpense).ToString("N0"), new Color32(158, 92, 30, 255));
-            Line(_left, "净额", (((long)NationEngine.LastIncome) - ((long)NationEngine.LastExpense)).ToString("N0"), Gold);
+            Line(_left, "收入", "+" + ((long)NationEngine.LastIncome).ToString("0"), new Color32(24, 92, 108, 255));
+            Line(_left, "支出", "-" + ((long)NationEngine.LastExpense).ToString("0"), new Color32(158, 92, 30, 255));
+            Line(_left, "净额", (((long)NationEngine.LastIncome) - ((long)NationEngine.LastExpense)).ToString("0"), Gold);
 
             Section(_left, "国家");
             int cities = 0, pop = 0;
             try { cities = k.countCities(); if (k.cities != null) for (int i = 0; i < k.cities.Count; i++) { var c = k.cities[i]; if (c != null) pop += c.getPopulationPeople(); } } catch (Exception) { }
             Line(_left, "城市", cities + " 座");
-            Line(_left, "人口", pop.ToString("N0"));
-            Line(_left, "国王金库", NationEngine.Treasury.ToString("N0") + " 金");
+            Line(_left, "人口", pop.ToString("0"));
+            Line(_left, "国王金库", NationEngine.Treasury.ToString("0") + " 金");
 
             // 【2026-11-30 用户要求】左页底部：国土小地图
             Section(_left, "国土");
@@ -747,6 +788,8 @@ namespace EconomyMod.UI
             if (cityCol == null) cityCol = _left;   // 视口建不出来就退回直挂，避免整页空掉
 
             Section(cityCol, "城市（人口 · 忠诚 · 稳定）");
+            float cityValueMaxW = CityValueMaxW();
+            string citySample0 = null, citySample1 = null;
             try
             {
                 if (k.cities != null)
@@ -762,13 +805,19 @@ namespace EconomyMod.UI
                         if (!hasLoy) { try { loy = (long)c.getLoyalty(true); hasLoy = true; } catch (Exception) { } }
                         int stab = 100;
                         try { stab = EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { }
-                        string v = c.getPopulationPeople() + " 人"
-                            + (hasLoy ? " · 忠诚 " + loy : "")
-                            + " · 稳定 " + stab;
-                        Line(cityCol, (c == k.capital ? "★ " : "") + c.name, v);
+                        // 数值一律 "0" + InvariantCulture：不带千分位（N0 在部分语言下会出逗号），
+                        // 分隔统一「 · 」（半角中点 + 两侧空格），标点全半角。
+                        string v = c.getPopulationPeople().ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " 人"
+                            + (hasLoy ? " · 忠诚 " + loy.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "")
+                            + " · 稳定 " + stab.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+                        string title = (c == k.capital ? "★ " : "") + c.name;
+                        if (citySample0 == null) citySample0 = title + " | " + v;
+                        else if (citySample1 == null) citySample1 = title + " | " + v;
+                        Line(cityCol, title, v, null, cityValueMaxW, true);
                     }
             }
             catch (Exception) { }
+            LogCitySample(citySample0, citySample1);   // 实机核对：前 2 行原文（逗号是否消失一眼可辨）
 
             // 【2026-11-30 用户要求】恢复"点建筑 → 点地图放置"的原版建造流程
             // 【2026-12-07 · 长列表】右栏整栏包一层滚动：可放置原版建筑是按种族过滤的列表（最多近 20 条），
@@ -805,6 +854,40 @@ namespace EconomyMod.UI
             var cityRef = cap;
             if (NationEngine.MarketBuildAvailable) Action(whCol, "建造 市集", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Market, yr); } catch (Exception) { } });
             if (NationEngine.GranaryBuildAvailable) Action(whCol, "建造 粮仓", () => { try { NationEngine.TryBuild(k, cityRef, NationEngine.BuildingKind.Granary, yr); } catch (Exception) { } });
+        }
+
+        /// <summary>
+        /// 城名列的数值列可用宽（设计稿单位）：整栏宽 × 0.62，下限 PaperValueW。
+        /// 合成值（人口 · 忠诚 · 稳定）比单个数字宽得多，不给足宽就会被 Overflow 向左糊到城名上。
+        /// </summary>
+        private float CityValueMaxW()
+        {
+            try
+            {
+                float colUnits = _left != null ? _left.rect.width : 0f;      // 画布单位
+                float unit = Mathf.Max(0.01f, Fs(1f));                        // 1 设计单位 = Fs(1) 画布单位
+                float designW = colUnits / unit;
+                if (designW < 160f) designW = 300f;                          // 布局还没跑（rect=0）时按 300 设计单位兜底
+                return Mathf.Max(UIStyles.PaperValueW, designW * 0.62f);
+            }
+            catch (Exception) { return UIStyles.PaperValueW * 1.6f; }
+        }
+
+        private static string _citySampleSig;
+
+        /// <summary>实机核对用：把城名行前 2 行的**原文**写进 runtime.log（同一签名只打一次，不刷屏）。</summary>
+        private void LogCitySample(string line0, string line1)
+        {
+            try
+            {
+                string a = string.IsNullOrEmpty(line0) ? "<空>" : line0;
+                string b = string.IsNullOrEmpty(line1) ? "<空>" : line1;
+                string sig = a + "\n" + b;
+                if (sig == _citySampleSig) return;
+                _citySampleSig = sig;
+                Core.RuntimeLog.Log("[纸本页] 城名行样本=" + a + " || " + b);
+            }
+            catch (Exception) { }
         }
 
         private void PageEconomy(Kingdom k)
@@ -906,46 +989,187 @@ namespace EconomyMod.UI
             }
         }
 
-        /// <summary>【2026-11-30 方案 B】律条页：长期被动、占 3 个法条槽、花钱颁布/免费废除。</summary>
+        /// <summary>
+        /// 【2026-11-30 方案 B】律条页：长期被动、占 3 个法条槽、花钱颁布/免费废除。
+        ///
+        /// 【2026-12-08 扩充 · 兼容接口】两条线：
+        ///   ① 本模组律条 6 条 → **16 条 · 四类**（税制/贸易/军事/民生，每类 4 条），仍同时最多 3 条 ⇒ 玩家必须选；
+        ///   ② 顶部先按**在场模组**选数据源，优先级 帝盒 &gt; 外交大修 &gt; 本模组，并明写「当前法律来源」。
+        /// 兼容源一律反射 + try/catch：任何一步读不到就整块退回本模组 16 条，页面不会空掉、更不会崩。
+        /// 纪律：本页对别人的数据只读；唯一的写是「帝盒法则切换」——走它自己的官方入口 WorldLawAsset.toggle(bool)。
+        /// </summary>
         private void PageLaw(Kingdom k)
         {
             int year = Date.getCurrentYear();
-            Section(_left, "律条（成文法 · 长期被动）");
-            Line(_left, "槽位", EconomyMod.Core.Nation.LawEngine.ActiveCount + " / " + EconomyMod.Core.Nation.LawEngine.MaxLaws);
-            Line(_left, "税收乘数", (EconomyMod.Core.Nation.LawEngine.TaxMul * 100f).ToString("0") + "%",
-                EconomyMod.Core.Nation.LawEngine.TaxMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
-            Line(_left, "贸易乘数", (EconomyMod.Core.Nation.LawEngine.TradeMul * 100f).ToString("0") + "%",
-                EconomyMod.Core.Nation.LawEngine.TradeMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
-            Line(_left, "稳定加成", (EconomyMod.Core.Nation.LawEngine.StabilityBonus >= 0 ? "+" : "") + EconomyMod.Core.Nation.LawEngine.StabilityBonus);
 
-            // 【2026-12-07 · 长列表】右栏整栏包一层滚动：
-            // LawCount 条律条各占「说明行 + 颁布/废除按钮」，行数固定但总高已经贴着面板底（再加诏令区块就会顶出去）；
-            // 与外交页同一套滚动口径，法令再多也只在右栏里滚。
+            // ── ① 数据层：三种来源（本模组 / 帝盒 / 外交大修）统一走 LawSource ─────
+            // 本页不再自己反射读别人的法律：谁在场、能不能点、失败原因都由数据层给。
+            try { LawSrc.Refresh(k); } catch (Exception) { }
+
+            // ── ② 顶部一行：当前法律来源 ─────────────────────────────
+            Line(_left, UIHelpers.L("law_src_label"), UIHelpers.L(LawSrc.SourceNameKey),
+                LawSrc.Current == EconomyMod.Core.Nation.LawSourceKind.Ours ? (Color?)null : Red);
+            string headKey = LawText0(LawSrc.HeaderKey);
+            if (headKey.Length > 0) Note(_left, UIHelpers.L(headKey));
+            string failKey = LawText0(LawSrc.FailNoteKey);
+            if (failKey.Length > 0) Note(_left, UIHelpers.L(failKey));
+
+            // ── ③ 本模组口径读数：三种来源下都亮着 ──────────────────
+            // 理由：换成别人的法条只改了**界面**，我们已施行的律条照样进 TaxMul/TradeMul（钱照算），
+            // 玩家得能看见「我的账还被哪几条法拖着」，所以这一栏不随来源隐藏。
+            Section(_left, UIHelpers.L("law_sum_header"));
+            Line(_left, UIHelpers.L("law_slots"), Laws.ActiveCount + " / " + Laws.MaxLaws);
+            Line(_left, UIHelpers.L("law_taxmul"), (Laws.TaxMul * 100f).ToString("0") + "%",
+                Laws.TaxMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
+            Line(_left, UIHelpers.L("law_trademul"), (Laws.TradeMul * 100f).ToString("0") + "%",
+                Laws.TradeMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
+            Line(_left, UIHelpers.L("law_stab"),
+                (Laws.StabilityBonus >= 0 ? "+" : "") + Laws.StabilityBonus);
+            if (Laws.ArmyCapBonus != 0) Line(_left, UIHelpers.L("law_armycap"), "+" + Laws.ArmyCapBonus);
+
+            // ── ④ 右栏：整栏一个滚动 ────────────────────────────────
+            // 【2026-12-07 长列表】16 条 + 四类小标题 + 每条的按钮，条数一涨就只在右栏里滚，绝不顶穿面板。
             var lawCol = MakeScrollList(_right, "LawScroll");
             if (lawCol == null) lawCol = _right;   // 视口建不出来就退回直挂
 
-            Section(lawCol, "颁布 / 废除");
-            Note(lawCol, "颁布花费 " + EconomyMod.Core.Nation.LawEngine.EnactCost + " 金；同时最多 " + EconomyMod.Core.Nation.LawEngine.MaxLaws + " 条");
-            for (int i = 0; i < EconomyMod.Core.Nation.LawEngine.LawCount; i++)
+            string noteKey = LawText0(LawSrc.NoteKey);
+            if (noteKey.Length > 0) Note(lawCol, UIHelpers.L(noteKey));
+
+            int count = 0;
+            try { count = LawSrc.Count; } catch (Exception) { count = 0; }
+            for (int i = 0; i < count; i++)
             {
-                var law = (EconomyMod.Core.Nation.LawEngine.Law)i;
-                string nm = EconomyMod.Core.Nation.LawEngine.Name(law);
-                bool on = EconomyMod.Core.Nation.LawEngine.IsActive(law);
-                Line(lawCol, (on ? "● " : "○ ") + nm, EconomyMod.Core.Nation.LawEngine.Effect(law));
-                var lw = law;
-                if (on) Action(lawCol, "废除 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Repeal(lw); });
-                else Action(lawCol, "颁布 " + nm, () => { EconomyMod.Core.Nation.LawEngine.Enact(lw); });
+                int idx = i;
+                string nm = LawText(() => LawSrc.NameOf(idx));
+                if (nm.Length == 0) continue;
+                string eff = LawText(() => LawSrc.EffectOf(idx));
+                bool on = LawFlag(() => LawSrc.IsActive(idx));
+
+                // 一条 = 一行「○ 名 …… 效果」（左名右值，走 PairRow）+ 一个**固定宽**按钮。
+                // 按钮不占文字的行内宽度，所以不会出现「数值与单位错位、逗号乱入」。
+                Line(lawCol, (on ? "● " : "○ ") + nm, eff,
+                    on ? (Color?)new Color32(24, 92, 108, 255) : (Color?)null);
+
+                if (!LawFlag(() => LawSrc.CanToggle(idx)))
+                {
+                    string st = LawText(() => LawSrc.StateOf(idx));
+                    if (st.Length > 0) Note(lawCol, st);
+                    continue;
+                }
+                string btnLabel = on ? UIHelpers.Lf("law_btn_repeal", nm) : UIHelpers.Lf("law_btn_enact", nm);
+                FixedButton(lawCol, btnLabel, 132f, () =>
+                {
+                    try
+                    {
+                        string fk, fa;
+                        if (!LawSrc.TryToggle(idx, out fk, out fa))
+                        {
+                            string msg = string.IsNullOrEmpty(fa) ? UIHelpers.L(fk) : UIHelpers.Lf(fk, fa);
+                            if (!string.IsNullOrEmpty(msg)) Note(lawCol, msg);
+                        }
+                    }
+                    catch (Exception) { }
+                });
             }
 
-            Section(lawCol, "诏令（短期）");
-            bool reliefOk = NationEngine.ReliefReadyYear <= year;
-            bool festOk = NationEngine.FestivalReadyYear <= year;
-            Line(lawCol, "救济", reliefOk ? "可颁布" : (NationEngine.ReliefReadyYear + " 年后"),
-                reliefOk ? new Color32(24, 92, 108, 255) : (Color?)null);
-            if (reliefOk) Action(lawCol, "颁布 救济", () => { try { NationEngine.TryEmergencyRelief(year); } catch (Exception) { } });
-            Line(lawCol, "庆典", festOk ? "可颁布" : (NationEngine.FestivalReadyYear + " 年后"),
-                festOk ? new Color32(24, 92, 108, 255) : (Color?)null);
-            if (festOk) Action(lawCol, "颁布 庆典", () => { try { NationEngine.TryFestival(year); } catch (Exception) { } });
+            LawDecreeSection(lawCol, year);   // 诏令是我们自己的机制，三种来源下都保留
+        }
+
+        /// <summary>读 LawSource 的文本字段：任何异常都退化成空串（页面不空、也不崩）。</summary>
+        private static string LawText(Func<string> pRead)
+        {
+            try { return pRead == null ? string.Empty : (pRead() ?? string.Empty); } catch (Exception) { return string.Empty; }
+        }
+
+        private static string LawText0(string pValue) { return pValue ?? string.Empty; }
+
+        private static bool LawFlag(Func<bool> pRead)
+        {
+            try { return pRead != null && pRead(); } catch (Exception) { return false; }
+        }
+
+        /// <summary>固定宽小按钮：宽度只由参数决定，文案超宽由 TextLayout 缩字/截断。</summary>
+        private void FixedButton(RectTransform col, string label, float w, Action onClick)
+        {
+            _rows.Add(MakeButton(col, label, UnityEngine.Color.white, true, onClick, true, w, 22f).gameObject);
+        }
+
+        /// <summary>来源名（0 本模组 / 1 帝盒 / 2 外交大修）。</summary>
+        private static string LawSourceName(int pSrc)
+        {
+            if (pSrc == 1) return UIHelpers.L("law_src_ec");
+            if (pSrc == 2) return UIHelpers.L("law_src_duj");
+            return UIHelpers.L("law_src_ours");
+        }
+
+        /// <summary>不可点按钮（与 <see cref="Action"/> 同尺寸；走 MakeButton 的禁用态：灰掉 + 半透明）。</summary>
+        private void ActionDisabled(RectTransform col, string label)
+        {
+            _rows.Add(MakeButton(col, label, UnityEngine.Color.white, false, null, true).gameObject);
+        }
+
+        /// <summary>
+        /// 外交大修（DiplomacyOverhaul）：它的政策/法案/政体由它自己管，本页**只读展示** + 一句「由外交大修管理」。
+        /// 数据全经 <see cref="DujApi"/>（DujMetrics，全项目唯一的反射读头）：
+        ///   它已把 DiplomacyOverhaul.Policies / Policy / Bill / Parliament / Government 逐项 try 过，缺哪个就那一项降级。
+        /// 这里不写它任何类型名、不 Assembly.Load —— 与 Test-DujYield 的纪律一致。
+        /// </summary>
+        private void DiplomacyLawSection(RectTransform col, Kingdom k, List<DujApi.PolicyRow> rows, string pErr)
+        {
+            Section(col, UIHelpers.L("law_duj_header"));
+            Note(col, UIHelpers.L("law_duj_note"));
+            try
+            {
+                int form;
+                bool republic;
+                if (DujApi.TryGovernment(k, out form, out republic))
+                    Line(col, UIHelpers.L("law_duj_gov"),
+                        UIHelpers.L(republic ? "law_duj_gov_republic" : "law_duj_gov_monarchy"));
+            }
+            catch (Exception) { }
+
+            if (rows == null || rows.Count == 0)
+            {
+                Note(col, string.IsNullOrEmpty(pErr) ? UIHelpers.L("law_duj_none")
+                    : UIHelpers.Lf("law_duj_error_fmt", pErr));
+                return;
+            }
+            for (int tab = 0; tab < 3; tab++)
+            {
+                bool any = false;
+                for (int i = 0; i < rows.Count; i++) { if (rows[i].Tab == tab) { any = true; break; } }
+                if (!any) continue;
+                Section(col, UIHelpers.L("law_duj_tab_" + tab));
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    DujApi.PolicyRow row = rows[i];
+                    if (row.Tab != tab) continue;
+                    int tier = row.Current;
+                    if (tier < 0) tier = 0;
+                    if (tier > row.Count - 1) tier = row.Count - 1;
+                    string nm = (row.Options != null && tier >= 0 && tier < row.Options.Length)
+                        ? UIHelpers.L(row.Options[tier]) : UIHelpers.L("law_duj_none");
+                    Line(col, nm,
+                        row.Active ? UIHelpers.Lf("law_duj_tier_fmt", tier + 1, row.Count) : UIHelpers.L("law_duj_inactive"),
+                        row.Active ? (Color?)new Color32(24, 92, 108, 255) : (Color?)null);
+                }
+            }
+        }
+
+        /// <summary>诏令（短期）：救济 / 庆典。与律条共用右栏滚动；三种法律来源下都保留（这是我们自己的机制）。</summary>
+        private void LawDecreeSection(RectTransform col, int pYear)
+        {
+            Section(col, UIHelpers.L("law_decree_header"));
+            bool reliefOk = NationEngine.ReliefReadyYear <= pYear;
+            bool festOk = NationEngine.FestivalReadyYear <= pYear;
+            Line(col, UIHelpers.L("law_decree_relief"),
+                reliefOk ? UIHelpers.L("law_decree_ready") : UIHelpers.Lf("law_decree_wait_fmt", NationEngine.ReliefReadyYear),
+                reliefOk ? (Color?)new Color32(24, 92, 108, 255) : (Color?)null);
+            if (reliefOk) Action(col, UIHelpers.L("law_btn_relief"), () => { try { NationEngine.TryEmergencyRelief(pYear); } catch (Exception) { } });
+            Line(col, UIHelpers.L("law_decree_festival"),
+                festOk ? UIHelpers.L("law_decree_ready") : UIHelpers.Lf("law_decree_wait_fmt", NationEngine.FestivalReadyYear),
+                festOk ? (Color?)new Color32(24, 92, 108, 255) : (Color?)null);
+            if (festOk) Action(col, UIHelpers.L("law_btn_festival"), () => { try { NationEngine.TryFestival(pYear); } catch (Exception) { } });
         }
 
         // ===== 军队页 =====
@@ -1614,7 +1838,7 @@ namespace EconomyMod.UI
             Line(col, UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "—" : weapon);
             Line(col, UIHelpers.L("kp_mil_proc_price"), unitCost > 0 ? unitCost + " " + gold : "—");
             Line(col, UIHelpers.L("kp_mil_proc_count"), count + " " + people);
-            Line(col, UIHelpers.L("kp_mil_proc_total"), total > 0L ? total.ToString("N0") + " " + gold : "—",
+            Line(col, UIHelpers.L("kp_mil_proc_total"), total > 0L ? total.ToString("0") + " " + gold : "—",
                 total > 0L ? Gold : (Color?)null);
 
             bool ready = block.Length == 0 && count > 0 && total > 0L;
@@ -1645,7 +1869,7 @@ namespace EconomyMod.UI
                 var r = EquipProcurement.Procure(k, out done, out spent, out price, out weapon);
                 if (r == EquipProcurement.Result.Ok)
                 {
-                    _armyResult = UIHelpers.Lf("paper_mil_proc_done", done, spent.ToString("N0"));
+                    _armyResult = UIHelpers.Lf("paper_mil_proc_done", done, spent.ToString("0"));
                     try { GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(k), done, spent); }
                     catch (Exception) { }
                 }
@@ -1792,7 +2016,7 @@ namespace EconomyMod.UI
                 prevE = yEx;
             }
 
-            Note(col, "■ 收入　■ 支出　（近 " + n + " 年，峰值 " + max.ToString("N0") + "）");
+            Note(col, "■ 收入　■ 支出　（近 " + n + " 年，峰值 " + max.ToString("0") + "）");
         }
 
         private static void Rect(Transform parent, float x, float y, float w, float h, Color color)
@@ -1865,7 +2089,9 @@ namespace EconomyMod.UI
             go.AddComponent<LayoutElement>().preferredHeight = Fs(UIStyles.PaperSectionH);
             var t = UIHelpers.CreateText(title, go.transform, Fs(15f), Red, _gameFont, Fs(UIStyles.PaperSectionH));
             Stretch(t);
-            t.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
+            var tt = t.GetComponent<UnityEngine.UI.Text>();
+            tt.alignment = TextAnchor.MiddleLeft;
+            TextLayout.FitSingle(tt, 0f);   // 段标题过长就缩字/截断，不许压到下一条分隔线
             _rows.Add(go);
             // 【拟真化】段标题下一条细分隔线（色 = UIStyles.SectionDivider，与本体段落线同色），
             // 让"这一段"与"上一段"在视觉上有收口，不再一整片糊在一起。
@@ -1909,41 +2135,40 @@ namespace EconomyMod.UI
 
             var a = UIHelpers.CreateText(label, go.transform, Fs(14f), Ink, _gameFont, Fs(22f));
             Stretch(a);
-            a.GetComponent<UnityEngine.UI.Text>().alignment = TextAnchor.MiddleLeft;
+            var at = a.GetComponent<UnityEngine.UI.Text>();
+            at.alignment = TextAnchor.MiddleLeft;
+            TextLayout.FitSingle(at, 0f);   // 特产名过长就缩字/截断，不挤价格列
             a.AddComponent<LayoutElement>().flexibleWidth = 1f;
             // 数值：数字右对齐 + 千分位 + 单位弱一档（与 Line 同一套排版）
             ValueCell(go.transform, value, color, label, UIStyles.PaperValueW);
             _rows.Add(go);
         }
 
-        private void Line(RectTransform col, string label, string value, Color? color = null)
+        // 【2026-12-08】valueMaxW / labelTruncate：合成值（多段数字）需要更宽的数值列，
+        //   宽了就按 measure 给足；此时城名改用截断，宁可名字出省略号也不让数字糊到名字上。
+        private void Line(RectTransform col, string label, string value, Color? color = null, float valueMaxW = 0f, bool labelTruncate = false)
         {
-            var go = new GameObject("row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            // 【文本统一】一行两段一律走 TextLayout.PairRow：label 与 value 靠**锚点分列**（不是布局组抢宽度），
+            // value 左边界恒 = 行右 − 数值列宽 − 8px；放不下先缩 value 字号，再不行 label 截断。
+            // valueMaxW：合成值（"3 人 · 128 军 · 5 区 · 99%"）给更宽的数值列；
+            // labelTruncate 保留在签名里只为不动调用点 —— 截断策略已统一由 FitText 决定。
+            float vw = valueMaxW > 0f ? valueMaxW : UIStyles.PaperValueW;
+            var pairRow = TextLayout.PairRow(col, label, value, _gameFont, 14f, 14f,
+                Ink, color ?? Ink, UIStyles.PaperRowH, vw);
+            if (pairRow != null) { _rows.Add(pairRow.gameObject); return; }
+            // 兜底（正常情况下不会走到）：布局层建不出来时，至少留一行空位，不吞掉标签
+            var go = new GameObject("row", typeof(RectTransform));
             go.transform.SetParent(col, false);
-            // 行高钉死：VerticalLayoutGroup 在空间不足时会压缩子行，实机出现过行文本被挤掉
-            var rle = go.AddComponent<LayoutElement>();
-            rle.preferredHeight = Fs(UIStyles.PaperRowH);
-            rle.minHeight = Fs(UIStyles.PaperRowH);
-            rle.flexibleHeight = 0f;
-            var hg = go.GetComponent<HorizontalLayoutGroup>();
-            hg.childAlignment = TextAnchor.MiddleLeft;
-            hg.childControlWidth = true;
-            hg.childControlHeight = true;
-            hg.childForceExpandWidth = true;
-            hg.childForceExpandHeight = false;
-            var a = UIHelpers.CreateText(label, go.transform, Fs(14f), Ink, _gameFont, Fs(UIStyles.PaperRowH));
-            Stretch(a);
-            var at = a.GetComponent<UnityEngine.UI.Text>();
-            at.alignment = TextAnchor.MiddleLeft;
-            at.horizontalOverflow = HorizontalWrapMode.Overflow;
-            a.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            // 数值：数字右对齐 + 千分位 + 单位弱一档（见 ValueCell）
-            ValueCell(go.transform, value, color, label, UIStyles.PaperValueW);
+            go.AddComponent<LayoutElement>().preferredHeight = Fs(UIStyles.PaperRowH);
             _rows.Add(go);
         }
 
         private void Note(RectTransform col, string text)
         {
+            // 【文本统一】说明行不再钉死 20 高：长说明会换行，行高按换行后的真实高度回写。
+            // 写死高度时文字溢出会压到下一行（实机：军队页「免费分发武器（只补空手）」与说明行上下压字）。
+            var noteRow = TextLayout.BodyRow(col, text, _gameFont, 12f, Muted);
+            if (noteRow != null) { _rows.Add(noteRow.gameObject); return; }
             var go = new GameObject("note", typeof(RectTransform));
             go.transform.SetParent(col, false);
             go.AddComponent<LayoutElement>().preferredHeight = Fs(UIStyles.PaperNoteH);
@@ -2035,6 +2260,8 @@ namespace EconomyMod.UI
             if (enabled && onClick != null)
                 btn.onClick.AddListener(() => { try { onClick(); } catch (Exception) { } if (rebuild) Rebuild(); });
 
+            // 按钮文字同样收口：超宽缩字/截断，不许画到按钮外面（实机「免费分发武器（只补空手）」压出边框）
+            TextLayout.FitSingle(txt, 0f);
             LogButtonOnce(label, txtNull, btn, txt);
             return btn;
         }
@@ -2102,6 +2329,12 @@ namespace EconomyMod.UI
             string minusLabel, string plusLabel, bool plusBlocked, string plusWhy,
             Action onMinus, Action onPlus)
         {
+            // 【文本统一】税率行改成**三段定宽**：标签吃剩余宽度 + 两个固定宽按钮（锚点定位）。
+            // 按钮宽度只由参数决定、永不随文本变化（"-2%"→"+10%" 不会把按钮撑大），
+            // 标签右边界 = 行右 − 2×56 − 间距 ⇒ 按钮盖住标签在结构上不可能。
+            var tri = TextLayout.TriRow(col, text, minusLabel, plusLabel, onMinus, onPlus,
+                _gameFont, 14f, Ink, TaxDown, TaxUp, 24f, TaxBtnW, 22f, !plusBlocked, "tax");
+            if (tri != null) { _rows.Add(tri.gameObject); if (plusBlocked && !string.IsNullOrEmpty(plusWhy)) Warn(col, plusWhy); return; }
             var row = new GameObject("taxrow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             row.transform.SetParent(col, false);
             var rle = row.AddComponent<LayoutElement>();
@@ -2149,6 +2382,7 @@ namespace EconomyMod.UI
             var tt = t.GetComponent<UnityEngine.UI.Text>();
             tt.alignment = TextAnchor.MiddleLeft;
             tt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            TextLayout.FitSingle(tt, 0f);
             _rows.Add(go);
         }
 

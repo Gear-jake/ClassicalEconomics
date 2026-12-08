@@ -216,7 +216,7 @@ namespace EconomyMod.Core.Compat
                 string line = "[外交] 账本对照：我方国库=" + ours + " 它方 vd_treasury=" + theirs + " 差额=" + (ours - theirs);
                 // 首条同时进 Unity 日志（排查时最常看的位置），之后只进 runtime.log（验收文件），
                 // 免得每年一行把控制台刷满。
-                if (_logged) { try { RuntimeLog.Log(line); } catch (System.Exception) { } }
+                if (_logged) { try { RuntimeLog.Debug(line); } catch (System.Exception) { } }
                 else Report(line);
 
                 _logged = true;

@@ -192,14 +192,14 @@ namespace EconomyMod.Core.Military
                 if (done > 0)
                 {
                     PersistYearCache(k, year);
-                    try { RuntimeLog.Log("[军事] 列装完成 王国=" + GameHelpers.SafeKingdomName(k) + " 实发=" + done + "/" + planned + " 单价=" + unitCost + " 实付=" + spent + " 武器=" + weaponName); }
+                    try { RuntimeLog.Debug("[军事] 列装完成 王国=" + GameHelpers.SafeKingdomName(k) + " 实发=" + done + "/" + planned + " 单价=" + unitCost + " 实付=" + spent + " 武器=" + weaponName); }
                     catch (Exception) { }
                 }
                 return done > 0 ? Result.Ok : Result.Failed;
             }
             catch (Exception e)
             {
-                try { RuntimeLog.Log("[军事] 列装异常：" + e.Message); } catch (Exception) { }
+                try { RuntimeLog.Error("[军事] 列装异常：" + e.Message); } catch (Exception) { }
                 return Result.Failed;
             }
         }
@@ -753,7 +753,7 @@ namespace EconomyMod.Core.Military
         {
             if (_yieldLogged) return;
             _yieldLogged = true;
-            try { RuntimeLog.Log("[军事] 列装让位：近代战争/帝盒在场，装备发行由它们的军械体系负责"); }
+            try { RuntimeLog.Warn("[军事] 列装让位：近代战争/帝盒在场，装备发行由它们的军械体系负责"); }
             catch (Exception) { }
         }
     }
