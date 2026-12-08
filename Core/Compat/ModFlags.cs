@@ -25,7 +25,7 @@ namespace EconomyMod.Core.Compat
             new[] { "civilizations" },                                                        // Civilizations
             new[] { "sakuga" },                                                               // Combat Gods
             new[] { "worldfall" },                                                            // Worldfall
-            new[] { "steelatlas", "steel atlas" },                                          // Steel Atlas 钢铁图志
+            new[] { "steelatlas", "steel atlas" },                                            // Steel Atlas 钢铁图志
         };
 
         /// <summary>招牌类型：这些类型一旦能解析到，说明该模组真的加载了（比程序集名可靠）。</summary>
@@ -62,7 +62,7 @@ namespace EconomyMod.Core.Compat
         internal static bool Civilizations { get { return Probe(4); } }
         internal static bool CombatGods { get { return Probe(5); } }
         internal static bool Worldfall { get { return Probe(6); } }
-        /// <summary>钢铁图志：纯显示层模组（HOI4 风格地图 + 浮动国名 + 战争线），地图类一律让它。</summary>
+        /// <summary>钢铁图志：纯显示层（HOI4 风格地图 + 浮动国名 + 战争线），地图类一律让它。</summary>
         internal static bool SteelAtlas { get { return Probe(7); } }
 
         private static bool Probe(int pIndex)
