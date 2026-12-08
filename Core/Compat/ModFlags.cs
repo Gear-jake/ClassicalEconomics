@@ -25,6 +25,7 @@ namespace EconomyMod.Core.Compat
             new[] { "civilizations" },                                                        // Civilizations
             new[] { "sakuga" },                                                               // Combat Gods
             new[] { "worldfall" },                                                            // Worldfall
+            new[] { "steelatlas", "steel atlas" },                                          // Steel Atlas 钢铁图志
         };
 
         /// <summary>招牌类型：这些类型一旦能解析到，说明该模组真的加载了（比程序集名可靠）。</summary>
@@ -37,18 +38,19 @@ namespace EconomyMod.Core.Compat
             new[] { "Civilizations.Research", "Civilizations.Politics" },
             new[] { "Sakuga.SakugaMod" },
             new[] { "FirstPerson.WorldBoxMod" },
+            new[] { "SteelAtlas.ModMain" },
         };
 
         private static readonly string[] Names =
-        { "AW3", "帝国盒子", "外交大修", "近代战争", "Civilizations", "CombatGods", "Worldfall" };
+        { "AW3", "帝国盒子", "外交大修", "近代战争", "Civilizations", "CombatGods", "Worldfall", "SteelAtlas" };
 
-        private static readonly bool[] _hit = new bool[7];
-        private static readonly string[] _evidence = new string[7];
+        private static readonly bool[] _hit = new bool[8];
+        private static readonly string[] _evidence = new string[8];
         // 【2026-12-05 修】必须**逐个模组**记扫描状态：原来只用一个全局 _scanned，
         //   第一个模组探完就把 _scanned 置真、把 _assemblyCount 记成当前数量，
         //   于是后面六家一进门就「数量没变 ⇒ 直接 false」——全场只剩第一家会被真正扫描。
         //   实机表现就是「装了 Combat Gods 却显示未在场」。
-        private static readonly bool[] _scannedIndex = new bool[7];
+        private static readonly bool[] _scannedIndex = new bool[8];
         private static int _assemblyCount = -1;
         /// <summary>未命中的模组每隔这么久重扫一次（模组可能晚于我们加载）。</summary>
         private static float _nextRescan;
@@ -60,6 +62,8 @@ namespace EconomyMod.Core.Compat
         internal static bool Civilizations { get { return Probe(4); } }
         internal static bool CombatGods { get { return Probe(5); } }
         internal static bool Worldfall { get { return Probe(6); } }
+        /// <summary>钢铁图志：纯显示层模组（HOI4 风格地图 + 浮动国名 + 战争线），地图类一律让它。</summary>
+        internal static bool SteelAtlas { get { return Probe(7); } }
 
         private static bool Probe(int pIndex)
         {

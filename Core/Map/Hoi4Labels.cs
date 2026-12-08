@@ -85,6 +85,8 @@ namespace EconomyMod.Core.Map
         {
             get
             {
+                // 【2026-12-08】钢铁图志（Steel Atlas）自带 HOI4 风格浮动国名 ⇒ 我们让位，避免两套国名叠字
+                if (Core.Compat.ModFlags.SteelAtlas) return false;
                 try { var c = Models.UnrestConfig.Instance; return c == null || c.Hoi4LabelsEnabled; }
                 catch (Exception) { return true; }
             }

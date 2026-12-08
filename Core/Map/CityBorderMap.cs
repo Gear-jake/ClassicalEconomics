@@ -164,7 +164,7 @@ namespace EconomyMod.Core.Map
         /// </summary>
         private static bool MapYielded
         {
-            get { return Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Diplomacy; }
+            get { return Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Diplomacy || Core.Compat.ModFlags.SteelAtlas; }
         }
 
         private static bool _mapYieldLogged;

@@ -53,7 +53,7 @@ namespace EconomyMod.Core.Patches
             // 本补丁（它接管 DebugConfig.isOn 与 drawArmies，属于会进 UI 预览渲染的链路）。
             // 配置缺失时**按关闭**处理：本补丁接管 DebugConfig.isOn，宁可少显示也不要误伤
             bool enabled = false;
-            try { var c = Models.UnrestConfig.Instance; enabled = c != null && c.ArmyLabelEnabled; } catch (Exception) { }
+            try { var c = Models.UnrestConfig.Instance; enabled = c != null && c.ArmyLabelEnabled && !Core.Compat.ModFlags.SteelAtlas; } catch (Exception) { }
             if (!enabled)
             {
                 Debug.Log("[ClassicalEconomics] 军队标签补丁：配置已关闭（ArmyLabelEnabled=false），不安装");
