@@ -164,7 +164,15 @@ namespace EconomyMod.Core.Map
         /// </summary>
         private static bool MapYielded
         {
-            get { return Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Diplomacy || Core.Compat.ModFlags.SteelAtlas; }
+            get
+            {
+                if (Core.Compat.ModFlags.Aw3 || Core.Compat.ModFlags.Empirecraft || Core.Compat.ModFlags.Diplomacy) return true;
+                if (!Core.Compat.ModFlags.SteelAtlas) return false;
+                // 【2026-12-08 用户要求平滑国界】钢铁图志在场时按开关决定：默认我们接管（平滑优先），
+                //   关掉开关才整体让位给它的政治色块 + 细国界。两者同一接缝，只能二选一。
+                var c = Models.UnrestConfig.Instance;
+                return c == null || !c.SmoothBorderOverSteelAtlas;
+            }
         }
 
         private static bool _mapYieldLogged;

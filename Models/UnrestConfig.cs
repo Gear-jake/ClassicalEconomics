@@ -489,6 +489,13 @@ namespace EconomyMod.Models
         /// <summary>【HOI4 风格地图名】王国/城市世界空间大字（默认开）。</summary>
         public bool Hoi4LabelsEnabled = true;
 
+        /// <summary>
+        /// 【钢铁图志在场时是否仍用我们的平滑边境】默认 true = 平滑边界优先（用户 2026-12-08 明确要平滑国界）。
+        /// 关掉 ⇒ 地图整体让位给 Steel Atlas（它的政治色块 + 细国界）。
+        /// 注意：两者都接管 ZoneCalculator/QuantumSpriteLibrary 的同一接缝，**只能二选一**，无法叠加。
+        /// </summary>
+        public bool SmoothBorderOverSteelAtlas = true;
+
         // ===== 【2026-11-18 用户决定】装备与书籍两条线从计划中删除：
         // 实机里看不到任何影响（装备进不了手持渲染、书的四维加成也不明显），先关掉，不再产出。
         /// <summary>自定义装备（6 火器 + 7 护甲）是否注册。默认关。</summary>
