@@ -265,7 +265,7 @@ $mutJaExtra = @{}
 foreach ($k in $langKeys.Keys) { $mutJaExtra[$k] = $langKeys[$k] }
 $jaCopy = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($x in $mutJaExtra['ja.json']) { [void]$jaCopy.Add($x) }
-[void]$jaCopy.Add('law_cat_welfare')     # 就是本轮清掉的那种"已删功能残留键"
+[void]$jaCopy.Add('__mutant_residual_key__')     # 就是本轮清掉的那种"已删功能残留键"
 $mutJaExtra['ja.json'] = $jaCopy
 if ((Get-KeySetDivergences $mutJaExtra).Count -eq 0) {
     Write-Host 'LOCALIZATION_COVERAGE_RED: mutation ja-residual-extra-key did not turn RED'

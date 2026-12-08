@@ -312,3 +312,44 @@ Harmony 引用、也不引用原版窗口类型；面板默认**不自己弹出*
 | 类型 | 只读桥 + 让位开关 |
 | 用途 | ①每年打一条「我方国库 vs 它方 vd_treasury」对照，双抽/少钱可见；②`SuppressOurF5` 在外交大修在场时关掉我方 F5 进贡，避免同一税基被抽两次 |
 | 风险 | 低。只读；不需要额外反射（`custom_data_int` 是 public 字段）；取不到返回哨兵不冒充 0；让位代价（它关闭经济时我们少记一笔）已在注释写明 |
+
+
+### 19. CaravanHeadless
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchCaravanHeadless.cs` |
+| 目标 | `ActorAnimationLoader.generateFrameData` |
+| 类型 | Postfix |
+| 用途 | 商队驮夫**不显示人头**（只留货担），与原版人形角色区分 |
+| 风险 | 低。仅改动画帧数据；补丁打不上时驮夫按原版显示，不影响逻辑 |
+
+### 20. CaravanAiGuard
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchCaravanAiGuard.cs` |
+| 目标 | `setCitizenJob` / `checkCitizenJob` / `makeJob` / `City.makeWarrior` |
+| 类型 | Prefix（**当前不安装**） |
+| 用途 | 防止原版作业系统把驮夫抓去种地/盖房/征兵，覆盖商队的移动指令 |
+| 风险 | **无**。2026-12-01 商队改为虚拟商贸（`Core/Trade/CaravanEngine.cs`，不再生成任何原版单位）后，本补丁已无防守对象，`TryInstall()` 只打一条「已停用」日志并直接返回。保留装配位是为了将来若恢复实体商队能一行接回 |
+
+### 21. CaravanStateSkin
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchCaravanStateSkin.cs` |
+| 目标 | `ActorTextureSubAsset.getUnitTexturePath` |
+| 类型 | Postfix |
+| 用途 | 按商队**载货 / 空载**状态切换驮夫贴图（沿用 0.22「大和民族」的状态贴图机制） |
+| 风险 | 低。贴图路径不存在时抛异常并回退原版路径，不阻断渲染 |
+
+### 22. CapitalNameplateGold
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `Core/Patches/PatchCapitalNameplateGold.cs` |
+| 目标 | `NameplateText.showTextCity` |
+| 类型 | Postfix |
+| 用途 | 首都城市名的**描边换成金色**，在地图上与普通城市一眼区分 |
+| 风险 | 低。纯配色改动；找不到城名文本时静默跳过 |

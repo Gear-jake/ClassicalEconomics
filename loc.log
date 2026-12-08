@@ -1,0 +1,3 @@
+MUTATION_RED_OK: missing-tooltip-key -> ch.json 少一个工具提示键即 RED
+MUTATION_RED_OK: new-button-without-locale -> 新按钮没进语言包即 RED
+LOCALIZATION_COVERAGE_RED: mutation ja-residual-extra-key did not turn RED

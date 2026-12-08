@@ -1,0 +1,12 @@
+MUTATION_RED_OK: missing-tooltip-key -> ch.json 少一个工具提示键即 RED
+MUTATION_RED_OK: new-button-without-locale -> 新按钮没进语言包即 RED
+MUTATION_RED_OK: ja-residual-extra-key -> ja 多一个残留键即 RED
+MUTATION_RED_OK: de-missing-key -> de 少一个键即 RED
+MUTATION_RED_OK: localized-text-bridge-not-called -> 切语言不走通用刷新口即 RED
+MUTATION_RED_OK: sidebar-static-key-not-component -> 侧栏静态 key 不走 LocalizedText 即 RED
+MUTATION_RED_OK: reinject-not-idempotent -> 重注入不是 pReplace:true 即 RED
+MUTATION_RED_OK: reinject-drops-trait-keys -> 重注入不覆盖特质键即 RED
+MUTATION_RED_OK: control-map-legend-not-refreshed -> 切语言不刷图例即 RED
+MUTATION_RED_OK: settings-window-not-refreshed -> 切语言不刷设置窗即 RED
+LOCALIZATION_COVERAGE_GREEN: 269 referenced keys present in 6 locales; six key sets identical (4046 keys); 9 tooltip ids covered; 11 self-built UI surfaces refreshed on language change; no hardcoded-CJK Notify
+LOCALIZATION_COVERAGE_OK: green anchors + 10 mutations RED
