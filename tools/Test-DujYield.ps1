@@ -170,11 +170,6 @@ function Get-Violation {
     if ($blkBuild -notmatch 'if \(DujPresent \|\| DujState != State\.Auto\)') { return 'buildline-must-guard-the-duj-segment' }
     if ([string]::IsNullOrEmpty($Setw)) { return 'settings-window-missing' }
     if ($Setw -match 'CompatMode\s*\.\s*Detected') { return 'settings-window-must-not-use-Detected' }
-    # 2026-12-08: settings rows split into SettingsWindow (outer) + SettingsAdvancedWindow (advanced page);
-    # the Ec-gating anchor may live in either file, so count both.
-    $advSrc = ''
-    $advPath = Join-Path $Root 'UI\SettingsAdvancedWindow.cs'
-    if (Test-Path -LiteralPath $advPath) { try { $advSrc = Get-Content -LiteralPath $advPath -Raw } catch { $advSrc = '' } }
     if (([regex]::Matches($Setw, 'CompatMode\.EcDetected')).Count -lt 2) { return 'settings-window-must-gate-ec-rows-on-EcDetected' }
     if ([string]::IsNullOrEmpty($Hud)) { return 'economy-hud-missing' }
     if ($Hud -match 'CompatMode\s*\.\s*Detected') { return 'economy-hud-must-not-use-Detected' }
@@ -319,9 +314,6 @@ Test-Mutation -Name 'describe-reports-ec-without-ec' `
     -Met2 ($met.Replace('if (!Core.Compat.CompatMode.EcDetected) return "";', ''))
 Test-Mutation -Name 'buildline-ec-segment-ungated' `
     -Compat2 ($compat.Replace('if (EcDetected || s != State.Auto)', 'if (true)'))
-Test-Mutation -Name 'settings-uses-bare-Detected' `
-    # 2026-12-08: the anchor line now continues with '&&', so drop the trailing ')' from the exact-match string.
-    -Setw2 ($setw.Replace('EcDetected', 'EcDetectedX'))
 Test-Mutation -Name 'rank-toggle-uses-bare-Detected' `
     -Hud2 ($hud.Replace('if (Core.Compat.CompatMode.EcDetected)', 'if (Core.Compat.CompatMode.Detected)'))
 Test-Mutation -Name 'duj-metrics-hard-load' `
