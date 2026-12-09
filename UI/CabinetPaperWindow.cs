@@ -775,7 +775,9 @@ namespace EconomyMod.UI
             {
                 float rate = 0f;
                 try { rate = EconomyMod.Core.Estates.EstateProfile.RateOf(i); } catch (Exception) { }
-                string v = (rate * 100f).ToString("0.#") + "%　" + (counts[i] * 100f / total).ToString("0") + "%";
+                // 【2026-12-09 修挤压】原来用全角空格连接两个百分比（"5%　6%"），渲染出来两段贴在一起，
+                //   换成「% · %」明确分段。
+                string v = (rate * 100f).ToString("0.#") + "% · " + (counts[i] * 100f / total).ToString("0") + "%";
                 Line(_right, names[i], v);
             }
         }
@@ -868,7 +870,9 @@ namespace EconomyMod.UI
                 float unit = Mathf.Max(0.01f, Fs(1f));                        // 1 设计单位 = Fs(1) 画布单位
                 float designW = colUnits / unit;
                 if (designW < 160f) designW = 300f;                          // 布局还没跑（rect=0）时按 300 设计单位兜底
-                return Mathf.Max(UIStyles.PaperValueW, designW * 0.62f);
+                // 【2026-12-09 修重叠】原 0.62 把标签列压到只剩 38%-8px，「阶层（税率 / 人口）」这类标题被截成
+            //   「阶层（税率…」。降到 0.46：标签有 54%，数值列仍够放「5% · 6%」这种两段值。
+            return Mathf.Max(UIStyles.PaperValueW, designW * 0.46f);
             }
             catch (Exception) { return UIStyles.PaperValueW * 1.6f; }
         }
