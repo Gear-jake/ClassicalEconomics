@@ -10,6 +10,8 @@ using CompatApi = EconomyMod.Core.Compat.CompatMode;
 using DujApi = EconomyMod.Core.Compat.DujMetrics;
 // 【2026-12-08 法条数据层】反射探测已搬进 Core/Nation/LawSource.cs，页面只读这一个入口。
 using LawSrc = EconomyMod.Core.Nation.LawSource;
+// 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，本窗不写反射。
+using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
 using EconomyMod.Core.Market;
 using EconomyMod.Core.Military;
 using EconomyMod.Core.Trade;
@@ -695,14 +697,21 @@ namespace EconomyMod.UI
 
         private void PageOverview(Kingdom k)
         {
+            // 【2026-12-09 · 帝盒口径】本年账目改读帝盒 TreasurySystem.Report（12 个月滚动窗口，内部划转单列不进收入）。
+            //   帝盒不在场 / 账本未启用时退回我们自己的年度计数器，并在标签里标明来源。
+            long inc = NationEngine.LastIncome, exp = NationEngine.LastExpense;
+            bool ecLedger = EcDisplay.TryTreasury(k, out long ecInc, out long ecExp);
+            if (ecLedger) { inc = ecInc; exp = ecExp; }
+            string ecTag = ecLedger ? UIHelpers.L("ec_src_suffix") : "";
             Section(_left, "本年账目");
-            Line(_left, "收入", "+" + ((long)NationEngine.LastIncome).ToString("0"), new Color32(24, 92, 108, 255));
-            Line(_left, "支出", "-" + ((long)NationEngine.LastExpense).ToString("0"), new Color32(158, 92, 30, 255));
-            Line(_left, "净额", (((long)NationEngine.LastIncome) - ((long)NationEngine.LastExpense)).ToString("0"), Gold);
+            Line(_left, "收入" + ecTag, "+" + inc.ToString("0"), new Color32(24, 92, 108, 255));
+            Line(_left, "支出" + ecTag, "-" + exp.ToString("0"), new Color32(158, 92, 30, 255));
+            Line(_left, "净额" + ecTag, (inc - exp).ToString("0"), Gold);
 
             Section(_left, "国家");
             int cities = 0, pop = 0;
-            try { cities = k.countCities(); if (k.cities != null) for (int i = 0; i < k.cities.Count; i++) { var c = k.cities[i]; if (c != null) pop += c.getPopulationPeople(); } } catch (Exception) { }
+            // 【2026-12-09 · P2】人口统一走「Σ getPopulationPeople」，不再各页各写一遍。
+            try { cities = k.countCities(); pop = EcDisplay.RealPopulation(k); } catch (Exception) { }
             Line(_left, "城市", cities + " 座");
             Line(_left, "人口", pop.ToString("0"));
             Line(_left, "国王金库", NationEngine.Treasury.ToString("0") + " 金");
@@ -724,13 +733,23 @@ namespace EconomyMod.UI
             TrustSection(_right);
 
             Section(_right, "朝局");
-            Line(_right, "物价指数", PriceLevel.IndexPercent + "%");
+            // 【2026-12-09 · 帝盒口径】物价指数改读帝盒 CommodityMarketSystem.PriceLevel（1.0 = 照底价，按需求额加权）。
+            float priceLv = 0f;
+            bool ecPrice = k != null && EcDisplay.TryPriceLevel(k, out priceLv);
+            float pricePct = ecPrice ? priceLv * 100f : PriceLevel.IndexPercent;
+            Line(_right, "物价指数" + (ecPrice ? UIHelpers.L("ec_src_suffix") : ""), Mathf.RoundToInt(pricePct) + "%");
             Line(_right, "在途商队", MerchantUnits.LandActive + " 支");
             Line(_right, "在途商船", MerchantUnits.SeaActive + " 艘");
 
-            // 【2026-11-30 用户要求】右页：各阶层税率与人口占比
-            Section(_right, "阶层（税率 / 人口）");
-            try { EstateLines(k, pop); } catch (Exception) { Note(_right, "阶层数据读取失败"); }
+            // 【2026-12-09 · P2 消除同名两套数】帝盒在场 → 展示它的人口组（12 阶层）；不在场 → 我们自己的 4 阶层扫实体。
+            //   帝盒在场却读不到（无小人模式关闭 / 人口库未建账）时显示「—」：0 会读成「真的没人」。
+            float[] ecSizes;
+            float ecPopTotal;
+            bool ecEstates = k != null && EcDisplay.TryClassPopulation(k, out ecSizes, out ecPopTotal);
+            Section(_right, ecEstates ? UIHelpers.L("ec_estate_header") : "阶层（税率 / 人口）");
+            if (ecEstates) EstateLinesEc(k, ecSizes, ecPopTotal);
+            else if (EcDisplay.Present) Note(_right, EcDisplay.Dash);
+            else { try { EstateLines(k, pop); } catch (Exception) { Note(_right, "阶层数据读取失败"); } }
 
             // 【2026-11-30 用户要求】右页：文化 / 种族 / 宗教
             Section(_right, "文化 · 种族 · 宗教");
@@ -782,6 +801,28 @@ namespace EconomyMod.UI
             }
         }
 
+        /// <summary>
+        /// 帝盒 12 阶层人口占比（含背景人口）。税率是**帝盒国级单档**（GetTaxRate = 帝国基准 + 政体档位），
+        /// 不是逐阶层各一档，所以只登一行；逐行重复同一个税率等于假装有 12 个税率。
+        /// 12 行放不下一屏，挂固定高度滚动容器；读不到就整块不登（不伪造 0%）。
+        /// </summary>
+        private void EstateLinesEc(Kingdom k, float[] pSizes, float pTotal)
+        {
+            double rate;
+            if (EcDisplay.TryTaxRate(k, out rate))
+                Line(_right, UIHelpers.L("ec_tax_national"), (rate * 100d).ToString("0.#") + "%");
+
+            var col = MakeScrollList(_right, "ClassScroll", UIStyles.PaperRowH * 6f + 6f);
+            if (col == null) col = _right;
+            float denom = pTotal > 0f ? pTotal : 1f;
+            for (int i = 0; i < pSizes.Length; i++)
+            {
+                string key = EcDisplay.ClassKey(i);
+                string name = string.IsNullOrEmpty(key) ? i.ToString() : UIHelpers.L(key);
+                Line(col, name, (pSizes[i] * 100f / denom).ToString("0.#") + "%");
+            }
+        }
+
         private void PageWarehouse(Kingdom k)
         {
             // 【2026-12-08 修复 · 仓库页硬截断】原来只画前 8 座城，且左栏没有滚动 ——
@@ -805,8 +846,16 @@ namespace EconomyMod.UI
                         bool hasLoy = false;
                         try { loy = (long)c.getLoyalty(false); hasLoy = true; } catch (Exception) { }
                         if (!hasLoy) { try { loy = (long)c.getLoyalty(true); hasLoy = true; } catch (Exception) { } }
-                        int stab = 100;
-                        try { stab = EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { }
+                        // 【2026-12-09】逐城稳定改读帝盒 CityStabilitySystem.Effective ——
+                        //   原来把**国级**稳定度贴在每一座城上，同一个词两套数；帝盒读不到才退回国级自算。
+                        float cityStab;
+                        int stab;
+                        if (EcDisplay.TryCityStability(c, out cityStab)) stab = Mathf.RoundToInt(cityStab);
+                        else
+                        {
+                            stab = 100;
+                            try { stab = EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { }
+                        }
                         // 数值一律 "0" + InvariantCulture：不带千分位（N0 在部分语言下会出逗号），
                         // 分隔统一「 · 」（半角中点 + 两侧空格），标点全半角。
                         string v = c.getPopulationPeople().ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " 人"

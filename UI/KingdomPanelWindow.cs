@@ -1225,7 +1225,9 @@ namespace EconomyMod.UI
             };
             string[] vals =
             {
-                Safe(() => (k.units != null ? k.units.Count : 0).ToString()),
+                // 【2026-12-09 · P2】人口统一走「Σ getPopulationPeople」（含背景人口）；
+                //   kingdom.units.Count 是纯实体，只允许出现在「军队/在场单位」格。
+                Safe(() => EconomyMod.Core.Compat.EmpirecraftDisplay.RealPopulation(k).ToString()),
                 Safe(() => k.countTotalWarriors().ToString()),
                 Safe(() => k.countWarriorsMax().ToString()),
                 Safe(() => k.countCities().ToString()),

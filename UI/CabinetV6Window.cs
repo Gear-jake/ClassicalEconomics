@@ -5,6 +5,8 @@ using EconomyMod.Core;
 using EconomyMod.Core.Market;
 using EconomyMod.Core.Trade;
 using EconomyMod.Models;
+// 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，UI 里不散落反射代码。
+using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
 
 namespace EconomyMod.UI
 {
@@ -633,8 +635,13 @@ namespace EconomyMod.UI
         {
             if (_values == null) return;
             var k = CurrentKingdom();
-            long treasury = 0L; float income = 0f, expense = 0f;
+            long treasury = 0L, income = 0L, expense = 0L;
             try { treasury = NationEngine.Treasury; income = NationEngine.LastIncome; expense = NationEngine.LastExpense; } catch (Exception) { }
+            // 【2026-12-09 · 帝盒口径】净收入/支出改读帝盒的 12 个月账本（TreasurySystem.Report 的 income/expense）。
+            //   帝盒不在场、或它的账本未启用（灭世/荒原/近代战争托管）时，退回我们自己的年度计数器；
+            //   两种来源在标签里标明，玩家不用猜这个数是谁在算。
+            bool ecLedger = EcDisplay.TryTreasury(k, out long ecIncome, out long ecExpense);
+            if (ecLedger) { income = ecIncome; expense = ecExpense; }
             int cities = 0, pop = 0, army = 0, maxCities = 0;
             try
             {
@@ -643,28 +650,58 @@ namespace EconomyMod.UI
                     cities = k.countCities();
                     maxCities = k.getMaxCities();
                     army = k.countWarriorsMax();
-                    if (k.cities != null)
-                        for (int i = 0; i < k.cities.Count; i++)
-                        {
-                            var c = k.cities[i];
-                            if (c != null) pop += c.getPopulationPeople();
-                        }
+                    // 【2026-12-09 · P2】人口统一走「Σ getPopulationPeople」（含背景人口，该原版方法已被帝盒改写）。
+                    //   kingdom.units.Count 是纯实体，只允许用在「军队/在场单位」格，不当人口。
+                    pop = EcDisplay.RealPopulation(k);
                 }
             }
             catch (Exception) { }
 
+            // 【2026-12-09 · P0 砍掉假数】「稳定」原来是写死的 "100"。帝盒有逐城 CityStabilitySystem.Effective，
+            //   国级口径 = 认领国所有存活城 Effective 的**等权平均**（不加权：帝盒人口本身要先过谓词，
+            //   拿它当权重等于再多套一层口径）。帝盒不在场就退回我们自己的 StabilityEngine（仍是我们口径，
+            //   但不再是常量）；城市数为 0 显示「—」，0 会被读成「真的零」。
+            float stab = 0f;
+            bool ecStab = false;
+            if (cities > 0)
+            {
+                ecStab = EcDisplay.TryNationalStability(k, out stab);
+                if (!ecStab)
+                {
+                    try { stab = EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k != null ? k.id : -1L); }
+                    catch (Exception) { stab = 0f; }
+                }
+            }
+            string stabText = cities > 0 ? Mathf.RoundToInt(stab).ToString() : EcDisplay.Dash;
+            // 【2026-12-09 · P2】领土从「城市数 × 8」的估算换成真实地块数（Σ city.zones.Count）。
+            int tiles = EcDisplay.TileCount(k);
+            // 【2026-12-09 · 帝盒口径】物价改读帝盒 CommodityMarketSystem.PriceLevel（1.0 = 照底价）；
+            //   读不到才用我们自己的 M/Y 指数。
+            float pricePct = PriceLevel.IndexPercent;
+            bool ecPrice = k != null && EcDisplay.TryPriceLevel(k, out pricePct);
+            if (ecPrice) pricePct *= 100f;
+            else pricePct = PriceLevel.IndexPercent;
+
             if (_nameText != null) _nameText.text = k != null ? k.name : "未认领";
             if (_subText != null) _subText.text = "第 " + Date.getCurrentYear() + " 年 · " + (k != null && k.king != null ? k.king.getName() : "-");
-            if (_moodText != null) _moodText.text = PriceLevel.IndexPercent > 110 ? "物价偏高" : "物价平稳";
+            if (_moodText != null) _moodText.text = pricePct > 110f ? "物价偏高" : "物价平稳";
 
             SetCell(0, treasury.ToString("0"), Gold);
             SetCell(1, (income - expense).ToString("0"), Cyan);
             SetCell(2, cities.ToString(), Text);
             SetCell(3, pop.ToString("0"), Text);
             SetCell(4, army.ToString(), Text);
-            SetCell(5, "100", Text);
-            SetCell(6, (cities * 8).ToString(), Text);
+            SetCell(5, stabText, cities > 0 ? Text : Muted);
+            SetCell(6, tiles.ToString(), Text);
             SetCell(7, maxCities.ToString(), Muted);
+
+            // 来源标注（标签跟数值一起换，不另开一行）：同一格里说清这个数是谁算的。
+            string ecTag = UIHelpers.L("ec_src_suffix");
+            if (_labels != null)
+            {
+                if (_labels[1] != null) _labels[1].text = Labels[1] + (ecLedger ? ecTag : "");
+                if (_labels[5] != null) _labels[5].text = Labels[5] + (ecStab ? ecTag : "");
+            }
 
             if (k != null && _emblemBg != null)
             {
@@ -681,9 +718,10 @@ namespace EconomyMod.UI
                 catch (Exception) { }
             }
 
-            SetBar(0, PriceLevel.IndexPercent / 150f, PriceLevel.IndexPercent + "%", PriceLevel.IndexPercent > 120 ? Red : Gold);
-            float ratio = income > 1f ? Mathf.Clamp01(expense / income) : 0f;
-            SetBar(1, ratio, Mathf.RoundToInt(ratio * 100f) + "%", expense > income ? Red : Cyan);
+            SetBar(0, pricePct / 150f, Mathf.RoundToInt(pricePct) + "%" + (ecPrice ? ecTag : ""),
+                pricePct > 120f ? Red : Gold);
+            float ratio = income > 1L ? Mathf.Clamp01((float)expense / (float)income) : 0f;
+            SetBar(1, ratio, Mathf.RoundToInt(ratio * 100f) + "%" + (ecLedger ? ecTag : ""), expense > income ? Red : Cyan);
             int gmax = 8;
             try { var cfg = UnrestConfig.Instance; if (cfg != null) gmax = Mathf.Max(1, cfg.CaravanGlobalMax); } catch (Exception) { }
             float cf = Mathf.Clamp01((MerchantUnits.LandActive + MerchantUnits.SeaActive) / (float)gmax);
