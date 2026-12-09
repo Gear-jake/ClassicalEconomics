@@ -87,6 +87,9 @@ namespace EconomyMod.Core.Map
             {
                 // 【2026-12-08 用户要求】钢铁图志在场时默认仍用我们的铭牌（与平滑边境同一个开关），
                 //   否则「国名/城市名字号」两项设置会整体失效。只有显式选择让位时才关。
+                // 【2026-12-09 用户反馈】帝盒有自己的帝国名/国名渲染，我们的铭牌叠上去会打架
+                //   （实机表现为「帝国图层开了但看不到名字」）⇒ 帝盒在场一律让位。
+                if (Core.Compat.ModFlags.Empirecraft) return false;
                 if (Core.Compat.ModFlags.SteelAtlas)
                 {
                     var saCfg = Models.UnrestConfig.Instance;

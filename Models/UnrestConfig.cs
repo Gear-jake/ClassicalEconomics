@@ -348,6 +348,16 @@ namespace EconomyMod.Models
         /// <summary>是否启用中央银行家玩法（国家认领/金库/政策，默认开启）。</summary>
         public bool NationPlayEnabled = true;
 
+        /// <summary>
+        /// 【2026-12-10 · 扮演范围】0 = 仅本国（默认），1 = 整个帝国。
+        ///
+        /// 认领主体仍是**单个 Kingdom**（NationEngine 的锚点不动），本项只切「统计与操作范围」：
+        /// 帝国模式下显示改成对成员王国求和/聚合，改状态的操作逐国执行（见 Core/Compat/EmpireScope.cs）。
+        /// 帝盒不在场、或该国不是帝国成员 / 帝国成员数 ≤ 1 时**强制按 0 处理**，
+        /// 所以非帝盒玩家的行为与改造前逐位相同。
+        /// </summary>
+        public int PlayScope = 0;
+
         /// <summary>王室财政每期税负比例（城市仓库金币的百分比，1~20，默认 5）。</summary>
         public int TreasuryIncomeRatio = 5;
 
@@ -555,6 +565,20 @@ namespace EconomyMod.Models
         /// 所以这里才是唯一真源，两边不会各存一份状态。
         /// </summary>
         public bool GdpNameplateEnabled = true;
+
+        /// <summary>
+        /// 【2026-12-10 · 帝盒账本回灌】把本模组年度国库收支按**语义**喂回帝国盒子的月度账本
+        /// （<c>TreasurySystem.Record(Kingdom, long, TreasuryCategory)</c>）。
+        ///
+        /// 为什么需要：征税由本模组接管后，帝盒的 <c>TreasuryData.periods</c> 再不被
+        /// <c>KingdomExtension.AddMoney/SubMoney</c> 喂账 ⇒ <c>TreasuryRules.Report</c> 在
+        /// <c>data.started &lt; 0</c> 处合法早退 ⇒ 它给出的 income / months 恒 0。
+        /// 回灌只写它的**分类账**，不改它的结算逻辑、不动它的钱。
+        ///
+        /// 默认开；关掉即回到「帝盒账本为空、两本账各算各的」旧行为。
+        /// NML 键：economy_advanced / feed_empirecraft_ledger（TEXT "1"/"0"）。
+        /// </summary>
+        public bool FeedEmpirecraftLedger = true;
 
         /// <summary>
         /// 【2026-12-08 · 并回 NML 模组设置】列装溢价：军械单价 = max(MinUnitPrice, ⌈原料金币价 × 本值⌉)。

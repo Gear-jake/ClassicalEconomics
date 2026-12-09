@@ -7,6 +7,7 @@ using EconomyMod.Core.Trade;
 using EconomyMod.Models;
 // 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，UI 里不散落反射代码。
 using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
+using EcScope = EconomyMod.Core.Compat.EmpireScope;
 
 namespace EconomyMod.UI
 {
@@ -167,6 +168,8 @@ namespace EconomyMod.UI
         private Text _nameText;
         private Text _subText;
         private Text _moodText;
+        /// <summary>【2026-12-10 · 扮演范围】底部左侧一行：范围：仅本国 / 范围：整个帝国（N 国）。</summary>
+        private Text _scopeText;
         private Image _emblemBg;
         private Image _emblemIcon;
         private Text[] _values;
@@ -452,6 +455,9 @@ namespace EconomyMod.UI
                 BuildEmblem();
                 BuildCells();
                 BuildBars();
+                // 【2026-12-10 · 扮演范围】面板底部左侧一行（坐标从顶往下，BarH-18 落在进度条之下、
+                // 退出按钮在右下角不冲突）。文案在 Rebuild 里按范围刷。
+                _scopeText = Txt(_panelRect, 10f, BarH - 18f, 380f, 14f, 9f, GoldDim, TextAnchor.MiddleLeft);
                 BuildExitButton();   // 最后建，保证压在数据格之上
                 BuildScaleHandles(); // 四角拖拽缩放（自绘，最上层）
             }
@@ -635,28 +641,49 @@ namespace EconomyMod.UI
         {
             if (_values == null) return;
             var k = CurrentKingdom();
+            // 【2026-12-10 · 扮演范围】Active = 配置=1 且帝盒在场且该国是成员数 >1 的帝国成员。
+            //   为假时下面每一个 EcScope 调用都退化成「只有本国一个元素」，数值与改造前逐位相同。
+            bool empire = EcScope.ActiveFor(k);
             long treasury = 0L, income = 0L, expense = 0L;
             try { treasury = NationEngine.Treasury; income = NationEngine.LastIncome; expense = NationEngine.LastExpense; } catch (Exception) { }
+            if (empire)
+            {
+                // 帝国口径金库 = 帝盒 Empire.CurrentMoney（= CoreKingdom.GetMoney，与它帝国页同源）；
+                // 读不到就保留 NationEngine.Treasury，绝不用 0 冒充。
+                long empireGold;
+                if (EcScope.TryEmpireTreasury(k, out empireGold)) treasury = empireGold;
+            }
             // 【2026-12-09 · 帝盒口径】净收入/支出改读帝盒的 12 个月账本（TreasurySystem.Report 的 income/expense）。
             //   帝盒不在场、或它的账本未启用（灭世/荒原/近代战争托管）时，退回我们自己的年度计数器；
             //   两种来源在标签里标明，玩家不用猜这个数是谁在算。
             long ecIncome, ecExpense;
-            bool ecLedger = EcDisplay.TryTreasury(k, out ecIncome, out ecExpense);
+            bool ecLedger = empire ? EcScope.TryLedger(k, out ecIncome, out ecExpense)
+                                   : EcDisplay.TryTreasury(k, out ecIncome, out ecExpense);
             if (ecLedger) { income = ecIncome; expense = ecExpense; }
             int cities = 0, pop = 0, army = 0, maxCities = 0;
             try
             {
                 if (k != null)
                 {
-                    cities = k.countCities();
-                    maxCities = k.getMaxCities();
-                    army = k.countWarriorsMax();
+                    // 【2026-12-10 · 扮演范围】城市 / 上限 / 兵力上限都按范围求和（仅本国时等于原值）。
+                    cities = EcScope.Cities(k);
+                    maxCities = EcScope.MaxCities(k);
+                    army = EcScope.ArmyCap(k);
                     // 【2026-12-09 · P2】人口统一走「Σ getPopulationPeople」（含背景人口，该原版方法已被帝盒改写）。
                     //   kingdom.units.Count 是纯实体，只允许用在「军队/在场单位」格，不当人口。
-                    pop = EcDisplay.RealPopulation(k);
+                    pop = EcScope.Population(k);
                 }
             }
             catch (Exception) { }
+            // 【2026-12-10 · 帝盒军团】「军队」格原来读 k.countWarriorsMax() —— 那是**兵力上限**，不是军数；
+            //   帝盒把征召兵合编成「军」（兵力只是数字、不进 world.armies）之后它更对不上（实机显示「军队 1」）。
+            //   现在先读帝盒 CorpsSystem（本国是帝国核心时按整个帝国合计，与帝盒军事页同源），
+            //   读得到就用它的军团数，读不到才退回原版口径。
+            int ecCorpsCount = 0;
+            float ecCorpsStrength = 0f, ecCorpsFull = 0f;
+            // 帝国模式下这里合计整个帝国的军团（核心王国读一回，绝不再逐国相加，否则核心会被计两次）。
+            bool ecCorps = EcScope.TryCorps(k, out ecCorpsCount, out ecCorpsStrength, out ecCorpsFull);
+            if (ecCorps) army = ecCorpsCount;
 
             // 【2026-12-09 · P0 砍掉假数】「稳定」原来是写死的 "100"。帝盒有逐城 CityStabilitySystem.Effective，
             //   国级口径 = 认领国所有存活城 Effective 的**等权平均**（不加权：帝盒人口本身要先过谓词，
@@ -666,7 +693,8 @@ namespace EconomyMod.UI
             bool ecStab = false;
             if (cities > 0)
             {
-                ecStab = EcDisplay.TryNationalStability(k, out stab);
+                // 帝国模式：成员王国国级稳定的等权平均（口径见 EmpireScope.TryStability）。
+                ecStab = EcScope.TryStability(k, out stab);
                 if (!ecStab)
                 {
                     try { stab = EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k != null ? k.id : -1L); }
@@ -675,7 +703,7 @@ namespace EconomyMod.UI
             }
             string stabText = cities > 0 ? Mathf.RoundToInt(stab).ToString() : EcDisplay.Dash;
             // 【2026-12-09 · P2】领土从「城市数 × 8」的估算换成真实地块数（Σ city.zones.Count）。
-            int tiles = EcDisplay.TileCount(k);
+            int tiles = EcScope.Tiles(k);
             // 【2026-12-09 · 帝盒口径】物价改读帝盒 CommodityMarketSystem.PriceLevel（1.0 = 照底价）；
             //   读不到才用我们自己的 M/Y 指数。
             float pricePct = PriceLevel.IndexPercent;
@@ -686,6 +714,9 @@ namespace EconomyMod.UI
             if (_nameText != null) _nameText.text = k != null ? k.name : "未认领";
             if (_subText != null) _subText.text = "第 " + Date.getCurrentYear() + " 年 · " + (k != null && k.king != null ? k.king.getName() : "-");
             if (_moodText != null) _moodText.text = pricePct > 110f ? "物价偏高" : "物价平稳";
+            // 【2026-12-10 · 扮演范围】常显一行作用域，玩家不用猜上面的合计是「一国的」还是「整帝国的」。
+            if (_scopeText != null)
+                _scopeText.text = empire ? UIHelpers.Lf("scope_empire_fmt", EcScope.RealmCount(k)) : UIHelpers.L("scope_local");
 
             SetCell(0, treasury.ToString("0"), Gold);
             SetCell(1, (income - expense).ToString("0"), Cyan);
@@ -702,6 +733,7 @@ namespace EconomyMod.UI
             {
                 if (_labels[1] != null) _labels[1].text = Labels[1] + (ecLedger ? ecTag : "");
                 if (_labels[5] != null) _labels[5].text = Labels[5] + (ecStab ? ecTag : "");
+                if (_labels[4] != null) _labels[4].text = Labels[4] + (ecCorps ? ecTag : "");   // 军队格：标明军团数来自帝盒
             }
 
             if (k != null && _emblemBg != null)

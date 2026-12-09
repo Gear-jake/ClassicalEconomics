@@ -42,7 +42,7 @@ namespace EconomyMod.UI
 
             var selected = SelectedArmy(armies);
 
-            BuildMilitaryRoster(armies, selected);
+            BuildMilitaryRoster(armies, selected, kingdom);
             UseColumn(1);
             BuildMobilization(kingdom);
             UseColumn(2);
@@ -51,10 +51,36 @@ namespace EconomyMod.UI
 
         // ===== 左栏：军队一览（点行 = 选中） =====
 
-        private void BuildMilitaryRoster(List<Army> armies, Army selected)
+        private void BuildMilitaryRoster(List<Army> armies, Army selected, Kingdom kingdom)
         {
             UseColumn(0);
             Header(UIHelpers.L("kp_mil_armies"));
+
+            // 【2026-12-10 · 帝盒军团】帝盒在「无小人 + 占领」模式下把征召兵合编成「军」：
+            //   兵力只是数字、地图上最多一名统领实体，**完全不进 world.armies**。
+            //   所以原版一览在它接管后必然只剩残留（实机就剩 1 支）。这里先读帝盒 CorpsSystem，
+            //   读得到就登它的军团（只读；选中/行军指挥仍是原版一套，帝盒军团暂不接），读不到才走原版。
+            var ecCorps = new List<EconomyMod.Core.Compat.EmpirecraftDisplay.EcCorps>();
+            int ecCount = 0;
+            float ecStrength = 0f, ecFull = 0f;
+            bool ecOk = EconomyMod.Core.Compat.EmpirecraftDisplay.TryCorps(kingdom, ecCorps, out ecCount, out ecStrength, out ecFull);
+            if (ecOk)
+            {
+                if (ecCorps.Count == 0) Lines(UIHelpers.L("kp_mil_armies_none"));
+                for (int i = 0; i < ecCorps.Count; i++)
+                {
+                    var corps = ecCorps[i];
+                    string cname = string.IsNullOrEmpty(corps.Owner) ? corps.Name : corps.Owner + " · " + corps.Name;
+                    if (string.IsNullOrEmpty(cname)) cname = UIHelpers.L("ec_corps_row");
+                    Row(cname, corps.Strength, Cyan);
+                }
+                Row(UIHelpers.L("ec_corps_total"),
+                    ecCount + " 支 · " + EconomyMod.Core.Compat.EmpirecraftDisplay.ShortStrengthText(ecStrength)
+                    + "/" + EconomyMod.Core.Compat.EmpirecraftDisplay.ShortStrengthText(ecFull), Gold);
+                Lines(UIHelpers.L("kp_mil_caption"));
+                return;
+            }
+
             if (World.world == null || World.world.armies == null)
             {
                 Lines(UIHelpers.L("kp_mil_no_data"));

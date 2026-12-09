@@ -64,6 +64,12 @@
 
     "economy_advanced": [
         {
+            "Id": "play_scope",
+            "Type": "TEXT",
+            "TextVal": "0",
+            "Callback": "EconomyConfigCallbacks:OnPlayScopeChanged"
+        },
+        {
             "Id": "hoi4_label_scale",
             "Type": "TEXT",
             "TextVal": "1.0",
@@ -206,6 +212,12 @@
             "Type": "TEXT",
             "TextVal": "2",
             "Callback": "EconomyConfigCallbacks:OnLogVerbosityChanged"
+        },
+        {
+            "Id": "feed_empirecraft_ledger",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnFeedEmpirecraftLedgerChanged"
         }
     ]
 }

@@ -12,6 +12,7 @@ using DujApi = EconomyMod.Core.Compat.DujMetrics;
 using LawSrc = EconomyMod.Core.Nation.LawSource;
 // 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，本窗不写反射。
 using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
+using EcScope = EconomyMod.Core.Compat.EmpireScope;
 using EconomyMod.Core.Market;
 using EconomyMod.Core.Military;
 using EconomyMod.Core.Trade;
@@ -605,6 +606,9 @@ namespace EconomyMod.UI
             var k = CabinetRailWindow.CurrentKingdom();
             if (k == null) { Note(_left, "尚未认领国家"); PlayPageEnter(); return; }
 
+            // 【2026-12-10 · 扮演范围】御前顶部常显一行：本页所有「国家」数字都是哪个范围的口径。
+            ScopeNote(k);
+
             // 【信任度线】罢相预警：任何一页都在最上方先亮红字，并安排一次"退扮演"（静态哨兵保证只退一次）
             TrustAlert();
 
@@ -708,14 +712,41 @@ namespace EconomyMod.UI
             Line(_left, "收入" + ecTag, "+" + inc.ToString("0"), new Color32(24, 92, 108, 255));
             Line(_left, "支出" + ecTag, "-" + exp.ToString("0"), new Color32(158, 92, 30, 255));
             Line(_left, "净额" + ecTag, (inc - exp).ToString("0"), Gold);
+            // 【2026-12-10 · 收入明细】帝盒的账按科目记（ResidentTax / LandTax / Customs / Military …）。
+            //   只登合计时「净收入 0」分不清是「真没税」还是「读错了」；这里把那本账拆开登两行。
+            //   明细永远从 TryTreasuryReport 现取（与上面三个数同一次调用口径），不做任何派生。
+            if (ecLedger)
+            {
+                long ecInc2, ecExp2;
+                int ecMonths = 0;
+                var ecIncSrc = new List<EcDisplay.EcMoney>();
+                var ecExpSrc = new List<EcDisplay.EcMoney>();
+                if (EcDisplay.TryTreasuryReport(k, out ecInc2, out ecExp2, out ecMonths, ecIncSrc, ecExpSrc))
+                {
+                    Line(_left, UIHelpers.L("ec_income_detail"), EcSourceText(ecIncSrc));
+                    Line(_left, UIHelpers.L("ec_expense_detail"), EcSourceText(ecExpSrc));
+                    if (ecMonths <= 0) Note(_left, UIHelpers.L("ec_ledger_empty"));
+                }
+            }
 
             Section(_left, "国家");
             int cities = 0, pop = 0;
             // 【2026-12-09 · P2】人口统一走「Σ getPopulationPeople」，不再各页各写一遍。
-            try { cities = k.countCities(); pop = EcDisplay.RealPopulation(k); } catch (Exception) { }
+            // 【2026-12-10 · 扮演范围】帝国模式下这两项是成员王国求和（不 Active 时只有本国一个元素，数值不变）。
+            try { cities = EcScope.Cities(k); pop = EcScope.Population(k); } catch (Exception) { }
             Line(_left, "城市", cities + " 座");
             Line(_left, "人口", pop.ToString("0"));
-            Line(_left, "国王金库", NationEngine.Treasury.ToString("0") + " 金");
+            // 金库：帝国模式优先用帝盒的帝国级金库（Empire.CurrentMoney，与它帝国页同源），
+            // 读不到才退回我们自己的王国金库 —— 绝不拿 0 冒充。
+            long purse = 0L;
+            try { purse = NationEngine.Treasury; } catch (Exception) { purse = 0L; }
+            bool empirePurse = false;
+            if (EcScope.ActiveFor(k))
+            {
+                long empireGold;
+                if (EcScope.TryEmpireTreasury(k, out empireGold)) { purse = empireGold; empirePurse = true; }
+            }
+            Line(_left, empirePurse ? UIHelpers.L("scope_treasury") : "国王金库", purse.ToString("0") + " 金");
 
             // 【2026-11-30 用户要求】左页底部：国土小地图
             Section(_left, "国土");
@@ -878,25 +909,51 @@ namespace EconomyMod.UI
             var whCol = MakeScrollList(_right, "WarehouseScroll");
             if (whCol == null) whCol = _right;   // 视口建不出来就退回直挂
 
-            Section(whCol, "兴建原版建筑");
-            if (NationEngine.IsNativePlacing)
+            // 【2026-12-10 · 帝盒接管建造】无小人模式下帝盒按月自己施工（CityConstructionSystem.Settle →
+            //   Advance / StartNext 自己挑地皮、盖房、拆荒屋、修路），玩家再点原版建筑就是在它背后插队。
+            //   所以这里**整块隐藏**原版建筑区（不是禁用），只留一行说明 + 各城既有建筑数（只读）。
+            string ecBuildWhy;
+            if (EcDisplay.BuildingsManagedByEmpire(out ecBuildWhy))
             {
-                Line(whCol, "放置模式", NationEngine.NativeBuildName, new Color32(160, 96, 24, 255));
-                Action(whCol, "取消放置", () => { try { NationEngine.CancelNativePlacement(); } catch (Exception) { } });
+                Section(whCol, UIHelpers.L("ec_build_header"));
+                Note(whCol, UIHelpers.L("ec_build_managed"));
+                try
+                {
+                    if (k != null && k.cities != null)
+                        for (int ci = 0; ci < k.cities.Count && ci < 12; ci++)
+                        {
+                            var c0 = k.cities[ci];
+                            if (c0 == null || c0.isRekt()) continue;
+                            int total;
+                            if (!EcDisplay.TryCityBuildings(c0, out total)) continue;
+                            Line(whCol, (c0 == k.capital ? "★ " : string.Empty) + c0.name,
+                                total.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " 座");
+                        }
+                }
+                catch (Exception) { }
             }
             else
             {
-                Note(whCol, "点一个建筑 → 再点地图上的本国领土（右键取消）");
-                try
+                Section(whCol, "兴建原版建筑");
+                if (NationEngine.IsNativePlacing)
                 {
-                    var builds = NativeBuildings.Available(k);
-                    for (int b = 0; b < builds.Count; b++)
-                    {
-                        var entry = builds[b];
-                        Action(whCol, entry.Label, () => { try { NationEngine.BeginNativePlacement(entry.Id, entry.Label); } catch (Exception) { } });
-                    }
+                    Line(whCol, "放置模式", NationEngine.NativeBuildName, new Color32(160, 96, 24, 255));
+                    Action(whCol, "取消放置", () => { try { NationEngine.CancelNativePlacement(); } catch (Exception) { } });
                 }
-                catch (Exception) { }
+                else
+                {
+                    Note(whCol, "点一个建筑 → 再点地图上的本国领土（右键取消）");
+                    try
+                    {
+                        var builds = NativeBuildings.Available(k);
+                        for (int b = 0; b < builds.Count; b++)
+                        {
+                            var entry = builds[b];
+                            Action(whCol, entry.Label, () => { try { NationEngine.BeginNativePlacement(entry.Id, entry.Label); } catch (Exception) { } });
+                        }
+                    }
+                    catch (Exception) { }
+                }
             }
 
             Section(whCol, "特殊建筑（走国库）");
@@ -947,18 +1004,42 @@ namespace EconomyMod.UI
 
         private void PageEconomy(Kingdom k)
         {
-            Section(_left, "特产现价");
-            var ids = new[] { "beer", "pottery", "ironware", "textile", "honey", "herbs", "fur", "spice" };
-            for (int i = 0; i < ids.Length; i++)
+            // 【2026-12-10 · 帝盒商品】帝盒有自己的商品市场（CommodityMarketSystem + Commodities.json）。
+            //   我们那 8 种特产只是我们自己的口径，帝盒在场时两套商品并排出现就是「同名两套数」。
+            //   先读它的商品表：读得到就整块换成它的商品（名称走它自己的本地化键 commodity_<id>，
+            //   不自造翻译），读不到才退回我们的 8 种。
+            var ecGoods = new List<EcDisplay.EcGood>();
+            bool ecMarket = k != null && EcDisplay.TryGoods(k, ecGoods);
+            if (ecMarket)
             {
-                var def = SpecialtyCatalog.Lookup(ids[i]);
-                if (def == null) continue;
-                LineWithIcon(_left, "cargo_" + ids[i] + "_64", UIHelpers.L(def.NameKey), PriceLevel.Apply(def.BasePrice) + " 金");
+                Section(_left, UIHelpers.L("ec_goods_header"));
+                var goodCol = MakeScrollList(_left, "GoodsScroll", 168f);
+                if (goodCol == null) goodCol = _left;   // 视口建不出来就退回直挂，避免整块消失
+                if (ecGoods.Count == 0) Note(goodCol, EcDisplay.Dash);
+                for (int i = 0; i < ecGoods.Count; i++)
+                {
+                    var good = ecGoods[i];
+                    string price = good.Price.ToString("0.0") + " 金"
+                        + (good.Live ? string.Empty : UIHelpers.L("ec_goods_base_tag"));
+                    Line(goodCol, good.Name, price);
+                }
+            }
+            else
+            {
+                Section(_left, "特产现价");
+                var ids = new[] { "beer", "pottery", "ironware", "textile", "honey", "herbs", "fur", "spice" };
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    var def = SpecialtyCatalog.Lookup(ids[i]);
+                    if (def == null) continue;
+                    LineWithIcon(_left, "cargo_" + ids[i] + "_64", UIHelpers.L(def.NameKey), PriceLevel.Apply(def.BasePrice) + " 金");
+                }
             }
 
             // 【2026-11-30 用户要求】左页底部加经济折线（收入 / 支出 / 结余）
+            // 【2026-12-10】帝盒在场时这条线改画它的月度流水（见 EconomyChart），X 轴标「帝盒口径」。
             Section(_left, "近年经济");
-            try { EconomyChart(_left, 300f, 108f); } catch (Exception) { Note(_left, "折线绘制失败"); }
+            try { EconomyChart(_left, 300f, 108f, k); } catch (Exception) { Note(_left, "折线绘制失败"); }
 
             // 【2026-11-30 用户要求】税收调节：全国一档 + 逐城一档（都走我们的四阶层税率库）
             Section(_right, "税收");
@@ -972,10 +1053,16 @@ namespace EconomyMod.UI
             string nationTaxWhy = TrustWidgets.TaxBlockReason(taxSnap, nationRate, 0.05f);
 
             // 【布局】全国税率：左侧文本 + 右侧两个 96×22 小按钮放在**同一行**（按钮不再独占整行，行文本优先）
-            TaxPair(_right, "全国税率（平民）  " + avgPct + "%", 96f, "全国 -5%", "全国 +5%",
+            // 【2026-12-10 · 扮演范围】帝国模式下这一对按钮改的是**每个成员王国**（逐国独立 try/catch），
+            //   所以标题与按钮文案都写明「帝国」，下面再补一行作用国数 —— 不让玩家以为只调了自己一国。
+            bool empireTax = EcScope.ActiveFor(k);
+            int realmN = EcScope.RealmCount(k);
+            TaxPair(_right, (empireTax ? UIHelpers.Lf("scope_tax_fmt", realmN) : "全国税率（平民）") + "  " + avgPct + "%", 96f,
+                empireTax ? "帝国 -5%" : "全国 -5%", empireTax ? "帝国 +5%" : "全国 +5%",
                 nationTaxWhy != null, nationTaxWhy,
                 () => { try { AdjustNationTax(k, -0.05f); } catch (Exception) { } },
                 () => { try { AdjustNationTax(k, +0.05f); } catch (Exception) { } });
+            if (empireTax) Note(_right, UIHelpers.Lf("scope_act_fmt", realmN));
 
             int blockedCities = 0;
             try
@@ -1246,33 +1333,61 @@ namespace EconomyMod.UI
             var leftCol = MakeScrollList(_left, "ArmyLeftScroll");
             if (leftCol == null) leftCol = _left;   // 视口建不出来就退回直挂，避免整页空掉
 
-            Section(leftCol, "军团");
-            if (armies.Count == 0) Note(leftCol, UIHelpers.L("kp_mil_armies_none"));
-            for (int i = 0; i < armies.Count; i++)
+            // 【2026-12-10 · 帝盒军团】帝盒把征召兵合编成「军」：兵力只是数字、地图上最多一名统领实体，
+            //   完全不进 world.armies。所以原版军团列表在它接管后必然只剩残留（实机就剩 1 支）。
+            //   先读帝盒 CorpsSystem（本国是帝国核心时按整个帝国合计，与帝盒军事页同源）：读得到就登它的军团，
+            //   读不到才登原版 —— 原版那套选中 / 行军指挥逻辑一个字没动（帝盒军团暂时不接行军指挥）。
+            var ecCorps = new List<EcDisplay.EcCorps>();
+            int ecCorpsCount = 0;
+            float ecCorpsStrength = 0f, ecCorpsFull = 0f;
+            bool ecCorpsOk = k != null && EcDisplay.TryCorps(k, ecCorps, out ecCorpsCount, out ecCorpsStrength, out ecCorpsFull);
+
+            if (ecCorpsOk)
             {
-                var army = armies[i];
-                if (army == null) continue;
-                long armyId = ArmyId(army);
-                bool sel = armyId != 0L && armyId == _armySelectedId;
-                int cnt = 0;
-                try { cnt = army.units != null ? army.units.Count : 0; } catch (Exception) { }
-                string captain = string.Empty;
-                try { var c = army.getCaptain(); if (c != null) captain = c.getName(); } catch (Exception) { }
-                string label = (sel ? "▶ " : string.Empty)
-                    + UIHelpers.Lf("army_label_fmt", ArmyName(army), cnt)
-                    + (string.IsNullOrEmpty(captain) ? string.Empty : " · " + captain);
-                long pick = armyId;
-                // 行挂在滚动内容里，随视口一起销毁（与外交页同一回收口径），故不进 _rows
-                MakeButton(leftCol, label, sel ? RowSel : UnityEngine.Color.white, true,
-                    () => { _armySelectedId = pick; }, true);
+                Section(leftCol, UIHelpers.L("ec_corps_header"));
+                if (ecCorps.Count == 0) Note(leftCol, UIHelpers.L("kp_mil_armies_none"));
+                for (int i = 0; i < ecCorps.Count; i++)
+                {
+                    var corps = ecCorps[i];
+                    string cname = string.IsNullOrEmpty(corps.Owner) ? corps.Name : corps.Owner + " · " + corps.Name;
+                    if (string.IsNullOrEmpty(cname)) cname = UIHelpers.L("ec_corps_row");
+                    string task = string.IsNullOrEmpty(corps.Task) ? string.Empty : "　" + corps.Task;
+                    Line(leftCol, cname, corps.Strength + task);
+                }
+                Line(leftCol, UIHelpers.L("ec_corps_total"),
+                    ecCorpsCount + " 支 · " + EcDisplay.ShortStrengthText(ecCorpsStrength)
+                    + "/" + EcDisplay.ShortStrengthText(ecCorpsFull));
             }
-            int totalUnits = 0;
-            for (int i = 0; i < armies.Count; i++)
+            else
             {
-                try { if (armies[i] != null && armies[i].units != null) totalUnits += armies[i].units.Count; }
-                catch (Exception) { }
+                Section(leftCol, "军团");
+                if (armies.Count == 0) Note(leftCol, UIHelpers.L("kp_mil_armies_none"));
+                for (int i = 0; i < armies.Count; i++)
+                {
+                    var army = armies[i];
+                    if (army == null) continue;
+                    long armyId = ArmyId(army);
+                    bool sel = armyId != 0L && armyId == _armySelectedId;
+                    int cnt = 0;
+                    try { cnt = army.units != null ? army.units.Count : 0; } catch (Exception) { }
+                    string captain = string.Empty;
+                    try { var c = army.getCaptain(); if (c != null) captain = c.getName(); } catch (Exception) { }
+                    string label = (sel ? "▶ " : string.Empty)
+                        + UIHelpers.Lf("army_label_fmt", ArmyName(army), cnt)
+                        + (string.IsNullOrEmpty(captain) ? string.Empty : " · " + captain);
+                    long pick = armyId;
+                    // 行挂在滚动内容里，随视口一起销毁（与外交页同一回收口径），故不进 _rows
+                    MakeButton(leftCol, label, sel ? RowSel : UnityEngine.Color.white, true,
+                        () => { _armySelectedId = pick; }, true);
+                }
+                int totalUnits = 0;
+                for (int i = 0; i < armies.Count; i++)
+                {
+                    try { if (armies[i] != null && armies[i].units != null) totalUnits += armies[i].units.Count; }
+                    catch (Exception) { }
+                }
+                Line(leftCol, "合计", armies.Count + " 支 · " + totalUnits + " 人");
             }
-            Line(leftCol, "合计", armies.Count + " 支 · " + totalUnits + " 人");
 
             // ===== 左页下半：花钱列装（本批装备 / 每件单价 / 待列装人数 / 本次应支 + 按钮）=====
             ArmyProcureSection(leftCol, k);
@@ -1285,28 +1400,64 @@ namespace EconomyMod.UI
 
             Section(armyCol, "军令");
             Line(armyCol, "上次结果", _armyResult ?? "—");
+            // 【2026-12-10 · 扮演范围】帝国模式：下面每个军令对成员王国**逐国执行**，先把作用国数写在前面。
+            if (EcScope.ActiveFor(k)) Note(armyCol, UIHelpers.Lf("scope_act_fmt", EcScope.RealmCount(k)));
 
             Action(armyCol, "全国征兵（每城补到上限）", () =>
             {
-                int cityCount;
-                int raised = EconomyMod.Core.Military.ArmyCommands.ConscriptAll(k, out cityCount);
-                _armyResult = "全国征兵：+" + raised + " 人（" + cityCount + " 城）";
+                var realms = EcScope.Realms(k);
+                int raised = 0, cityCount = 0, ok = 0, fail = 0;
+                for (int i = 0; i < realms.Count; i++)
+                {
+                    try
+                    {
+                        int cc;
+                        raised += EconomyMod.Core.Military.ArmyCommands.ConscriptAll(realms[i], out cc);
+                        cityCount += cc;
+                        ok++;
+                    }
+                    catch (Exception) { fail++; }
+                }
+                _armyResult = "全国征兵：+" + raised + " 人（" + cityCount + " 城）" + ScopeTail(realms.Count, ok, fail);
             });
             Action(armyCol, "首都征兵", () =>
             {
-                int raised = EconomyMod.Core.Military.ArmyCommands.ConscriptCity(k.capital);
-                _armyResult = "首都征兵：+" + raised + " 人";
+                var realms = EcScope.Realms(k);
+                int raised = 0, ok = 0, fail = 0;
+                for (int i = 0; i < realms.Count; i++)
+                {
+                    try { raised += EconomyMod.Core.Military.ArmyCommands.ConscriptCity(realms[i].capital); ok++; }
+                    catch (Exception) { fail++; }
+                }
+                _armyResult = "首都征兵：+" + raised + " 人" + ScopeTail(realms.Count, ok, fail);
             });
             Action(armyCol, "王国动员（征兵 + 建军）", () =>
             {
-                int newArmies;
-                int raised = EconomyMod.Core.Military.ArmyCommands.Mobilize(k, out newArmies);
-                _armyResult = "王国动员：+" + raised + " 人 · 新编 " + newArmies + " 军团";
+                var realms = EcScope.Realms(k);
+                int raised = 0, newArmies = 0, ok = 0, fail = 0;
+                for (int i = 0; i < realms.Count; i++)
+                {
+                    try
+                    {
+                        int na;
+                        raised += EconomyMod.Core.Military.ArmyCommands.Mobilize(realms[i], out na);
+                        newArmies += na;
+                        ok++;
+                    }
+                    catch (Exception) { fail++; }
+                }
+                _armyResult = "王国动员：+" + raised + " 人 · 新编 " + newArmies + " 军团" + ScopeTail(realms.Count, ok, fail);
             });
             Action(armyCol, UIHelpers.L("paper_mil_issue_free"), () =>
             {
-                int given = EconomyMod.Core.Military.ArmyCommands.IssueWeapons(k);
-                _armyResult = "分发武器：补发 " + given + " 件";
+                var realms = EcScope.Realms(k);
+                int given = 0, ok = 0, fail = 0;
+                for (int i = 0; i < realms.Count; i++)
+                {
+                    try { given += EconomyMod.Core.Military.ArmyCommands.IssueWeapons(realms[i]); ok++; }
+                    catch (Exception) { fail++; }
+                }
+                _armyResult = "分发武器：补发 " + given + " 件" + ScopeTail(realms.Count, ok, fail);
             });
 
             Note(armyCol, UIHelpers.L("paper_mil_issue_hint"));
@@ -1888,6 +2039,26 @@ namespace EconomyMod.UI
             try { EquipProcurement.Estimate(k, out count, out unitCost, out total, out weapon); }
             catch (Exception) { }
 
+            // 【2026-12-10 · 扮演范围】帝国模式：待列装人数 / 本次应支按成员王国求和（每国各自扣款），
+            // 单价取第一个可读的值（各王国共用同一把武器），不把单价相加。
+            if (EcScope.ActiveFor(k))
+            {
+                count = 0; total = 0L;
+                var realms = EcScope.Realms(k);
+                for (int i = 0; i < realms.Count; i++)
+                {
+                    try
+                    {
+                        int c2, u2; long t2; string w2 = string.Empty;
+                        EquipProcurement.Estimate(realms[i], out c2, out u2, out t2, out w2);
+                        count += c2; total += t2;
+                        if (unitCost <= 0 && u2 > 0) unitCost = u2;
+                        if (string.IsNullOrEmpty(weapon) && !string.IsNullOrEmpty(w2)) weapon = w2;
+                    }
+                    catch (Exception) { }
+                }
+            }
+
             string gold = UIHelpers.L("kp_mil_gold");
             string people = UIHelpers.L("kp_mil_people");
             Line(col, UIHelpers.L("kp_mil_proc_weapon"), string.IsNullOrEmpty(weapon) ? "—" : weapon);
@@ -1898,6 +2069,8 @@ namespace EconomyMod.UI
 
             bool ready = block.Length == 0 && count > 0 && total > 0L;
             string why = block.Length > 0 ? ProcBlockText(block) : (count > 0 ? null : UIHelpers.L("kp_mil_nothing"));
+            // 帝国模式：按钮上方先写清「这一下会作用到几个王国」。
+            if (EcScope.ActiveFor(k)) Note(col, UIHelpers.Lf("scope_act_fmt", EcScope.RealmCount(k)));
             ButtonRow(col, UIHelpers.L("kp_mil_proc_btn"), ready, why, () => ProcureEquip(k));
         }
 
@@ -1916,23 +2089,43 @@ namespace EconomyMod.UI
         /// <summary>点一次列装：调 EquipProcurement.Procure（扣款/记账/退回都在那边），结果写进「上次结果」。</summary>
         private static void ProcureEquip(Kingdom k)
         {
+            // 【2026-12-10 · 扮演范围】帝国模式下逐国列装：每国各自扣自己的国库、各自记账（Ledger 口径不变），
+            // 一国失败不影响其它国；单国时循环只有一个元素，结果文案与改造前逐字相同。
+            var realms = EcScope.Realms(k);
             try
             {
                 int done = 0, price = 0;
                 long spent = 0L;
                 string weapon = string.Empty;
-                var r = EquipProcurement.Procure(k, out done, out spent, out price, out weapon);
-                if (r == EquipProcurement.Result.Ok)
+                int ok = 0, fail = 0;
+                var last = EquipProcurement.Result.NoUnits;
+                for (int i = 0; i < realms.Count; i++)
                 {
-                    _armyResult = UIHelpers.Lf("paper_mil_proc_done", done, spent.ToString("0"));
-                    try { GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(k), done, spent); }
-                    catch (Exception) { }
+                    try
+                    {
+                        int d = 0, p = 0;
+                        long s = 0L;
+                        string w = string.Empty;
+                        var r = EquipProcurement.Procure(realms[i], out d, out s, out p, out w);
+                        if (r != EquipProcurement.Result.Ok) { last = r; fail++; continue; }
+                        done += d; spent += s; price = p; weapon = w; ok++;
+                    }
+                    catch (Exception) { fail++; }
                 }
-                else if (r == EquipProcurement.Result.Poor) _armyResult = UIHelpers.L("toast_mil_poor");
-                else if (r == EquipProcurement.Result.NoUnits) _armyResult = UIHelpers.L("kp_mil_nothing");
-                else if (r == EquipProcurement.Result.Yielded) _armyResult = UIHelpers.L("kp_mil_yield");
-                else if (r == EquipProcurement.Result.NoTreasury) _armyResult = UIHelpers.L("kp_mil_no_treasury");
-                else _armyResult = UIHelpers.L("paper_mil_proc_failed");
+
+                if (ok == 0)
+                {
+                    if (last == EquipProcurement.Result.Poor) _armyResult = UIHelpers.L("toast_mil_poor");
+                    else if (last == EquipProcurement.Result.NoUnits) _armyResult = UIHelpers.L("kp_mil_nothing");
+                    else if (last == EquipProcurement.Result.Yielded) _armyResult = UIHelpers.L("kp_mil_yield");
+                    else if (last == EquipProcurement.Result.NoTreasury) _armyResult = UIHelpers.L("kp_mil_no_treasury");
+                    else _armyResult = UIHelpers.L("paper_mil_proc_failed");
+                    return;
+                }
+
+                _armyResult = UIHelpers.Lf("paper_mil_proc_done", done, spent.ToString("0")) + ScopeTail(realms.Count, ok, fail);
+                try { GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(k), done, spent); }
+                catch (Exception) { }
             }
             catch (Exception) { _armyResult = UIHelpers.L("paper_mil_proc_failed"); }
         }
@@ -2033,7 +2226,7 @@ namespace EconomyMod.UI
         }
 
         /// <summary>经济折线：1px Image 拼线（不用渐变/贴图），底下画两条基线。</summary>
-        private void EconomyChart(RectTransform col, float w, float h)
+        private void EconomyChart(RectTransform col, float w, float h, Kingdom k)
         {
             var host = new GameObject("chart", typeof(RectTransform));
             host.transform.SetParent(col, false);
@@ -2042,6 +2235,16 @@ namespace EconomyMod.UI
             le.preferredHeight = Fs(h);
             var hrt = host.GetComponent<RectTransform>();
             _rows.Add(host);
+
+            // 【2026-12-10 · 帝盒口径】帝盒在场且它的月度流水可读时，画它自己的收入/支出序列
+            //   （TreasurySystem.MonthlyFlows，近 12 个游戏月），图注标「帝盒口径」——
+            //   这条线一进场就有，不用等我们每年采样攒够 2 年（那正是「没有折线」的原因）。
+            var ecFlows = new List<EcDisplay.EcFlow>();
+            if (k != null && EcDisplay.TryMonthlyFlows(k, ecFlows) && ecFlows.Count >= 2)
+            {
+                EmpireChart(host.transform, col, w, h, ecFlows);
+                return;
+            }
 
             int n = EconomyMod.Core.Nation.EconHistory.Count;
             if (n < 2) { Note(col, "至少需要 2 年数据（当前 " + n + " 年）"); return; }
@@ -2072,6 +2275,70 @@ namespace EconomyMod.UI
             }
 
             Note(col, "■ 收入　■ 支出　（近 " + n + " 年，峰值 " + max.ToString("0") + "）");
+        }
+
+        /// <summary>
+        /// 帝盒口径的财政折线：直接画 TreasurySystem.MonthlyFlows 的收入/支出（近 12 个月）。
+        /// 与帝盒自己财政页同源，所以屏幕上两个数不会再是两套算法。
+        /// </summary>
+        private void EmpireChart(Transform host, RectTransform col, float w, float h, List<EcDisplay.EcFlow> pFlows)
+        {
+            long max = 1L;
+            for (int i = 0; i < pFlows.Count; i++)
+            {
+                if (pFlows[i].In > max) max = pFlows[i].In;
+                if (pFlows[i].Out > max) max = pFlows[i].Out;
+            }
+
+            // 基线 + 边框（与原口径同一套画法，只是数据源换成帝盒）
+            Rect(host, 0f, h - 1f, w, 1f, new Color32(196, 184, 152, 255));
+            Rect(host, 0f, 0f, w, 1f, new Color32(196, 184, 152, 255));
+            Rect(host, 0f, 0f, 1f, h, new Color32(196, 184, 152, 255));
+
+            float stepX = (w - 2f) / Mathf.Max(1, pFlows.Count - 1);
+            var incomeCol = new Color32(38, 110, 128, 255);
+            var expenseCol = new Color32(176, 112, 36, 255);
+
+            int prevY = -1, prevE = -1;
+            for (int i = 0; i < pFlows.Count; i++)
+            {
+                int yIn = (int)((float)pFlows[i].In / max * (h - 8f)) + 4;
+                int yEx = (int)((float)pFlows[i].Out / max * (h - 8f)) + 4;
+                float x = 1f + i * stepX;
+                if (prevY >= 0) Segment(host, 1f + (i - 1) * stepX, prevY, x, yIn, 2f, incomeCol);
+                if (prevE >= 0) Segment(host, 1f + (i - 1) * stepX, prevE, x, yEx, 2f, expenseCol);
+                prevY = yIn;
+                prevE = yEx;
+            }
+
+            Note(col, UIHelpers.Lf("ec_chart_legend", pFlows.Count, max.ToString("0")));
+        }
+
+        /// <summary>
+        /// 把帝盒账本的科目金额拼成一行：取前 3 名，其余并成「其他」；空表给「—」（不拿 0 冒充）。
+        /// 科目名直接用帝盒 TreasuryCategory 的名（ResidentTax / LandTax / Customs …），不自造翻译。
+        /// </summary>
+        private static string EcSourceText(List<EcDisplay.EcMoney> pSrc)
+        {
+            if (pSrc == null || pSrc.Count == 0) return EcDisplay.Dash;
+            var sb = new System.Text.StringBuilder(64);
+            int shown = pSrc.Count < 3 ? pSrc.Count : 3;
+            long rest = 0L;
+            for (int i = 0; i < pSrc.Count; i++)
+            {
+                if (i < shown)
+                {
+                    if (sb.Length > 0) sb.Append(" · ");
+                    sb.Append(pSrc[i].Key).Append(' ').Append(pSrc[i].Amount.ToString("0"));
+                }
+                else rest += pSrc[i].Amount;
+            }
+            if (rest > 0L)
+            {
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(UIHelpers.L("ec_money_other")).Append(' ').Append(rest.ToString("0"));
+            }
+            return sb.ToString();
         }
 
         private static void Rect(Transform parent, float x, float y, float w, float h, Color color)
@@ -2107,8 +2374,23 @@ namespace EconomyMod.UI
             img.raycastTarget = false;
         }
 
-        /// <summary>全国税率：把本国所有城市四阶层统一加减（口径来自 CityEconomy 的税率库）。</summary>
+        /// <summary>
+        /// 全国税率：把本国所有城市四阶层统一加减（口径来自 CityEconomy 的税率库）。
+        /// 【2026-12-10 · 扮演范围】帝国模式下对每个成员王国各跑一遍，逐国独立 try/catch：
+        /// 一国抛异常不影响其它国；仅本国时循环只有一个元素，行为与改造前逐位相同。
+        /// </summary>
         private static void AdjustNationTax(Kingdom k, float delta)
+        {
+            var realms = EcScope.Realms(k);
+            for (int r = 0; r < realms.Count; r++)
+            {
+                try { AdjustKingdomTax(realms[r], delta); }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>单国的「全国税率」调整（原来的实现原样搬进来，一个字没改）。</summary>
+        private static void AdjustKingdomTax(Kingdom k, float delta)
         {
             if (k == null || k.cities == null) return;
             for (int i = 0; i < k.cities.Count; i++)
@@ -2135,6 +2417,42 @@ namespace EconomyMod.UI
             if (cur < 0f) cur = 0f;
             float next = Mathf.Clamp(cur + delta, 0f, 0.5f);
             try { EconomyMod.Core.Data.CityEconomy.SetTaxRate(c, 3, next); } catch (Exception) { }
+        }
+
+        // ===== 【2026-12-10 · 扮演范围】 =====
+
+        /// <summary>
+        /// 御前顶部那一行作用域：帝国模式写「范围：整个帝国（N 国）」+ 口径提示；
+        /// 否则写「范围：仅本国」，并在签不了帝国时补一句为什么（帝盒缺席 / 不是帝国成员）。
+        /// 文案一律走本地化键，六语齐备。
+        /// </summary>
+        private void ScopeNote(Kingdom k)
+        {
+            try
+            {
+                if (EcScope.ActiveFor(k))
+                {
+                    Note(_left, UIHelpers.Lf("scope_empire_fmt", EcScope.RealmCount(k)));
+                    Note(_left, UIHelpers.L("scope_hint"));
+                }
+                else
+                {
+                    string why = EcScope.UnavailableKey(k);
+                    Note(_left, UIHelpers.L("scope_local") + (why == null ? " · " + UIHelpers.L("scope_hint") : " · " + UIHelpers.L(why)));
+                }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 逐国执行的结果尾巴：单国时返回空串（沿用各按钮原来的文案，帝国关闭时输出与改造前逐字相同）；
+        /// 帝国模式才追加「成功 N / 失败 M」，因为逐国 try/catch 后可能部分成功。
+        /// </summary>
+        private static string ScopeTail(int pRealms, int pOk, int pFail)
+        {
+            if (pRealms <= 1) return string.Empty;
+            try { return " · " + UIHelpers.Lf("scope_result_fmt", pOk, pFail); }
+            catch (Exception) { return string.Empty; }
         }
 
         private void Section(RectTransform col, string title)

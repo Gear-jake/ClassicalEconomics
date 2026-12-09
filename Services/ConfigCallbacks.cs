@@ -117,6 +117,7 @@ namespace EconomyMod.Services
             "equip_premium",                    // 列装溢价倍率
             "mobilize_salary_mult",             // 动员期军饷倍率
             "log_verbosity",                    // runtime.log 分级阈值 0/1/2/3
+            "play_scope",                       // 扮演范围 0=仅本国 / 1=整个帝国（帝盒在场才真的生效）
         };
 
         /// <summary>
@@ -521,6 +522,11 @@ namespace EconomyMod.Services
                     case "mobilize_salary_mult": u.MobilizeSalaryMultiplier = ParseFloat(v.TextVal, u.MobilizeSalaryMultiplier, 1f, 3f); break;
                     // 调试
                     case "log_verbosity": u.LogVerbosity = ParseInt(v.TextVal, u.LogVerbosity, 0, 3); break;
+                    // 帝盒账本回灌（TEXT "1"/"0"，默认 "1"）：我们接管税收后把年度收支喂回它的分类账
+                    case "feed_empirecraft_ledger": u.FeedEmpirecraftLedger = ParseInt(v.TextVal, u.FeedEmpirecraftLedger ? 1 : 0, 0, 1) != 0; break;
+                    // 扮演范围（0=仅本国 / 1=整个帝国）。这里只落值，能不能真的生效由 EmpireScope 判
+                    //（帝盒不在场 / 不是帝国成员 / 成员数 ≤1 时它一律按 0 处理）。
+                    case "play_scope": u.PlayScope = ParseInt(v.TextVal, u.PlayScope, 0, 1); break;
                     }
                 }
 
@@ -722,6 +728,23 @@ namespace EconomyMod.Services
         {
             try { UnrestConfig.Instance.LogVerbosity = ParseInt(pValue, UnrestConfig.Instance.LogVerbosity, 0, 3); }
             catch (System.Exception e) { LogCallbackFail("log_verbosity", e); }
+        }
+
+        /// <summary>
+        /// 【2026-12-10 · economy_advanced】帝盒账本回灌开关（TEXT "1"/"0"，默认 "1"）。
+        /// 空串保留原值（与 ParseInt 的 fallback 同义，避免清空输入框就把开关关掉）；
+        /// 真正的读取点在 Core/Compat/EmpirecraftLedgerFeed.FeedYear，每年一次，不在热路径。
+        /// </summary>
+        public static void OnFeedEmpirecraftLedgerChanged(string pValue)
+        {
+            try
+            {
+                var u = UnrestConfig.Instance;
+                if (u == null) return;
+                if (string.IsNullOrWhiteSpace(pValue)) return;
+                u.FeedEmpirecraftLedger = ParseInt(pValue, u.FeedEmpirecraftLedger ? 1 : 0, 0, 1) != 0;
+            }
+            catch (System.Exception e) { LogCallbackFail("feed_empirecraft_ledger", e); }
         }
 
         // ===== 解析辅助（TEXT 输入框存字符串，解析失败保留原值）=====
@@ -1225,6 +1248,21 @@ namespace EconomyMod.Services
         public static void OnNationPlayEnabledChanged(bool pValue)
         {
             UnrestConfig.Instance.NationPlayEnabled = pValue;
+        }
+
+        /// <summary>
+        /// 【2026-12-10 · 扮演范围】0 = 仅本国 / 1 = 整个帝国。
+        /// 钳制区间与 SyncFromModConfig 的 "play_scope" case 逐字一致（0..1），否则「关窗生效 / 进世界失效」。
+        /// </summary>
+        public static void OnPlayScopeChanged(string pValue)
+        {
+            try
+            {
+                var u = UnrestConfig.Instance;
+                if (u == null) return;
+                u.PlayScope = ParseInt(pValue, u.PlayScope, 0, 1);
+            }
+            catch (System.Exception e) { LogCallbackFail("play_scope", e); }
         }
 
         public static void OnTreasuryIncomeRatioChanged(string pValue)

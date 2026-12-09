@@ -120,6 +120,12 @@ namespace EconomyMod.Core.Treasury
             try { Core.InheritanceEngine.FlushAnnualEstateLog(); }
             catch (System.Exception) { /* 日志收口失败绝不影响年度结算 */ }
 
+            // 【2026-12-10 · 帝盒账本回灌】位置契约：本年度一切钱流已结算完、MoneyFlow 年界**之前**
+            //（年界一滚，本年流水就没了，喂账也就没料可喂）。只写帝盒的分类账，不动它的钱、
+            // 不碰它的结算逻辑；帝盒缺席 / 开关关闭 / 反射失败时自动降级成一行日志。
+            try { EconomyMod.Core.Compat.EmpirecraftLedgerFeed.FeedYear(_runningYear); }
+            catch (System.Exception) { /* 回灌失败绝不影响年度结算与年界滚动 */ }
+
             MoneyFlow.OnYearBoundary();
         }
 
