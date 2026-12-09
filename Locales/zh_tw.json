@@ -4042,5 +4042,6 @@
     "mobilize_salary_mult": "動員軍餉倍率",
     "mobilize_salary_mult Description": "動員期內軍餉 = 基準 × 本值（1.0-3.0，預設 1.3；1.0 表示不再上浮）",
     "log_verbosity": "日誌詳細度",
-    "log_verbosity Description": "runtime.log 分級閾值：0=關閉 1=僅錯誤 2=重要 3=全部（預設 2）"
+    "log_verbosity Description": "runtime.log 分級閾值：0=關閉 1=僅錯誤 2=重要 3=全部（預設 2）",
+    "law_engine_yielded":  "法律由外部模組接管（帝盒/外交大修）"
 }

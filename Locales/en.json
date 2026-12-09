@@ -4041,5 +4041,6 @@
     "mobilize_salary_mult": "Mobilization pay multiplier",
     "mobilize_salary_mult Description": "Pay during mobilization = base x this value (1.0-3.0, default 1.3; 1.0 means no uplift)",
     "log_verbosity": "Log verbosity",
-    "log_verbosity Description": "runtime.log level: 0 = off, 1 = errors, 2 = important, 3 = all (default 2)"
+    "log_verbosity Description": "runtime.log level: 0 = off, 1 = errors, 2 = important, 3 = all (default 2)",
+    "law_engine_yielded":  "Law is managed by another mod (EmpireCraft / Diplomacy)"
 }

@@ -185,6 +185,9 @@ namespace EconomyMod.Core.Nation
         {
             reasonKey = null;
             reasonArg = null;
+            // 【2026-12-09 用户拍板】帝盒/外交大修在场时法律由它们接管：界面显示它们的法律，
+            //   我们的律条既不生效（四个乘数出口已提前返回中性值），也不许颁布，避免「能点但没用」。
+            if (LawSource.Current != LawSourceKind.Ours) { reasonKey = "law_engine_yielded"; return false; }
             if (_active.Contains(law)) { reasonKey = "law_fail_active"; return false; }
             Law other;
             if (TryConflict(law, out other)) { reasonKey = "law_conflict_fmt"; reasonArg = NameKey(other); return false; }
@@ -215,6 +218,7 @@ namespace EconomyMod.Core.Nation
         {
             get
             {
+                if (LawSource.Current != LawSourceKind.Ours) return 1f;   // 法律由外部模组接管 ⇒ 我们的律条不生效
                 float m = 1f;
                 // 老六条
                 if (_active.Contains(Law.Mercantilism)) m -= 0.05f;
@@ -237,6 +241,7 @@ namespace EconomyMod.Core.Nation
         {
             get
             {
+                if (LawSource.Current != LawSourceKind.Ours) return 1f;   // 同上
                 float m = 1f;
                 // 老六条
                 if (_active.Contains(Law.Mercantilism)) m += 0.20f;
@@ -258,6 +263,7 @@ namespace EconomyMod.Core.Nation
         {
             get
             {
+                if (LawSource.Current != LawSourceKind.Ours) return 0;   // 同上
                 int s = 0;
                 // 老六条
                 if (_active.Contains(Law.PoorRelief)) s += 6;
@@ -287,6 +293,7 @@ namespace EconomyMod.Core.Nation
         {
             get
             {
+                if (LawSource.Current != LawSourceKind.Ours) return 0;   // 同上
                 int cap = 0;
                 if (_active.Contains(Law.Ordnance)) cap += 1;
                 return cap;

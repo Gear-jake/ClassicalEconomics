@@ -4041,5 +4041,6 @@
     "mobilize_salary_mult": "Soldfaktor bei Mobilmachung",
     "mobilize_salary_mult Description": "Sold waehrend der Mobilmachung = Basis x Wert (1.0-3.0, Standard 1.3; 1.0 = kein Aufschlag)",
     "log_verbosity": "Log-Detailgrad",
-    "log_verbosity Description": "runtime.log Stufe: 0 = aus, 1 = Fehler, 2 = wichtig, 3 = alles (Standard 2)"
+    "log_verbosity Description": "runtime.log Stufe: 0 = aus, 1 = Fehler, 2 = wichtig, 3 = alles (Standard 2)",
+    "law_engine_yielded":  "Gesetze werden von einer anderen Mod verwaltet (EmpireCraft / Diplomacy)"
 }

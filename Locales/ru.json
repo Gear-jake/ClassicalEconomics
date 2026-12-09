@@ -4041,5 +4041,6 @@
     "mobilize_salary_mult": "Множитель жалованья при мобилизации",
     "mobilize_salary_mult Description": "Жалованье при мобилизации = база x значение (1.0-3.0, по умолчанию 1.3; 1.0 = без надбавки)",
     "log_verbosity": "Детализация лога",
-    "log_verbosity Description": "Уровень runtime.log: 0 = выкл., 1 = ошибки, 2 = важное, 3 = всё (по умолчанию 2)"
+    "log_verbosity Description": "Уровень runtime.log: 0 = выкл., 1 = ошибки, 2 = важное, 3 = всё (по умолчанию 2)",
+    "law_engine_yielded":  "Законы управляются другим модом (EmpireCraft / Diplomacy)"
 }
