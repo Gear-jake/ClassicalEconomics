@@ -613,7 +613,9 @@ namespace EconomyMod.Models
         // 【2026-12-03 用户拍板】科技线整体下线，交给其他模组做。
         //   关掉这一项即等价于：不注册火器/护甲、不建装备分组、不发研究点、
         //   Factory/TechPolicy/PatchTechKingdomWindow 全部短路、科技页不出现。
-        //   代码保留为可重新启用的开关（美术与数值都还在仓库里）。
+        // 【2026-12-09 核实更正】不只是「开关关掉」——`Core/Tech/` 整个目录已删除，全仓再无
+        //   TechLine / TechStage 的实现或调用（grep 只剩本段注释）。本字段保留为历史标记，恒 false，
+        //   不要据此以为科技线还能一键恢复；要重做请从零建。
         public bool TechEnabled = false;
 
         /// <summary>节点基础花费（研究点，第 1 阶）。</summary>
