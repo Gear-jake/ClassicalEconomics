@@ -336,7 +336,8 @@ namespace EconomyMod.UI
                 {
                     var c = k.cities[i];
                     if (c == null) continue;
-                    int pop = c.units != null ? c.units.Count : 0;
+                    // 【2026-12-09 · P2】人口走真实人口（Σ getPopulationPeople），与信息栏/王国面板同一口径。
+                    int pop = c.getPopulationPeople();
                     int gold = 0;
                     try { gold = Core.Treasury.CityTreasury.Get(c); } catch (System.Exception) { }
                     string spec = "";

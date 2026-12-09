@@ -640,7 +640,8 @@ namespace EconomyMod.UI
             // 【2026-12-09 · 帝盒口径】净收入/支出改读帝盒的 12 个月账本（TreasurySystem.Report 的 income/expense）。
             //   帝盒不在场、或它的账本未启用（灭世/荒原/近代战争托管）时，退回我们自己的年度计数器；
             //   两种来源在标签里标明，玩家不用猜这个数是谁在算。
-            bool ecLedger = EcDisplay.TryTreasury(k, out long ecIncome, out long ecExpense);
+            long ecIncome, ecExpense;
+            bool ecLedger = EcDisplay.TryTreasury(k, out ecIncome, out ecExpense);
             if (ecLedger) { income = ecIncome; expense = ecExpense; }
             int cities = 0, pop = 0, army = 0, maxCities = 0;
             try

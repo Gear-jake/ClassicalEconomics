@@ -1379,7 +1379,8 @@ namespace EconomyMod.UI
             }), Cyan);
             Row("人均财富", WealthOf(k));
             Row("贫富差距", GiniOf(k));
-            Row("稳定度", EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id).ToString(), Cyan);
+            // 【2026-12-09】稳定改走统一入口（帝盒优先），不再各页各算一套。
+            Row("稳定度", StabilityOf(k).ToString(), Cyan);
         }
 
 
@@ -2155,7 +2156,7 @@ namespace EconomyMod.UI
 
             UseColumn(1);
             // 科技政策已随科技树整块移除
-            Row("国家稳定度", EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id).ToString(), Cyan);
+            Row("国家稳定度", StabilityOf(k).ToString(), Cyan);
             if (playerNation && UnrestConfig.Instance != null && UnrestConfig.Instance.CorruptionEnabled)
                 Row("本年挪用总额（全局）", EconomyMod.Core.Cabinet.CorruptionEngine.EmbezzledThisYear.ToString("0"), Muted);
 
@@ -2708,8 +2709,7 @@ namespace EconomyMod.UI
             Row("研究点", 0.ToString("0"));
             Row("民怨", Cabinet.CabinetPressure.Get(k).ToString("0"));
             // 【C3 2026-11-19】稳定系统已实装
-            int kStab = 100;
-            try { kStab = Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { }
+            int kStab = StabilityOf(k);
             Row("稳定", kStab + " / 100", kStab >= 70 ? Cyan : (kStab >= 40 ? WideKit.Orange : WideKit.Red));
 
             UseColumn(1);
@@ -2990,6 +2990,18 @@ namespace EconomyMod.UI
                 return age > 0 ? (n + "（" + age + "）") : n;
             }
             catch (Exception) { return "-"; }
+        }
+
+        /// <summary>
+        /// 【2026-12-09】国级稳定：帝盒在场读认领国各城 CityStabilitySystem.Effective 的**等权平均**；
+        /// 帝盒不在场退回我们自己的 StabilityEngine。同一个词在全模组只给一个数。
+        /// </summary>
+        private static int StabilityOf(Kingdom k)
+        {
+            if (k == null) return 0;
+            float v;
+            if (EconomyMod.Core.Compat.EmpirecraftDisplay.TryNationalStability(k, out v)) return Mathf.RoundToInt(v);
+            try { return EconomyMod.Core.Unrest.StabilityEngine.GetKingdomStability(k.id); } catch (Exception) { return 0; }
         }
 
         private static int TileCountOf(Kingdom k)

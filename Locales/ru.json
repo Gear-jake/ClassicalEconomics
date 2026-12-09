@@ -4049,5 +4049,20 @@
     "mobilize_salary_mult Description": "Жалованье при мобилизации = база x значение (1.0-3.0, по умолчанию 1.3; 1.0 = без надбавки)",
     "log_verbosity": "Детализация лога",
     "log_verbosity Description": "Уровень runtime.log: 0 = выкл., 1 = ошибки, 2 = важное, 3 = всё (по умолчанию 2)",
-    "law_engine_yielded":  "Законы управляются другим модом (EmpireCraft / Diplomacy)"
+    "law_engine_yielded":  "Законы управляются другим модом (EmpireCraft / Diplomacy)",
+    "ec_src_suffix":  " (EmpireCraft)",
+    "ec_estate_header":  "Сословия (12 групп населения EmpireCraft)",
+    "ec_tax_national":  "Ставка налога (EmpireCraft, единая по стране)",
+    "ec_class_labour":  "Работник",
+    "ec_class_peasant":  "Крестьянин",
+    "ec_class_merchant":  "Купец",
+    "ec_class_army":  "Солдат",
+    "ec_class_officer":  "Офицер",
+    "ec_class_noble":  "Дворянин",
+    "ec_class_landlord":  "Землевладелец",
+    "ec_class_citizen":  "Горожанин",
+    "ec_class_slave":  "Раб",
+    "ec_class_slaveowner":  "Рабовладелец",
+    "ec_class_guoren":  "Гожэнь",
+    "ec_class_yeren":  "Ежэнь"
 }

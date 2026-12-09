@@ -700,7 +700,8 @@ namespace EconomyMod.UI
             // 【2026-12-09 · 帝盒口径】本年账目改读帝盒 TreasurySystem.Report（12 个月滚动窗口，内部划转单列不进收入）。
             //   帝盒不在场 / 账本未启用时退回我们自己的年度计数器，并在标签里标明来源。
             long inc = NationEngine.LastIncome, exp = NationEngine.LastExpense;
-            bool ecLedger = EcDisplay.TryTreasury(k, out long ecInc, out long ecExp);
+            long ecInc, ecExp;
+            bool ecLedger = EcDisplay.TryTreasury(k, out ecInc, out ecExp);
             if (ecLedger) { inc = ecInc; exp = ecExp; }
             string ecTag = ecLedger ? UIHelpers.L("ec_src_suffix") : "";
             Section(_left, "本年账目");
@@ -743,10 +744,11 @@ namespace EconomyMod.UI
 
             // 【2026-12-09 · P2 消除同名两套数】帝盒在场 → 展示它的人口组（12 阶层）；不在场 → 我们自己的 4 阶层扫实体。
             //   帝盒在场却读不到（无小人模式关闭 / 人口库未建账）时显示「—」：0 会读成「真的没人」。
-            float[] ecSizes;
-            float ecPopTotal;
+            // 短路求值：k == null 时 TryClassPopulation 不会执行，out 不赋值 ⇒ 必须先给初值（CS0165）
+            float[] ecSizes = null;
+            float ecPopTotal = 0f;
             bool ecEstates = k != null && EcDisplay.TryClassPopulation(k, out ecSizes, out ecPopTotal);
-            Section(_right, ecEstates ? UIHelpers.L("ec_estate_header") : "阶层（税率 / 人口）");
+            Section(_right, (ecEstates || EcDisplay.Present) ? UIHelpers.L("ec_estate_header") : "阶层（税率 / 人口）");
             if (ecEstates) EstateLinesEc(k, ecSizes, ecPopTotal);
             else if (EcDisplay.Present) Note(_right, EcDisplay.Dash);
             else { try { EstateLines(k, pop); } catch (Exception) { Note(_right, "阶层数据读取失败"); } }

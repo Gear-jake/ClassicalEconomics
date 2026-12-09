@@ -226,7 +226,9 @@ namespace EconomyMod.UI
             if (kingdom != null && kingdom.data != null) kid = kingdom.data.id;
 
             int population = 0;
-            try { population = city.units != null ? city.units.Count : 0; } catch (System.Exception) { }
+            // 【2026-12-09 · P2】人口走真实人口（Σ getPopulationPeople：实体 + 背景人数），
+            //   units.Count 只是场上实体数，会把「无小人模式」下的人口显示成接近 0。
+            try { population = city.getPopulationPeople(); } catch (System.Exception) { }
 
             AddLine(UIHelpers.Lf("cabinet_city_hdr", GameHelpers.SafeCityName(city)), UIStyles.Gold, 14f);
             AddLine(UIHelpers.Lf("cabinet_city_owner",

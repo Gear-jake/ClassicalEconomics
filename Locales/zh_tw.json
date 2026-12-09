@@ -4050,5 +4050,20 @@
     "mobilize_salary_mult Description": "動員期內軍餉 = 基準 × 本值（1.0-3.0，預設 1.3；1.0 表示不再上浮）",
     "log_verbosity": "日誌詳細度",
     "log_verbosity Description": "runtime.log 分級閾值：0=關閉 1=僅錯誤 2=重要 3=全部（預設 2）",
-    "law_engine_yielded":  "法律由外部模組接管（帝盒/外交大修）"
+    "law_engine_yielded":  "法律由外部模組接管（帝盒/外交大修）",
+    "ec_src_suffix":  "（帝盒）",
+    "ec_estate_header":  "階層（帝盒 12 階層人口占比）",
+    "ec_tax_national":  "稅率（帝盒國級單檔）",
+    "ec_class_labour":  "勞工",
+    "ec_class_peasant":  "農民",
+    "ec_class_merchant":  "商人",
+    "ec_class_army":  "士兵",
+    "ec_class_officer":  "軍官",
+    "ec_class_noble":  "貴族",
+    "ec_class_landlord":  "地主",
+    "ec_class_citizen":  "市民",
+    "ec_class_slave":  "奴隸",
+    "ec_class_slaveowner":  "奴隸主",
+    "ec_class_guoren":  "國人",
+    "ec_class_yeren":  "野人"
 }

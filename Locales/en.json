@@ -4049,5 +4049,20 @@
     "mobilize_salary_mult Description": "Pay during mobilization = base x this value (1.0-3.0, default 1.3; 1.0 means no uplift)",
     "log_verbosity": "Log verbosity",
     "log_verbosity Description": "runtime.log level: 0 = off, 1 = errors, 2 = important, 3 = all (default 2)",
-    "law_engine_yielded":  "Law is managed by another mod (EmpireCraft / Diplomacy)"
+    "law_engine_yielded":  "Law is managed by another mod (EmpireCraft / Diplomacy)",
+    "ec_src_suffix":  " (EmpireCraft)",
+    "ec_estate_header":  "Estates (EmpireCraft 12 population groups)",
+    "ec_tax_national":  "Tax rate (EmpireCraft, one national rate)",
+    "ec_class_labour":  "Labourer",
+    "ec_class_peasant":  "Peasant",
+    "ec_class_merchant":  "Merchant",
+    "ec_class_army":  "Soldier",
+    "ec_class_officer":  "Officer",
+    "ec_class_noble":  "Noble",
+    "ec_class_landlord":  "Landlord",
+    "ec_class_citizen":  "Citizen",
+    "ec_class_slave":  "Slave",
+    "ec_class_slaveowner":  "Slave owner",
+    "ec_class_guoren":  "Guoren",
+    "ec_class_yeren":  "Yeren"
 }

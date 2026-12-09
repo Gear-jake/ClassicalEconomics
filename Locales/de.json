@@ -4049,5 +4049,20 @@
     "mobilize_salary_mult Description": "Sold waehrend der Mobilmachung = Basis x Wert (1.0-3.0, Standard 1.3; 1.0 = kein Aufschlag)",
     "log_verbosity": "Log-Detailgrad",
     "log_verbosity Description": "runtime.log Stufe: 0 = aus, 1 = Fehler, 2 = wichtig, 3 = alles (Standard 2)",
-    "law_engine_yielded":  "Gesetze werden von einer anderen Mod verwaltet (EmpireCraft / Diplomacy)"
+    "law_engine_yielded":  "Gesetze werden von einer anderen Mod verwaltet (EmpireCraft / Diplomacy)",
+    "ec_src_suffix":  " (EmpireCraft)",
+    "ec_estate_header":  "Stände (12 Bevölkerungsgruppen von EmpireCraft)",
+    "ec_tax_national":  "Steuersatz (EmpireCraft, ein Landessatz)",
+    "ec_class_labour":  "Arbeiter",
+    "ec_class_peasant":  "Bauer",
+    "ec_class_merchant":  "Händler",
+    "ec_class_army":  "Soldat",
+    "ec_class_officer":  "Offizier",
+    "ec_class_noble":  "Adel",
+    "ec_class_landlord":  "Grundherr",
+    "ec_class_citizen":  "Bürger",
+    "ec_class_slave":  "Sklave",
+    "ec_class_slaveowner":  "Sklavenhalter",
+    "ec_class_guoren":  "Guoren",
+    "ec_class_yeren":  "Yeren"
 }
