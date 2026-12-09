@@ -53,6 +53,23 @@ namespace EconomyMod.UI
 
         private static bool _suspendLogged;
 
+        /// <summary>
+        /// 【2026-12-09 实机修复】Install() 只在启动时判一次；帝盒/近代战争这类**晚于我们加载**的模组，
+        /// 那时 ModFlags 还是 false ⇒ 我们照常装面板；等 ModFlags 两秒后扫到了，却没有任何地方重判，
+        /// 玩家看到的仍是「我们的王国面板 + 它的地图」同时在场（用户截图）。这里做成可随时降级。
+        /// </summary>
+        internal static void SuspendNow()
+        {
+            if (Suspended) return;
+            Suspended = true;
+            try { if (_active != null) { _active.SetPanelVisible(false); _active.RestoreNativeLayout(); } } catch (System.Exception) { }
+            if (!_suspendLogged)
+            {
+                _suspendLogged = true;
+                try { Core.RuntimeLog.Log("[面板] 运行期检测到重排国家窗口的大型模组 ⇒ 中止我们的王国面板，退回原版面板"); } catch (System.Exception) { }
+            }
+        }
+
         internal static void Install()
         {
             // 【2026-12-06 用户拍板口径】大型模组在场 ⇒ 我们的王国面板**整个停用**，
@@ -83,6 +100,7 @@ namespace EconomyMod.UI
         private static void OnNativeShow(string screenId)
         {
             if (screenId != NativeWindowId) return;
+            if (Core.Compat.ModFlags.BigModReworksKingdomWindow) { SuspendNow(); return; }
             KingdomPanelLegacyAdapters.RegisterKnownAdapters();
             var current = ScrollWindow.getCurrentWindow();
             if (current != null && current.screen_id == NativeWindowId) Attach(current);
@@ -96,6 +114,7 @@ namespace EconomyMod.UI
         private static void Attach(ScrollWindow scroll)
         {
             if (scroll == null) return;
+            if (Core.Compat.ModFlags.BigModReworksKingdomWindow) { SuspendNow(); return; }
             var host = scroll.GetComponent<KingdomPanelHost>();
             if (host == null) host = scroll.gameObject.AddComponent<KingdomPanelHost>();
             host.Bind(scroll);
