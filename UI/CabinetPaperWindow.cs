@@ -13,6 +13,14 @@ using LawSrc = EconomyMod.Core.Nation.LawSource;
 // 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，本窗不写反射。
 using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
 using EcScope = EconomyMod.Core.Compat.EmpireScope;
+// 【2026-12-10 · 三家只读口径】外交大修 / 近代战争 / AW3 的反射读头也收成别名（与帝盒同规格、同纪律）；
+//   收支究竟由谁供数只问 LedgerPriority，本窗不自己判谁在场。
+using DujDisplay = EconomyMod.Core.Compat.DujDisplay;
+using LedgerSrc = EconomyMod.Core.Compat.LedgerSource;
+using LedgerChan = EconomyMod.Core.Compat.LedgerChannel;
+using LedgerTotalsApi = EconomyMod.Core.Compat.LedgerTotals;
+using LedgerReadApi = EconomyMod.Core.Compat.LedgerRead;
+using LedgerPri = EconomyMod.Core.Compat.LedgerPriority;
 using EconomyMod.Core.Market;
 using EconomyMod.Core.Military;
 using EconomyMod.Core.Trade;
@@ -701,13 +709,17 @@ namespace EconomyMod.UI
 
         private void PageOverview(Kingdom k)
         {
-            // 【2026-12-09 · 帝盒口径】本年账目改读帝盒 TreasurySystem.Report（12 个月滚动窗口，内部划转单列不进收入）。
-            //   帝盒不在场 / 账本未启用时退回我们自己的年度计数器，并在标签里标明来源。
-            long inc = NationEngine.LastIncome, exp = NationEngine.LastExpense;
-            long ecInc, ecExp;
-            bool ecLedger = EcDisplay.TryTreasury(k, out ecInc, out ecExp);
-            if (ecLedger) { inc = ecInc; exp = ecExp; }
-            string ecTag = ecLedger ? UIHelpers.L("ec_src_suffix") : "";
+            // 【2026-12-10 · 三家只读口径】本年账目的来源由 LedgerPriority 单点判定：
+            //   帝盒（TreasurySystem.Report 的 12 个月滚动账）→ 外交（Ledger 的 11 类年度流量，优先取已封账的去年）
+            //   → 自算（我方年度计数器）。读不到就顺着同一条链往下退，标签跟着**实际来源**换。
+            //   外交部不在此列：它的年度流量是它自己的国库视角，与我们的三层全社会账不同口径，硬接只会造第三套数。
+            LedgerTotalsApi totals = LedgerReadApi.Income(k);
+            long inc = totals.Income, exp = totals.Expense;
+            LedgerSrc src = totals.Source;
+            string ecTag = "";
+            string srcTagKey = LedgerPri.SuffixKey(src);
+            if (srcTagKey != null) ecTag = UIHelpers.L(srcTagKey);
+            bool ecLedger = src == LedgerSrc.Empirecraft;
             Section(_left, "本年账目");
             Line(_left, "收入" + ecTag, "+" + inc.ToString("0"), new Color32(24, 92, 108, 255));
             Line(_left, "支出" + ecTag, "-" + exp.ToString("0"), new Color32(158, 92, 30, 255));
@@ -735,6 +747,10 @@ namespace EconomyMod.UI
                     if (trIn > 0L || trOut > 0L) Note(_left, UIHelpers.Lf("ec_transfer_note", trIn, trOut));
                 }
             }
+            // 【2026-12-10 · 外交口径】它的账按 11 类记（Tax/Tribute/Reparations 进；Guard/Arms/Works/Plots/
+            //   Overlord/ReparationsPaid 出；Lost/King 是"上缴里收不上来的"与"分给统治者不进国库的"，从国库视角同样扣掉）。
+            //   明细与上面三个数同一次读取、同一年（去年已封账就都用去年），并附它账簿里的一次性事件。
+            else if (src == LedgerSrc.Diplomacy) { try { DujLedgerDetail(_left, k); } catch (Exception) { Note(_left, "外交账本读取失败"); } }
 
             Section(_left, "国家");
             int cities = 0, pop = 0;
@@ -1011,12 +1027,18 @@ namespace EconomyMod.UI
 
         private void PageEconomy(Kingdom k)
         {
-            // 【2026-12-10 · 帝盒商品】帝盒有自己的商品市场（CommodityMarketSystem + Commodities.json）。
-            //   我们那 8 种特产只是我们自己的口径，帝盒在场时两套商品并排出现就是「同名两套数」。
-            //   先读它的商品表：读得到就整块换成它的商品（名称走它自己的本地化键 commodity_<id>，
-            //   不自造翻译），读不到才退回我们的 8 种。
+            // 【2026-12-10 · 帝盒商品 / 近代战争商品】两家都自带商品表（帝盒 CommodityMarketSystem +
+            //   Commodities.json；近代战争 InternationalTradeSystem.Goods + NationalMarket），我们那 8 种特产
+            //   只是我们自己的口径，并排出现就是「同名两套数」。所以先按来源取一家：帝盒的名称走它自己的
+            //   本地化键 commodity_<id>，近代战争用它自己的商品 id，都不自造翻译。
+            // 【2026-12-10 · 三家只读口径】商品区同样只问来源：帝盒商品市场 > 近代战争国别市场 > 我方的 8 种特产。
+            //   两套商品并排出现就是「同名两套数」，所以只允许一家上场；近代战争读不到（市场没跑起来）才退回自算。
             var ecGoods = new List<EcDisplay.EcGood>();
-            bool ecMarket = k != null && EcDisplay.TryGoods(k, ecGoods);
+            LedgerSrc goodsSrc = LedgerPri.Resolve(LedgerChan.Goods, k);
+            bool ecMarket = goodsSrc == LedgerSrc.Empirecraft && k != null && EcDisplay.TryGoods(k, ecGoods);
+            var emwGoods = new List<DujDisplay.ModernGood>();
+            bool emwMarket = !ecMarket && goodsSrc == LedgerSrc.ModernWar && k != null
+                && DujDisplay.TryGoods(k, out emwGoods);
             if (ecMarket)
             {
                 Section(_left, UIHelpers.L("ec_goods_header"));
@@ -1030,6 +1052,26 @@ namespace EconomyMod.UI
                         + (good.Live ? string.Empty : UIHelpers.L("ec_goods_base_tag"));
                     Line(goodCol, good.Name, price);
                 }
+            }
+            else if (emwMarket)
+            {
+                // 【近代战争 · 商品价与国库实物】同一套 UI 形态（滚动列表 + 名称/数值两列），只把口径换成它的：
+                //   价 = NationalMarket.Quote（国别现价，季度定价）、存 = NationalMarket.Stock（全国实际持有）、
+                //   国库 = TreasuryBudget.Stock（**首都仓**实物，它对"国库实物"的定义就是这个）。
+                //   商品 id 用它自己的（InternationalTradeSystem.Goods），不自造翻译、不与我们 8 种特产换算。
+                Section(_left, UIHelpers.L("emw_goods_header"));
+                var emwCol = MakeScrollList(_left, "ModernGoodsScroll", 168f);
+                if (emwCol == null) emwCol = _left;   // 视口建不出来就退回直挂，避免整块消失
+                if (emwGoods.Count == 0) Note(emwCol, UIHelpers.L("emw_goods_empty"));
+                for (int i = 0; i < emwGoods.Count; i++)
+                {
+                    var eg = emwGoods[i];
+                    string gv = eg.Price.ToString("0.0") + " 金 · 存 " + eg.Stock.ToString("0")
+                        + (eg.Treasury > 0 ? " · 国库 " + eg.Treasury.ToString("0") : string.Empty);
+                    Line(emwCol, eg.Id, gv);
+                }
+                int more = DujDisplay.LastGoodsTotal - emwGoods.Count;
+                if (more > 0) Note(emwCol, UIHelpers.Lf("emw_goods_more", more));
             }
             else
             {
@@ -1397,6 +1439,9 @@ namespace EconomyMod.UI
             }
 
             // ===== 左页下半：花钱列装（本批装备 / 每件单价 / 待列装人数 / 本次应支 + 按钮）=====
+            // 【2026-12-10 · AW3 基数】军饷行：春秋在场时改读它的合成动员兵额（钱仍走我方账本，一行结算都没动）。
+            ArmyWageSection(leftCol, k);
+
             ArmyProcureSection(leftCol, k);
 
             // ===== 右页：军令 + 行军指挥（原版接口，业务不动）=====
@@ -2243,13 +2288,24 @@ namespace EconomyMod.UI
             var hrt = host.GetComponent<RectTransform>();
             _rows.Add(host);
 
-            // 【2026-12-10 · 帝盒口径】帝盒在场且它的月度流水可读时，画它自己的收入/支出序列
-            //   （TreasurySystem.MonthlyFlows，近 12 个游戏月），图注标「帝盒口径」——
-            //   这条线一进场就有，不用等我们每年采样攒够 2 年（那正是「没有折线」的原因）。
+            // 【2026-12-10 · 三家只读口径】折线的数据源也走同一条来源链（不另判谁在场）：
+            //   帝盒 → 它自己的月度流水（TreasurySystem.MonthlyFlows，近 12 个游戏月），这条线一进场就有，
+            //          不用等我们每年采样攒够 2 年（那正是「没有折线」的原因）；
+            //   外交 → 它的 11 类年度流量 × 去年/今年（**它没有 12 期月度序列**，只有两个桶，见 DujChart 注释）；
+            //   其余 → 我方年度采样（EconHistory）。
+            LedgerSrc chartSrc = LedgerPri.Resolve(LedgerChan.Income, k);
             var ecFlows = new List<EcDisplay.EcFlow>();
-            if (k != null && EcDisplay.TryMonthlyFlows(k, ecFlows) && ecFlows.Count >= 2)
+            if (k != null && chartSrc == LedgerSrc.Empirecraft
+                && EcDisplay.TryMonthlyFlows(k, ecFlows) && ecFlows.Count >= 2)
             {
                 EmpireChart(host.transform, col, w, h, ecFlows);
+                return;
+            }
+            var dujFlows = new List<DujDisplay.DujFlow>();
+            if (k != null && chartSrc == LedgerSrc.Diplomacy
+                && DujDisplay.TryFlows(k, out dujFlows) && dujFlows.Count >= 2)
+            {
+                DujChart(host.transform, col, w, h, dujFlows);
                 return;
             }
 
@@ -2319,6 +2375,128 @@ namespace EconomyMod.UI
             }
 
             Note(col, UIHelpers.Lf("ec_chart_legend", pFlows.Count, max.ToString("0")));
+        }
+
+        /// <summary>
+        /// 外交口径的财政折线。**它没有 12 期流水**：`Ledger` 只有「今年 / 去年」两个桶 × 11 类流量
+        /// （12 期月度序列是帝盒 `MonthlyFlows` 的东西）。所以这张图画的是「类别 × 两年」的收支结构：
+        /// 横轴按它 `Ledger.Flow` 的声明顺序，纵轴金额，两条线分别是去年（封账）与今年（在记）。
+        /// 只画"两年里至少有一年非零"的类别：全零类别留在明细行里，不占折线位置（否则横轴大半是零线）。
+        /// 画法与帝盒那张同一套（Segment/Rect），颜色区分去年/今年，图注标清是外交口径。
+        /// </summary>
+        private void DujChart(Transform host, RectTransform col, float w, float h, List<DujDisplay.DujFlow> pFlows)
+        {
+            var pts = new List<DujDisplay.DujFlow>(pFlows != null ? pFlows.Count : 0);
+            long max = 1L;
+            if (pFlows != null)
+            {
+                for (int i = 0; i < pFlows.Count; i++)
+                {
+                    var f = pFlows[i];
+                    if (!f.Known) continue;
+                    if (f.Last <= 0L && f.This <= 0L) continue;
+                    if (f.Last > max) max = f.Last;
+                    if (f.This > max) max = f.This;
+                    pts.Add(f);
+                }
+            }
+            if (pts.Count < 2) { Note(col, DujDisplay.Dash); return; }
+
+            // 基线 + 边框（与帝盒那张同一套画法，只是数据源换成它的年度流量）
+            Rect(host, 0f, h - 1f, w, 1f, new Color32(196, 184, 152, 255));
+            Rect(host, 0f, 0f, w, 1f, new Color32(196, 184, 152, 255));
+            Rect(host, 0f, 0f, 1f, h, new Color32(196, 184, 152, 255));
+
+            var lastCol = new Color32(160, 140, 100, 255);
+            var thisCol = new Color32(38, 110, 128, 255);
+            float stepX = (w - 2f) / Mathf.Max(1, pts.Count - 1);
+
+            int prevL = -1, prevT = -1;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                int yL = (int)((float)pts[i].Last / max * (h - 8f)) + 4;
+                int yT = (int)((float)pts[i].This / max * (h - 8f)) + 4;
+                float x = 1f + i * stepX;
+                if (prevL >= 0) Segment(host, 1f + (i - 1) * stepX, prevL, x, yL, 2f, lastCol);
+                if (prevT >= 0) Segment(host, 1f + (i - 1) * stepX, prevT, x, yT, 2f, thisCol);
+                prevL = yL;
+                prevT = yT;
+            }
+            Note(col, UIHelpers.Lf("duj_chart_legend", pts.Count, max.ToString("0")));
+        }
+
+        /// <summary>
+        /// 外交账本的明细：进 / 出两侧按它的类目名拼一行（类目名是它 `Ledger.Flow` 的枚举名，不自造翻译），
+        /// 外加账簿里最近 3 条一次性事件（赔款 / 密谋 / 禁军欠饷 / 称臣或离去）。
+        /// 明细与御前的三个合计用**同一次读取、同一年**：它结过年账就都取去年，否则都取今年 ——
+        /// 否则会出现"合计是去年的、明细是今年的"这种对不上的组合。
+        /// </summary>
+        private void DujLedgerDetail(RectTransform col, Kingdom k)
+        {
+            var flows = new List<DujDisplay.DujFlow>();
+            if (!DujDisplay.TryFlows(k, out flows) || flows.Count == 0) { Note(col, DujDisplay.Dash); return; }
+            bool closed = DujDisplay.ClosedYear(k);
+            var inSb = new System.Text.StringBuilder(64);
+            var outSb = new System.Text.StringBuilder(64);
+            for (int i = 0; i < flows.Count; i++)
+            {
+                var f = flows[i];
+                if (!f.Known) continue;
+                long v = closed ? f.Last : f.This;
+                if (v <= 0L) continue;
+                var sb = f.Inflow ? inSb : outSb;
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(f.Name).Append(" ").Append(v.ToString("0"));
+            }
+            Line(col, UIHelpers.L("duj_income_detail"), inSb.Length > 0 ? inSb.ToString() : DujDisplay.Dash);
+            Line(col, UIHelpers.L("duj_expense_detail"), outSb.Length > 0 ? outSb.ToString() : DujDisplay.Dash);
+
+            var entries = new List<DujDisplay.DujEntry>();
+            if (!DujDisplay.TryEntries(k, out entries) || entries.Count == 0) return;
+            Note(col, UIHelpers.Lf("duj_ledger_header", entries.Count));
+            int shown = entries.Count < 3 ? entries.Count : 3;
+            for (int i = 0; i < shown; i++)
+            {
+                var e = entries[i];
+                string who = string.IsNullOrEmpty(e.Name) ? (e.Key != null ? e.Key : string.Empty) : e.Name;
+                string amt = e.Amount == 0 ? string.Empty
+                    : (e.Amount > 0 ? " +" : " -") + Mathf.Abs(e.Amount).ToString("0");
+                Line(col, e.Year.ToString("0"), who + amt);
+            }
+        }
+
+        /// <summary>
+        /// 【军队页 · 军饷（AW3 基数）】春秋在场时把军饷那一行换成"它的兵额基数 + 我方的实付"两个数并列。
+        ///
+        /// 为什么两个数都显示：兵额是 AW3 维护的（谁在动员、多少配额、到哪一阶段），钱是我们维护的
+        /// （`LedgerTransfer` / `ArmyMobilization` / `TreasuryEngine`）**一行结算都不改**。玩家的疑问通常是
+        /// "兵征了那么多、饷为什么这么少"，只有把两个数摆在一起，差异才有解释的入口。
+        /// 它读不到（该国没有正在动员的仗 / 机制没开）时只登说明 + 我方实付，**不拿 0 冒充它的兵额**。
+        /// </summary>
+        private void ArmyWageSection(RectTransform col, Kingdom k)
+        {
+            if (k == null) return;
+            if (!LedgerPri.Present(LedgerSrc.Aw3)) return;   // 它不在场：这一行整块不出现（不占版面）
+            Section(col, UIHelpers.L("aw3_wage_header"));
+
+            DujDisplay.Aw3Wage wage;
+            if (DujDisplay.TryWageBasis(k, out wage))
+            {
+                Line(col, UIHelpers.L("aw3_wage_quota"), wage.Quota.ToString("0"));
+                string phase = string.IsNullOrEmpty(wage.PhaseName) ? DujDisplay.Dash : wage.PhaseName;
+                Line(col, UIHelpers.L("aw3_wage_phase"), phase);
+            }
+            else
+            {
+                Note(col, UIHelpers.L("aw3_wage_empty"));
+            }
+
+            // 我方实付：本年 `FlowKind.Salary` 的国库流出（军饷与城主秩禄同桶，口径见 MoneyFlow）。
+            long paid = 0L;
+            try { paid = EconomyMod.Core.Treasury.MoneyFlow.Aggregate(k).SalaryOut; }
+            catch (Exception) { paid = 0L; }
+            Line(col, UIHelpers.L("aw3_wage_paid"), paid.ToString("0") + " 金");
+            Note(col, UIHelpers.L("aw3_wage_note"));
         }
 
         /// <summary>

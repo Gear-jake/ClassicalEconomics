@@ -8,6 +8,12 @@ using EconomyMod.Models;
 // 【2026-12-09 · 帝盒展示口径】反射读取层只此一个入口，UI 里不散落反射代码。
 using EcDisplay = EconomyMod.Core.Compat.EmpirecraftDisplay;
 using EcScope = EconomyMod.Core.Compat.EmpireScope;
+// 【2026-12-10 · 三家只读口径】收支来源（帝盒/外交/近代/AW3/自算）由 LedgerPriority 单点判定，
+//   UI 只问「当前来源是谁」，不自己判谁在场。
+using LedgerSrc = EconomyMod.Core.Compat.LedgerSource;
+using LedgerTotalsApi = EconomyMod.Core.Compat.LedgerTotals;
+using LedgerReadApi = EconomyMod.Core.Compat.LedgerRead;
+using LedgerPri = EconomyMod.Core.Compat.LedgerPriority;
 
 namespace EconomyMod.UI
 {
@@ -653,12 +659,33 @@ namespace EconomyMod.UI
                 long empireGold;
                 if (EcScope.TryEmpireTreasury(k, out empireGold)) treasury = empireGold;
             }
-            // 【2026-12-09 · 帝盒口径】净收入/支出改读帝盒的 12 个月账本（TreasurySystem.Report 的 income/expense）。
-            //   帝盒不在场、或它的账本未启用（灭世/荒原/近代战争托管）时，退回我们自己的年度计数器；
-            //   两种来源在标签里标明，玩家不用猜这个数是谁在算。
+            // 【2026-12-10 · 三家只读口径】净收入/支出的**来源**不再写死帝盒：LedgerPriority 单点判定
+            //   （帝盒 > 外交 > 近代 > AW3 > 自算），读不到就顺着同一条链往下退，全失败才回退自算。
+            //   帝国模式下账本是帝盒的帝国口径（外交没有帝国层），所以那一支仍走它自己的 TryLedger；
+            //   读不到时退回我方年度计数器 —— 绝不把帝国的金库数配上"帝盒"标签。
             long ecIncome, ecExpense;
-            bool ecLedger = empire ? EcScope.TryLedger(k, out ecIncome, out ecExpense)
-                                   : EcDisplay.TryTreasury(k, out ecIncome, out ecExpense);
+            bool ecLedger;
+            LedgerSrc incSrc;
+            if (empire)
+            {
+                ecLedger = EcScope.TryLedger(k, out ecIncome, out ecExpense);
+                incSrc = LedgerSrc.Empirecraft;
+                if (!ecLedger)
+                {
+                    incSrc = LedgerSrc.Self;
+                    ecIncome = NationEngine.LastIncome;
+                    ecExpense = NationEngine.LastExpense;
+                    ecLedger = true;
+                }
+            }
+            else
+            {
+                LedgerTotalsApi totals = LedgerReadApi.Income(k);
+                ecLedger = totals.Ok;
+                incSrc = totals.Source;
+                ecIncome = totals.Income;
+                ecExpense = totals.Expense;
+            }
             if (ecLedger) { income = ecIncome; expense = ecExpense; }
             int cities = 0, pop = 0, army = 0, maxCities = 0;
             try
@@ -728,10 +755,14 @@ namespace EconomyMod.UI
             SetCell(7, maxCities.ToString(), Muted);
 
             // 来源标注（标签跟数值一起换，不另开一行）：同一格里说清这个数是谁算的。
+            //   【2026-12-10 · 三家只读口径】收支格的标签跟着**实际来源**走（帝盒 / 外交 / 近代 / AW3 / 自算无标签），
+            //   其余格仍沿用帝盒那一条 —— 帝盒不在场时它们本来就不带标签。
             string ecTag = UIHelpers.L("ec_src_suffix");
+            string incTagKey = LedgerPri.SuffixKey(incSrc);
+            string incTag = incTagKey != null ? UIHelpers.L(incTagKey) : string.Empty;
             if (_labels != null)
             {
-                if (_labels[1] != null) _labels[1].text = Labels[1] + (ecLedger ? ecTag : "");
+                if (_labels[1] != null) _labels[1].text = Labels[1] + incTag;
                 if (_labels[5] != null) _labels[5].text = Labels[5] + (ecStab ? ecTag : "");
                 if (_labels[4] != null) _labels[4].text = Labels[4] + (ecCorps ? ecTag : "");   // 军队格：标明军团数来自帝盒
             }
@@ -754,7 +785,7 @@ namespace EconomyMod.UI
             SetBar(0, pricePct / 150f, Mathf.RoundToInt(pricePct) + "%" + (ecPrice ? ecTag : ""),
                 pricePct > 120f ? Red : Gold);
             float ratio = income > 1L ? Mathf.Clamp01((float)expense / (float)income) : 0f;
-            SetBar(1, ratio, Mathf.RoundToInt(ratio * 100f) + "%" + (ecLedger ? ecTag : ""), expense > income ? Red : Cyan);
+            SetBar(1, ratio, Mathf.RoundToInt(ratio * 100f) + "%" + incTag, expense > income ? Red : Cyan);
             int gmax = 8;
             try { var cfg = UnrestConfig.Instance; if (cfg != null) gmax = Mathf.Max(1, cfg.CaravanGlobalMax); } catch (Exception) { }
             float cf = Mathf.Clamp01((MerchantUnits.LandActive + MerchantUnits.SeaActive) / (float)gmax);
