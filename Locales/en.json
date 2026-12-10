@@ -4089,5 +4089,6 @@
     "scope_treasury": "Imperial treasury",
     "scope_result_fmt": "{0} ok / {1} failed",
     "play_scope": "Play scope (0 = this realm only / 1 = the whole empire)",
-    "play_scope Description": "0 = figures and actions cover your own realm only; 1 = covers every member realm of the empire you belong to (requires EmpireCraft, and your realm must belong to an empire with more than one realm, otherwise it is treated as 0). Actions that change state run realm by realm; a failure in one does not affect the others"
+    "play_scope Description": "0 = figures and actions cover your own realm only; 1 = covers every member realm of the empire you belong to (requires EmpireCraft, and your realm must belong to an empire with more than one realm, otherwise it is treated as 0). Actions that change state run realm by realm; a failure in one does not affect the others",
+    "ec_transfer_note":  "Internal transfer +{0} / -{1} (excluded from income and expense)"
 }

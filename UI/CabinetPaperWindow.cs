@@ -726,6 +726,13 @@ namespace EconomyMod.UI
                     Line(_left, UIHelpers.L("ec_income_detail"), EcSourceText(ecIncSrc));
                     Line(_left, UIHelpers.L("ec_expense_detail"), EcSourceText(ecExpSrc));
                     if (ecMonths <= 0) Note(_left, UIHelpers.L("ec_ledger_empty"));
+                    // 【2026-12-10 用户疑问「收入 8 怎么显示为 0」】帝盒把 InternalTransfer 单列：
+                    //   income 汇总里**不含**它（TreasuryRules.Sum 走 transfer_in/out 分支），
+                    //   但 income_sources 明细里保留 ⇒ 不解释就成了「收入 0、明细却有 8」。补一行说明。
+                    long trIn = 0L, trOut = 0L;
+                    for (int si = 0; si < ecIncSrc.Count; si++) if (ecIncSrc[si].Key == "InternalTransfer") trIn = ecIncSrc[si].Amount;
+                    for (int si = 0; si < ecExpSrc.Count; si++) if (ecExpSrc[si].Key == "InternalTransfer") trOut = ecExpSrc[si].Amount;
+                    if (trIn > 0L || trOut > 0L) Note(_left, UIHelpers.Lf("ec_transfer_note", trIn, trOut));
                 }
             }
 

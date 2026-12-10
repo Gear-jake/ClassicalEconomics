@@ -4089,5 +4089,6 @@
     "scope_treasury": "Kaiserliche Schatzkammer",
     "scope_result_fmt": "{0} erfolgreich / {1} fehlgeschlagen",
     "play_scope": "Spielumfang (0 = nur dieses Reich / 1 = das gesamte Kaiserreich)",
-    "play_scope Description": "0 = Zahlen und Aktionen nur für das eigene Reich; 1 = für alle Mitgliedsreiche des Kaiserreichs, dem ihr angehört (erfordert EmpireCraft, und euer Reich muss zu einem Kaiserreich mit mehr als einem Reich gehören, sonst wird 0 verwendet). Zustandsändernde Aktionen laufen Reich für Reich; ein Fehler in einem beeinflusst die anderen nicht"
+    "play_scope Description": "0 = Zahlen und Aktionen nur für das eigene Reich; 1 = für alle Mitgliedsreiche des Kaiserreichs, dem ihr angehört (erfordert EmpireCraft, und euer Reich muss zu einem Kaiserreich mit mehr als einem Reich gehören, sonst wird 0 verwendet). Zustandsändernde Aktionen laufen Reich für Reich; ein Fehler in einem beeinflusst die anderen nicht",
+    "ec_transfer_note":  "Interner Transfer +{0} / -{1} (nicht in Einnahmen/Ausgaben)"
 }

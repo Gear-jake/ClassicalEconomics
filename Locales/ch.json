@@ -4091,5 +4091,6 @@
     "ec_expense_detail": "支出明细",
     "ec_money_other": "其他",
     "ec_ledger_empty": "帝盒账本还没有流水（months=0），收支读数按 0 显示",
-    "ec_chart_legend": "■ 收入　■ 支出　（帝盒口径 · 近 {0} 个月 · 峰值 {1}）"
+    "ec_chart_legend": "■ 收入　■ 支出　（帝盒口径 · 近 {0} 个月 · 峰值 {1}）",
+    "ec_transfer_note":  "内部调拨 +{0} / -{1}（不计入收入与支出）"
 }
