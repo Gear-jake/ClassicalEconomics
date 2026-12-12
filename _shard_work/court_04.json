@@ -1,0 +1,489 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_heir_quarrel",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 1
+   },
+   "两位王子的书房",
+   "长子在书房读诏令，次子在马厩数马。两人隔着一条回廊三个月没说过话，宫人开始站队。",
+   "公开考较，以才定序",
+   "设一场公开考较，文一场、射一场。",
+   "考较那日风很大，长子的箭偏了，次子的策论短了半页，两人都红了脸。",
+   "分封次子，各安其位",
+   "出金为次子置封邑。",
+   "次子搬出宫时带走了十二匹马，回廊终于清静了。",
+   "Two Princes, One Corridor",
+   "The elder reads decrees in the study, the younger counts horses in the stable; they have not spoken in three months and the servants are choosing sides.",
+   "An open contest",
+   "Hold a public trial: one test of letters, one of the bow.",
+   "The wind was strong; the elder's arrow drifted, the younger's essay ran short, and both flushed.",
+   "Enfeoff the younger",
+   "Spend gold on a fief for the second son.",
+   "He left with twelve horses, and the corridor fell quiet."
+  ],
+  [
+   "ct_heir_verdict",
+   "",
+   6,
+   1,
+   1,
+   0,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.02
+   },
+   "考较之后的耳语",
+   "那场考较的结果被传成了三个版本，两个王子各自沉默，只有老宫人还在走廊里压低声音说话。",
+   "当众定序，颁告宗庙",
+   "在宗庙前当众定下次序。",
+   "钟鼓之后，名分定了，走廊里再没有耳语。",
+   "不定次序，各授实职",
+   "不给名分，只给两人各一实职。",
+   "两人各管一摊，名分悬着，悬了整整一生。",
+   "Whispers After the Contest",
+   "The result has three versions in circulation, both princes say nothing, and the old servants still lower their voices in the corridor.",
+   "Fix the order at the shrine",
+   "Announce the succession before the ancestral shrine.",
+   "After the drums, the order held and the whispers stopped.",
+   "No order, give them offices",
+   "Leave precedence unsettled and give each real work.",
+   "Each ran a department, and precedence hung unsettled for a lifetime."
+  ],
+  [
+   "ct_royal_wedding_poor",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "giniMax": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.012,
+    "goodwillAll": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "婚礼上的空席",
+   "王室婚礼的喜棚搭了三里，可城外饥民在棚边排队，礼官问：喜宴是照旧摆，还是减半？",
+   "照旧大办，广施粥棚",
+   "照旧大办，同时在棚外加设粥棚。",
+   "喜宴散了三天，粥棚的锅底也刮了三天。",
+   "减半喜宴，省下的钱入仓",
+   "减半仪仗，余钱入粮仓。",
+   "婚礼安静了些，粮仓多了一层。",
+   "Empty Benches at the Wedding",
+   "Three li of wedding canopy, and hungry people queue at its edge; the rite officer asks whether to halve the feast.",
+   "Feast, and add gruel stalls",
+   "Keep the feast and set gruel pots outside the canopy.",
+   "The feast ran three days, and the gruel pots were scraped for three.",
+   "Halve the feast",
+   "Cut the procession and put the savings in the granary.",
+   "A quieter wedding, and one more layer in the granary."
+  ],
+  [
+   "ct_widow_shrine",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 120
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "守节的王姑",
+   "守了二十年节的王姑病重，遗愿是把她的宅子改成一所女学，可族中主张把宅子并进宗庙。",
+   "依其遗愿，立女学",
+   "出金修缮，立为女学。",
+   "女学开馆那日，王姑的名字被刻在门楣上。",
+   "并入宗庙，奉其牌位",
+   "宅子归宗庙，只留一块牌位。",
+   "牌位供上了，宅子里再没有读书声。",
+   "The Chaste Princess's House",
+   "After twenty years of widowhood she is dying, and asks that her house become a school for girls; the clan wants it merged into the shrine.",
+   "Honour the wish: a school",
+   "Spend gold on repairs and open the school.",
+   "On opening day her name was cut into the lintel.",
+   "Fold it into the shrine",
+   "The house goes to the temple with a tablet for her.",
+   "The tablet was set up, and no one read aloud in that house again."
+  ],
+  [
+   "ct_bastard_surname",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -2
+   },
+   "私生子的姓",
+   "一名商人之子持半枚玉玦求见，说他母亲姓王室的姓。玉玦的另一半，据说在宗正手里。",
+   "验玉玦，认入旁支",
+   "命宗正取出另半枚相合。",
+   "两半合上时，宗正的手停了一下，随后行了大礼。",
+   "不验，赐金遣归",
+   "不验玉玦，赐一笔钱遣其回乡。",
+   "他带着金走了，那半枚玉玦二十年后再没出现过。",
+   "The Bastard's Name",
+   "A merchant's son comes with half a jade disc and a claim that his mother bore the royal name; the other half is said to lie with the clan warden.",
+   "Match the disc",
+   "Have the clan warden bring the other half.",
+   "When the halves met, the warden paused, then bowed full.",
+   "No match, pay him off",
+   "Refuse the test and send him home with money.",
+   "He left with the gold, and that half-disc was not seen for twenty years."
+  ],
+  [
+   "ct_royal_funeral_cost",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "minPop": 200
+   },
+   {
+    "treasuryGdpRatio": -0.015,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": -1
+   },
+   "王陵的石料",
+   "王陵的石料从北山运来，路上塌了一段栈道，石匠说要绕道半年。丧期不能等半年。",
+   "绕道运石，如期合葬",
+   "出重金绕道运石，如期下葬。",
+   "合葬那日，石缝里一点泥都没进。",
+   "以木代石，先厝后改",
+   "先用木椁，日后再换石。",
+   "木椁入了土，日后那笔石料钱就没人再提。",
+   "Stone for the Royal Tomb",
+   "The tomb stone was coming from the northern hills when a plank road collapsed; a detour costs half a year, and the mourning period cannot wait.",
+   "Pay for the detour",
+   "Spend heavily to haul the stone around.",
+   "On the burial day, not a grain of mud got into the seams.",
+   "Timber now, stone later",
+   "Use a wooden coffin chamber and replace it later.",
+   "The timber went in, and no one ever raised the stone money again."
+  ],
+  [
+   "ct_dowager_jade",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "太后的玉枕",
+   "太后要一块整玉做枕，说夜里头疼。玉工报的价够养一营兵，宫人说太后已经三年没换过东西了。",
+   "买玉，作枕",
+   "出金买整玉，督工细作。",
+   "玉枕送进去那夜，太后睡到日上三竿。",
+   "改以药枕，玉价入公",
+   "不买玉，改用药枕，钱入公库。",
+   "药枕的味道太后不喜欢，账上却多了一笔。",
+   "The Dowager's Jade Pillow",
+   "She asks for a single block of jade for a pillow, saying her head aches at night; the price would keep a company of soldiers.",
+   "Buy the jade",
+   "Spend gold and have it cut with care.",
+   "The night it arrived, she slept past noon.",
+   "A herbal pillow instead",
+   "Skip the jade; bank the money.",
+   "She disliked the smell, and the ledger gained a line."
+  ],
+  [
+   "ct_royal_tomb_guard",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "守陵人的村",
+   "守陵的三十户人家要断粮了，他们在陵外垦的坡地被划作了禁地，如今只能望着陵墙。",
+   "划出陵外坡地，许其耕种",
+   "划出坡地，免三年赋。",
+   "守陵人第一次在陵墙外有了自己的田。",
+   "照旧守陵，发口粮",
+   "不发地，按月发口粮。",
+   "口粮按时发，三十户人家学会了按月等。",
+   "The Tomb Keepers",
+   "Thirty households guarding the tomb are running out of food; their slope was fenced into forbidden ground and they can only look at the wall.",
+   "Give them the slope",
+   "Grant the slope and waive three years of tax.",
+   "For the first time they had fields of their own outside the wall.",
+   "Keep them, feed them",
+   "No land; issue rations every month.",
+   "The rations came on schedule, and thirty households learned to wait by the month."
+  ],
+  [
+   "ct_noble_wedding_dowry",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.01
+   },
+   "侯府的聘礼",
+   "侯府嫁女，聘礼单子递到宫里请{king}过目，第一项是“借宫库绢三千匹”。",
+   "赐绢三千，成其体面",
+   "从宫库拨绢，成其婚仪。",
+   "婚礼之后，侯府把绢折成钱还了一半。",
+   "驳回，令其自备",
+   "驳回单子，令其量力而行。",
+   "婚仪简了，侯府的人此后见礼都短一分。",
+   "The Marquis's Bride Price",
+   "A marriage list comes for the king's eye; the first line reads: borrow three thousand bolts of silk from the palace store.",
+   "Grant the silk",
+   "Release three thousand bolts for the wedding.",
+   "After the rites the house repaid half in coin.",
+   "Refuse the list",
+   "Return it, and tell them to live within means.",
+   "The wedding shrank, and the house's bows grew shorter."
+  ],
+  [
+   "ct_clan_land_dispute",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.005
+   },
+   "宗祠后的水塘",
+   "两支宗亲为一个水塘打了三年官司，塘里养鱼，塘边是祖坟。宗正把两家的状纸一并递上来。",
+   "官为勘断，塘归公用",
+   "遣官勘断，塘归族中共用。",
+   "塘立了碑，两家各派人看水，鱼也照养。",
+   "令其自行调和，官府不问",
+   "不发一言，令两族自行调和。",
+   "塘边架起了栅栏，鱼少了一半，官司还在。",
+   "The Pond Behind the Shrine",
+   "Two branches of the clan have sued over a fishpond for three years; the pond holds fish and the graves stand at its edge.",
+   "Adjudicate: hold it in common",
+   "Send an official to fix the boundary and share the water.",
+   "A stone went up, each branch posted a watcher, and the fish stayed.",
+   "Let them settle it",
+   "Say nothing and let the clans work it out.",
+   "Fences went up, half the fish vanished, and the suit went on."
+  ],
+  [
+   "ct_princess_nunnery",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.01
+   },
+   "公主的剃度",
+   "萧条之年，一位公主请求入道观清修，说愿以嫁资赈济。观主已备好度牒，只等{king}一句话。",
+   "许其入道，嫁资济民",
+   "许其出家，嫁资散于灾户。",
+   "道观开门施粥那日，公主在廊下自己舀粥。",
+   "不许，另择婚配",
+   "不许出家，另择人家议婚。",
+   "婚事定了，公主在婚礼上没抬头。",
+   "The Princess Would Take Vows",
+   "In the slump a princess asks to enter a shrine and give her dowry to the poor; the abbess holds the certificate and waits.",
+   "Let her go, give the dowry away",
+   "Permit the vows and distribute the dowry.",
+   "On the day the shrine opened its gruel pots, she ladled it herself.",
+   "Refuse, arrange a match",
+   "No vows; negotiate a marriage instead.",
+   "The match was made, and she did not raise her head at the wedding."
+  ],
+  [
+   "ct_tutor_dismissed",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -1
+   },
+   "被逐的蒙师",
+   "教王子识字的蒙师被王妃逐出，说他在课上讲了太多“民为贵”。蒙师在宫门外等一个说法。",
+   "召还蒙师，另设讲席",
+   "召其回宫，另设民情讲席。",
+   "蒙师回来那日，王子自己搬了张矮凳去听。",
+   "不召，另换一人",
+   "不召，另择谨慎之人。",
+   "新蒙师谨慎得多，王子问的问题也少得多。",
+   "The Dismissed Tutor",
+   "The prince's first teacher was expelled for talking too much of the people's weight in class; he waits outside the gate for a word.",
+   "Recall him, add a lecture",
+   "Bring him back and open a lectern on popular conditions.",
+   "The day he returned, the prince carried his own low stool to listen.",
+   "Find someone careful",
+   "Do not recall him; choose a discreet man.",
+   "The new tutor was far more careful, and the prince asked far fewer questions."
+  ],
+  [
+   "ct_crown_jewel_pawn",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMax": 0.02
+   },
+   {
+    "treasuryGdpRatio": 0.012,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 2
+   },
+   "押在钱庄的王冠",
+   "内库缺钱，掌库提议把加冕用的王冠押给钱庄，三月内赎回，利钱一成。",
+   "押冠换钱，按期赎回",
+   "押冠换钱应急，三月后赎回。",
+   "王冠按时回库，钱庄掌柜把当票裱了起来。",
+   "变卖旧器，不押王冠",
+   "不押冠，熔几件旧银器。",
+   "旧银器进了炉子，王冠没动，账上的缺口还在。",
+   "The Crown in Pawn",
+   "Short of cash, the treasurer proposes pawning the coronation crown for three months at ten percent.",
+   "Pawn it, redeem on time",
+   "Pawn the crown and buy it back in three months.",
+   "It came back on schedule, and the banker framed the ticket.",
+   "Melt old silver instead",
+   "No pawn; melt a few old silver vessels.",
+   "The vessels went into the furnace, the crown stayed, and the gap stayed too."
+  ],
+  [
+   "ct_wet_nurse_boy",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minYear": 3
+   },
+   {
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   "乳母的儿子",
+   "乳母的儿子在市集与人斗殴，打伤了绸缎商的脸。绸缎商认得宫里的腰牌，不敢报官。",
+   "依律论处，不徇私",
+   "交有司依律论处。",
+   "判了杖二十，乳母在宫门外站了半日才走。",
+   "私下赔钱，了结此事",
+   "出金赔绸缎商，此事不提。",
+   "绸缎商收了钱，脸上的伤成了市井的话题。",
+   "The Wet Nurse's Son",
+   "Her son brawled in the market and cut a silk merchant's face; the merchant saw a palace token and dared not file a complaint.",
+   "Let the law run",
+   "Hand him to the magistrate without favour.",
+   "Twenty strokes were ordered; she stood outside the gate half a day before leaving.",
+   "Pay the merchant quietly",
+   "Spend gold, and say nothing more.",
+   "The merchant took the money, and the scar became market gossip."
+  ]
+ ]
+}

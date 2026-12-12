@@ -1,0 +1,418 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_tavern_gossip",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "宫墙外的酒肆",
+   "宫墙外的酒肆传出歌谣，把{king}比作守仓的雀，市井拍手，巡城使请旨查禁。",
+   "请歌者入宫唱一遍",
+   "不查禁，反而召歌者入宫堂唱。",
+   "歌者唱到一半自己住了口，后来宫里再没传出他的新词。",
+   "查封酒肆，禁绝传唱",
+   "查封酒肆，捕三个领唱的。",
+   "酒肆关了门，歌谣改在井边和磨坊里唱。",
+   "The Tavern by the Wall",
+   "A song outside the palace wall likens the king to a sparrow guarding a granary; the city claps, and the patrol asks leave to ban it.",
+   "Invite the singer in",
+   "No ban; summon the singer to perform before the court.",
+   "He stopped halfway through by himself, and no new verse came from him after.",
+   "Shut the tavern",
+   "Close the tavern and arrest three who led the singing.",
+   "The tavern shut, and the song moved to wells and mills."
+  ],
+  [
+   "ct_stray_dog",
+   "",
+   2,
+   1,
+   1,
+   16,
+   {
+    "minYear": 2
+   },
+   {
+    "treasuryGdpRatio": -0.002
+   },
+   {
+    "citizenWealthRatio": -0.01
+   },
+   "宫犬咬了人",
+   "御苑的守夜犬咬伤了一个送炭的少年，犬牙上还挂着布条，少年家人堵在宫门外。",
+   "赔偿并拴养宫犬",
+   "出金赔药费，宫犬白日一律拴起。",
+   "少年伤好了，送炭的照旧来，只是绕开了犬桩。",
+   "逐犬出宫，不赔",
+   "把守夜的犬全赶出宫门，药钱不认。",
+   "宫门夜里静得出奇，炭车也不再靠墙停。",
+   "The Palace Dog Bit a Boy",
+   "A night dog mauled a charcoal boy and still had cloth in its teeth; the family stands outside the gate.",
+   "Pay and tether the dogs",
+   "Spend gold for medicine and tether the dogs by day.",
+   "The boy healed, and the charcoal cart still came, only wider of the post.",
+   "Drive the dogs out",
+   "Expel the night dogs and refuse the doctor's bill.",
+   "The gate went strangely quiet at night, and charcoal carts stopped parking by the wall."
+  ],
+  [
+   "ct_lamp_oil",
+   "",
+   4,
+   2,
+   1,
+   16,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "residentsTaxRatio": 0.004
+   },
+   "长明灯的油",
+   "萧条之年，宗庙长明灯的油掺了水，灯芯爆了两次，祭司不敢明说是谁换的油。",
+   "换足清油，追查经手",
+   "按足量购清净灯油，另查换油之人。",
+   "灯焰重新直起，管油的执事自己请了辞。",
+   "减灯为单盏",
+   "不减油，只把双灯改单灯。",
+   "灯少了，庙里暗了一半，供品也少了一半。",
+   "Oil for the Everlasting Lamp",
+   "In the slump the temple lamp oil was cut with water; the wick spat twice, and the priest will not name who swapped it.",
+   "Full clean oil, and an audit",
+   "Buy honest oil and trace who handled it.",
+   "The flame stood straight again, and the oil keeper resigned on his own.",
+   "One lamp instead of two",
+   "Don't buy oil; leave a single lamp burning.",
+   "Half the temple went dark, and so did half the offerings."
+  ],
+  [
+   "ct_bell_founder",
+   "",
+   6,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMin": 0.15
+   },
+   {
+    "treasuryGdpRatio": -0.012,
+    "goodwillAll": 2,
+    "upgradeBuildings": 1
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   "铸钟匠的铜",
+   "铸钟匠说铜还差八百斤，钟口已开，若再拖，这座报时的钟只能改成一口水缸。",
+   "拨铜铸钟",
+   "出金调铜，一并修钟楼。",
+   "钟铸成了，第一声就传到了城外三里。",
+   "改铸铜器换钱",
+   "不铸钟，把铜铸成器物卖给富户。",
+   "铜器卖得不错，钟楼一直空着。",
+   "The Bell Founder's Copper",
+   "The founder is eight hundred catties short with the mould already open; delay, and the tower bell becomes a water vat.",
+   "Fund the bronze",
+   "Spend gold on copper and repair the tower.",
+   "The bell rang out three li past the walls on its first stroke.",
+   "Cast it into wares",
+   "Skip the bell and sell the bronze as vessels to rich houses.",
+   "The vessels sold well, and the tower stayed empty."
+  ],
+  [
+   "ct_scribe_hand",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minPop": 200
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "citizenWealthRatio": -0.01,
+    "residentsTaxRatio": 0.004
+   },
+   "老文书的手",
+   "抄了三十年公文的老文书右手发抖，一页诏书写坏了两张，副手在旁不敢接手。",
+   "给老文书口述之位",
+   "出金另设口述之位，他念，副手写。",
+   "老文书念得又慢又准，新人的字也练出来了。",
+   "换个年轻人，让他休沐",
+   "不设新职，让他回家休养。",
+   "公文照常，宫里的旧事从此没人问得清了。",
+   "The Old Scribe's Hand",
+   "Thirty years of copying, and his right hand shakes; two pages of a decree are spoiled and the deputy will not touch the brush.",
+   "Give him a dictation chair",
+   "Spend gold on a dictation seat: he speaks, the deputy writes.",
+   "He dictated slowly and exactly, and the young man's hand improved with his.",
+   "Retire him",
+   "No new post; send him home to rest.",
+   "The paperwork went on, and no one could ask him about the old files again."
+  ],
+  [
+   "ct_roof_leak",
+   "",
+   5,
+   2,
+   1,
+   16,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "大殿漏雨",
+   "秋雨连下十日，正殿的藻井滴在御座上，礼官说祭天前必须补完，否则是“天示”。",
+   "翻修藻井",
+   "出金翻修屋脊，顺带加固梁柱。",
+   "藻井补好了，那年的祭天再没听到滴水声。",
+   "挪座避漏",
+   "不修屋脊，把御座挪开半丈。",
+   "御座挪了，礼官的眉头没松开，祭天照办，屋顶照漏。",
+   "Rain Through the Great Hall",
+   "Ten days of autumn rain put a drip in the coffered ceiling over the throne; the rite officer says the sacrifice must come after repairs.",
+   "Repair the roof",
+   "Spend gold on the ridge, and brace the beams while at it.",
+   "The ceiling held, and the sacrifice heard no dripping that year.",
+   "Move the throne",
+   "No repairs; shift the throne half a metre aside.",
+   "The throne moved, the rite officer's brow did not, and the roof still leaked."
+  ],
+  [
+   "ct_marble_dust",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMin": 0.2
+   },
+   {
+    "treasuryGdpRatio": -0.015,
+    "goodwillAll": 2
+   },
+   {
+    "residentsTaxRatio": 0.01,
+    "citizenWealthRatio": -0.03
+   },
+   "御道的大理石",
+   "宫前御道用的大理石从山里运来，断了三块，车不许过，石匠说再不补，迎接使节要走侧门。",
+   "补足御道，正门迎使",
+   "出金采石铺路，正门迎使节。",
+   "御道平了，使节的车稳稳停在正门，礼数周全。",
+   "走侧门，暂不补石",
+   "不采石，改从侧门引使节入宫。",
+   "侧门窄，使节的车蹭掉一角漆，事后被写进对方的国书。",
+   "Marble for the Processional",
+   "Three slabs of the palace road broke in transit and no cart may pass; the masons say envoys must enter by the side gate.",
+   "Lay new marble, open the gate",
+   "Spend gold on fresh stone and receive them at the front.",
+   "The road lay smooth, their carriage halted square at the gate, and the forms were perfect.",
+   "Use the side gate",
+   "No stone; bring the envoys in through the side.",
+   "The narrow gate scraped a corner of lacquer, a detail their dispatch recorded."
+  ],
+  [
+   "ct_hunt_hawk",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.002
+   },
+   {
+    "citizenWealthRatio": -0.012
+   },
+   "逃了的猎鹰",
+   "秋猎前夜，王室的猎鹰挣脱了皮条，落在城楼上不肯下来，鹰奴在塔下举着肉站到天亮。",
+   "重金请驯鹰人",
+   "出金延请西边的驯鹰人，把鹰唤回。",
+   "鹰在第三日回架，秋猎照旧，鹰奴得了赏。",
+   "任它去，另捕雏鹰",
+   "不请人，命人上山再捕两只。",
+   "新鹰认不得人，秋天的围场少了一半野味。",
+   "The Hawk That Slipped",
+   "The night before the autumn hunt the royal hawk slipped its leash and sits on the gate tower; the falconer held meat up until dawn.",
+   "Pay a hawk master",
+   "Spend gold on a western falconer to call it down.",
+   "On the third day the hawk returned to the perch, the hunt went on, and the falconer was rewarded.",
+   "Let it go, take chicks",
+   "No falconer; send men to take two young birds from the cliffs.",
+   "The new birds knew no hand, and the autumn hunt lost half its sport."
+  ],
+  [
+   "ct_chess_minister",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "giniMax": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.002,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -1
+   },
+   "弈棋的老臣",
+   "老臣在偏殿摆了一局棋，等了{king}三天。棋盘上的残局是他这三十年政见的缩影，落子即是表态。",
+   "入殿对弈，听其言",
+   "抽半日入殿对弈，听他把话讲完。",
+   "一局下到黄昏，老臣把该说的都说了，退下时腰直了些。",
+   "以政务推辞",
+   "以政务繁忙推辞，命人收棋。",
+   "棋盘收进柜里，老臣自此不再摆棋。",
+   "The Old Minister's Game",
+   "An old minister has set a board in a side hall and waited three days; the unfinished game is his thirty years of policy, and a move is a statement.",
+   "Sit down and play",
+   "Take half a day, play, and hear him out.",
+   "The game ran to dusk; he said everything, and left with a straighter back.",
+   "Plead state business",
+   "Decline for state affairs, and have the board put away.",
+   "The board went into a cupboard, and he never set one out again."
+  ],
+  [
+   "ct_newyear_coins",
+   "",
+   2,
+   2,
+   1,
+   16,
+   {
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "citizenWealthRatio": 0.02
+   },
+   {
+    "residentsTaxRatio": 0.005,
+    "citizenWealthRatio": -0.01
+   },
+   "新年的压胜钱",
+   "铸钱局报了新年的压胜钱数，往年是八万枚。铸钱局问：今年是照旧撒，还是省下来补库？",
+   "照旧铸八万枚",
+   "按旧例铸足，正月撒于市。",
+   "正月里满街都是铜响，孩子们捡了一冬。",
+   "省下这笔铜",
+   "只铸两万，其余铜料补库。",
+   "市面上的铜响少了，铸钱局的库房多了一堆铜锭。",
+   "New Year Coin Scatter",
+   "The mint reports the New Year charm coins: eighty thousand in past years. Keep the custom, or save the copper for the vault?",
+   "Cast the full eighty thousand",
+   "Follow custom and scatter them in the first month.",
+   "Copper rang in every street, and children picked it up all winter.",
+   "Cut it to twenty thousand",
+   "Melt the rest into vault stock.",
+   "Less copper rang in the streets, and the mint's store grew a pile of ingots."
+  ],
+  [
+   "ct_census_scroll",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 250
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "residentsTaxRatio": 0.004
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "虫蛀的户籍",
+   "户籍房的卷轴被虫蛀了七卷，涉及两万户的丁口，税吏说若不重抄，明年按旧册征税必生错漏。",
+   "拨款重抄户籍",
+   "出金雇书手重抄，逐户勘对。",
+   "新册抄成，税吏第一次能按实际丁口征。",
+   "按旧册征收，错了再说",
+   "不重抄，仍按旧册征。",
+   "错漏百出，有户被征了两次，也有人十年没纳过税。",
+   "Moth-Eaten Rolls",
+   "Seven census scrolls are worm-eaten, covering twenty thousand households; the tax clerks say next year's levy will go wrong on the old books.",
+   "Fund a fresh copy",
+   "Spend gold on scribes and check each household.",
+   "The new rolls let the clerks finally tax what exists.",
+   "Tax from the old books",
+   "No copy; levy as before and sort errors later.",
+   "Some households paid twice, and some had not paid in ten years."
+  ],
+  [
+   "ct_mourning_cloth",
+   "",
+   4,
+   2,
+   1,
+   16,
+   {
+    "minYear": 4
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   "素服之价",
+   "先王忌辰将至，宫中要换素服，白麻布价涨了四成，织户说麻线被外邦商人收走了。",
+   "照价买足白麻",
+   "按市价买足，素服一件不缺。",
+   "忌辰那日，满宫素白，无人短一寸布。",
+   "许用旧素服改制",
+   "收旧素服改制，不买新布。",
+   "旧布翻新，颜色发灰，礼官低头不语。",
+   "The Price of Mourning Cloth",
+   "The late king's death day nears and white hemp has risen four tenths; weavers say foreign traders took the flax.",
+   "Buy the hemp at market price",
+   "Pay the market and miss no robe.",
+   "On the day, the whole palace stood white, not a sleeve short.",
+   "Recut the old robes",
+   "No new cloth; remake the old mourning dress.",
+   "The remade cloth went grey, and the rite officer said nothing."
+  ]
+ ]
+}

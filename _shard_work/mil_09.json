@@ -1,0 +1,448 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_gate_hinge",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "城门的铰",
+   "城门上的铁铰磨细了一半，开合时响得像哭。管门的说要换，得把整扇门卸下来三日。",
+   "卸门换铰，闭城三日",
+   "出金换铰，闭城三日。",
+   "新铰上油那日，门开合时一点声都没有。",
+   "以木楔垫之，照旧开合",
+   "不换铰，垫木楔。",
+   "木楔垫了三层，门开到一半就卡住。",
+   "The Gate Hinge",
+   "The iron hinge has worn to half and shrieks when it swings; replacing it means lifting the gate for three days.",
+   "Lift the gate, replace it",
+   "Spend gold and close the town three days.",
+   "The day it was oiled it swung without a sound.",
+   "Shim it with wood",
+   "No replacement; wedge it.",
+   "Three wedges deep, and it jammed halfway open."
+  ],
+  [
+   "ml_mine_tunnel",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.011
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "地下的坑道",
+   "攻城要挖坑道，从三里外掘进。挖到一半，遇上了地下水，工兵说再挖三日，塌方的可能就大了。",
+   "继续掘进，以木支撑",
+   "出金加支撑木，继续掘进。",
+   "坑道通了，城墙塌了一角。",
+   "改掘他处，费其日",
+   "不挖了，另选一处。",
+   "另挖了二十日，城里的守军已经补了缺口。",
+   "The Tunnel",
+   "A mine runs in from three li out and hits groundwater halfway; three more days and it may collapse.",
+   "Keep digging, timber the roof",
+   "Spend gold on props and dig on.",
+   "The tunnel broke through and a corner of the wall came down.",
+   "Abandon it, start elsewhere",
+   "Shift the tunnel.",
+   "Twenty more days, and the defenders had already patched the gap."
+  ],
+  [
+   "ml_siege_tower_shelter",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "攻城塔的皮",
+   "攻城塔推到城下，被火箭射了两轮。工匠说该蒙一层生牛皮，只是牛皮要现剥，还要三日。",
+   "剥牛蒙皮，三日后再攻",
+   "出金买牛蒙皮，三日后再攻。",
+   "蒙皮的塔推到墙根，火箭插了一身，没烧起来。",
+   "不蒙皮，今夜就攻",
+   "不蒙皮，今夜即攻。",
+   "塔推到一半着了火，塔上的人往下跳。",
+   "Hides for the Siege Tower",
+   "Two rounds of fire arrows and the masons want raw hides sewn on, three days' work.",
+   "Skin it, attack in three days",
+   "Spend gold on hides and wait.",
+   "The tower reached the wall bristling with arrows and did not burn.",
+   "No hides, attack tonight",
+   "Push it up tonight.",
+   "It caught fire halfway, and the men jumped."
+  ],
+  [
+   "ml_well_poison",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": -2,
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   "井里的死犬",
+   "围城日久，城中的井被投了死犬，疫病开始。军中有人说，再围一月，城里就没人了。",
+   "断其水源，围而不攻",
+   "断水围困，不再强攻。",
+   "城内第十日开始有人翻墙出来讨水。",
+   "急攻其城，趁其疫",
+   "趁疫急攻。",
+   "城破了，进城的人也开始发烧。",
+   "A Dead Dog in the Well",
+   "Long siege and dead dogs in the wells; sickness spreads, and one more month and no one will be left inside.",
+   "Cut the water, wait them out",
+   "Stop the assault and hold.",
+   "On the tenth day people began climbing the wall to beg for water.",
+   "Storm while they are sick",
+   "Attack now.",
+   "The town fell, and the men who entered began to burn with fever."
+  ],
+  [
+   "ml_ram_crew",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "撞车的推手",
+   "撞车要四十人推，第一次推上去，被城头的滚木砸倒了十二个。第二次没人愿意站最前面。",
+   "重赏首排，另加盾牌",
+   "重赏首排，另给盾牌。",
+   "首排的人换了新盾，第三次把门撞裂了一条缝。",
+   "令辅兵顶首排",
+   "不赏，令辅兵顶。",
+   "辅兵推了两步就散了，撞车停在半路。",
+   "The Ram Crew",
+   "Forty men push and twelve were crushed by falling timber; no one will stand in the front rank again.",
+   "Pay and shield the front rank",
+   "Reward them and issue shields.",
+   "The third push cracked the gate.",
+   "Put the auxiliaries in front",
+   "No reward; use the light troops.",
+   "They broke after two steps and the ram stopped in the open."
+  ],
+  [
+   "ml_ladder_night",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.022
+   },
+   "夜里的云梯",
+   "夜袭要用二十架云梯，工匠说只做出十四架，剩下六架只能拿门板拼。",
+   "等三日，凑足二十架",
+   "等三日，凑足二十。",
+   "二十架齐了，那一夜的云梯没有一架散。",
+   "以门板拼之，今夜就上",
+   "拼门板，今夜就上。",
+   "六架散了，梯上的人掉进了护城河。",
+   "Ladders by Night",
+   "A night escalade needs twenty ladders and fourteen are made; the rest would be door planks.",
+   "Wait three days for twenty",
+   "Wait and build them.",
+   "Not one ladder broke that night.",
+   "Six of planks, go tonight",
+   "Rig the planks and go.",
+   "Six broke, and the men fell into the moat."
+  ],
+  [
+   "ml_countermine",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "对面的坑道",
+   "城里的守军也在挖坑道，已经挖到城墙根下。军中说要么引水灌之，要么挖对坑撞上。",
+   "掘对坑，撞而焚之",
+   "掘对坑，以火焚之。",
+   "两坑相通那日，烟灌进去，对面的坑道塌了。",
+   "引水灌之，漫其坑",
+   "引水灌坑。",
+   "水灌进去了，城墙的基也泡软了。",
+   "Their Countermine",
+   "They are digging under the wall; the engineers offer to sink a countermine or flood theirs.",
+   "Sink a countermine, burn it out",
+   "Dig to meet them and burn it.",
+   "The day the two met, smoke poured in and their gallery collapsed.",
+   "Flood theirs",
+   "Divert water into it.",
+   "The water went in, and the wall's foundation softened too."
+  ],
+  [
+   "ml_siege_starve_city",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1,
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.012
+   },
+   {
+    "citizenWealthRatio": -0.022,
+    "residentsTaxRatio": 0.008
+   },
+   "城里的粮价",
+   "围到第二月，城里的粮价涨到一斗一金。军中有人说，再过十日他们会自己开门。",
+   "再围十日，不动其城",
+   "再围十日，不动。",
+   "第十一日城门开了，守军走出来时手里没有兵器。",
+   "即刻强攻，减我之耗",
+   "不再等，即刻强攻。",
+   "城攻下来了，我军伤亡比围城还多。",
+   "Bread Prices in the Town",
+   "Two months in and grain is a gold piece a peck; the staff says ten more days and they open it themselves.",
+   "Hold ten more days",
+   "Wait it out.",
+   "On the eleventh day the gate opened and the garrison came out unarmed.",
+   "Storm it now to save our stores",
+   "Attack at once.",
+   "The town fell, and our losses exceeded the whole siege."
+  ],
+  [
+   "ml_wall_breach_fill",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "城墙的缺口",
+   "城墙被撞开一段，守军连夜用砖石与门板填上。军中问：是趁其未固再撞一次，还是先修自己的营？",
+   "趁夜再撞，破其缺口",
+   "趁夜再撞缺口。",
+   "第二撞撞穿了，缺口后的巷子打了一夜。",
+   "修营固守，待其自乱",
+   "不攻，先修营。",
+   "营修好了，那段缺口也砌成了新墙。",
+   "The Breach in the Wall",
+   "A section is down and the defenders are filling it with brick and door planks overnight.",
+   "Ram again before it sets",
+   "Hit the gap again tonight.",
+   "The second blow broke through, and the lanes behind were fought all night.",
+   "Fortify our camp instead",
+   "Repair our own works.",
+   "The camp was sound, and the breach became a new wall."
+  ],
+  [
+   "ml_engineer_chief",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018,
+    "goodwillAll": -1
+   },
+   "工兵的头",
+   "工兵头子要三倍的饷，说攻城的所有器械都归他画图。军中说他一个人顶一个营，也一个人吃掉一个营的饷。",
+   "付其三倍，专用其人",
+   "付三倍饷，专用。",
+   "三座器械同时动工，工兵头子睡在图纸上。",
+   "不付，另找匠人",
+   "不付，另找匠人。",
+   "新匠画的图偏了三尺，攻城塔推不到墙根。",
+   "The Chief Engineer",
+   "He wants triple pay on the grounds that every engine comes from his drawings — a whole company's worth of pay for one man.",
+   "Pay triple, keep him",
+   "Pay and keep him.",
+   "Three engines went up at once, and he slept on the drawings.",
+   "Find another",
+   "Refuse and hire anew.",
+   "The new plans were three feet off, and the tower fell short of the wall."
+  ],
+  [
+   "ml_siege_reinforce",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1,
+    "kingAgeMax": 20
+   },
+   {
+    "treasuryGdpRatio": -0.014,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": -1
+   },
+   "援军的方向",
+   "围城已两月，对面的援军正在路上。军中问：是分兵打援，还是全力破城？",
+   "分兵打援，两路并进",
+   "分兵打援，两路。",
+   "援军在河谷被截住，城在第七日破了。",
+   "全力破城，不问其援",
+   "全力破城，不问援军。",
+   "城破了，援军也到了城下，我军来不及整队。",
+   "The Direction of the Relief",
+   "Two months into the siege and their relief column is on the road: split to meet it, or break the town first?",
+   "Split, meet the relief",
+   "Two columns.",
+   "The relief was caught in the valley, and the town fell on the seventh day.",
+   "Break the town first",
+   "Ignore the relief.",
+   "The town fell, and the relief arrived before we could re-form."
+  ],
+  [
+   "ml_storm_drainage",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "营中的积水",
+   "一场暴雨，营里的积水到脚踝。士卒泡了一夜，军医说三日后必有热病，得先挖排水沟。",
+   "掘沟泄水，另垫高帐",
+   "出金掘沟垫帐。",
+   "沟挖通那夜，水退了，帐子里第一次是干的。",
+   "待其自干，不掘其沟",
+   "不掘，待其自干。",
+   "水三日才干，热病如期而至。",
+   "Water in the Camp",
+   "A night of rain left ankle-deep water; the surgeon says fever in three days unless we dig.",
+   "Dig drains, raise the tents",
+   "Spend gold on ditches and bedding.",
+   "The night the ditch opened the water went, and the tents were dry.",
+   "Let it dry",
+   "No digging.",
+   "Three days to dry, and the fever came on schedule."
+  ],
+  [
+   "ml_bridge_repair_army",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1,
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.022,
+    "residentsTaxRatio": 0.007
+   },
+   "断了三根梁",
+   "渡河的桥断了三根梁，工兵说修要五日，绕道要十二日。河对岸的村镇已经开始搬东西。",
+   "抢修其桥，五日渡河",
+   "抢修，五日渡河。",
+   "第五日桥通，队伍过河时，对岸的村镇还没搬完。",
+   "绕道而行，不修其桥",
+   "不修，绕道十二日。",
+   "过河时，对岸已经空了，粮也没了。",
+   "Three Broken Beams",
+   "The bridge lost three beams; five days to mend, twelve to go around, and the far villages are already packing.",
+   "Mend it in five days",
+   "Spend gold and cross.",
+   "The bridge opened on the fifth day, and the villages had not finished packing.",
+   "Take the long way",
+   "No mending.",
+   "By the crossing the far bank was empty, and so were its granaries."
+  ]
+ ]
+}

@@ -1,0 +1,492 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_grain_faction",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   "三车粮的表章",
+   "两份表章同一天递上来：一份说该开仓平粜，一份说该封仓待涨价，末尾各签了六位大臣的名字。",
+   "开仓平粜",
+   "依平粜一党，出金开仓。",
+   "粮价落了半月，签开仓的六位大臣联名谢恩。",
+   "封仓待价",
+   "依封仓一党，等秋后价高再放。",
+   "秋后价果然高，市井却记住了那三个月的空米缸。",
+   "Three Carts of Grain",
+   "Two memorials arrive the same day: one to open the granaries, one to hold and wait for higher prices. Six ministers signed each.",
+   "Open the granaries",
+   "Back the open-granary faction and release the grain.",
+   "Prices fell for a fortnight, and the six signers sent their thanks.",
+   "Hold the granaries",
+   "Back the holding faction and sell after harvest.",
+   "Prices did rise, and the city remembered three months of empty rice jars."
+  ],
+  [
+   "ct_eunuch_ledger",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "内官的二本账",
+   "内官手里有两本账：一本给{king}看，一本给宫里发钱。查账的御史只翻到第一本，第二本藏在炉灰里。",
+   "彻查两本账",
+   "出金授御史全权，把炉灰里的账挖出来。",
+   "第二本账翻出来时，内官的膝盖先软了。",
+   "装作不知，换个人管钱",
+   "不动旧账，另派一人接管钱库。",
+   "两本账还在，只换了个人拿笔。",
+   "Two Ledgers in the Inner Court",
+   "The chamberlains keep two books: one for the king, one that pays the palace. The censor has seen only the first; the second sits in the stove ash.",
+   "Audit both books",
+   "Fund the censor and dig the second book out of the ash.",
+   "When it surfaced, the chamberlains' knees gave first.",
+   "Look away, swap the treasurer",
+   "Leave the books, put another man over the purse.",
+   "Two books remained, with a different hand holding the brush."
+  ],
+  [
+   "ct_minister_retire",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.01
+   },
+   "老相的三封辞表",
+   "老相国连上三封辞表，第三封里只写了八个字：臣老矣，愿归葬先茔。朝中等着看{king}如何作答。",
+   "准辞，加赐全俸",
+   "准其归乡，赐全俸与车马。",
+   "老相回乡那日，送行的队伍排到了城门。",
+   "留任，不许辞",
+   "三封辞表一概不准。",
+   "老相留任，奏事的声音比从前低了些。",
+   "The Chancellor's Third Resignation",
+   "The old chancellor sends a third letter, eight characters only: I am old, let me go home to the family grave.",
+   "Accept, keep his salary",
+   "Let him retire with full pay and a carriage.",
+   "The farewell procession reached the city gate.",
+   "Refuse the resignation",
+   "Return all three letters unsigned.",
+   "He stayed, and his voice in council grew quieter."
+  ],
+  [
+   "ct_guard_captain",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.005
+   },
+   "禁军统领的旧部",
+   "禁军统领在军中安了十七个旧部，值夜的名册上全是熟名字。御史说这叫忠，也算叫隐患。",
+   "准其留任，加其权责",
+   "许其留任，把宫门夜禁一并交他。",
+   "宫中夜里的脚步声整齐了，兵部却开始递小条子。",
+   "分其兵权，两将并立",
+   "拆禁军为二，另立副统领。",
+   "两个统领各管一半，宫门的名册厚了一倍。",
+   "The Guard Captain's Old Men",
+   "The captain has placed seventeen old comrades in the night roster; the censor calls it loyalty and also a hazard.",
+   "Keep him, widen his writ",
+   "Let him stay and hand him the night curfew too.",
+   "The palace steps grew even at night, and the war office began slipping notes.",
+   "Split the command",
+   "Halve the guard and appoint a second captain.",
+   "Two captains, half each, and a roster twice as thick."
+  ],
+  [
+   "ct_scholar_protest",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "太学生的联名",
+   "三百太学生跪在宫门外递联名书，说的是盐价与吏治，字写得极好，围观的人越来越多。",
+   "召其首领入殿问对",
+   "召三人入殿，当面问盐价细目。",
+   "三人答得条理分明，回学舍后把联名书自己收了。",
+   "令其散归，不阅其书",
+   "命禁军请他们散归，书不接。",
+   "人散了，联名书被抄了十几份流到外城。",
+   "Three Hundred Students",
+   "Three hundred students kneel at the gate with a joint petition on salt prices and local officials; the calligraphy is excellent and the crowd is growing.",
+   "Summon their leaders",
+   "Bring three inside and ask them the details of the salt price.",
+   "They answered clearly, and afterwards folded their own petition away.",
+   "Send them home",
+   "Order the guard to disperse them unread.",
+   "They dispersed, and a dozen copies of the petition reached the outer city."
+  ],
+  [
+   "ct_petition_box",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "minYear": 3
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "residentsTaxRatio": 0.005,
+    "citizenWealthRatio": -0.015
+   },
+   "宫门的铜匦",
+   "宫门新设的铜匦三日就塞满了纸，有告状的、有献策的，也有骂人的。管匦的小吏不知该先呈哪一叠。",
+   "设专人分类，按月呈报",
+   "出金设书吏三名，分类装订。",
+   "第三个月呈上来的折子里，有一条查出两处贪墨。",
+   "只取献策，其余焚毁",
+   "只留献策，告状与骂人的一并烧。",
+   "铜匦清净了，来投书的人也清净了。",
+   "The Copper Box at the Gate",
+   "The new petition box filled in three days with complaints, proposals and abuse; the clerk cannot tell which stack to send up first.",
+   "Sort them properly",
+   "Spend gold on three clerks to file and bind them.",
+   "In the third month one folded page exposed two cases of graft.",
+   "Keep only proposals",
+   "Burn the complaints and the abuse.",
+   "The box stayed clean, and so did the queue of people who used it."
+  ],
+  [
+   "ct_censor_dismissed",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "giniMax": 0.55
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "被逐的御史",
+   "御史当廷弹劾国舅，{king}未及开口，国舅已命人把他架出殿外，靴子掉在阶上。",
+   "召还御史，令其说完",
+   "遣人追回御史，让他把话讲完。",
+   "御史赤着一只脚讲完，殿上无人敢咳嗽。",
+   "默认逐出，抚慰国舅",
+   "不追，另赐国舅一席酒。",
+   "国舅的酒喝得尽兴，此后朝会少了一道声音。",
+   "The Censor Dragged Out",
+   "The censor impeached the queen's brother in open court; before the king spoke, the brother had him hauled out, one boot left on the steps.",
+   "Bring him back to finish",
+   "Send men after him and let him speak.",
+   "He finished barefoot, and no one in the hall dared cough.",
+   "Let him go, soothe the brother",
+   "Do not pursue; give the queen's brother a banquet.",
+   "The banquet went well, and one voice vanished from the council."
+  ],
+  [
+   "ct_poison_cup",
+   "",
+   6,
+   2,
+   1,
+   20,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.03,
+    "goodwillAll": -2
+   },
+   "银碗里的黑",
+   "试膳的银碗底泛出一层暗黑，尝膳的小厮当夜腹痛。膳房十四人已被看管，{king}要用哪一副碗？",
+   "换全套新器，彻查膳房",
+   "出金换全套器皿，膳房人人过关。",
+   "新器上了桌，膳房少了四个人，饭却吃得安稳。",
+   "秘而不宣，只换碗",
+   "只换{king}的碗，其余一切照旧。",
+   "碗换了，膳房的空气一个冬天没松过。",
+   "Black in the Silver Bowl",
+   "The testing bowl showed a dark film and the taster doubled over that night; fourteen kitchen hands are detained.",
+   "New vessels, full inquiry",
+   "Spend gold on new vessels and clear every kitchen hand.",
+   "The new service came to table, four men were gone, and the meals were steady.",
+   "Change only the bowl",
+   "Swap the king's bowl and leave the rest.",
+   "The bowl changed, and the kitchen air did not thaw all winter."
+  ],
+  [
+   "ct_noble_duel",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "花园里的决斗",
+   "两位伯爵在宫苑的柏树下拔剑，为一个座次。血滴在石径上，宫人不敢上前。",
+   "依律禁决斗，罚其封地",
+   "颁令禁决斗，两人各罚一年封地。",
+   "剑收了，两位伯爵各写了一封谢罪书。",
+   "任其自行了断",
+   "宫人退开，让他们打完。",
+   "一人伤在手腕，另一人此后再没进过宫。",
+   "The Duel in the Garden",
+   "Two counts drew swords under the cypresses over a seat at table; blood on the gravel, and no servant dared step in.",
+   "Ban duels, fine their lands",
+   "Forbid duelling and take a year's income from each.",
+   "Swords went up, and both counts wrote letters of apology.",
+   "Let them settle it",
+   "Servants step back and let them finish.",
+   "One took a wound in the wrist; the other never entered the palace again."
+  ],
+  [
+   "ct_spy_tutor",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "新来的书记",
+   "新来的书记抄得又快又好，只是常在夜里誊一份不相干的抄本。有人看见他把纸卷塞进鞋底。",
+   "留用，反向喂假消息",
+   "不抓，专给他看一份编好的假账。",
+   "三个月后邻国的使节在谈判桌上说错了数。",
+   "当夜拿下，明正典刑",
+   "当夜围了他的住处。",
+   "人拿下了，宫里的纸卷从此要过三道手。",
+   "The New Clerk",
+   "A new clerk writes fast and fair, yet copies something unrelated at night; a page was seen going into his boot.",
+   "Keep him, feed him fakes",
+   "Do not arrest; show him a fabricated ledger.",
+   "Three months on, a foreign envoy quoted the wrong number at the table.",
+   "Take him tonight",
+   "Surround his quarters before dawn.",
+   "He was taken, and every document now passes three hands."
+  ],
+  [
+   "ct_prince_army",
+   "",
+   6,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "王子请缨",
+   "十七岁的王子在军议上站起来，请领一军。老将们看着地图不说话，母亲的手在帘后攥紧。",
+   "许其领一军，配老将",
+   "许其出征，另派老将副之。",
+   "王子在营里学会了自己系甲，也学会了听老将的话。",
+   "留其在京，掌文书",
+   "不许出征，留京掌军中文书。",
+   "王子在文书堆里过了一个冬天，脾气沉了下去。",
+   "The Prince Volunteers",
+   "At seventeen he stands in council and asks for a command; the old generals study the map in silence, and his mother's hands close behind the screen.",
+   "Give him a command, with a veteran",
+   "Let him march, with an old general as second.",
+   "He learned to buckle his own mail, and to listen.",
+   "Keep him in the capital",
+   "No campaign; he takes the army's paperwork.",
+   "He spent a winter among documents, and his temper settled into something colder."
+  ],
+  [
+   "ct_queen_dowry",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.005
+   },
+   "王后的嫁妆田",
+   "王后的嫁妆田被邻县占了三垄，县官说旧界石早没了。王后不问，但宫里都知道了。",
+   "遣官勘界，还其三垄",
+   "出金遣官重立界石。",
+   "界石立好，王后赏了勘界的书吏一匹绢。",
+   "以田易赏，息事宁人",
+   "不勘界，另赐王后一座庄园。",
+   "庄园赐下了，那三垄地从此归了邻县。",
+   "The Queen's Dowry Fields",
+   "A neighbouring county has taken three furrows of the queen's dowry land; the boundary stone is long gone. She says nothing, and the palace knows.",
+   "Survey and restore",
+   "Spend gold on a surveyor and new boundary stones.",
+   "The stones went up, and the queen gave the clerk a bolt of silk.",
+   "Trade land for a gift",
+   "No survey; grant her an estate instead.",
+   "The estate was granted, and the three furrows stayed with the county."
+  ],
+  [
+   "ct_old_servant",
+   "",
+   2,
+   2,
+   1,
+   16,
+   {
+    "minYear": 2
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.01
+   },
+   "老仆的钥匙",
+   "伺候了三代君王的老仆还挂着内库的钥匙，手抖得开不了锁，也不肯交出来。",
+   "赐金荣退，收回钥匙",
+   "出金赐其荣退，另择人掌钥。",
+   "老仆交出钥匙那日，把每把锁的脾气都说了一遍。",
+   "留其名，另配副手",
+   "钥匙留他名下，实由副手掌管。",
+   "钥匙挂在他腰上，开锁的却是别人，府里议论了半年。",
+   "The Old Servant's Keys",
+   "A servant of three reigns still carries the storehouse keys, too shaky to turn them, and will not hand them over.",
+   "Pension him, take the keys",
+   "Spend gold on an honourable retirement and choose another keeper.",
+   "He handed over the keys after explaining the temper of every lock.",
+   "Keep his name, add a deputy",
+   "The keys stay in his name, turned by a deputy.",
+   "The keys hung at his belt and another hand turned them; the household talked for half a year."
+  ],
+  [
+   "ct_court_painter",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "画师的颜料",
+   "宫廷画师要画一幅《朝贡图》，青金石的蓝不够了，说这颜色只有西边的商人有，价同黄金。",
+   "买青金石，成就此图",
+   "出金买石，画成悬于正殿。",
+   "《朝贡图》挂上正殿，使节们仰头看了很久。",
+   "以靛代蓝，画完再说",
+   "用靛青代替，颜色偏暗。",
+   "图成了，画师把自己的名字写在最边角。",
+   "The Painter's Pigment",
+   "The court painter needs lapis for a Tribute Scroll; the only blue like it comes from western traders at the price of gold.",
+   "Buy the lapis",
+   "Spend gold, and hang the finished scroll in the hall.",
+   "Envoys stood looking up at it for a long while.",
+   "Use indigo instead",
+   "Substitute indigo, darker and cheaper.",
+   "The scroll was finished, and the painter signed his name in the far corner."
+  ]
+ ]
+}

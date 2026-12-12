@@ -1,0 +1,281 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_envoy_taboo",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2
+   },
+   "使节的忌讳",
+   "来访的使节不吃猪肉、不饮烈酒，还忌讳在午后议事。礼官把这三条写在掌心里，袖口已经磨破。",
+   "依其忌讳，改定议程",
+   "按其忌讳改议程、换席面。",
+   "使节临走时说了句「贵国懂礼」，这句话被记进了国书。",
+   "依本国礼制，不必迁就",
+   "照本国旧礼，不必迁就。",
+   "使节席上没动筷，回国后邻国的口岸多了两道手续。",
+   "The Envoy's Taboos",
+   "A visiting envoy eats no pork, drinks no strong wine, and will not sit after noon; the rite officer has all three written on his palm.",
+   "Honour the taboos",
+   "Reschedule and change the menu.",
+   "On leaving he said the country understood courtesy, and the words went into his dispatch.",
+   "Keep our own forms",
+   "Hold to native protocol.",
+   "He did not touch his food, and two extra procedures appeared at the border."
+  ],
+  [
+   "ct_hostage_boy",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.01
+   },
+   "质子生病了",
+   "邻国送来的质子发了高烧，御医说是水土。可若这孩子死在{kingdom}，两国就要结一层死仇。",
+   "遣御医日夜看护",
+   "出金派御医轮值，药不惜价。",
+   "质子退了烧，回国时带走了三箱药材。",
+   "只派普通医士，不必过费",
+   "按例派医士，不必特别。",
+   "质子熬过去了，但邻国的信里从此少了寒暄。",
+   "The Hostage Is Feverish",
+   "A neighbouring prince sent as hostage burns with fever; the physician blames the water. If he dies here, the feud will be permanent.",
+   "Send the royal physician",
+   "Spend gold on day-and-night care and any medicine.",
+   "His fever broke; he went home with three crates of herbs.",
+   "Send an ordinary physician",
+   "Standard care, nothing special.",
+   "He pulled through, and the letters from home lost their small talk."
+  ],
+  [
+   "ct_gift_horse",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 3
+   },
+   {
+    "goodwillAll": -1
+   },
+   "回礼的马",
+   "邻国送来六匹骏马，{kingdom}要回礼。礼官说按价该回丝绸，可对方缺的其实是铁。",
+   "回以丝绸，依礼定价",
+   "回丝绸，依市价相抵。",
+   "丝绸运过边境，对方的使节在回信里谢了三次。",
+   "回以铁器，投其所缺",
+   "回一批铁制农具。",
+   "农具到了，对方边境的驻军换了一批新矛头。",
+   "Horses for a Return Gift",
+   "Six fine horses arrive and a return gift is due; the rite officer says silk by the price, though what they lack is iron.",
+   "Return silk at market value",
+   "Send silk valued by the market.",
+   "The silk crossed, and their envoy thanked us three times in writing.",
+   "Return iron tools",
+   "Send iron farm implements.",
+   "The tools arrived, and their border garrison got new spearheads."
+  ],
+  [
+   "ct_interpreter",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1
+   },
+   "通译的舌头",
+   "宫廷通译只有一人，会三邦的语言。谈判前夜他的嗓子哑了，只能以笔代言。",
+   "重金延请通译副手",
+   "出金另请通译二人备用。",
+   "次日谈判桌上三人并坐，句子一句没漏。",
+   "以笔代言，勉强应付",
+   "仍用一人，以笔代言。",
+   "笔谈慢了一倍，对方把条款读了两遍。",
+   "The Interpreter's Voice",
+   "The court has one interpreter for three tongues, and his voice went overnight; he must negotiate in writing.",
+   "Pay for two more interpreters",
+   "Spend gold on two in reserve.",
+   "Three men sat at the table the next day, and not a sentence was lost.",
+   "Write it out",
+   "Keep the one man and take notes by hand.",
+   "The talks ran at half speed, and the other side read the terms twice."
+  ],
+  [
+   "ct_white_hawk",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 0
+   },
+   {
+    "citizenWealthRatio": 0.01,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   "远方送来的鹰",
+   "远邦送来一只白鹰，说是山里的神物，养不活便是不祥。鹰房说这鹰只吃活食，一天两只雀。",
+   "留养白鹰，日供活雀",
+   "留鹰，日供活雀，另设鹰房。",
+   "白鹰养到了第七年，远邦的使节每年都来看它。",
+   "放归山林，回书致意",
+   "放鹰归山，回书谢其美意。",
+   "鹰飞走了，回书写神物当归山林，对方反倒赞了一句。",
+   "A White Hawk from Far Away",
+   "A distant court sends a white hawk, sacred in their hills; if it dies, it is an omen. The mews say it eats only live prey, two sparrows a day.",
+   "Keep it and feed it",
+   "Keep the bird and a daily supply of sparrows.",
+   "It lived seven years, and their envoy came to see it every year.",
+   "Release it, write thanks",
+   "Set it free and write a gracious reply.",
+   "It flew; the reply said sacred things belong to the hills, and they praised the line."
+  ],
+  [
+   "ct_foreign_doctor",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -2
+   },
+   "外邦来的医士",
+   "一位外邦医士在城中治好了一个被判必死的伤兵，本地医官联名说他的法子不合古法。",
+   "许其设馆，与本地医官并立",
+   "出金设馆，两法并行。",
+   "外邦医士的馆里排了长队，本地医官也去看了一回。",
+   "逐其出境，以正医统",
+   "逐其出境，禁传其术。",
+   "医士走了，那个伤兵后来还是活了，只是没人再提。",
+   "The Foreign Physician",
+   "A foreign doctor saved a soldier given up for dead; the local physicians petition that his methods are uncanonical.",
+   "Give him a hall",
+   "Spend gold on a practice and let both schools stand.",
+   "His hall drew a queue, and the local physicians came to watch once.",
+   "Expel him",
+   "Send him out and forbid his methods.",
+   "He left; the soldier lived anyway, and no one mentioned it again."
+  ],
+  [
+   "ct_royal_mistress",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "帘后的女子",
+   "宫中多了一位不言不语的女子，宠臣已在打听她的兄长是谁，御史的折子压在案上三天。",
+   "明定名分，赐其宅第",
+   "出金赐宅，明定名分。",
+   "宅第落成那日，御史的折子自己收了回去。",
+   "遣出宫外，断其往来",
+   "不给定名分，遣出宫外。",
+   "人送走了，宫里的耳目却传了半年的闲话。",
+   "The Woman Behind the Screen",
+   "A silent woman has entered the palace; favourites already ask who her brother is, and a censor's memorial has lain three days on the desk.",
+   "Settle her status, grant a house",
+   "Spend gold on a residence and a clear rank.",
+   "The day the house was finished, the memorial quietly withdrew itself.",
+   "Send her away",
+   "No rank; she leaves the palace.",
+   "She went, and the palace talked about it for half a year."
+  ],
+  [
+   "ct_hunt_wood_close",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 1
+   },
+   {
+    "citizenWealthRatio": 0.01,
+    "treasuryGdpRatio": -0.002
+   },
+   {
+    "treasuryGdpRatio": 0.002,
+    "goodwillAll": -2
+   },
+   "禁猎的林子",
+   "萧条之年，王室猎场封了山，山下的村子说祖辈都在那儿打柴，如今连枯枝都不许捡。",
+   "开山许樵，留猎于秋",
+   "开山许樵采，只留秋猎。",
+   "山下的柴车排成一线，秋天的围场照旧。",
+   "严封山林，护其鹿群",
+   "不放，严封山林。",
+   "鹿群养得肥了，山下的柴价涨了三成。",
+   "The Closed Hunting Wood",
+   "In the slump the royal wood is fenced off, and the village below says its grandfathers gathered firewood there.",
+   "Open it to woodcutters",
+   "Open the wood to gathering; keep the hunt for autumn.",
+   "A line of wood carts formed, and the autumn hunt went on.",
+   "Keep it shut",
+   "No access; protect the deer.",
+   "The deer grew fat and the price of firewood rose a third."
+  ]
+ ]
+}

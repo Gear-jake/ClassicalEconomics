@@ -1,0 +1,348 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_physician_salary",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMin": 0.08
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "residentsTaxRatio": 0.005
+   },
+   "御医的俸",
+   "御医的俸禄十年未涨，他去给富商看病，一次诊金抵得上半年俸。宫里说他现在还肯来，是念旧。",
+   "加御医之俸，禁其外诊",
+   "加俸，并禁其私自外诊。",
+   "御医收了加俸，把外诊的药箱搬回了家。",
+   "不加俸，许其外诊",
+   "照旧不涨俸，许其自由外诊。",
+   "御医来得越来越迟，宫里开始备两套药。",
+   "The Royal Physician's Pay",
+   "Ten years without a raise; one visit to a rich merchant now pays half a year's salary. He still comes, out of habit.",
+   "Raise the pay, ban outside practice",
+   "Raise it, and forbid private calls.",
+   "He took the raise and carried his box home.",
+   "No raise, allow outside calls",
+   "Keep the pay, allow private practice.",
+   "He arrived later each time, and the palace kept two sets of medicine."
+  ],
+  [
+   "ct_comet_omen",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.012,
+    "goodwillAll": -1
+   },
+   "彗星过宫",
+   "彗星连着三夜悬在宫墙之上，司天监说主兵、主丧，市井已经在传{kingdom}要出事。",
+   "颁诏自省，行大赦",
+   "下诏自省，赦轻罪。",
+   "诏书贴出后，街上的议论声小了一半。",
+   "禁言星象，只准官报",
+   "严禁议论星象，只准官方解释。",
+   "星象不传了，人心里的彗星还在。",
+   "A Comet Over the Palace",
+   "For three nights it hangs above the wall; the observatory speaks of war and death, and the city already whispers that the realm is in trouble.",
+   "Issue an edict and a pardon",
+   "Confess publicly and release minor offenders.",
+   "After the notice went up, the street talk halved.",
+   "Ban talk of omens",
+   "Forbid discussion; only the court may interpret.",
+   "The talk stopped, and the comet stayed in people's minds."
+  ],
+  [
+   "ct_jeweller_ledger",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "citizenWealthRatio": 0.01,
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "treasuryGdpRatio": 0.006,
+    "goodwillAll": -1
+   },
+   "珠宝商的旧账",
+   "宫里的珠宝商每年供首饰，账目十一年没核过。今年他主动送来一箱珠子，说愿以此抵旧账。",
+   "收珠核账，两清",
+   "收珠入库，逐条核账。",
+   "账核清后，珠宝商把旧册子烧了，说从此只做明账。",
+   "退珠不问，许其续供",
+   "退珠，旧账不问，续供如常。",
+   "珠子退了，账目还合着，只是下一次的报价涨了两成。",
+   "The Jeweller's Ledger",
+   "Eleven years without an audit; this year the court jeweller brings a chest of pearls and offers them against the old account.",
+   "Take the pearls, audit the books",
+   "Accept, and reconcile line by line.",
+   "After the audit he burned the old ledger and said he would keep clean books.",
+   "Return the pearls",
+   "Refuse them and let the account stand.",
+   "The pearls went back, the books stayed shut, and the next quote rose twenty percent."
+  ],
+  [
+   "ct_sword_oath",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2
+   },
+   "授剑的仪式",
+   "出征前要授剑，按制须由{king}亲授。可如今战事紧，亲授要三日仪仗，前线等不起。",
+   "亲授三日仪仗",
+   "按制亲授，仪仗三日。",
+   "剑授完，前线的探马已经跑死了两匹。",
+   "简授一日，即刻发兵",
+   "简化为一日，当日发兵。",
+   "兵发得快，礼官在册子上记了一笔礼有阙。",
+   "The Sword Ceremony",
+   "Before marching, the sword must be given by the king's own hand with three days of procession, and the front cannot wait.",
+   "Full three days",
+   "Follow the rite in full.",
+   "The sword was given, and two scouts' horses died of exhaustion.",
+   "One day, march at once",
+   "Cut it to a day and march the same evening.",
+   "The troops moved fast, and the rite officer noted an incomplete rite."
+  ],
+  [
+   "ct_old_lute",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.01,
+    "goodwillAll": -1
+   },
+   "乐师的旧琴",
+   "宫廷乐师的琴弦断了三根，那是前朝传下的丝弦，如今没人会做。复苏之年，{king}要听一场旧曲。",
+   "寻访制弦之人",
+   "出金寻访老匠人制弦。",
+   "老匠人在乡下找到了，制出的弦音色比从前更沉。",
+   "改用新弦，凑合一场",
+   "换市面上的新弦，先奏一场。",
+   "曲子奏完了，老乐师在后台把断弦收进匣子。",
+   "The Musician's Old Strings",
+   "Three strings snapped on a lute from the last dynasty and no one makes that silk now; in the recovery year the king wants the old tune.",
+   "Find the string maker",
+   "Spend gold on a search for the old craftsman.",
+   "He was found in a village, and the new strings rang deeper than the old.",
+   "Use new strings",
+   "Restring with market silk and play anyway.",
+   "The piece finished; backstage the old musician put the broken strings in a box."
+  ],
+  [
+   "ct_kennel_cough",
+   "",
+   2,
+   2,
+   1,
+   16,
+   {
+    "minYear": 2
+   },
+   {
+    "treasuryGdpRatio": -0.002,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.01
+   },
+   "猎犬的病",
+   "犬房三十条猎犬染了咳症，兽医说是犬舍太挤。猎季还有一个半月。",
+   "扩建犬舍，隔离病犬",
+   "出金扩建，病犬单栏。",
+   "新舍落成，咳症止住了，秋猎没缺一条犬。",
+   "淘汰病犬，留其健者",
+   "不扩建，病犬一律淘汰。",
+   "犬房清净了，猎季的犬少了七条，围场跑得空。",
+   "Kennel Cough",
+   "Thirty hounds have caught a cough and the vet blames crowding; the hunting season is six weeks off.",
+   "Build and isolate",
+   "Spend gold on new kennels and separate the sick.",
+   "The new runs went up, the cough stopped, and no hound was missing in autumn.",
+   "Cull the sick",
+   "No building; put down the sick.",
+   "The kennel was clean, seven hounds were gone, and the hunt ran thin."
+  ],
+  [
+   "ct_library_mould",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "minPop": 200
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "藏书吏的咳",
+   "藏书的吏员在霉味里做了二十年，如今肺不好，说书库要开窗、要晒书。",
+   "开窗晒书，另置书吏",
+   "出金修窗，每岁晒书。",
+   "书晒过一夏，霉味散了，老书吏的咳嗽也轻了。",
+   "不开窗，怕书受潮变色",
+   "不开窗，命其小心。",
+   "书没变色，书吏第二年就请了病假。",
+   "The Librarian's Cough",
+   "Twenty years in the mildew have ruined his lungs; he asks for windows and an annual airing of the books.",
+   "Windows and an airing",
+   "Spend gold on shutters and a yearly drying.",
+   "After one summer the mildew went, and his cough eased.",
+   "No windows, no damp",
+   "Keep them shut against the damp.",
+   "The books kept their colour, and the librarian took sick leave the next year."
+  ],
+  [
+   "ct_prison_bread",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.018,
+    "goodwillAll": -1
+   },
+   "牢里的伙食",
+   "大牢的伙食一减再减，狱吏说现在一天两碗稀粥。上个月死了三个犯人，名册上写的是病死。",
+   "增其口粮，另立医官",
+   "出金加口粮，设狱中医官。",
+   "粥厚了些，名册上的病死少了一半。",
+   "照旧减粮，省下钱",
+   "不减口粮钱，仍按旧例。",
+   "省下了一笔粮钱，牢里再没人愿意当狱吏。",
+   "Bread in the Cells",
+   "The prison ration has thinned to two bowls of gruel a day; three men died last month, recorded as illness.",
+   "Better rations, a doctor",
+   "Spend gold on food and a prison physician.",
+   "The gruel thickened, and illness deaths in the register halved.",
+   "Keep the cut",
+   "No extra food; the old ration stands.",
+   "A small sum was saved, and no one wanted to be a jailer again."
+  ],
+  [
+   "ct_beggar_king_name",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "citizenWealthRatio": 0.015
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "疯乞丐称王",
+   "城东的疯乞丐披着破黄布，自称先王转世，围观的穷人越来越多，官差不敢动手。",
+   "收其入养济院，厚待",
+   "收其入院，给衣食。",
+   "乞丐进了院，围观的人散了，破黄布也被收走。",
+   "枷号示众，禁其妖言",
+   "枷号三日，示众以儆效尤。",
+   "枷了三天，第四天围观的人比之前更多。",
+   "The Mad Beggar Who Called Himself King",
+   "Ragged in yellow cloth he claims to be the late king reborn, and the poor gather faster than the constables dare act.",
+   "Take him into the poorhouse",
+   "House and feed him.",
+   "He went in, the crowd dispersed, and the yellow cloth was put away.",
+   "Cage him for three days",
+   "Put him in the stocks as a warning.",
+   "On the fourth day the crowd was larger than before."
+  ],
+  [
+   "ct_court_petition_famine",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   "宫门前的空碗",
+   "萧条的第三年，宫门前摆了一排空碗，无人说话，也无人散去。守门的兵不知该驱还是该退。",
+   "出金赈济，撤碗",
+   "出金赈济，命人收碗。",
+   "碗收了，粥棚支起来，宫门前恢复了通行。",
+   "闭门不视，任其自散",
+   "闭宫门三日，任其自散。",
+   "第四天碗还在，人少了一些，也瘦了一些。",
+   "The Empty Bowls at the Gate",
+   "In the third year of the slump a row of empty bowls sits before the palace; no one speaks, no one leaves, and the guards do not know whether to drive or step back.",
+   "Relieve them, clear the bowls",
+   "Spend gold on relief and have the bowls taken up.",
+   "The bowls were cleared, gruel stalls went up, and the gate cleared again.",
+   "Shut the gate",
+   "Close it for three days and let them disperse.",
+   "On the fourth day the bowls were still there, fewer people, thinner."
+  ]
+ ]
+}

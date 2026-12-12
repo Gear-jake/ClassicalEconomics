@@ -1,0 +1,454 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_double_agent",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.015
+   },
+   "两面通吃的译官",
+   "军中的译官同时在给对面送消息，两边都给他钱。抓他的把柄已经够了，只是他知道对面的营盘在哪。",
+   "留其为饵，反向喂假",
+   "不抓，反向喂假消息。",
+   "半月后，对面按假消息调了兵，扑了个空营。",
+   "即拿即斩，以绝后患",
+   "立即拿下问斩。",
+   "人头挂上营门，对面的营盘位置从此没人知道。",
+   "The Interpreter Who Sold Both Sides",
+   "He takes money from both camps and we have enough to hang him — but only he knows where their camp sits.",
+   "Keep him, feed him lies",
+   "Don't arrest; feed him false orders.",
+   "Half a month later their columns moved on a lie and found an empty camp.",
+   "Take and execute him",
+   "Arrest and behead at once.",
+   "His head went up at the gate, and the location of their camp went with him."
+  ],
+  [
+   "ml_border_refugees",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.011,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "逃过来的百姓",
+   "对面的村子被烧了，三百多口人逃到关下，守关的说开门怕有奸细混入，关门怕他们冻死。",
+   "开关收其老弱，另查壮丁",
+   "开关收老弱，壮丁另查。",
+   "关下生起了火，壮丁里查出两个探子。",
+   "闭门不纳，驱之使返",
+   "闭门不纳。",
+   "第二日关下的雪地里，多了些不动的人。",
+   "Refugees at the Pass",
+   "Their village burned and three hundred are at the gate; opening risks spies, closing risks frost.",
+   "Open to the old and young, screen the men",
+   "Open the gate and check the able-bodied.",
+   "Fires were lit below the wall, and two scouts were found among the men.",
+   "Keep the gate shut",
+   "Refuse them.",
+   "By morning there were still shapes in the snow that did not move."
+  ],
+  [
+   "ml_turncoat_offer",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -3,
+    "treasuryGdpRatio": 0.006
+   },
+   "对面的守将",
+   "对面的守将遣人密告：愿献城，只要保他一家老小与一笔安家钱。",
+   "许其降，厚给安家",
+   "许降，厚给安家钱。",
+   "城门在夜里开了，守将带着一家老小出了城。",
+   "疑其为诈，不予答复",
+   "不理，加强戒备。",
+   "三日后那座城补了三千守兵，再没有开过门。",
+   "The Commander Across the Wall",
+   "Word comes: he will open the gate for his family's safety and a settlement.",
+   "Accept, pay well",
+   "Accept and pay.",
+   "The gate opened in the night and he walked out with his household.",
+   "Suspect a trap, say nothing",
+   "No answer; strengthen the watch.",
+   "Three days later the town had three thousand more men and never opened again."
+  ],
+  [
+   "ml_spy_maps",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "citizenWealthRatio": -0.015
+   },
+   "卖图的商人",
+   "一个行商在卖边境的地图，画得比军中的还细。军中要买，他说先付钱，还问要不要连水井的位置一起。",
+   "全数买下，另问水井",
+   "买下全图，另问水井。",
+   "水井的位置标上了，后来攻城时省了七日。",
+   "不买，以细作论之",
+   "不买，以细作拿下。",
+   "商人下了狱，那张图再没出现过。",
+   "The Map Seller",
+   "A pedlar sells frontier charts finer than ours and asks whether we also want the wells marked.",
+   "Buy the lot, ask about wells",
+   "Pay and take the well data.",
+   "The wells went on the map, and the siege saved seven days.",
+   "Treat him as a spy",
+   "No purchase; arrest him.",
+   "He went to prison, and the chart vanished with him."
+  ],
+  [
+   "ml_deserter_info",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "投来的逃兵",
+   "对面逃来一个伙夫，说他知道营里的粮只够十日。军中说这种人十有八九是派来的。",
+   "厚待之，验其所言",
+   "厚待，另派人验其言。",
+   "验了三处，都对，第十日对面的营果然拔了。",
+   "下狱待查，不用其言",
+   "下狱待查，不用其言。",
+   "关了两个月，那人疯了，营也早就走了。",
+   "The Cook Who Ran",
+   "A cook crossed over saying their grain lasts ten days; the staff says nine in ten such men are sent.",
+   "Treat him well, verify",
+   "Feed him and check the details.",
+   "Three details checked out, and on the tenth day their camp moved.",
+   "Jail him, ignore it",
+   "Lock him up and disregard it.",
+   "Two months later he was mad, and the camp long gone."
+  ],
+  [
+   "ml_signal_fire",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "山头的信号火",
+   "约好以山头火光为号，今夜三处山头都亮了，军中说其中一处必然是敌人的诱号。",
+   "按兵不动，先派斥候",
+   "不动，先遣斥候。",
+   "斥候回报：两处是我军，一处是敌。",
+   "三处皆应，全师出动",
+   "三处皆应，全师出动。",
+   "全师出动，撞进了对面的伏击。",
+   "Signal Fires on Three Hills",
+   "Three hills lit tonight when two were expected; one must be their decoy.",
+   "Hold, send scouts",
+   "Wait and scout.",
+   "The scouts came back: two ours, one theirs.",
+   "Answer all three, march",
+   "Move the whole force.",
+   "The whole force marched into an ambush."
+  ],
+  [
+   "ml_bribe_guard_captain",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "citizenWealthRatio": -0.015
+   },
+   {
+    "declareWarTarget": 2,
+    "treasuryGdpRatio": -0.014
+   },
+   "买通守门人",
+   "城门的守门人夜里当值，托人递话：三百两银子，可开半扇门，只给一炷香的时间。",
+   "付银买门，夜袭取城",
+   "付银买门，夜袭。",
+   "半扇门开了，一炷香够进去两千人。",
+   "不买，正面强攻",
+   "不买，正面强攻。",
+   "强攻三日，城下堆了尸首，门还是关着。",
+   "Buy the Gatekeeper",
+   "Three hundred taels buys half a gate for the length of one incense stick.",
+   "Pay and storm by night",
+   "Pay and take the gate.",
+   "Half the gate swung, and one stick of incense admitted two thousand men.",
+   "No bribe, frontal assault",
+   "Attack straight on.",
+   "Three days of assault, bodies below the wall, the gate still shut."
+  ],
+  [
+   "ml_false_letter",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": 1,
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "伪造的军令",
+   "军中截获一封伪造的军令，笔迹几乎与主将一样，命前军后撤二十里。",
+   "将计就计，伏于退路",
+   "将计就计，伏于退路。",
+   "前军退到半路，伏兵起，敌骑丢了两百。",
+   "烧其伪令，严查内鬼",
+   "烧令，严查内鬼。",
+   "查了半个月，内鬼没找到，主将写字从此不用旧笔。",
+   "The Forged Order",
+   "A forged order nearly matches the general's hand and sends the van back twenty li.",
+   "Turn it against them",
+   "Set an ambush on the withdrawal road.",
+   "Halfway back the ambush sprang, and two hundred of their horse were lost.",
+   "Burn it, hunt the forger",
+   "Destroy the paper and search.",
+   "Half a month of searching found no forger, and the general changed his pen."
+  ],
+  [
+   "ml_scout_lost",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "没回来的斥候",
+   "派出去的五骑斥候只回来一匹空马，鞍上有一道刀痕。军中在等消息，等不到就得盲走。",
+   "再派十骑，重赏",
+   "再派十骑，重赏。",
+   "十骑回来七骑，带回了对面扎营的位置。",
+   "不派人，全师戒备前进",
+   "不再派人，全师戒备前进。",
+   "队伍走了半日，撞上了对面的前哨。",
+   "The Scouts Who Did Not Return",
+   "Five riders out, one empty horse back with a sword cut on the saddle; the column waits and cannot wait long.",
+   "Send ten more, good pay",
+   "Send ten with a bounty.",
+   "Seven came back with the position of their camp.",
+   "Advance alert, no more scouts",
+   "Move the whole force ready for contact.",
+   "Half a day's march and they met the enemy van."
+  ],
+  [
+   "ml_wall_arsonist",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "城里的纵火人",
+   "城中连日失火，烧的都是粮仓。抓到一个纵火的人，身上有对面的火漆印。",
+   "顺其线，钓其党",
+   "不动声色，顺着他的线钓人。",
+   "七日后钓出十一个，火漆印成了铁证。",
+   "当众处决，以安人心",
+   "当众处决，以安人心。",
+   "人心安了，他的同党也散了。",
+   "The Arsonist in the Town",
+   "Fires for days, all at granaries; a man is caught carrying their wax seal.",
+   "Follow the thread",
+   "Keep quiet and trace his contacts.",
+   "Eleven were netted in seven days, and the wax seal was proof.",
+   "Execute him publicly",
+   "Public execution to calm the town.",
+   "The town calmed, and his accomplices scattered."
+  ],
+  [
+   "ml_border_guide",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "山里的向导",
+   "过山缺一个向导，当地猎人开价：一头骡子、两石粮。军中说他是在趁火打劫。",
+   "依其价，雇其为导",
+   "依价雇之。",
+   "猎人带了三天路，绕开了两处断崖。",
+   "不雇，令士卒自行寻路",
+   "不雇，自行寻路。",
+   "队伍在岔路上多走了两日，掉队的十二人没找回来。",
+   "The Mountain Guide",
+   "A hunter asks a mule and two piculs of grain to lead the column through; the staff calls it profiteering.",
+   "Pay his price",
+   "Hire him.",
+   "Three days of guiding took the column past two cliffs.",
+   "No guide, find the way",
+   "Refuse.",
+   "Two days lost at a fork, and twelve stragglers never found."
+  ],
+  [
+   "ml_enemy_prince",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 0,
+    "kingAgeMin": 45
+   },
+   {
+    "goodwillAll": -2,
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "goodwillAll": 2,
+    "treasuryGdpRatio": -0.004
+   },
+   "流亡的王子",
+   "邻国的废王子流亡到{kingdom}，请借兵复国。他说只要三千人，愿以两城为谢。",
+   "借其兵，约其两城",
+   "借兵三千，约以两城。",
+   "三千人过了边境，半年后带回了一纸盟约和两座空城。",
+   "厚待其人，不借其兵",
+   "给宅给俸，不借兵。",
+   "王子在{kingdom}住到老，成了个会下棋的客人。",
+   "The Exiled Prince",
+   "A deposed prince asks {kingdom} for three thousand men and offers two cities.",
+   "Lend the men and take the cities",
+   "Lend three thousand.",
+   "Half a year later a treaty and two empty towns came back.",
+   "Keep him, lend nothing",
+   "House and pay him, nothing more.",
+   "He grew old here, a guest who played chess well."
+  ],
+  [
+   "ml_veteran_scout_wife",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1,
+    "captainLoyaltyMax": 40
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "守将的旧账",
+   "{kingdom}的边城守将把军粮挪去放贷，账上却写着“损耗”。查账的官吏在城门口被拦了回来。",
+   "遣使查账，换其守将",
+   "遣使查账，另换守将。",
+   "新守将到任第一日，粮仓的门换了锁。",
+   "不问旧账，密令其自补",
+   "不问，密令其自补。",
+   "守将补了三成，剩下的写成了“雨水浸泡”。",
+   "Arrears of the Frontier Commander",
+   "The commander of the border town lent the army's grain out at interest and wrote it off as spoilage; the auditor was turned back at the gate.",
+   "Send an auditor, replace him",
+   "Audit and appoint a new commander.",
+   "On his first day the new man changed the granary locks.",
+   "Say nothing, order him to repay",
+   "Quietly demand repayment.",
+   "He returned three tenths and wrote the rest down as rain damage."
+  ]
+ ]
+}

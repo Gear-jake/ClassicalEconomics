@@ -1,0 +1,460 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_ally_late",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": -2,
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "盟友的迟到",
+   "约期已过十日，盟军还在百里外。我军阵前已见敌旗，副将说不能再等，主将说背盟必受其报。",
+   "依约再等三日",
+   "按约再等三日，缩阵而守。",
+   "第三日黄昏盟军到了，阵还是完整的。",
+   "不等，先破其锋",
+   "不等，立即出击。",
+   "我军赢了这一阵，盟军到时只赶上收尸。",
+   "The Ally Is Late",
+   "Ten days past the date and the allied column is a hundred li out; enemy banners show ahead.",
+   "Hold three more days",
+   "Wait per the accord and contract the line.",
+   "They arrived at dusk on the third day, and the line was whole.",
+   "Attack without them",
+   "Strike at once.",
+   "We won the field, and the allies arrived in time to collect the dead."
+  ],
+  [
+   "ml_wall_captured",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": -1,
+    "treasuryGdpRatio": 0.008
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   "降卒的处置",
+   "城破，降卒八千。军中说留着费粮，杀了失名，放了则来日再战。",
+   "收其精壮，编入后军",
+   "择精壮编入后军，余者遣散。",
+   "编入的两千人后来守住了西面的缺口。",
+   "尽数遣散归乡",
+   "一个不留，尽数遣散。",
+   "八千人在路上散成十股，第二年有三股又拿起了刀。",
+   "Eight Thousand Prisoners",
+   "The town fell and eight thousand laid down arms; keeping them costs grain, killing costs honour, freeing them costs a rematch.",
+   "Take the able into the reserve",
+   "Enlist the able and disperse the rest.",
+   "The two thousand taken later held the western gap.",
+   "Discharge them all",
+   "Send every man home.",
+   "They scattered into ten bands, and three took up arms again the next year."
+  ],
+  [
+   "ml_provoke_border",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "goodwillAll": -2
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "被推倒的界碑",
+   "界碑被推倒了，碑身上的字还新。边将说这是对面试探，朝中说这也许只是几个醉汉。",
+   "修碑立誓，遣使诘问",
+   "修碑，遣使诘问。",
+   "使节带着碑文拓本回来，对面的道歉写得很客气。",
+   "越界立营，以硬对硬",
+   "越界立营，以示不退。",
+   "营立起来了，对面的哨骑开始绕着它转。",
+   "The Fallen Boundary Stone",
+   "The stone was pushed over and the carving is still fresh; the border commander calls it a test, the court calls it drunkards.",
+   "Restore it, send an envoy",
+   "Repair the stone and demand an explanation.",
+   "The envoy returned with a rubbing, and their apology was very polite.",
+   "Camp across the line",
+   "Plant a camp over the boundary.",
+   "The camp went up, and their scouts began circling it."
+  ],
+  [
+   "ml_war_credit",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": 0.012,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   "城中的借款",
+   "战事吃紧，库中空空。城里的钱商愿借，条件是战后由他包揽一县的盐引。",
+   "借其钱，许其盐引",
+   "借钱，许其盐引。",
+   "钱到了营中，那一县的盐价战后翻了一倍。",
+   "令富户输财，不予特许",
+   "不借，令富户输财。",
+   "富户交了钱，交得比借的少，怨气比借的多。",
+   "War Loan from the City",
+   "The treasury is bare; the city's money men will lend against a county's salt licences after the war.",
+   "Borrow against the licences",
+   "Take the loan and grant the licences.",
+   "The money reached the camp, and salt in that county doubled after the war.",
+   "Levy the rich instead",
+   "No loan; make the wealthy contribute.",
+   "They gave less than the loan and resented it more."
+  ],
+  [
+   "ml_raid_village",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "citizenWealthRatio": 0.012,
+    "goodwillAll": -2
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "敌境的村子",
+   "斥候报：前方三十里有三个村子，粮仓满，守兵少。将军问：掠，还是不掠。",
+   "掠其粮仓，以充军食",
+   "掠粮充军，不伤其人。",
+   "军食足了，那三个村子的名字此后出现在对面的檄文里。",
+   "不掠，出钱买粮",
+   "出钱买粮，市价交易。",
+   "买粮花了不少钱，三个村子的里正后来替我们递过情报。",
+   "The Villages Ahead",
+   "Scouts report three villages thirty li off with full granaries and few guards.",
+   "Take the granaries",
+   "Seize the grain and spare the people.",
+   "The army ate, and the three villages were named in their manifestos afterwards.",
+   "Buy the grain",
+   "Pay market price.",
+   "It cost a great deal, and those headmen later passed us intelligence."
+  ],
+  [
+   "ml_truce_offer",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": 3,
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "declareWarTarget": 2,
+    "treasuryGdpRatio": -0.012
+   },
+   "对面的白鸽",
+   "对面放回一只白鸽，脚上系着议和的意思。营中将领分作两派，一派说这是缓兵，一派说这是台阶。",
+   "接其议和，退兵三十里",
+   "接其议和，退兵三十里。",
+   "退了三十里，两边的边境安静了一个冬天。",
+   "掷其鸽，尽起其兵",
+   "不理，尽起三军。",
+   "鸽被掷在地上，三军出动，战线又推了五十里。",
+   "The White Dove",
+   "A dove returns with a peace note tied to its leg; half the staff calls it a stall, half a step down.",
+   "Accept, pull back thirty li",
+   "Negotiate and withdraw.",
+   "Thirty li back, and the frontier was quiet all winter.",
+   "Ignore it, advance",
+   "Throw the bird down and march.",
+   "The dove hit the ground, and the front moved fifty li further."
+  ],
+  [
+   "ml_hostage_exchange",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": 2,
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "换俘的日子",
+   "约好了换俘，对面送来的是老人和孩子，我军手里的是他们的百夫长。军中说这是欺负人。",
+   "照约交换，不问老幼",
+   "照约交换，一个不换价。",
+   "老人孩子过桥时，对面的百夫长脱帽行了个礼。",
+   "拒其老弱，另索壮丁",
+   "拒收老弱，另索壮丁三人。",
+   "对面咬牙送来三个壮丁，换俘的事拖了一个月。",
+   "The Exchange",
+   "The exchange is set, but they bring old men and children while we hold a centurion.",
+   "Exchange as agreed",
+   "Swap all, regardless of age.",
+   "As the old and young crossed the bridge, the centurion took off his cap.",
+   "Refuse the weak, demand men",
+   "Turn away the old and young; demand three able men instead.",
+   "They sent three able men through clenched teeth, and the exchange dragged a month."
+  ],
+  [
+   "ml_scorched_earth",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "citizenWealthRatio": -0.025,
+    "goodwillAll": -2
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 1
+   },
+   "烧自己的田",
+   "敌骑将到，将过之处尽是熟田。军中说烧田阻其粮，乡人说田是他们的命。",
+   "尽烧其田，阻敌之粮",
+   "下令烧田，尽数焚毁。",
+   "敌骑在焦土上找不到草料，退了；乡人在灰里坐了一冬。",
+   "不烧田，另设伏于田",
+   "不烧，设伏以待。",
+   "伏兵伤了敌骑两百，田保住了，敌骑也过了。",
+   "Burn Our Own Fields",
+   "Their horse is coming and the fields are ripe; the army wants them burned, the villages call them life.",
+   "Burn it all",
+   "Give the order.",
+   "Their horse found no fodder and fell back; the villages sat in the ashes all winter.",
+   "Don't burn, set an ambush",
+   "Save the fields and hide in them.",
+   "Two hundred of their horse fell, the fields stood, and so did their advance."
+  ],
+  [
+   "ml_elephant_gift_war",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "goodwillAll": -2,
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "goodwillAll": 2,
+    "treasuryGdpRatio": -0.003
+   },
+   "南邦的象",
+   "南邦送来两头战象，说愿共击其仇。养象一月要六十人的口粮，军中已有人抱怨。",
+   "留象同盟，共击其仇",
+   "留象结盟，共击其仇。",
+   "象在阵前一站，对面的马先乱了。",
+   "辞其象，只受其好",
+   "辞象，只受好意。",
+   "象回去了，南邦的使节脸色不太好。",
+   "The Southern Elephants",
+   "A southern court offers two war elephants against a common enemy; feeding them costs sixty men's rations a month.",
+   "Keep them, join the war",
+   "Keep the beasts and the alliance.",
+   "Their horses broke before the elephants even moved.",
+   "Decline the beasts, keep the friendship",
+   "Refuse the animals.",
+   "The elephants went home, and their envoy's face went cold."
+  ],
+  [
+   "ml_mercenary_unpaid",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.015,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -2
+   },
+   "佣兵讨饷",
+   "佣兵的合约到期，饷还差两月。他们的头目把刀横在膝上，说没有钱，明天就走人，顺便带点东西。",
+   "倾库付清，续其合约",
+   "倾库付清，续约三月。",
+   "钱付清那夜，佣兵营唱了半宿的歌。",
+   "令其自取于敌境",
+   "不付钱，许其在敌境自取。",
+   "他们去了敌境，回来时带着车，也带着一身的骂名。",
+   "The Mercenaries Want Pay",
+   "Their contract is up two months short; the captain lays his blade across his knees and says tomorrow they leave — and take things.",
+   "Pay in full, extend",
+   "Empty the chest and renew for three months.",
+   "The night it was paid, the mercenary camp sang half the night.",
+   "Let them take from the enemy",
+   "No pay; license them on enemy ground.",
+   "They came back with carts and a reputation."
+  ],
+  [
+   "ml_fortress_rent",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": 0.01,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   "借堡于邻",
+   "邻国愿以年租借我一处要塞，位置正在要道。租子不小，但那座堡本是我朝旧物。",
+   "付租取回要塞",
+   "付年租，取回要塞。",
+   "堡门换了我军的旗，过路的商队开始按我们的规矩纳税。",
+   "不租，另筑新堡",
+   "不租，另择地筑堡。",
+   "新堡筑了三年，要道上的商队早改了道。",
+   "Rent the Fortress Back",
+   "A neighbour offers to lease a fortress on the main road — one we built ourselves.",
+   "Pay the rent",
+   "Take the lease.",
+   "Our flag went up, and caravans began paying by our rules.",
+   "Build a new one instead",
+   "Decline and build elsewhere.",
+   "Three years of building, and the caravans had long since rerouted."
+  ],
+  [
+   "ml_hostage_general",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": -2,
+    "treasuryGdpRatio": 0.006
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   "被俘的副将",
+   "副将被俘，对面开价：要么付赎金，要么换回他们的一个贵族。军中议论他到底值多少。",
+   "付赎金赎其归",
+   "付赎金。",
+   "副将回来那天，营里的老兵都去营门口站了一排。",
+   "不赎，以其家属代之",
+   "不赎，改以其家产充军。",
+   "副将的名字从名册上划掉了，他的兵三个月没笑过。",
+   "The Captured Deputy",
+   "Taken alive, they name a price: silver, or a noble of theirs in exchange.",
+   "Pay the ransom",
+   "Pay it.",
+   "The day he returned, the veterans lined up at the gate.",
+   "No ransom, seize his estate",
+   "Refuse and take his property for the army.",
+   "His name was struck from the rolls, and his company did not laugh for three months."
+  ],
+  [
+   "ml_winter_campaign",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1,
+    "phase": 1
+   },
+   {
+    "declareWarTarget": 2,
+    "treasuryGdpRatio": -0.015
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   "冬天的战事",
+   "入冬了，雪线南移。将军请战，说冬天敌不备；军需官说冬天打仗，冻死的人比战死多。",
+   "趁冬进兵，出其不意",
+   "趁冬进兵，全军轻装。",
+   "雪地里走了十二日，攻下了两座冬营，冻伤三百。",
+   "按兵不动，待春再举",
+   "按兵不动，待春。",
+   "冬天在营里熬过去了，开春时敌已筑了三道新垒。",
+   "Winter Campaign",
+   "The snow line is coming south; the general wants to move while they sleep, the quartermaster says frost will kill more than steel.",
+   "March in winter",
+   "Advance light and fast.",
+   "Twelve days in the snow, two winter camps taken, three hundred frostbitten.",
+   "Hold until spring",
+   "Stay put.",
+   "The winter passed in camp, and by spring they had built three new lines."
+  ]
+ ]
+}

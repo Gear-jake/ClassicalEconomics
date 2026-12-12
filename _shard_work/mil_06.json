@@ -1,0 +1,451 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_galley_crew",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "citizenWealthRatio": -0.025,
+    "residentsTaxRatio": 0.008
+   },
+   "桨手的位置",
+   "战舰要出港，桨手却只凑了六成。船长说雇自由桨手要加钱，用囚犯则要有人看着。",
+   "出钱雇桨手，不加镣铐",
+   "出金雇自由桨手。",
+   "桨手划得齐，船在港外试了一圈，快过所有旧船。",
+   "以囚犯充桨手，加镣铐",
+   "以囚犯充数，加镣铐。",
+   "船是出海了，第一场风浪里，底舱的镣铐响了一夜。",
+   "Oarsmen for the Galley",
+   "Six of ten benches are empty; a hired crew costs more, convicts cost a guard.",
+   "Hire free oarsmen",
+   "Spend gold on free rowers.",
+   "They pulled even, and the ship beat every old hull in the harbour trial.",
+   "Use convicts in chains",
+   "Fill the benches with prisoners.",
+   "She sailed, and in the first squall the chains rang all night below."
+  ],
+  [
+   "ml_harbour_chain",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.012,
+    "goodwillAll": 1
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "citizenWealthRatio": -0.02
+   },
+   "港口的铁链",
+   "港口入口的铁链断了三节，管港的说一条链够拦一次夜袭，只是价钱顶得上半个税季。",
+   "补足铁链，昼夜看守",
+   "出金补链，昼夜看守。",
+   "新链入水那日，管港的亲自下去摸了摸链节。",
+   "不补，只加巡船",
+   "不补链，只加巡船。",
+   "巡船加了，夜里的商船改了进港的时间。",
+   "The Harbour Chain",
+   "Three links snapped at the harbour mouth; the port master says one chain stops one night raid and costs half a tax season.",
+   "Replace the chain",
+   "Spend gold and keep a night watch.",
+   "The day the new chain went in, the master went down to feel the links.",
+   "No chain, more patrol boats",
+   "Skip the chain and add boats.",
+   "Patrols increased, and merchantmen changed their entry hours."
+  ],
+  [
+   "ml_ship_timber",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMin": 0.12
+   },
+   {
+    "treasuryGdpRatio": -0.014
+   },
+   {
+    "citizenWealthRatio": -0.022,
+    "residentsTaxRatio": 0.008
+   },
+   "船坞的船骨",
+   "船坞里那艘新船停了半年，缺的是做龙骨的一根长木。管坞的说山里的老树不许砍，是王室的猎场。",
+   "许伐猎场之木，成此船",
+   "许伐猎场木，成其龙骨。",
+   "船骨上了架，那棵三百年的老树倒了三天。",
+   "不伐，改小其船",
+   "不许伐，改小船型。",
+   "小船出来了，装不了攻城器械。",
+   "The Keel in the Dockyard",
+   "A new hull has stood half a year for want of one long keel timber; the old tree stands in the royal hunting preserve.",
+   "Fell the preserve oak",
+   "Allow the cutting and finish the keel.",
+   "The keel went up, and a three-hundred-year tree took three days to fall.",
+   "Build smaller instead",
+   "No cutting; redesign her small.",
+   "The small hull could not carry siege engines."
+  ],
+  [
+   "ml_convoy_escort",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "护航的船",
+   "商船要出海，商会请军舰护航。海军的船一共四艘，护航一趟要两个月，港里就空了。",
+   "派舰护航，港内留空",
+   "派舰护航。",
+   "商船平安回来，带回了这一季全部的盐。",
+   "不派舰，令商船结队",
+   "不派舰，令商船结队自保。",
+   "船队结伴出海，途中丢了两条船。",
+   "Escort the Convoy",
+   "The merchants ask for warships; the navy has four, and one escort empties the harbour for two months.",
+   "Send the escort",
+   "Grant it.",
+   "The convoy returned safe with the whole season's salt.",
+   "No escort, sail in company",
+   "Refuse; let them sail together.",
+   "The convoy sailed in company and lost two ships."
+  ],
+  [
+   "ml_dock_workers",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "residentsTaxRatio": 0.007,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   "码头的工钱",
+   "码头的挑夫日薪涨了五成也没人来，因为军中征了壮丁。管港的说货卸不下来，军械就上不了船。",
+   "加价雇工，许其免役",
+   "加价雇工，免其兵役。",
+   "挑夫回来了，一天卸了两船的货。",
+   "令兵丁自卸，不加工钱",
+   "不加工钱，令兵丁自卸。",
+   "兵丁卸了三日，甲板上堆得走不动路。",
+   "Wages at the Docks",
+   "Day wages up half again and no takers, because the levies took the men; cargo waits and so do the weapons.",
+   "Higher wages, exemption from levy",
+   "Pay more and exempt the porters.",
+   "They came back and cleared two ships in a day.",
+   "Soldiers unload it",
+   "No raises; the troops do it.",
+   "Three days of unloading, and the deck was impassable."
+  ],
+  [
+   "ml_fire_ship",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.011
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "火船的代价",
+   "敌舰在港外游弋，军中说要用火船，须得六条旧商船装满柴薪。船主们跪在码头，说那船是他们一家的本钱。",
+   "买其船，成火船",
+   "出金买船，成其火船。",
+   "六条火船顺风而下，敌舰的帆烧了一夜。",
+   "征其船，不予补偿",
+   "直接征用，不予补偿。",
+   "火船烧了敌舰，也烧了码头上的信任。",
+   "The Fire Ships",
+   "Six old merchant hulls must be filled with brushwood; the owners kneel on the quay and say a ship is a family's capital.",
+   "Buy the ships",
+   "Spend gold and pay the owners.",
+   "Six fire ships ran downwind, and enemy canvas burned all night.",
+   "Requisition them",
+   "Take the hulls without payment.",
+   "The enemy burned, and so did the trust on the quay."
+  ],
+  [
+   "ml_river_patrol",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "citizenWealthRatio": 0.008
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "河上的巡检",
+   "和平年间河上的巡检船只有两条，走私的盐船夜里成群结队，码头上的人说这是“太平病”。",
+   "增船练兵，严查盐船",
+   "出金增船，严查盐船。",
+   "盐船少了一半，盐价回落了两文。",
+   "不增船，收其规费",
+   "不增船，改收规费。",
+   "规费收了，盐船挂上了号旗，照旧夜里走。",
+   "Patrols on the River",
+   "Two patrol boats in peacetime and salt smugglers travel in packs at night; the quay calls it a sickness of peace.",
+   "More boats, real searches",
+   "Spend gold on hulls and drill.",
+   "Smuggling halved and salt fell two cash.",
+   "No new boats, charge a fee",
+   "Collect a fee instead.",
+   "The boats took numbers and still sailed at night."
+  ],
+  [
+   "ml_sea_chart",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "海图",
+   "老舵手手里有一张海图，标着三条暗礁与两个避风港。他开价一张图的价钱，够买一条小船。",
+   "买其图，另抄三份",
+   "出金买图，另抄三份。",
+   "三条暗礁都绕着走了，船队一次没搁浅。",
+   "不买，令其凭经验领航",
+   "不买，凭其经验领航。",
+   "老舵手病了，船队在暗礁上搁了一夜。",
+   "The Sea Chart",
+   "An old helmsman has a chart of three reefs and two anchorages, priced at a small boat.",
+   "Buy it, copy it thrice",
+   "Pay and make three copies.",
+   "All three reefs were cleared and no hull grounded.",
+   "No chart, trust his memory",
+   "Refuse; let him lead by eye.",
+   "He fell ill, and the fleet grounded on a reef for a night."
+  ],
+  [
+   "ml_galley_refit",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "旧舰的翻修",
+   "港里四艘旧舰吃水太深，改装要半年。复苏之年，船坞有空，木料也便宜。",
+   "趁时翻修，扩其船坞",
+   "出金翻修，扩其坞。",
+   "翻修后的舰快了两成，坞里能同时容四条。",
+   "不修，先修城墙",
+   "不修舰，钱给城墙。",
+   "城墙厚了，海上的巡逻还是那四艘慢船。",
+   "Refitting the Old Hulls",
+   "Four hulls draw too much water; a refit takes half a year, and in the recovery the yards are free and timber cheap.",
+   "Refit now, enlarge the yard",
+   "Spend gold on the refit and the slip.",
+   "The refitted ships gained a fifth in speed, and the yard took four at once.",
+   "Skip it, thicken the walls",
+   "Money goes to the wall.",
+   "The wall grew thicker, and the same four slow hulls patrolled."
+  ],
+  [
+   "ml_boat_bridge",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.007
+   },
+   "浮桥的船",
+   "大军渡河，须以民船搭浮桥，需船一百二十条。沿河的船家把船藏进了芦苇荡，只交出十七条。",
+   "出钱租船，许其免赋一年",
+   "出钱租船，免赋一年。",
+   "船家从芦苇荡里把船撑出来，一日之内桥成。",
+   "搜芦荡，尽取其船",
+   "搜芦荡，尽取其船。",
+   "桥搭成了，船家的船也全毁了。",
+   "Boats for the Pontoon",
+   "A hundred and twenty boats are needed for a bridge; the river folk hid theirs in the reeds and handed over seventeen.",
+   "Rent them, waive a year's tax",
+   "Pay and grant a year's exemption.",
+   "The boats came out of the reeds and the bridge stood in a day.",
+   "Search the reeds",
+   "Seize every hull.",
+   "The bridge was built, and the boats were ruined."
+  ],
+  [
+   "ml_lighthouse",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "citizenWealthRatio": 0.012
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": 1
+   },
+   "礁上的灯",
+   "港口外的礁上原有一座灯台，去年塌了。今年已有两条船撞上去，船主们凑钱请修。",
+   "官修灯台，夜夜点灯",
+   "出金修台，夜夜点灯。",
+   "灯亮的第一夜，港外的船排着队进港。",
+   "令船主自修，官不出一文",
+   "不修，令船主自筹。",
+   "船主们凑了半年，灯台修到一半，木料被人偷了。",
+   "The Light on the Reef",
+   "The light tower fell last year and two ships have struck since; the owners are raising money to rebuild.",
+   "Rebuild it, keep it lit",
+   "Spend gold and light it every night.",
+   "The first night it shone, ships queued into the harbour.",
+   "Make the owners pay",
+   "No public money; let them raise it.",
+   "Six months of collecting got half a tower, then the timber was stolen."
+  ],
+  [
+   "ml_sailcloth",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "帆布",
+   "舰队的帆布用了三年，风一大就撕。管帆的说要换就得整批换，一批布够全城人做衣裳。",
+   "换其帆布，先给前舰",
+   "出金换帆，先给前舰。",
+   "新帆吃风，前舰比从前快了一节。",
+   "补其破处，将就用",
+   "不换，补破处。",
+   "补过的帆在风里响得像打鼓。",
+   "Sailcloth",
+   "Three years on the fleet's canvas and it tears in a strong wind; one full set would clothe the whole city.",
+   "New canvas for the van",
+   "Spend gold, front ships first.",
+   "The new canvas took the wind, and the van gained a knot.",
+   "Patch the tears",
+   "No replacement; sew them up.",
+   "The patched sails beat in the wind like drums."
+  ],
+  [
+   "ml_warship_gift",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": 0.01,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 2
+   },
+   "送来的战舰",
+   "邻国送来一艘战舰，说是贺礼，船上还配了三十个“水手”。管港的问：是收，还是退？",
+   "收其船，留其人质",
+   "收船，留其水手为质。",
+   "船进了港，三十个水手在码头上被看得死死的。",
+   "退其船，只受书信",
+   "退船，只受贺书。",
+   "船回去了，邻国的使节笑得比来时浅。",
+   "A Warship as a Gift",
+   "A neighbour sends a warship as a present, crewed by thirty of their sailors; the port master asks: take it or return it?",
+   "Take the ship, hold the crew",
+   "Accept and keep the sailors as hostages.",
+   "The hull entered, and thirty men were watched closely on the quay.",
+   "Return it, keep the letter",
+   "Send the ship back.",
+   "It sailed away, and their envoy smiled less than on arrival."
+  ]
+ ]
+}

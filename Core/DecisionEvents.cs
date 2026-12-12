@@ -47,6 +47,14 @@ namespace EconomyMod.Core
             public int maxPop = -1;              // 条件：人口 ≤
             public int phase = -1;               // 条件：经济阶段 0繁荣 1衰退 2萧条 3复苏（-1 不限）
             public float treasuryRatioMin = -1f; // 条件：金库/GDP ≥（仅玩家国可判）
+            // 【人物条件 v2.4】把事件从"哪个国"推进到"哪个人"：下面六项全部缺省 = 不检查，
+            // 老 events.json（不带这些键）保持缺省值 ⇒ 行为与改动前一致。
+            public int kingAgeMin = -1;          // 条件：国王年龄 ≥（-1 不检查）
+            public int kingAgeMax = -1;          // 条件：国王年龄 ≤（-1 不检查）
+            public string kingTrait = null;      // 条件：国王拥有该特性 id 才触发（如 "ambitious"）；null 不检查
+            public int captainLoyaltyMax = -1;   // 条件：首都城主忠诚 ≤（-1 不检查）
+            public int nobleCountMin = -1;       // 条件：国内贵族数 ≥（-1 不检查）
+            public int hasHeir = -1;             // 条件：1=有继承人 0=无继承人 -1=不检查
             public string variantGroup;           // 变体互斥组：同组事件每局仅部分启用（种子决定，同局稳定）
             public float rarityWeight = 1f;       // 稀有度权重（概率极小事件设 <1；抽样时乘入，下限 0.05，门禁约束）
             public string chainNext;             // 连锁：结算后触发的后续事件 id（null=无）
@@ -241,6 +249,8 @@ namespace EconomyMod.Core
             _activeIds.Clear();
             _familyBias.Clear();
             _poolBuilt = false;
+            _figureCache.Clear();
+            _figureBlockLogged.Clear();
         }
 
         // ===== 每局事件池构建（种子确定性；首次 EvaluateYear 惰性执行）=====
@@ -460,6 +470,156 @@ namespace EconomyMod.Core
             return atWar;
         }
 
+        // ===== 人物条件（v2.4）：事件不只"哪个国"，还要"哪个人" =====
+        // 设计纪律：任何一项读不到 ⇒ 视为「不检查」（放行），**绝不**当成「不触发」——
+        // 否则一次原版 API 变动就会让所有带人物条件的事件集体变哑，且没有任何报错。
+
+        /// <summary>单国人物上下文：一次评估内只读一遍（按 kingdom id 缓存），逐事件复用。</summary>
+        private class FigureCtx
+        {
+            public Kingdom K;
+            public Actor King;               // 在位国王（null = 无王 / 读不到）
+            public int KingAge = -1;         // -1 = 读不到
+            public int CaptainLoyalty = -1;  // 首都忠诚（0~100）；-1 = 读不到
+            public int NobleCount = -1;      // 贵族数；-1 = 未读 / 读不到
+            public int HeirState = -1;       // 1=有继承人 0=无 -1=读不到
+        }
+
+        private static readonly Dictionary<long, FigureCtx> _figureCache = new Dictionary<long, FigureCtx>(32);
+        private static readonly HashSet<string> _figureBlockLogged = new HashSet<string>(32);
+
+        /// <summary>取（并缓存）王国人物上下文；王国无效返回 null（调用方据此"全部不检查"）。</summary>
+        private static FigureCtx FigureCtxOf(Kingdom k)
+        {
+            if (k == null || k.data == null) return null;
+            long kid;
+            try { kid = k.data.id; } catch (System.Exception) { return null; }
+            FigureCtx c;
+            if (_figureCache.TryGetValue(kid, out c)) return c;
+            c = BuildFigureCtx(k);
+            _figureCache[kid] = c;
+            return c;
+        }
+
+        /// <summary>读齐一国的人物事实；每一项独立 try/catch，读不到一律留未知值（-1）。</summary>
+        private static FigureCtx BuildFigureCtx(Kingdom k)
+        {
+            var c = new FigureCtx();
+            c.K = k;
+            try { c.King = k.king; } catch (System.Exception) { c.King = null; }
+            if (c.King != null)
+            {
+                // 年龄：原版 Actor.getAge()（KingdomPanelWindow 的"年龄"行同源读法）
+                try { c.KingAge = c.King.getAge(); } catch (System.Exception) { c.KingAge = -1; }
+                // 继承人：原版**没有**王位继承人字段 ⇒ 用"国王的存活子女"当继承人
+                try
+                {
+                    var kids = c.King.getChildren(false);
+                    if (kids == null) c.HeirState = -1;
+                    else
+                    {
+                        c.HeirState = 0;
+                        foreach (var kid in kids)
+                        {
+                            if (kid == null) continue;
+                            bool alive = false;
+                            try { alive = kid.isAlive(); } catch (System.Exception) { alive = false; }
+                            if (alive) { c.HeirState = 1; break; }
+                        }
+                    }
+                }
+                catch (System.Exception) { c.HeirState = -1; }
+            }
+            // 城主忠诚：原版忠诚是**城市**属性 City.getLoyalty(bool)，Actor 上没有 loyalty 字段
+            try
+            {
+                if (k.capital != null)
+                {
+                    c.CaptainLoyalty = k.capital.getLoyalty(false);
+                    if (c.CaptainLoyalty < 0) c.CaptainLoyalty = k.capital.getLoyalty(true);
+                }
+            }
+            catch (System.Exception)
+            {
+                try { c.CaptainLoyalty = k.capital != null ? k.capital.getLoyalty(true) : -1; }
+                catch (System.Exception) { c.CaptainLoyalty = -1; }
+            }
+            return c;
+        }
+
+        /// <summary>贵族数（懒读：只有事件真带 nobleCountMin 才遍历）。
+        /// 0.51 的 UnitProfession 无独立贵族职业，口径同 EstateClassifier：贵族 = King | Leader。</summary>
+        private static int NobleCountOf(FigureCtx c)
+        {
+            if (c == null || c.K == null) return -1;
+            if (c.NobleCount >= 0) return c.NobleCount;
+            int n = 0;
+            try
+            {
+                var units = c.K.units;
+                if (units == null) return -1;
+                foreach (var a in units)
+                {
+                    if (a == null) continue;
+                    bool noble = false;
+                    try { noble = a.isKing() || a.isCityLeader(); } catch (System.Exception) { noble = false; }
+                    if (noble) n++;
+                }
+            }
+            catch (System.Exception) { return -1; }   // 遍历中途炸 ⇒ 按"读不到"放行
+            c.NobleCount = n;
+            return n;
+        }
+
+        /// <summary>国王特性三态：1=有 0=无 -1=读不到（无王也算读不到 ⇒ 不检查）。</summary>
+        private static int KingTraitState(FigureCtx c, string traitId)
+        {
+            if (c == null || c.King == null || string.IsNullOrEmpty(traitId)) return -1;
+            try { return c.King.hasTrait(traitId) ? 1 : 0; } catch (System.Exception) { return -1; }
+        }
+
+        /// <summary>人物条件判定：null = 通过；否则返回首个不满足项的"实际值"描述（供自证日志）。
+        /// 六字段全缺省时零开销短路 —— 老 events.json 不付任何代价。</summary>
+        private static string FigureBlockReason(EventDef d, Kingdom k)
+        {
+            if (d == null) return null;
+            if (d.kingAgeMin < 0 && d.kingAgeMax < 0 && string.IsNullOrEmpty(d.kingTrait)
+                && d.captainLoyaltyMax < 0 && d.nobleCountMin < 0 && d.hasHeir < 0) return null;
+
+            FigureCtx c = FigureCtxOf(k);
+            if (c == null) return null;           // 王国读不到 ⇒ 全部不检查
+
+            if (d.kingAgeMin >= 0 && c.KingAge >= 0 && c.KingAge < d.kingAgeMin)
+                return "kingAge=" + c.KingAge + "<" + d.kingAgeMin;
+            if (d.kingAgeMax >= 0 && c.KingAge >= 0 && c.KingAge > d.kingAgeMax)
+                return "kingAge=" + c.KingAge + ">" + d.kingAgeMax;
+
+            if (!string.IsNullOrEmpty(d.kingTrait) && KingTraitState(c, d.kingTrait) == 0)
+                return "trait=" + d.kingTrait + " 不在其身上";
+
+            if (d.captainLoyaltyMax >= 0 && c.CaptainLoyalty >= 0 && c.CaptainLoyalty > d.captainLoyaltyMax)
+                return "captainLoyalty=" + c.CaptainLoyalty + ">" + d.captainLoyaltyMax;
+
+            if (d.nobleCountMin >= 0)
+            {
+                int nobles = NobleCountOf(c);
+                if (nobles >= 0 && nobles < d.nobleCountMin)
+                    return "nobleCount=" + nobles + "<" + d.nobleCountMin;
+            }
+
+            if (d.hasHeir >= 0 && c.HeirState >= 0 && c.HeirState != (d.hasHeir != 0 ? 1 : 0))
+                return "hasHeir=" + c.HeirState + "≠" + d.hasHeir;
+            return null;
+        }
+
+        /// <summary>自证日志：同一事件 id 只打一次（否则每年每国都刷，实机日志不可读）。</summary>
+        private static void LogFigureBlocked(EventDef d, string reason)
+        {
+            if (d == null || string.IsNullOrEmpty(d.id)) return;
+            if (!_figureBlockLogged.Add(d.id)) return;
+            Debug.Log("[事件] " + d.id + " 被人物条件挡下（" + reason + "）");
+        }
+
         private static bool ConditionsOk(EventDef d, Kingdom k, KingdomStats stats, int year, bool isPlayer)
         {
             if (d.minYear > 0 && year < d.minYear) return false;
@@ -489,6 +649,9 @@ namespace EconomyMod.Core
                 if (d.atWar == 1 && !war) return false;
                 if (d.atWar == 0 && war) return false;
             }
+            // 人物条件（v2.4）：读不到 ⇒ 不检查（放行）；被挡下时打一次性自证日志
+            string figureBlock = FigureBlockReason(d, k);
+            if (figureBlock != null) { LogFigureBlocked(d, figureBlock); return false; }
             return true;
         }
 
@@ -506,6 +669,7 @@ namespace EconomyMod.Core
             if (cfg == null || !cfg.NationPlayEnabled) return;
 
             _warCache.Clear();
+            _figureCache.Clear();   // 人物事实（王/年龄/特性/忠诚/贵族数）每年重读一次，防王位更替后读到旧王
 
             // 0. 每局事件池惰性构建（世界种子此时已就绪；同 seed 跨读档稳定）
             BuildWorldPool();
@@ -617,6 +781,7 @@ namespace EconomyMod.Core
             {
                 BuildWorldPool();
                 _warCache.Clear();
+                _figureCache.Clear();   // 同上：季度抽签也不允许用上一年的国王
 
                 bool playerBlocked = _lastGlobalYear != int.MinValue
                     && year - _lastGlobalYear < System.Math.Max(1, cfg.EventCooldownYears);
@@ -826,16 +991,24 @@ namespace EconomyMod.Core
             catch (System.Exception) { return 0; }
         }
 
-        /// <summary>名字代入：{king}=在位国王名（无王则国名），{kingdom}=国名。抉择弹窗渲染用。</summary>
+        /// <summary>名字代入（抉择弹窗 / 事件流渲染用）：
+        /// {king} 在位国王 · {kingdom} 本国 · {kingdom_b} 邻国 · {city} 首都 · {captain} 首都城主 ·
+        /// {noble} 最显赫贵族 · {heir} 继承人 · {year} 当前游戏年。
+        /// 取不到一律退安全值（国名/国王名/"?"），**绝不把占位符原文漏给玩家**。</summary>
         public static string Contextualize(string text, long kingdomId)
         {
             if (string.IsNullOrEmpty(text)) return text;
             var k = GameHelpers.FindKingdom(kingdomId);
-            if (k == null || k.data == null) return text;
+            if (k == null || k.data == null)
+            {
+                // 王国已消失（灭国/读档错位）：占位符仍要清干净，玩家绝不该看到 {city} 原文
+                return text.Replace("{kingdom_b}", "?").Replace("{city}", "?")
+                           .Replace("{captain}", "?").Replace("{noble}", "?")
+                           .Replace("{heir}", "?").Replace("{kingdom}", "?")
+                           .Replace("{king}", "?").Replace("{year}", SafeYear().ToString());
+            }
             string kName = GameHelpers.SafeKingdomName(k);
-            string king = null;
-            try { if (k.king != null) king = GameHelpers.SafeName(k.king); } catch (System.Exception) { }
-            if (string.IsNullOrEmpty(king)) king = kName;
+            string king = SafeActorName(KingOf(k), kName);
             // 【2026-10-26 实机修】中文文案里 ev_royal_visit_desc 用了 {kingdom_b}（"邻国{kingdom_b}王室宣布来访"），
             // 但这里只替换 {king} / {kingdom} ⇒ 玩家直接在抉择窗看到占位符原文。
             // 现在按"另一个活着的国家"代入：优先首都最近的那个，取不到才退回本国名。
@@ -845,7 +1018,120 @@ namespace EconomyMod.Core
                 if (string.IsNullOrEmpty(other)) other = kName;
                 text = text.Replace("{kingdom_b}", other);
             }
-            return text.Replace("{king}", king).Replace("{kingdom}", kName);
+            // 【v2.4】人物占位符：取不到一律退安全值（国名/国王名），绝不把 {xxx} 原文漏给玩家
+            text = text.Replace("{city}", CapitalNameOf(k, kName));
+            text = text.Replace("{captain}", SafeActorName(CaptainOf(k), king));
+            text = text.Replace("{noble}", NobleNameOf(k, king));
+            text = text.Replace("{heir}", HeirNameOf(k, king));
+            text = text.Replace("{year}", SafeYear().ToString());
+            text = text.Replace("{kingdom}", kName);
+            return text.Replace("{king}", king);
+        }
+
+        // ===== 人物取名的安全壳（全部 try/catch；取不到退 fallback，绝不抛）=====
+
+        private static Actor KingOf(Kingdom k)
+        {
+            try { return k != null ? k.king : null; } catch (System.Exception) { return null; }
+        }
+
+        /// <summary>{captain}：首都城主。原版 City 没有 getCaptain（那是 Army 的方法），
+        /// 城主的真实读法是 <c>City.leader</c>（CityPanelWindow「城主」行同源）。</summary>
+        private static Actor CaptainOf(Kingdom k)
+        {
+            try { return k != null && k.capital != null ? k.capital.leader : null; }
+            catch (System.Exception) { return null; }
+        }
+
+        /// <summary>读演员名；读不到（null / "?"）一律退回 fallback。</summary>
+        private static string SafeActorName(Actor a, string fallback)
+        {
+            if (a == null) return fallback;
+            string n = GameHelpers.SafeName(a);
+            return string.IsNullOrEmpty(n) || n == "?" ? fallback : n;
+        }
+
+        /// <summary>{city}：首都名；无首都退本国名。</summary>
+        private static string CapitalNameOf(Kingdom k, string fallback)
+        {
+            try
+            {
+                if (k != null && k.capital != null)
+                {
+                    string n = GameHelpers.SafeCityName(k.capital);
+                    if (!string.IsNullOrEmpty(n) && n != "?") return n;
+                }
+            }
+            catch (System.Exception) { }
+            return fallback;
+        }
+
+        /// <summary>{noble}：本国最显赫的贵族——先按军衔（城主 &gt; 其他），同军衔按个人财富 money 取最富者，
+        /// 财富相同再按 actor id 小者（确定性，刷新不会换人）。国王本人不算；无城无贵族退国王名。</summary>
+        private static string NobleNameOf(Kingdom k, string fallback)
+        {
+            try
+            {
+                if (k == null) return fallback;
+                Actor king = KingOf(k);
+                var cities = k.cities;
+                if (cities == null) return fallback;
+                Actor best = null;
+                int bestWealth = int.MinValue;
+                long bestId = long.MaxValue;
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    City c = cities[i];
+                    if (c == null) continue;
+                    Actor leader = null;
+                    try { leader = c.leader; } catch (System.Exception) { leader = null; }
+                    if (leader == null) continue;
+                    if (king != null && ReferenceEquals(leader, king)) continue;   // 国王不算贵族
+                    int w = 0;
+                    try { w = leader.money; } catch (System.Exception) { w = 0; }
+                    long id = 0L;
+                    try { id = leader.getID(); } catch (System.Exception) { id = 0L; }
+                    if (w > bestWealth || (w == bestWealth && id < bestId))
+                    {
+                        best = leader; bestWealth = w; bestId = id;
+                    }
+                }
+                return SafeActorName(best, fallback);
+            }
+            catch (System.Exception) { return fallback; }
+        }
+
+        /// <summary>{heir}：王位继承人。原版无继承人字段 ⇒ 取国王存活的**最年长子女**
+        /// （同岁按 id 小者）；无子女退国王名。</summary>
+        private static string HeirNameOf(Kingdom k, string fallback)
+        {
+            try
+            {
+                Actor king = KingOf(k);
+                if (king == null) return fallback;
+                var kids = king.getChildren(false);
+                if (kids == null) return fallback;
+                Actor best = null;
+                int bestAge = int.MinValue;
+                long bestId = long.MaxValue;
+                foreach (var kid in kids)
+                {
+                    if (kid == null) continue;
+                    bool alive = false;
+                    try { alive = kid.isAlive(); } catch (System.Exception) { alive = false; }
+                    if (!alive) continue;
+                    int age = 0;
+                    try { age = kid.getAge(); } catch (System.Exception) { age = 0; }
+                    long id = 0L;
+                    try { id = kid.getID(); } catch (System.Exception) { id = 0L; }
+                    if (age > bestAge || (age == bestAge && id < bestId))
+                    {
+                        best = kid; bestAge = age; bestId = id;
+                    }
+                }
+                return SafeActorName(best, fallback);
+            }
+            catch (System.Exception) { return fallback; }
         }
 
         /// <summary>【2026-10-26】{kingdom_b} 专用：另一个活着的国家名（首都最近者优先，同距取 id 小的）。

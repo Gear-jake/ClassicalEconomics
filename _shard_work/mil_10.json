@@ -1,0 +1,455 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_banner_torn",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "军旗上的洞",
+   "营中的军旗被箭穿了个洞，掌旗的兵说这是不祥，要重做一面。军中说旗还在，别换。",
+   "重制军旗，祭而后用",
+   "出金重制，祭而后用。",
+   "新旗升起时，掌旗的把旧旗叠好，压在自己的枕下。",
+   "补其洞，旗不离营",
+   "不重制，补洞。",
+   "洞补上了，旗在风里还是一面旧旗。",
+   "The Hole in the Banner",
+   "An arrow punched a hole through the standard; the bearer calls it an omen and wants a new one.",
+   "Make a new one, bless it",
+   "Spend gold on a new standard and a rite.",
+   "As the new flag rose, he folded the old one under his pillow.",
+   "Patch the hole",
+   "No new flag; sew it.",
+   "The hole was patched, and in the wind it was still the old flag."
+  ],
+  [
+   "ml_military_farm",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0,
+    "minPop": 200
+   },
+   {
+    "treasuryGdpRatio": 0.012,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   "军屯的地",
+   "和平年间，边地有大片荒地无人耕种。军中提议让退役的兵去屯田，官给种子与牛。",
+   "开军屯，给种给牛",
+   "出金开屯，给种给牛。",
+   "第一年收的粮，够边军吃两个月。",
+   "不屯，荒地任其荒",
+   "不屯，荒地照旧。",
+   "三年后那片地长满了荆棘，边军还得买粮。",
+   "Soldier Farms",
+   "Peacetime leaves wide waste on the frontier; the army proposes settling discharged men with seed and oxen.",
+   "Open military farms",
+   "Spend gold on seed and oxen.",
+   "The first harvest fed the frontier garrison two months.",
+   "Leave the waste",
+   "No farms.",
+   "Three years later it was thorn, and the garrison still bought grain."
+  ],
+  [
+   "ml_old_regiment_name",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1
+   },
+   "撤编的老营",
+   "老营要撤编，营中的旗、鼓、名册都要并进新营。老兵说这营的名字跟了一百二十年，不能就这么没了。",
+   "留其营名，并入新营",
+   "留营名，并入新营。",
+   "新营的旗上，同时绣了两个名字。",
+   "尽撤其名，只留新营",
+   "尽撤其名。",
+   "老营的名字从此只在旧名册里。",
+   "The Regiment to Be Disbanded",
+   "An old regiment is to be broken up; its flag, drum and rolls all merged away. The veterans say the name has followed a hundred and twenty years.",
+   "Keep the name in the new regiment",
+   "Keep it and merge.",
+   "The new colour carried two names.",
+   "Strike the name",
+   "Dissolve it entirely.",
+   "The old name survived only in a closed ledger."
+  ],
+  [
+   "ml_veteran_parade",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": -0.002,
+    "citizenWealthRatio": -0.012
+   },
+   "凯旋的队列",
+   "凯旋的队列要经过四道街，老兵们说要走完整条路，走到王宫的台阶下才算完。",
+   "许其行全路，亲迎于阶",
+   "许其行全路，亲迎于阶。",
+   "队列走了两个时辰，台阶下跪了一片白发的兵。",
+   "令其半路收队，省其工夫",
+   "令其半路收队。",
+   "队列在第三道街转了弯，围观的人渐渐散了。",
+   "The Triumphal March",
+   "Four streets to walk and the veterans insist on the whole road, up to the palace steps.",
+   "Let them walk it all, greet them below",
+   "Grant the full route and meet them at the steps.",
+   "Two hours of marching, and a field of white-haired men knelt at the steps.",
+   "Stop them halfway",
+   "Halt the column at the third street.",
+   "It turned off at the third street, and the crowd drifted away."
+  ],
+  [
+   "ml_army_brewery",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "军中酿酒",
+   "军中自酿的淡酒一天能出六缸，兵丁说这比水强，军医说这比水糟。",
+   "禁酿其酒，代以姜汤",
+   "禁酿，代以姜汤。",
+   "姜汤上了营，夜里的咳嗽少了。",
+   "许其自酿，限量而已",
+   "许酿，限量。",
+   "限了量，缸数照旧，只是每天多了一句吵。",
+   "Brewing in the Camp",
+   "Six vats a day of thin beer; the men say it beats water, the surgeon says it is worse.",
+   "Ban it, issue ginger broth",
+   "Ban the brewing; brew ginger.",
+   "Ginger went round, and the night coughs eased.",
+   "Allow it, with limits",
+   "Permit it in limited quantity.",
+   "The limits held on paper and the vats held six."
+  ],
+  [
+   "ml_army_school",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "atWar": 0,
+    "nobleCountMin": 3
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.015
+   },
+   "武学的讲堂",
+   "和平年间，{kingdom}设武学教子弟兵法。贵族们争着送子入堂，可教兵法的人，只有一位退下来的老将。",
+   "延聘老将，广收学子",
+   "出金延聘，广收学子。",
+   "讲堂坐满了，老将第一课讲的是怎么不打仗。",
+   "不设讲堂，各家家学",
+   "不设讲堂，各家家学。",
+   "各家自教，兵法学成了家传的秘本。",
+   "The Military Academy",
+   "In peacetime an academy teaches the art of war; the nobles compete to enter, and the only teacher is one retired general.",
+   "Hire the general, take all comers",
+   "Spend gold and fill the hall.",
+   "The hall filled, and his first lecture was on how not to fight.",
+   "No academy, private tutors",
+   "Let each house teach its own.",
+   "The art became a family secret in a dozen houses."
+  ],
+  [
+   "ml_garrison_town",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0,
+    "minPop": 250
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "citizenWealthRatio": 0.015
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "要塞旁的镇子",
+   "要塞旁长出一个镇子，酒肆、赌坊、成衣铺都有。守将说这些人靠兵吃饭，也该给兵出点钱。",
+   "设市征税，另立军规",
+   "设市征税，另立军规。",
+   "镇上的铺子纳了税，营里少了三成私斗。",
+   "不设市税，任其自长",
+   "不设市税，任其自长。",
+   "镇子越长越大，赌坊的债主开始进营讨账。",
+   "The Town Beside the Fort",
+   "A town has grown against the fort with taverns, gambling houses and tailors; the commander says they live off the soldiers.",
+   "Tax the market, post rules",
+   "Levy the town and set camp rules.",
+   "The shops paid, and private brawls fell three tenths.",
+   "Let it grow untaxed",
+   "No levy.",
+   "The town grew, and gambling creditors began coming into camp to collect."
+  ],
+  [
+   "ml_army_widows_land",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "阵亡者的田",
+   "阵亡兵士的田无人耕种，按例该收归官。乡里说他们的妻儿还在那块地上，收了田就是收了命。",
+   "许其妻儿承种，免赋三年",
+   "许其承种，免赋三年。",
+   "田里的麦照种，寡妇门前第一次有了牛。",
+   "照例收归官，另行分授",
+   "照例收归，另授他人。",
+   "田换了主人，那片村子第二年少了七户人。",
+   "Fields of the Fallen",
+   "The fields of the dead lie untilled and by rule revert to the crown; the village says widows and children still stand on them.",
+   "Let the families keep them, three years untaxed",
+   "Grant it.",
+   "The wheat went in, and a widow's yard had an ox for the first time.",
+   "Revert and regrant as usual",
+   "Take them back.",
+   "The fields changed hands, and the village lost seven households the next year."
+  ],
+  [
+   "ml_drum_signal",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "战鼓的皮",
+   "战鼓的皮裂了，鼓手说这面鼓跟着打了十一年，换个新的，声音就不对了。",
+   "重蒙旧鼓，另备一面",
+   "出金重蒙旧鼓，另备一面。",
+   "旧鼓重蒙之后，第一声就让前排的人挺直了腰。",
+   "换新鼓，将就用",
+   "换新鼓，旧鼓弃之。",
+   "新鼓声音太脆，冲阵时听着像在打点。",
+   "The Drum Skin",
+   "The skin has split after eleven years of battles; the drummer says a new one will not sound right.",
+   "Reskin the old drum, keep a spare",
+   "Spend gold on the old shell and a spare.",
+   "Reskinned, its first note straightened the front rank.",
+   "Take a new drum",
+   "Replace it.",
+   "The new drum was too bright, and the charge sounded like a count."
+  ],
+  [
+   "ml_army_muster_parade",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 0,
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": -0.002,
+    "citizenWealthRatio": -0.012
+   },
+   "复苏年的校阅",
+   "复苏之年，军中请办一场校阅，让百姓看看兵还在。军需官说一场校阅要花掉半个月的饷。",
+   "办校阅，许民观之",
+   "出金办校阅，许民观。",
+   "校阅那日，城墙上看的人挤满了三面。",
+   "不办校阅，钱留饷银",
+   "不办，钱留饷。",
+   "饷银足了，城里那年没听见一声号。",
+   "The Muster in the Recovery Year",
+   "The army asks to parade so the people can see there are still soldiers; the quartermaster says it costs half a month's pay.",
+   "Hold the parade, let them watch",
+   "Spend gold and open the walls.",
+   "On the day, three sides of the wall were packed.",
+   "No parade, keep the pay",
+   "Skip it.",
+   "The pay was full, and the city heard no bugle that year."
+  ],
+  [
+   "ml_army_veteran_tavern",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minYear": 4
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "老兵开的酒馆",
+   "城里新开一家酒馆，掌柜的是个断了三根手指的老兵，墙上挂着旧营的号牌。",
+   "赐其匾额，许其营中往来",
+   "赐匾额，许其营中往来。",
+   "匾额挂上那日，营里的兵去了大半，酒馆的号牌被擦得发亮。",
+   "不闻不问，任其自营",
+   "不闻不问。",
+   "酒馆开了半年，号牌上积了灰。",
+   "The Veteran's Tavern",
+   "A new tavern whose keeper lost three fingers and whose wall holds an old company's tally board.",
+   "Grant a plaque, let the camp visit",
+   "Give a plaque and free passage for soldiers.",
+   "The day it hung, half the camp came, and the tally board shone.",
+   "Leave it alone",
+   "No notice.",
+   "Six months on, the board was grey with dust."
+  ],
+  [
+   "ml_army_scaling_wall",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1,
+    "captainLoyaltyMax": 45
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "先登的赏",
+   "攻城前夜，军中议先登之赏。赏得太轻没人上，赏得太重则人人抢功。",
+   "重赏先登，另录其名于碑",
+   "重赏先登，另录名于碑。",
+   "第二日有人先登，第十日他的名字刻在了城门内侧。",
+   "照旧例赏，不多不少",
+   "照旧例。",
+   "先登的还是有人上，只是那年之后，先登的赏再没人提过。",
+   "The Reward for First Up",
+   "On the eve of the assault the camp argues the price of being first over the wall: too little and no one goes, too much and everyone claims it.",
+   "Pay heavily, carve the names",
+   "Pay well and cut the names in stone.",
+   "One man went up the next day; ten days later his name was carved inside the gate.",
+   "Keep the old rate",
+   "Pay by precedent.",
+   "Men still went up, and after that year no one spoke of the reward again."
+  ],
+  [
+   "ml_army_winter_kit",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1,
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "citizenWealthRatio": -0.022
+   },
+   "过冬的毡",
+   "入冬前要发毡衣，库里只够一半。军需官说剩下的发旧毡，旧毡已经补过四年。",
+   "买新毡，另补旧者",
+   "出金买新毡，旧毡另补。",
+   "新毡发下去那日，营里第一次听见有人说“这个冬天能过”。",
+   "只发旧毡，不置新",
+   "不发新毡。",
+   "旧毡补了第四层，还是从肩上裂开。",
+   "Felt for the Winter",
+   "Half the winter felt is in store; the rest would be four-year-old patched stuff.",
+   "Buy new felt, patch the old",
+   "Spend gold on new felt and repairs.",
+   "The day it was issued, someone in camp said the winter could be survived.",
+   "Old felt only",
+   "No new felt.",
+   "The fourth patch split at the shoulder anyway."
+  ]
+ ]
+}

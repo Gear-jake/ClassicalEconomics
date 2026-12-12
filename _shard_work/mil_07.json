@@ -1,0 +1,449 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_field_hospital",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "伤兵棚",
+   "伤兵棚一天抬进六十人，只有一个军医和两个学徒。军医说再这样下去，最忙的不是刀，是锯。",
+   "增设医棚，广收学徒",
+   "出金设棚，招学徒。",
+   "三座新棚立起来，锯声还是响，人少死了几十。",
+   "不动，把轻伤赶回营",
+   "不加人，轻伤回营。",
+   "轻伤的回了营，三日后又抬回来，抬回来的是重伤。",
+   "The Wounded Shed",
+   "Sixty men a day and one surgeon with two apprentices; he says the busiest tool is not the sword but the saw.",
+   "More sheds, more apprentices",
+   "Spend gold on sheds and training.",
+   "Three new sheds went up; the saw still worked, and dozens fewer died.",
+   "Send the lightly wounded back",
+   "No extra hands.",
+   "They returned to camp, came back three days later, this time badly."
+  ],
+  [
+   "ml_arrow_wound",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "拔箭头",
+   "军医要拔箭头，需一壶烈酒与一块烧红的铁。酒在三十里外的镇上，伤兵已经开始发热。",
+   "遣快马取酒，另备烙铁",
+   "遣快马取酒，备烙铁。",
+   "酒取回来了，烙铁烫上去时，伤兵咬着皮带没出声。",
+   "以水代之，速拔其箭",
+   "不取酒，以水代之。",
+   "箭拔出来了，三日后的伤口开始发黑。",
+   "Arrowheads",
+   "A jar of strong liquor and a red-hot iron; the liquor is in a town thirty li off and the man is already feverish.",
+   "Send for the liquor, heat the iron",
+   "Ride for it and prepare the cautery.",
+   "It came back; he bit the strap and made no sound.",
+   "Use water, pull it fast",
+   "Skip the liquor.",
+   "The arrow came out, and the wound went black on the third day."
+  ],
+  [
+   "ml_dead_roll",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "阵亡的名册",
+   "战后要造阵亡名册，书记官写到第三页就停了笔，说这一营的名字他有一半叫得出来。",
+   "亲录其名，各给其家",
+   "出金给各家属，亲录其名。",
+   "名册抄了两份，一份入档，一份刻在营门的石上。",
+   "按册发放，不必亲录",
+   "按册发放，不必亲录。",
+   "抚恤发了，石上没刻名字。",
+   "The Roll of the Dead",
+   "The clerk stops at page three and says he could name half this company himself.",
+   "Write each name, pay each house",
+   "Spend gold on the families and record them by hand.",
+   "Two copies were made, one archived, one cut into the stone at the camp gate.",
+   "Pay by the list",
+   "Issue by the register, no names read.",
+   "The money went out, and no name went into the stone."
+  ],
+  [
+   "ml_gangrene",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "坏死的腿",
+   "军医说这条腿保不住，可这人是个百夫长，他求军医再等三日。",
+   "依医者之言，即断其腿",
+   "依医者之言，即断。",
+   "腿断了，他活了，后来装了条木腿领队。",
+   "等三日，试草药",
+   "等三日，另试草药。",
+   "第三日高热不退，人没救回来。",
+   "Gangrene",
+   "The leg cannot be saved, and the man is a centurion who asks for three more days.",
+   "Cut now, as the surgeon says",
+   "Amputate at once.",
+   "He lived, and later led his file on a wooden leg.",
+   "Wait three days, try herbs",
+   "Wait and try herbs.",
+   "The fever never broke, and he was lost."
+  ],
+  [
+   "ml_pow_camp",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": -1
+   },
+   {
+    "residentsTaxRatio": 0.007,
+    "citizenWealthRatio": -0.02
+   },
+   "战俘的营",
+   "战俘营里关着两千人，粮按最低配给，营中说这样下去冬天要死一半，死了也要埋。",
+   "增其口粮，役之修路",
+   "增粮，役其修路。",
+   "战俘修了三十里路，冬天冻死的只有几十。",
+   "减其口粮，任其冻毙",
+   "不减粮，任其自然。",
+   "冬天过后营里空了一半，路上多了些无名的土堆。",
+   "The Prisoner Camp",
+   "Two thousand men on minimum rations; the camp says half will die by winter, and the dead must still be buried.",
+   "Better rations, put them to road work",
+   "Feed them and use them on the roads.",
+   "They built thirty li of road, and only dozens froze.",
+   "Keep the ration, let winter work",
+   "No increase.",
+   "By spring half the camp was empty and nameless mounds lined the road."
+  ],
+  [
+   "ml_wound_fever",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.022
+   },
+   "营中的热病",
+   "营中起了热病，一天倒十七个。军医说是水，也说是人太挤。管营的要把病人挪去后山。",
+   "移病者于后山，另掘新井",
+   "出金移病者，掘新井。",
+   "后山的棚子搭了三日，热病止住了。",
+   "不挪，照旧宿营",
+   "不挪，怕乱了编制。",
+   "热病蔓延到六个营，编制也没保住。",
+   "Fever in the Camp",
+   "Seventeen down in a day; the surgeon blames the water and the crowding, and the camp wants the sick moved to the hills.",
+   "Move them, dig new wells",
+   "Spend gold on shelters and a new well.",
+   "The hill sheds took three days, and the fever stopped.",
+   "Keep the order of battle",
+   "No moves; it would break the roster.",
+   "The fever reached six companies, and the roster broke anyway."
+  ],
+  [
+   "ml_soldier_pay_family",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "代领的饷",
+   "士卒在前线，饷银由家里代领。有个村的里正代领了十一户的饷，人跑了。",
+   "改由军中直发其家",
+   "改由军中直送其家。",
+   "饷银送到村口，十一户人家第一次看见自己的名字写在封皮上。",
+   "责令里正赔补，不改革",
+   "责令里正赔，不改旧法。",
+   "里正赔了一半，另一半个个都说不清。",
+   "Pay Collected by the Headman",
+   "Rations and pay go through the village headman; one collected for eleven households and ran.",
+   "Pay the families directly",
+   "Send it from the army to each house.",
+   "It arrived at the village gate, and eleven households saw their own names on the packets.",
+   "Make the headman repay",
+   "No change to the system.",
+   "He repaid half; no one could explain the other half."
+  ],
+  [
+   "ml_amputee_work",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "独臂的匠人",
+   "和平后，营里裁下的伤残兵无处可去。有个独臂的老兵在城里开了个修弓的摊子，生意不错。",
+   "设伤残作坊，官给其本",
+   "出金设作坊，给本钱。",
+   "作坊开了三间，修弓修甲，还收学徒。",
+   "任其自谋，不设作坊",
+   "不设作坊，任其自谋。",
+   "城门口多了几个乞讨的旧兵。",
+   "The One-Armed Bowyer",
+   "After the peace the discharged cripples have nowhere to go; one old soldier opened a bow-repair stall and does well.",
+   "Fund a workshop for cripples",
+   "Spend gold on premises and tools.",
+   "Three shops opened, repairing bows and mail, and taking apprentices.",
+   "Let them fend",
+   "No workshop.",
+   "A few old soldiers began begging at the gate."
+  ],
+  [
+   "ml_burial_field",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "埋骨之地",
+   "战后的尸首堆在城外，官府要划一块地埋。乡人不肯让地，说埋了兵，地就荒了。",
+   "买地立碑，岁祭之",
+   "出金买地立碑，岁岁致祭。",
+   "碑立起来，每年清明有人来烧纸。",
+   "就地掩埋，不立碑",
+   "就地掩埋，不立碑。",
+   "土堆平了，第二年就分不清哪块是田哪块是坟。",
+   "A Field for the Dead",
+   "Bodies stacked outside the walls and the villages refuse land, saying a soldier's grave ruins a field.",
+   "Buy the land, raise a stone",
+   "Spend gold, mark it, and hold a yearly rite.",
+   "The stone went up, and paper money burns there every spring.",
+   "Bury them where they lie",
+   "No stone.",
+   "The mounds flattened, and by next year no one could tell field from grave."
+  ],
+  [
+   "ml_plague_camp",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1,
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.012
+   },
+   {
+    "citizenWealthRatio": -0.025,
+    "residentsTaxRatio": 0.008
+   },
+   "营中的疫",
+   "营中起了疫，一天死三十。军中说拔营走，军医说拔营就是把疫带到下一个城。",
+   "就地隔离，另调药材",
+   "就地隔离，调药材。",
+   "营封了二十日，疫止住了，死了四百。",
+   "拔营他徙，弃其病者",
+   "拔营，弃病者于后。",
+   "营走了，疫跟着走了三个城。",
+   "Plague in the Camp",
+   "Thirty dead a day; the staff wants to break camp, the surgeon says moving carries the plague to the next town.",
+   "Isolate, call for medicine",
+   "Spend gold on quarantine and drugs.",
+   "Twenty days sealed, the plague stopped, four hundred dead.",
+   "Break camp, leave the sick",
+   "Move out and abandon them.",
+   "The camp moved, and the plague moved with it through three towns."
+  ],
+  [
+   "ml_funeral_pay",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "一口薄棺",
+   "阵亡的兵按例给一口薄棺，可木料涨价，今年只够一半。军中说剩下的用席子卷。",
+   "补足棺木，不用席",
+   "出金补足棺木。",
+   "棺材一口口抬出去，抬棺的人排了半条街。",
+   "以席代之，省其费",
+   "不补，以席代之。",
+   "席子卷着抬出去，路上没有声音。",
+   "A Cheap Coffin",
+   "Regulation allows one plain coffin each; timber is dear and only half the number can be had.",
+   "Buy the rest of the coffins",
+   "Spend gold on the shortfall.",
+   "They went out one by one, and the bearers filled half a street.",
+   "Use matting",
+   "No purchase; wrap them in mats.",
+   "They went out in mats, and the road was silent."
+  ],
+  [
+   "ml_veteran_hand",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "老兵的手艺",
+   "一位老兵能徒手修弩机，军中请他回来教，他说可以，但要带着他的手艺卖钱。",
+   "聘其为教习，许其专利",
+   "聘为教习，许其专利。",
+   "他教了三十个徒弟，弩机的修法从此有了谱。",
+   "令其无偿传授",
+   "令其无偿传授。",
+   "他教了一半，剩下的带进了棺材。",
+   "The Veteran's Craft",
+   "One old soldier can true a crossbow lock by hand; he will teach, but wants to sell the craft as well.",
+   "Hire him, let him hold the patent",
+   "Make him instructor and grant the right.",
+   "Thirty apprentices learned, and crossbow repair had a manual at last.",
+   "Order him to teach for nothing",
+   "Make it unpaid.",
+   "He taught half and took the rest to his grave."
+  ],
+  [
+   "ml_therapy_wine",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minYear": 3
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "药酒",
+   "军医要用药酒，须得十坛烈酒泡草药。管库的说酒是军需，动一坛要报批。",
+   "立药酒之例，岁给其数",
+   "立例，岁给药酒。",
+   "药酒备好那年冬天，冻伤的人少了一半。",
+   "不动军酒，以水泡之",
+   "不动，以水泡。",
+   "药泡了水，效力不到三成。",
+   "Medicinal Wine",
+   "The surgeon needs ten jars of spirits for herbs; the store says liquor is a military good and needs approval.",
+   "Set a yearly allowance",
+   "Establish a standing supply.",
+   "That winter frostbite cases halved.",
+   "Steep it in water",
+   "No liquor; use water.",
+   "The herbs gave less than a third of their strength."
+  ]
+ ]
+}

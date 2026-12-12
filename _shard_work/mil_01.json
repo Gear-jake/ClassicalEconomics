@@ -1,0 +1,410 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_river_convoy",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   "河上的粮船",
+   "前线的粮船在浅滩搁了十七艘，纤夫说水位比去年低两尺。军中已按半粮配给，还剩十二日。",
+   "雇纤夫加钱，昼夜抢运",
+   "出金雇纤夫，昼夜不停。",
+   "粮船在第九日靠岸，一袋没湿。",
+   "就地征粮于沿河村落",
+   "不运了，就地征沿河的粮。",
+   "村落的粮仓空了，秋后的种子也没了。",
+   "Grain Boats on the Shallows",
+   "Seventeen grain boats grounded on a shoal and the water is two feet lower than last year; the army is on half rations with twelve days left.",
+   "Pay the haulers, run day and night",
+   "Spend gold on extra haulers around the clock.",
+   "The boats docked on the ninth day, not a sack wet.",
+   "Requisition the riverside villages",
+   "Stop hauling and take grain from the villages.",
+   "Their granaries emptied, and the seed for spring went with it."
+  ],
+  [
+   "ml_salt_meat",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "腌肉的桶",
+   "军中的腌肉桶漏了卤，掀开盖子一股臭味。军需官说这批肉还能吃，只是要先煮三遍。",
+   "整批弃之，另调新肉",
+   "整批弃掉，另调新腌肉。",
+   "新肉到营那日，火头军切了一整夜的肉。",
+   "煮三遍照吃",
+   "不弃，命火头军多煮几遍。",
+   "三遍煮完，肉是熟了，营里当夜有四十人起夜。",
+   "The Pickle Barrels",
+   "The brine leaked and the barrels stink; the quartermaster says the meat is edible if boiled three times.",
+   "Dump it, call for fresh",
+   "Throw the lot out and requisition good meat.",
+   "The new meat arrived and the cooks cut all night.",
+   "Boil it three times",
+   "Keep it and boil it well.",
+   "Boiled through, it was cooked, and forty men were up all night."
+  ],
+  [
+   "ml_arrow_shortage",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.007
+   },
+   "箭不够了",
+   "一场遭遇战打完，箭壶见底。军械官说库里只剩两万支，按这个打法，撑不过一个月。",
+   "设夜工赶制箭杆",
+   "出金设夜工，三班造箭。",
+   "一个月后，库里堆了八万支新箭。",
+   "令士卒回收敌箭",
+   "不造新箭，命士卒战后收箭。",
+   "士卒在战场上捡了半个月，捡回两万支，半数不能用。",
+   "Running Out of Arrows",
+   "One skirmish emptied the quivers; the armourer says twenty thousand remain, less than a month at this rate.",
+   "Night shifts for arrow shafts",
+   "Spend gold on three shifts of fletchers.",
+   "A month later the store held eighty thousand new shafts.",
+   "Recover enemy arrows",
+   "No new production; collect after battle.",
+   "Half a month of gathering brought twenty thousand, half unusable."
+  ],
+  [
+   "ml_horse_fodder",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "马槽见底",
+   "骑兵的马槽见了底，草料车还堵在五十里外。马夫说再两天，马就要掉膘，掉了膘就冲不起来。",
+   "出金就近买草料",
+   "出金就近高价买草。",
+   "草料当日进营，马在槽前站了一夜。",
+   "杀老马省草",
+   "杀老马省草料，留壮马。",
+   "杀了二十七匹老马，营里吃了三天肉，骑兵少了二十七骑。",
+   "Empty Mangers",
+   "The cavalry mangers are bare and the fodder carts are fifty li out; two more days and the horses lose flesh and their charge.",
+   "Buy fodder locally at any price",
+   "Pay the local price today.",
+   "The fodder came in that day and the horses stood at the mangers all night.",
+   "Kill the old horses",
+   "Cull them to save fodder.",
+   "Twenty-seven were killed, the camp ate meat three days, and the cavalry lost twenty-seven mounts."
+  ],
+  [
+   "ml_water_wagon",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "运水的水车",
+   "行军至旱地，水车三辆坏了两辆。军中说按现在的配给，每人每日半碗，饮马还要另算。",
+   "修水车，掘井取水",
+   "出金修车掘井。",
+   "井出水那天，士卒排着队，一桶一桶提。",
+   "减水配给，速行前进",
+   "不减车，减水配给，加速行军。",
+   "两天后有人倒在路上，军医说是渴的。",
+   "The Water Carts",
+   "Two of three carts broke on dry ground; at present ration each man gets half a bowl, and the horses are counted separately.",
+   "Repair the carts, dig wells",
+   "Spend gold on repairs and a well.",
+   "The day the well flowed, the men queued bucket by bucket.",
+   "Cut the ration, march faster",
+   "Keep the carts, halve the water, move quicker.",
+   "Two days later men fell on the road, and the surgeon said thirst."
+  ],
+  [
+   "ml_bridge_burn",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "拆桥还是守桥",
+   "敌军在前，我军在后，中间一座木桥。工兵问：烧桥断敌，还是留桥自退？",
+   "烧桥断敌",
+   "烧桥，断其来路。",
+   "桥烧了一夜，火光映得两岸通红。",
+   "留桥，另设伏兵",
+   "不烧桥，伏兵于桥侧。",
+   "敌军过桥时伏兵四起，桥还在，人没了。",
+   "Burn the Bridge or Hold It",
+   "Enemy ahead, our column behind, one wooden bridge between; the engineers ask whether to burn it or keep it for retreat.",
+   "Burn it",
+   "Put it to the torch.",
+   "It burned all night and lit both banks red.",
+   "Keep it, set an ambush",
+   "No fire; hide troops at the approach.",
+   "The enemy came over the bridge into an ambush; the bridge stood, the men did not."
+  ],
+  [
+   "ml_siege_bread",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.007
+   },
+   "围城的面包",
+   "围城已四十日，城里开始吃马。城外的我军也没好到哪去：随军的面包房一天只能烤两炉。",
+   "加派面包炉，昼夜烤",
+   "出金加炉加人，昼夜烤。",
+   "面包出炉的香味飘到城墙上，第二日城里降了三百人。",
+   "断其水源，不烤面包",
+   "不烤面包，转而掘渠断其水源。",
+   "渠挖了三日，城里开始用雨水。",
+   "Bread at the Siege",
+   "Forty days of siege and the town is eating horses; outside, our field ovens manage two batches a day.",
+   "Add ovens, bake round the clock",
+   "Spend gold on ovens and bakers.",
+   "The smell reached the wall, and three hundred surrendered next day.",
+   "Cut their water instead",
+   "No bread; dig a channel to divert their water.",
+   "Three days of digging, and the town turned to rainwater."
+  ],
+  [
+   "ml_fodder_fire",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "草料场的火",
+   "草料场半夜起火，烧了一整垛。军中说可能是敌探，也可能是自己人抽烟。守场的卒子已经绑了。",
+   "重建草场，另立禁火令",
+   "出金重建，立禁火令。",
+   "新垛堆好那日，场内立了三块禁火石。",
+   "严刑审卒，以儆效尤",
+   "不重建，先审守卒。",
+   "审了七天，卒子招了，草料还是烧了。",
+   "Fire in the Fodder Yard",
+   "A stack burned at night; the camp suspects a spy, or a careless pipe. The watchman is already tied up.",
+   "Rebuild, forbid fire",
+   "Spend gold on a new stack and a strict fire order.",
+   "The new stack went up with three no-fire stones around it.",
+   "Interrogate the watchman",
+   "No rebuilding; question the guard first.",
+   "Seven days of questioning got a confession, and the fodder was still ash."
+  ],
+  [
+   "ml_shoe_leather",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "烂了的鞋",
+   "行军三月，半营士卒的鞋底磨穿，有人用布裹脚。军医说这样再走一百里，脚就废了。",
+   "赶制军鞋，先发前军",
+   "出金赶制军鞋，先发前军。",
+   "新鞋发下去那日，前军的行军速度快了两成。",
+   "令士卒自补，不问",
+   "不制鞋，令士卒自补。",
+   "有人用马皮裹脚，走了三十里就掉了队。",
+   "Worn-Out Boots",
+   "Three months of marching and half the company has through-soles; some wrap their feet in cloth.",
+   "Make boots, issue to the van",
+   "Spend gold and outfit the leading companies first.",
+   "The day the boots came, the van moved a fifth faster.",
+   "Let them mend their own",
+   "No issue; they patch what they have.",
+   "Some wrapped their feet in horsehide and fell out after thirty li."
+  ],
+  [
+   "ml_mule_plague",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "驮骡的病",
+   "辎重队的驮骡死了十一头，兽医说是水的问题。剩下的骡子开始不肯饮水，队伍一日只走二十里。",
+   "换水源，另购驮畜",
+   "出金换水源，补买驮畜。",
+   "队伍重新日行四十里，兽医在河边立了块木牌。",
+   "驱骡强行，按里程罚",
+   "不改水源，按里程催赶。",
+   "又死了六头，辎重丢在路上。",
+   "Sick Mules",
+   "Eleven pack mules died and the vet blames the water; the rest refuse to drink and the column covers twenty li a day.",
+   "Change the water, buy mules",
+   "Spend gold on clean water and fresh animals.",
+   "The column made forty li again, and the vet set a wooden sign at the river.",
+   "Drive them harder",
+   "Keep the water and enforce the daily distance.",
+   "Six more died, and loads were left on the road."
+  ],
+  [
+   "ml_field_kitchen",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "野灶的烟",
+   "野灶的烟太大，白日里一升火，十里外都看得见。斥候说昨日敌骑已经摸到了烟柱的分岔处。",
+   "改烧无烟炭，分灶散炊",
+   "出金买无烟炭，分灶散炊。",
+   "烟散了，敌骑在草原上转了两天没找着。",
+   "改在夜间造饭",
+   "不改炭，改在夜里造饭。",
+   "夜里生火，队伍白天困得睁不开眼。",
+   "Smoke from the Field Kitchens",
+   "The smoke is so thick that a fire by day can be seen ten li off; scouts say enemy horse already reached the fork of the column.",
+   "Smokeless charcoal, scattered fires",
+   "Spend gold on charcoal and split the cooking.",
+   "The smoke thinned, and the enemy horse rode in circles for two days.",
+   "Cook at night",
+   "Keep the fuel, move the cooking to darkness.",
+   "Fires at night left the column bleary-eyed by day."
+  ],
+  [
+   "ml_ammunition_wet",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "受潮的火药",
+   "雨下了四天，火药桶进了水。军械官挖开桶口，倒出来的是一层黑泥，能用的不到三成。",
+   "重购干药，另砌防潮库",
+   "出金重购，另砌高台干库。",
+   "新库落成，火药桶离地三尺，雨天也不怕。",
+   "命士卒炒干再用",
+   "不重购，命士卒炒干。",
+   "炒了三日，炸了一次，伤了两个火头军。",
+   "Wet Powder",
+   "Four days of rain got into the barrels; the armourer opens one and finds black mud, less than a third usable.",
+   "Buy dry powder, build a dry store",
+   "Spend gold on fresh stores and a raised magazine.",
+   "The new magazine held the barrels three feet off the ground, rain or not.",
+   "Dry it over pans",
+   "No purchase; have the men pan-dry it.",
+   "Three days of drying, one flash, two cooks burned."
+  ]
+ ]
+}

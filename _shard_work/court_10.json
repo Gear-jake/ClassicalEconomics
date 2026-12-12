@@ -1,0 +1,246 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_tapestry_repair",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "褪色的挂毯",
+   "正殿的挂毯褪了一半颜色，那是先王从南边带回来的。绣工说修要三年，换要三个月。",
+   "付绣工三年，原样修复",
+   "出金延请绣工，慢修原物。",
+   "三年后挂毯重新上墙，颜色虽旧，却一处没走样。",
+   "换一幅新的，图个鲜亮",
+   "另织一幅新的，三月即成。",
+   "新挂毯鲜亮，只是南边的纹样只剩了轮廓。",
+   "The Faded Tapestry",
+   "Half its colour gone, a tapestry the old king brought from the south; the embroiderers say three years to restore, three months to replace.",
+   "Pay for three years",
+   "Spend gold and restore the original slowly.",
+   "Three years on it went back up, faded but not one thread misplaced.",
+   "Hang a new one",
+   "Weave a fresh one in three months.",
+   "The new hangings shone, though the southern figures were only outlines."
+  ],
+  [
+   "ct_court_well_wish",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minYear": 3
+   },
+   {
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   "井边的红绳",
+   "宫里那口老井边系满了红绳，宫人求子、求平安。掌事的说这不合规矩，要清一清。",
+   "许其留存，另立一龛",
+   "不清理，另立一小龛。",
+   "红绳越系越多，龛前的香一直没断。",
+   "尽数清理，以正宫规",
+   "一并清理，禁再系绳。",
+   "井边干净了，宫人改在袖里藏线头。",
+   "Red Threads at the Old Well",
+   "The old palace well is thick with red threads for children and safe return; the steward says it breaks protocol.",
+   "Leave them, add a niche",
+   "Don't clear it; set up a small niche.",
+   "Threads kept coming, and the incense never went out.",
+   "Clear them all",
+   "Strip the well and forbid new threads.",
+   "The well stood clean, and servants began keeping thread in their sleeves."
+  ],
+  [
+   "ct_court_wine_cellar",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 0
+   },
+   {
+    "treasuryGdpRatio": -0.002,
+    "goodwillAll": 2
+   },
+   {
+    "treasuryGdpRatio": 0.006,
+    "citizenWealthRatio": -0.012
+   },
+   "地窖的头酒",
+   "产年好，地窖里存了三十年的头酒。有商人愿以十倍价买断，说是献给邻国的王。",
+   "留作国宴，不卖",
+   "不卖，留作国宴与赐赏。",
+   "国宴上开了三坛，邻国使节喝完问这酒怎么卖。",
+   "卖其半数，得十倍价",
+   "卖一半，得十倍价入内库。",
+   "钱入内库，国宴上只剩兑了水的酒。",
+   "First Pressing in the Cellar",
+   "A good year left thirty-year wine in the cellar; a merchant offers ten times its price for a neighbouring king.",
+   "Keep it for state banquets",
+   "Refuse; hold it for banquets and gifts.",
+   "Three jars were opened; the envoy drank and asked the price.",
+   "Sell half at ten times",
+   "Sell half into the privy purse.",
+   "The money came in, and the banquet wine was cut with water."
+  ],
+  [
+   "ct_court_scholar_pension",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMin": 0.08
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.012,
+    "goodwillAll": -1
+   },
+   "老学究的俸",
+   "编了二十年国史的老学究要致仕，馆里说按例没有致仕俸，只能一次性给一笔。",
+   "设致仕俸，岁给其半",
+   "出金设致仕俸，岁给半俸。",
+   "老学究拿到第一年的半俸，写了一封谢表，字极工整。",
+   "照例一次给足，不留常例",
+   "按旧例一次给足。",
+   "钱给了，馆里此后没人再提致仕俸三个字。",
+   "The Old Historian's Pension",
+   "Twenty years compiling the national history and no retirement pay exists, only a lump sum.",
+   "Create a half-pay pension",
+   "Spend gold on an annual half-pay.",
+   "He took the first year's payment and wrote a thank-you memorial in very even strokes.",
+   "Pay the lump sum as usual",
+   "Follow precedent, once.",
+   "The money was paid, and no one in the bureau mentioned pensions again."
+  ],
+  [
+   "ct_court_foreign_wife",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -1,
+    "citizenWealthRatio": -0.01
+   },
+   "远嫁来的女子",
+   "一位远邦的贵女嫁到{kingdom}，带来的嫁妆里有十二箱书，没人看得懂。她说想开一所学堂教她的文字。",
+   "许其开学堂",
+   "出金设馆，教其文字。",
+   "三年后城里有了能用两种文字写账的商人。",
+   "令其守内宅，不必外事",
+   "不许开学堂，令其安于内宅。",
+   "十二箱书堆在库房，她的口音一直没变。",
+   "The Bride from Far Away",
+   "A distant noblewoman arrives with twelve crates of books no one can read, and asks to open a school for her script.",
+   "Let her open the school",
+   "Spend gold on a hall and teach the script.",
+   "In three years the city had merchants keeping books in two scripts.",
+   "Keep her in the inner court",
+   "No school; let her settle inside.",
+   "The crates stayed in storage, and her accent never changed."
+  ],
+  [
+   "ct_court_dike_house",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "河堤下的宅子",
+   "萧条之年，河堤下的新宅子卖不出去，掌事提议折价卖给守堤的吏员，说这样堤上才有人看着。",
+   "折价售宅，令其守堤",
+   "折价售予守堤吏员。",
+   "宅子有了灯，堤上的夜巡从此没断过。",
+   "留宅待价，另派人巡堤",
+   "不卖，另派衙役巡堤。",
+   "衙役巡了两个月，第三个月就凑不齐人。",
+   "Houses Under the Embankment",
+   "Unsold new houses sit below the dike; the steward suggests selling them cheap to the dike keepers so someone watches the water.",
+   "Sell cheap to the keepers",
+   "Discount them for the dike men.",
+   "The houses lit up, and the night patrol on the dike never broke.",
+   "Hold for a better price",
+   "Don't sell; post bailiffs to patrol.",
+   "The bailiffs patrolled two months, and in the third could not raise a shift."
+  ],
+  [
+   "ct_court_salt_gift",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "giniMax": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "citizenWealthRatio": 0.015
+   },
+   {
+    "residentsTaxRatio": 0.005,
+    "citizenWealthRatio": -0.012
+   },
+   "赐盐的旧例",
+   "按旧例，岁末宫里要给城中每户赐一小包盐。今年盐价高，掌库问：是照旧赐，还是折成钱？",
+   "照旧赐盐，一户一包",
+   "按旧例赐盐。",
+   "岁末那几日，家家灶台上都有一小包官盐。",
+   "折成钱，省其损耗",
+   "改折现钱，省去损耗。",
+   "钱到手了，家家去买了别的东西，盐罐空着。",
+   "The Custom of Salt",
+   "By old custom each household gets a packet of salt at year's end; salt is dear this year, and the keeper asks whether to give coin instead.",
+   "Give the salt as always",
+   "One packet per household.",
+   "For those days every stove had its official packet.",
+   "Commute it to coin",
+   "Pay cash and save the handling.",
+   "The money was spent on other things and the salt jars stayed empty."
+  ]
+ ]
+}

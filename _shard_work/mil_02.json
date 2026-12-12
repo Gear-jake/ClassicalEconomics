@@ -1,0 +1,412 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_beacon_fire",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "烽燧的柴",
+   "烽燧上的柴堆三年没换，一点就冒烟不起火。守燧的老兵说，去年有一次，烟没起来，敌骑到了十里内才被发现。",
+   "重砌燧台，岁给新柴",
+   "出金重砌，岁给柴薪。",
+   "新燧台点火那日，一缕青烟直上半空，对面山头立刻应了。",
+   "令守卒自采柴薪",
+   "不拨款，令守卒自采。",
+   "守卒上山砍柴，燧台上的柴反倒是湿的。",
+   "Firewood on the Beacon",
+   "Three years of the same wood on the tower; it smokes but will not flame. Last year the alarm never rose and horse came within ten li.",
+   "Rebuild the tower, issue wood yearly",
+   "Spend gold on masonry and an annual wood ration.",
+   "The day it was relit, one column of smoke went up and the next hill answered at once.",
+   "Let the watch gather their own",
+   "No money; they cut their own wood.",
+   "They went up the hill for firewood, and what stayed on the tower was green."
+  ],
+  [
+   "ml_palisade_rot",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "烂掉的木栅",
+   "边寨的木栅栏下段烂了半人高，寨人说和平年间修最省事，一等开战，木料就买不着了。",
+   "趁和平换木，重立栅",
+   "出金换木，重立栅栏。",
+   "新栅立好，寨子里的孩子第一次爬不进去。",
+   "暂以土堆补其缺口",
+   "不换木，以土堆补。",
+   "土堆下了雨就塌，缺口补了三次。",
+   "The Rotten Palisade",
+   "The lower half of the frontier palisade has rotted, and timber costs a third in peacetime.",
+   "Replace the timber now",
+   "Spend gold and re-stake the fence.",
+   "Once it stood, the village children could no longer climb over it.",
+   "Patch with earth",
+   "No timber; pile earth in the gaps.",
+   "The first rain took the piles down, and the gap was patched three times."
+  ],
+  [
+   "ml_fort_well",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "堡里的井",
+   "堡中的井被流沙淤了一半，打水要用绳子量。守将说若被围，这口井撑不过二十日。",
+   "深挖其井，另储水",
+   "出金深挖，另设蓄水。",
+   "井挖到新水层那日，守将亲自下去看了一回。",
+   "命人每日外取，不问其井",
+   "不挖井，每日派人出堡取水。",
+   "取水的队被敌骑截了两次。",
+   "The Well in the Fort",
+   "Sand has silted the well halfway and the rope must be measured; the commander says twenty days under siege and it fails.",
+   "Dig deeper, store water",
+   "Spend gold on the shaft and cisterns.",
+   "The day they hit the new vein, the commander climbed down to see it.",
+   "Fetch water outside daily",
+   "No digging; send a daily water party.",
+   "The party was cut off by horse twice."
+  ],
+  [
+   "ml_watchtower_view",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "望楼的视线",
+   "望楼前的树长了十年，正好挡在山口的方向。哨兵说要看清山口，得先砍树；可那树是寨里的风水树。",
+   "伐树开视线",
+   "伐树，清出视界。",
+   "树倒了，山口的一切都在眼底。",
+   "另起高台，不伐树",
+   "不动树，加高望楼。",
+   "台加高了两丈，山口还是被枝叶遮去一半。",
+   "Sight Lines from the Tower",
+   "Ten years of growth and the trees block the pass; the sentry says they must fall, and the village calls them sacred.",
+   "Fell the trees",
+   "Clear the sight line.",
+   "The trees came down, and the whole pass lay below.",
+   "Raise the tower higher",
+   "Don't touch the trees; build up.",
+   "Two fathoms higher, and the leaves still hid half the pass."
+  ],
+  [
+   "ml_border_gate_wall",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.025,
+    "residentsTaxRatio": 0.008
+   },
+   "关门外的土墙",
+   "边市的关门外有一道土墙，商队从墙的缺口进出。县令说补墙要钱，商队说补了墙就要多绕三里。",
+   "补墙设门，商队纳课",
+   "出金补墙设门，商队纳课。",
+   "关门立起来，商队排队过关，墙内第一次没有夜盗。",
+   "留缺口，任其通行",
+   "不补墙，任其通行。",
+   "缺口越来越大，走私的骆驼队也从那儿过。",
+   "The Earthen Wall at the Pass",
+   "A gap in the wall is the market's doorway; the magistrate wants it closed, the caravans say a wall means three li of detour.",
+   "Wall it, set a gate, tax the caravans",
+   "Spend gold and charge at the gate.",
+   "The gate went up, caravans queued, and night theft inside the wall ended.",
+   "Leave the gap open",
+   "No wall, free passage.",
+   "The gap widened, and camel trains began smuggling through it."
+  ],
+  [
+   "ml_moat_silt",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.007
+   },
+   "护城河的淤",
+   "护城河淤了三尺，最深处只到腰。守将说这样的河挡不住人，只能挡住车。",
+   "征夫清淤，加深其河",
+   "出金征夫清淤。",
+   "河清到一丈二，城头的守兵第一次看见水底。",
+   "引水冲淤，不动人力",
+   "不征夫，引上游水冲。",
+   "水流了半月，淤是冲走了一些，桥墩也歪了。",
+   "Silt in the Moat",
+   "Three feet of silt, waist deep at the deepest; the commander says it stops carts, not men.",
+   "Clear it with labour",
+   "Spend gold on corvée and dig it out.",
+   "The moat went to twelve feet, and the wall guard saw bottom for the first time.",
+   "Flush it with upstream water",
+   "No labour; let the river scour it.",
+   "Half a month of flow moved some silt and tilted a bridge pier."
+  ],
+  [
+   "ml_ditch_camp",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "营外的壕",
+   "营地扎了三日，壕只挖了一尺深。士卒说土太硬，军中说没有壕的营，夜里就是给人送人头的。",
+   "加派人手，彻夜挖壕",
+   "出金加派人手，彻夜挖。",
+   "壕成那夜，营中第一次没人被摸哨。",
+   "以车为垒，不挖壕",
+   "不挖壕，以辎重车为垒。",
+   "车垒摆好，第二天敌骑从车缝里穿了过去。",
+   "The Camp Ditch",
+   "Three days in camp and the ditch is a foot deep; the men say the ground is hard, and an unditched camp is a gift at night.",
+   "Extra labour, dig all night",
+   "Spend gold on hands and keep digging.",
+   "The night it was finished, no sentry was stalked.",
+   "Ring the camp with carts",
+   "No ditch; use the baggage wagons.",
+   "The wagon ring stood, and enemy horse rode between the wheels the next day."
+  ],
+  [
+   "ml_ford_stakes",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "渡口的木桩",
+   "渡口的浅滩能涉水而过，工兵在水下打了三排木桩，涨水时看不见。今日有渔户的船被撞沉了。",
+   "立标示警，另开航道",
+   "出金立标，另开航道。",
+   "标桩立好，渔户绕行，敌骑还是撞上了水下那一排。",
+   "拆桩放行，护其渔户",
+   "拆掉木桩，护渔户生计。",
+   "桩拆了，渡口的防线也拆了。",
+   "Stakes at the Ford",
+   "Three rows of stakes stand under the shallows, invisible in high water; today a fisherman's boat struck them and sank.",
+   "Mark the water, open a channel",
+   "Spend gold on markers and a bypass.",
+   "The markers went up, fishermen detoured, and enemy horse still found the hidden rows.",
+   "Pull the stakes out",
+   "Remove them and protect the fishermen.",
+   "The stakes came out, and so did the ford's defence."
+  ],
+  [
+   "ml_castle_repair_debt",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMax": 0.05
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   "城堡的裂缝",
+   "城堡东塔裂了一道缝，石匠报价修一次够养两百兵一年。今冬若冻裂，开春就得花三倍。",
+   "先欠石匠，明春再修",
+   "不修，明春再说。",
+   "开春冻裂，缝宽了一尺，价钱翻了三倍。",
+   "今冬借钱修塔",
+   "借钱修塔，先补裂缝。",
+   "塔补好了，第二年春天的账单压在案上。",
+   "Cracks in the East Tower",
+   "The east tower has split; one repair costs as much as two hundred soldiers for a year.",
+   "Wait until spring",
+   "Postpone the masons.",
+   "Spring frost widened it a foot, and the price tripled.",
+   "Borrow and repair now",
+   "Borrow and close the crack this winter.",
+   "The tower held, and the bill sat on the desk next spring."
+  ],
+  [
+   "ml_siege_ram_build",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.012
+   },
+   {
+    "citizenWealthRatio": -0.022,
+    "residentsTaxRatio": 0.008
+   },
+   "撞车的橡木",
+   "军中要造攻城撞车，需要一根三丈长的橡木。方圆百里最好的一根，长在寺庙的院子里。",
+   "伐寺中橡木，另赐香火",
+   "伐其橡木，另赐香火钱。",
+   "橡木运走那日，僧人站在树桩旁念了一下午的经。",
+   "绕道百里，另寻木料",
+   "不伐寺木，绕道百里另寻。",
+   "撞车晚了十二天造好，城池的守军也多了十二天的准备。",
+   "Oak for the Ram",
+   "A siege ram needs a three-fathom oak, and the best one within a hundred li grows in a temple courtyard.",
+   "Fell it, pay the temple",
+   "Take the oak and give incense money.",
+   "The day it was hauled away, the monks chanted by the stump all afternoon.",
+   "Go a hundred li for another",
+   "Spare the temple tree.",
+   "The ram was twelve days late, and the defenders gained twelve days."
+  ],
+  [
+   "ml_border_market_fort",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": 0.01,
+    "goodwillAll": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "citizenWealthRatio": -0.018
+   },
+   "互市旁的营",
+   "边市旁边就是营垒，商人说兵丁买货不给钱，兵丁说商人抬价。守将问：是分开，还是合在一处收税？",
+   "迁市于营外，另立税口",
+   "出金迁市，另立税口。",
+   "市搬出去后，兵丁的欠条少了一半。",
+   "仍在一处，设军市之官",
+   "不迁，设军市官管价。",
+   "派了官去管价，官自己也开始赊账。",
+   "The Camp Beside the Market",
+   "Troops take goods on credit, merchants raise prices; the commander asks whether to separate them or tax them together.",
+   "Move the market out",
+   "Spend gold on a separate market and a toll gate.",
+   "With the market outside, the soldiers' IOUs halved.",
+   "Keep them together, appoint an officer",
+   "No move; post a market officer to fix prices.",
+   "The officer fixed prices, and began buying on credit himself."
+  ],
+  [
+   "ml_snow_pass",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "雪封了隘口",
+   "大雪封了隘口，援军在山那边。工兵说清雪要七日，绕道要十五日，冻死的人已经有九个。",
+   "悬赏清雪，昼夜开路",
+   "出金悬赏清雪，昼夜轮班。",
+   "第九日路通了，援军进隘时，路旁的雪墙比人高。",
+   "令士卒轻装翻山",
+   "不清雪，令士卒轻装翻越。",
+   "翻过去的人折了三分之一，甲都丢在雪里。",
+   "Snow Closed the Pass",
+   "Snow blocks the pass and the relief column is on the far side; seven days to clear, fifteen to go around, nine already frozen.",
+   "Pay to clear it day and night",
+   "Spend gold on shifts and bounties.",
+   "The road opened on the ninth day, snow walls higher than a man.",
+   "Send them over light",
+   "No clearing; climb light.",
+   "A third were lost in the crossing, and their armour stayed in the snow."
+  ]
+ ]
+}

@@ -1,0 +1,353 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_measure_standard",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 250
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   "两斗米",
+   "京城的斗比城外的斗大半升，收税收京斗，放粮放外斗。卖米的商人把两把斗并排摆在市集上，无人说话。",
+   "颁标准斗，官为校验",
+   "出金铸标准斗，各城门校验。",
+   "新斗一摆出去，米价当场落了两文。",
+   "照旧用斗，不颁新制",
+   "不颁新制，两家各用各的。",
+   "两把斗还并排摆着，商人开始自己带秤。",
+   "Two Measures of Rice",
+   "The capital's bushel is half a pint larger than the countryside's; taxes are taken in one and grain doled in the other, and a merchant has set both side by side.",
+   "Issue a standard bushel",
+   "Spend gold on brass standards checked at each gate.",
+   "The moment the new measure appeared, rice fell two cash.",
+   "Keep the old measures",
+   "No new standard; each keeps its own.",
+   "The two measures stay side by side, and merchants bring their own scales."
+  ],
+  [
+   "ct_tribute_year",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMin": 0.1
+   },
+   {
+    "treasuryGdpRatio": -0.012,
+    "goodwillAll": 3
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "岁币的车队",
+   "岁币的车队要出发了，装的是绢与银。押送的校尉问：今年能不能少装两车？去年对方连一封回书都没有。",
+   "照旧足额，礼不可缺",
+   "照旧足额，另附国书。",
+   "车队走后第三个月，对面来了一封手书的回信。",
+   "减两车，试探其意",
+   "减两车，看其反应。",
+   "对面把减下的两车算成了“失礼”，边市关了半个月。",
+   "The Tribute Convoy",
+   "The yearly convoy of silk and silver is ready; the escort captain asks whether two carts may be left behind, since no reply came last year.",
+   "Send the full amount",
+   "Send it whole, with a letter.",
+   "Three months later a handwritten reply arrived.",
+   "Cut two carts",
+   "Trim two and watch their reaction.",
+   "They read it as a slight, and the border market closed for a fortnight."
+  ],
+  [
+   "ct_abbot_blessing",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.012
+   },
+   "住持的祝福",
+   "复苏之年，住持请为{kingdom}的春耕行一场法事，说可保五谷。乡老们已经凑了香火钱。",
+   "准其行法事，官为助香",
+   "出金助香火，法事如仪。",
+   "法事那日下了一场小雨，乡老说这是应了。",
+   "不许，农事在人不神",
+   "不许，令其专心农事。",
+   "法事没办，春耕照旧，香火钱退回去了。",
+   "The Abbot's Blessing",
+   "In the recovery year the abbot asks to bless the spring sowing; the elders have already collected incense money.",
+   "Hold the rite, fund the incense",
+   "Spend gold and keep the forms.",
+   "A light rain fell that day, and the elders called it an answer.",
+   "No rite, work the fields",
+   "Refuse; the harvest is human work.",
+   "No rite, the sowing went on, and the incense money went back."
+  ],
+  [
+   "ct_betrothal_broken",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 0
+   },
+   {
+    "goodwillAll": -3,
+    "treasuryGdpRatio": 0.004
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   "退回的婚书",
+   "邻国把婚书退了回来，附一句话：贵国失信在先。退婚的使者站在阶下，等{kingdom}的说法。",
+   "退还聘礼，另修好",
+   "双倍退还聘礼，遣使修好。",
+   "聘礼退回去那天，两国边境的集市重新开了。",
+   "斥其无礼，绝其婚约",
+   "斥其无礼，绝婚绝市。",
+   "婚约断了，边境的商队开始绕道三百里。",
+   "The Betrothal Returned",
+   "The neighbouring court sends the marriage contract back with one line about broken faith; their envoy stands below awaiting an answer.",
+   "Return the gifts double",
+   "Send the bride price back doubled and a conciliator.",
+   "The day the gifts returned, the border market reopened.",
+   "Denounce them, end it",
+   "Call it an insult and break both match and trade.",
+   "The match broke, and caravans began a three-hundred-li detour."
+  ],
+  [
+   "ct_court_brewery",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 0
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "citizenWealthRatio": -0.015
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "宫廷的酒政",
+   "宫里的酒坊一年用粮八千石，市面上的酒价跟着涨。粮商说：宫里少酿一半，米价能降。",
+   "官坊酿酒，专卖于市",
+   "不改，另许官坊卖酒于市。",
+   "官酒上市，酒价没降，米价升了。",
+   "减酿一半，粮归民食",
+   "减酿一半，余粮入市。",
+   "米价落了一成，宫宴的酒淡了些。",
+   "The Palace Brewhouse",
+   "The palace brews eight thousand piculs of grain a year and wine prices follow; grain merchants say halving it would lower rice.",
+   "Licence the brew, sell it",
+   "Keep brewing and sell palace wine in the market.",
+   "Wine stayed dear, and rice rose.",
+   "Halve the brewing",
+   "Cut it in half and release the grain.",
+   "Rice fell a tenth, and the palace wine grew thin."
+  ],
+  [
+   "ct_royal_debt_delay",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMax": 0.04
+   },
+   {
+    "treasuryGdpRatio": 0.01,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "到期的借款",
+   "三年前向城中大商借的一笔钱本月到期，本息合计四成。掌库说库里只够付息；商人已派人来问过一次。",
+   "只付息，本金展期",
+   "付息展期，另签新契。",
+   "商人收了息，把契书折好，说下一回要加保。",
+   "本息一次还清，动用内帑",
+   "动用内帑本息一次还清。",
+   "钱还清那日，商人送了十匹绢来，说以后好说话。",
+   "The Loan Comes Due",
+   "A loan taken three years ago is due this month, principal and interest four tenths; the treasury covers only the interest, and the lender has already sent once.",
+   "Pay interest, roll the principal",
+   "Pay the interest and sign a new note.",
+   "He took the interest, folded the paper, and said next time he would want security.",
+   "Clear it from the privy purse",
+   "Pay it all from the privy purse.",
+   "The day it cleared he sent ten bolts of silk and said future talk would be easier."
+  ],
+  [
+   "ct_court_sword_smith",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018,
+    "residentsTaxRatio": 0.006
+   },
+   "铁匠的炉",
+   "战时要刀，官匠作只有一座炉能炼好钢，匠头说三班倒也不够，除非再起一座炉，可焦炭已买不到了。",
+   "出重金买焦，再起一炉",
+   "出重金买焦炭，另起一炉。",
+   "第二座炉点火那夜，作头在炉前睡了三个时辰。",
+   "不加炉，命其加班",
+   "不加炉，命三班赶工。",
+   "刀是赶出来了，刃上有三处裂纹没人敢说。",
+   "The Smith's Furnace",
+   "War needs blades and only one furnace can temper good steel; the master says three shifts are not enough, and coke cannot be bought.",
+   "Pay for coke, raise a furnace",
+   "Spend heavily on coke and build a second.",
+   "The night the second furnace lit, the master slept three hours by it.",
+   "No second furnace",
+   "Push the three shifts harder.",
+   "The blades came out on time, with three cracks nobody dared mention."
+  ],
+  [
+   "ct_dry_well_palace",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "宫里的枯井",
+   "萧条之年，宫中三口井有两口干涸，剩下的那口打上来的水带咸味。掌水者说，得往深处再凿三丈。",
+   "凿深井，另修蓄池",
+   "出金凿井修池。",
+   "蓄池修好那日，宫人排队打水，井绳换了新的。",
+   "令宫人出宫取水",
+   "不凿井，命宫人每日出宫汲水。",
+   "宫人每日列队出宫，水桶在石阶上磕出了豁口。",
+   "The Dry Wells",
+   "Two of three palace wells have failed and the last runs brackish; the water keeper says it must be sunk three fathoms deeper.",
+   "Sink deeper, build a cistern",
+   "Spend gold on the well and a storage pool.",
+   "The day the cistern filled, the queue formed and the ropes were new.",
+   "Send servants to fetch water",
+   "No well; servants fetch water outside daily.",
+   "The daily column of buckets chipped the stone steps."
+  ],
+  [
+   "ct_stray_hermit",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "山中的隐士",
+   "山里来了个隐士，说能算丰歉。乡人已经拿粮去换他的签，县令问：是请下山，还是任其自处？",
+   "请其下山，置于观中",
+   "出金请其入城观中供养。",
+   "隐士下山了，签不再收粮，改收香火。",
+   "任其自处，不加干涉",
+   "不管，任其自处。",
+   "签还在卖，县令开始收到粮价异常的报帖。",
+   "The Hermit in the Hills",
+   "A hermit claims to read the harvest; villagers already trade grain for his slips, and the magistrate asks whether to bring him down.",
+   "Bring him into the city",
+   "Spend gold to house him in a shrine.",
+   "He came down; slips gave way to incense money.",
+   "Leave him alone",
+   "No interference.",
+   "The slips kept selling, and the magistrate began receiving reports of odd grain prices."
+  ],
+  [
+   "ct_court_child_king_gift",
+   "",
+   4,
+   2,
+   1,
+   16,
+   {
+    "minPop": 120
+   },
+   {
+    "citizenWealthRatio": 0.012,
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "treasuryGdpRatio": 0.004,
+    "goodwillAll": -1
+   },
+   "街上的木马",
+   "城里的孩子用木板做了个木马，抬到宫门前说要献给{king}。守门的兵不敢收，也不敢不收。",
+   "收其木马，赐糖与布",
+   "收下木马，赐孩子们糖与布。",
+   "木马被摆在偏殿的角落，孩子们在宫门外吃了半日的糖。",
+   "退其礼物，令其归家",
+   "退回木马，令其归家。",
+   "孩子们抬着木马回去了，一路没说话。",
+   "The Wooden Horse",
+   "Children built a horse of planks and brought it to the gate for the king; the guards dare neither take it nor refuse.",
+   "Accept it, give sweets and cloth",
+   "Take the horse and hand out sweets and cloth.",
+   "The horse stood in a corner of a side hall, and the children ate sweets all afternoon.",
+   "Send it back",
+   "Return the horse and send them home.",
+   "They carried it back without a word the whole way."
+  ]
+ ]
+}

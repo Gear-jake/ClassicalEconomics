@@ -1,0 +1,453 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_deserter_ring",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "逃兵的绳子",
+   "昨夜跑了七个兵，绳子还挂在寨墙上。营中说跑的多是新征的，家里都缺人收割。",
+   "许其归家收割，秋后补伍",
+   "许其归家收割，秋后回营。",
+   "秋后回来了九个，多出来的两个是他们的兄弟。",
+   "严刑缉逃，悬赏其首",
+   "不宽纵，悬赏缉逃。",
+   "抓回四个，营里从此夜里没人敢离帐。",
+   "The Rope on the Wall",
+   "Seven fled last night and the rope is still on the palisade; most were new levies with harvests at home.",
+   "Let them go home for harvest",
+   "Permit it, and require return in autumn.",
+   "Nine came back in autumn, two of them brothers.",
+   "Hunt them down",
+   "No leniency; post a bounty.",
+   "Four were brought back, and no one left a tent at night again."
+  ],
+  [
+   "ml_levy_fairness",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "residentsTaxRatio": 0.01,
+    "citizenWealthRatio": -0.025
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   "谁家的儿子",
+   "征丁的名册上，李家的三个儿子都在，张家一个没在。张家的族长是县里的主簿。",
+   "重造名册，按户均抽",
+   "重造名册，按户均抽。",
+   "新名册贴出来，李家的名字少了一个。",
+   "照旧名册，不必声张",
+   "不动名册，照旧征。",
+   "名单照旧，李家的老三在营里被叫作“三个里的第三个”。",
+   "Whose Sons",
+   "One household has all three sons on the levy roll and another none, whose clan head keeps the county books.",
+   "Redraw the rolls evenly",
+   "Rebuild the list by household.",
+   "When the new roll went up, one of the three names was gone.",
+   "Leave the roll as it is",
+   "No revision.",
+   "The third son was known in camp as the third of three."
+  ],
+  [
+   "ml_drill_idle",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "操演的空场",
+   "操演场上半个月没点齐过人数，教头说新兵连队列都站不齐，上了战场就是靶子。",
+   "加操三日，赏其优者",
+   "出金设赏，加操三日。",
+   "第三日点齐了人，教头第一次笑了。",
+   "免操省粮，养其力",
+   "不操，令其休养。",
+   "营里的兵力气养足了，队列还是歪的。",
+   "The Empty Drill Yard",
+   "Half a month without a full muster; the drillmaster says the new men cannot even dress a line.",
+   "Three days of drill with rewards",
+   "Spend gold on prizes and drill.",
+   "On the third day the count was full, and the drillmaster smiled for the first time.",
+   "Skip drill, save rations",
+   "No drilling; let them rest.",
+   "They rested well and still dressed a crooked line."
+  ],
+  [
+   "ml_wine_in_camp",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "营中的酒",
+   "营中卖酒的小摊一夜之间多了七个，哨位上有人打瞌睡，昨夜岗哨换了三班才叫醒。",
+   "禁酒于营，移摊于市",
+   "禁酒，摊子移到营外市集。",
+   "营里静了，市集那边热闹了。",
+   "许酒不禁，加派巡哨",
+   "不禁酒，只加派巡哨。",
+   "巡哨加了，酒摊也加到了十一个。",
+   "Wine in the Camp",
+   "Seven wine stalls in one night; a man was asleep on sentry and took three reliefs to wake.",
+   "Ban it, move the stalls",
+   "Ban wine in camp and push the stalls outside.",
+   "Camp quieted, and the market outside grew lively.",
+   "Keep the wine, add patrols",
+   "No ban; more rounds.",
+   "More rounds, and eleven stalls."
+  ],
+  [
+   "ml_veteran_drillmaster",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018,
+    "goodwillAll": -1
+   },
+   "老教头的手",
+   "和平年间，教头的手已经握不稳刀，可全营只有他知道怎么把新兵练成不慌的兵。军中在议论换人。",
+   "留其教职，另配副手",
+   "留其位，另配副手。",
+   "副手挥刀，他在旁边喊步子，新兵练得比从前齐。",
+   "换年轻教头",
+   "换一个年轻力壮的。",
+   "新教头刀法好，喊不出让新兵不慌的那句话。",
+   "The Old Drillmaster's Hands",
+   "In peacetime his grip has gone, yet only he knows how to steady a new man; the camp is discussing a replacement.",
+   "Keep him, add a deputy",
+   "Keep his post and give him an assistant.",
+   "The deputy swung, he called the step, and the recruits dressed better than before.",
+   "Appoint a young master",
+   "Replace him.",
+   "The new man had fine blade work and lacked the one sentence that kept recruits calm."
+  ],
+  [
+   "ml_punish_plunder",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -2
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   "抢来的鸡",
+   "三个兵抢了村民的鸡，鸡毛还在地上。村民跪在营门外，军法官问：斩，还是赔？",
+   "斩其为首，余者杖",
+   "斩首恶，余者杖责。",
+   "血洒在营门口，此后没人再碰过村中的鸡。",
+   "赔其鸡，革其军籍",
+   "不斩，赔鸡革籍。",
+   "村民拿了钱，营里从此少了一个规矩。",
+   "The Stolen Chicken",
+   "Three men took a villager's chicken and the feathers are still on the ground; the judge asks whether to behead or to pay.",
+   "Behead the ringleader, flog the rest",
+   "Execute one and flog the others.",
+   "Blood at the camp gate, and no chicken was touched again.",
+   "Pay for it, dismiss them",
+   "No execution; pay and dismiss.",
+   "The villager got his money, and the camp lost a rule."
+  ],
+  [
+   "ml_muster_roll_fake",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "goodwillAll": -1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "名册上的死人",
+   "点验名册，有两百个名字查不到人。军需官按名册领军饷，死人的饷银去了哪里，营里的人都不说。",
+   "彻查饷册，追其赃",
+   "彻查饷册，追赃。",
+   "查出来的银子够补一个月的饷，军需官自己下了狱。",
+   "暗补实额，不究其人",
+   "不查旧账，按实数补人。",
+   "实额补上了，饷册上的死人还挂着。",
+   "Dead Men on the Roll",
+   "Two hundred names at muster answer no call, and the quartermaster draws their pay; no one in camp will say where it went.",
+   "Audit the pay rolls",
+   "Trace it and recover what was taken.",
+   "The recovered silver covered a month's pay, and the quartermaster went to prison.",
+   "Quietly fill the ranks",
+   "No audit; enlist real men to match.",
+   "The ranks filled, and the dead stayed on the rolls."
+  ],
+  [
+   "ml_mercenary_captain",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.014,
+    "goodwillAll": 1
+   },
+   {
+    "goodwillAll": -3,
+    "citizenWealthRatio": -0.02
+   },
+   "雇佣兵的开价",
+   "雇佣兵头目在营门口开价：每人每月三倍饷，先付一月。他说他的人能打，只是不做没有定钱的仗。",
+   "付三倍饷，用其精锐",
+   "付三倍饷，先给一月。",
+   "佣兵上了阵，第一仗就冲散了对方的左翼。",
+   "不雇，以本军当之",
+   "不雇，令本军顶上。",
+   "本军顶住了，多死了两百人。",
+   "The Mercenary's Price",
+   "Their captain names triple pay, one month in advance, and says his men fight well but never for promises.",
+   "Pay triple, use them",
+   "Pay the advance.",
+   "They broke the enemy's left wing in their first engagement.",
+   "No hire, use our own",
+   "Refuse; our regiments hold the line.",
+   "They held, and two hundred more died."
+  ],
+  [
+   "ml_officer_feud",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.018,
+    "goodwillAll": -1
+   },
+   "两位都尉",
+   "两位都尉在军议上拍了桌子，一个要守，一个要进。军令未下，前线的营已经开始按各自的意思动。",
+   "明定节制，一将统之",
+   "明定节制，授一人全权。",
+   "令下之后，另一个都尉把兵符交了，一句话没说。",
+   "两军各进，分道而行",
+   "不统，令其分道各进。",
+   "两路各走各的，一路中了伏。",
+   "Two Captains, One Table",
+   "Two captains slammed the table, one for holding, one for advancing; before any order, the camps began moving their own way.",
+   "Set one commander over both",
+   "Give one man sole authority.",
+   "The other handed over his tally without a word.",
+   "Let both advance separately",
+   "No unity; two routes.",
+   "One column rode into an ambush."
+  ],
+  [
+   "ml_conscript_boy",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "个子不够的兵",
+   "征来的兵里有个孩子，个子不到长矛的一半，说是他哥哥病着，家里让他顶名。",
+   "遣归其家，补其一户",
+   "遣归其家，另免一户丁。",
+   "孩子回家了，他哥哥第二个月自己来了。",
+   "留其在营，编为杂役",
+   "留营中做杂役，不算战兵。",
+   "孩子的个子长了一寸，学会了打水与磨刀。",
+   "The Boy Who Was Too Short",
+   "A levy arrives shorter than half a spear, sent in his sick brother's name.",
+   "Send him home, exempt the household",
+   "Send him back and waive one levy.",
+   "The boy went home, and his brother came himself the next month.",
+   "Keep him as a camp hand",
+   "Keep him on fatigue duty, not the line.",
+   "He grew an inch and learned to carry water and grind blades."
+  ],
+  [
+   "ml_siege_surrender_call",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "goodwillAll": 2,
+    "treasuryGdpRatio": -0.004
+   },
+   {
+    "citizenWealthRatio": -0.022
+   },
+   "城头的白旗",
+   "围了二十日，城头挂出一面白布。守将遣人下城，说愿降，但要保城中不杀一人。",
+   "许其降，禁掠城",
+   "许降，明令禁掠。",
+   "城门开了，我军列队而入，市集第二日就开了。",
+   "诈其降，乘势夺门",
+   "不认白布，趁机夺门。",
+   "门夺下了，城中的巷战打了三日。",
+   "The White Cloth on the Wall",
+   "Twenty days in, a white cloth goes up; the commander offers surrender if no one in the town is killed.",
+   "Accept, forbid plunder",
+   "Accept and forbid looting.",
+   "The gates opened, our column marched in files, and the market reopened next day.",
+   "Feign acceptance, seize the gate",
+   "Ignore the cloth and rush the gate.",
+   "The gate fell, and street fighting lasted three days."
+  ],
+  [
+   "ml_bounty_heads",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": 0.006,
+    "goodwillAll": -3
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "首级的价",
+   "军中悬赏首级，一颗十两。今日验首级时，发现有五颗是从坟里挖出来的。",
+   "废首级之赏，改赏阵功",
+   "废首级赏，改按阵功。",
+   "新赏格贴出后，坟地再没人动过。",
+   "严查其伪，赏格照旧",
+   "查伪，赏格不变。",
+   "查出五个掘坟的，斩了；第二天又送来七颗。",
+   "The Price of a Head",
+   "Ten taels a head; at inspection, five turned out to be dug out of graves.",
+   "Abolish head bounties, reward formation deeds",
+   "Change the reward to unit performance.",
+   "After the new schedule went up, the graves were left alone.",
+   "Keep the bounty, punish forgery",
+   "Investigate, but keep the price.",
+   "Five grave robbers were executed; seven more heads arrived the next day."
+  ],
+  [
+   "ml_widow_petition",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "寡妇的状纸",
+   "七个寡妇联名递状，说她们的男人死在同一个营，尸骨无存，抚恤被人领走了。",
+   "查其抚恤，追补给还",
+   "查账追补，七日之内给还。",
+   "钱发下去那日，七个寡妇在营门外站成一排。",
+   "推给有司，慢慢查办",
+   "转有司查办，不急。",
+   "状纸转了三道，第二年才有回音。",
+   "Seven Widows",
+   "Seven widows file one petition: their men died in the same camp, no bones returned, and the compensation was collected by someone else.",
+   "Trace it, repay within seven days",
+   "Audit and pay back in a week.",
+   "The day the money came, seven women stood in a row outside the camp.",
+   "Refer it to the magistrates",
+   "Pass it along at the usual pace.",
+   "The paper went three desks and answered the next year."
+  ]
+ ]
+}

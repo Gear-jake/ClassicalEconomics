@@ -1,0 +1,524 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_harvest_rite",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 3
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 2
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   "秋社的猪",
+   "秋社要献三牲，可今年村社只凑出一头猪。祭司说礼不可废，乡老说人先要吃饭。",
+   "官出三牲，礼不可废",
+   "出金补足三牲，礼如旧制。",
+   "秋社那日鼓乐齐全，散场后肉分给了抬祭的乡人。",
+   "减为一牲，余钱买种",
+   "只献一牲，省下的钱买麦种。",
+   "礼简了，祭司念得很快，麦种却发到了户。",
+   "The Autumn Boar",
+   "The autumn rite calls for three beasts and the villages scraped together one; the priest says the rite cannot lapse, the elders say people must eat.",
+   "Supply the beasts",
+   "Spend gold and keep the rite whole.",
+   "Drums and music as of old, and the meat went to the bearers after.",
+   "One beast, buy seed",
+   "Offer one beast and spend the rest on wheat seed.",
+   "The rite was short, the priest hurried the words, and the seed reached the households."
+  ],
+  [
+   "ct_temple_bell_theft",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "庙里少了一口钟",
+   "山寺少了一口铜钟，僧人说昨夜听见车声。铜价正高，附近的铜铺新收了一批旧铜。",
+   "追钟归寺，罚铜铺",
+   "遣官追查，钟还寺中。",
+   "钟吊回去那天，铜铺东家亲自来烧了香。",
+   "不追，令寺自守",
+   "不追，命寺中自己加派人守夜。",
+   "钟没回来，寺里从此夜里锁三道门。",
+   "A Bell Missing from the Temple",
+   "One bronze bell is gone; the monks heard carts at night, copper prices are high, and a nearby foundry just bought old metal.",
+   "Recover the bell, fine the foundry",
+   "Send an official and return the bell.",
+   "The day it went back up, the foundry owner came to burn incense.",
+   "Leave the temple to guard itself",
+   "No pursuit; the monks post their own night watch.",
+   "The bell never returned, and the temple locked three doors at night."
+  ],
+  [
+   "ct_pilgrim_road",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "citizenWealthRatio": 0.015
+   },
+   {
+    "citizenWealthRatio": -0.012
+   },
+   "朝圣的路",
+   "和平年景，往圣山朝圣的人挤满了官道，沿途客栈抬价三倍，有个村子开始收过路钱。",
+   "整修官道，设平价驿",
+   "出金修路设驿，平价供食。",
+   "朝圣的人走得顺了，沿路的村子也有了生意。",
+   "设卡收税",
+   "设卡收朝圣税，入公库。",
+   "税卡立起来，朝圣的人改走了小路。",
+   "The Pilgrim Road",
+   "In peacetime the road to the holy mountain is packed, inns charge triple, and one village has begun taking a toll.",
+   "Repair the road, open inns",
+   "Spend gold on the road and cheap lodging.",
+   "Pilgrims walked easily, and the villages along it found trade.",
+   "Set up toll gates",
+   "Tax the pilgrims into the treasury.",
+   "The gates went up, and the pilgrims found goat paths."
+  ],
+  [
+   "ct_monastery_land",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 200
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "residentsTaxRatio": 0.01,
+    "citizenWealthRatio": -0.03
+   },
+   "寺院的田契",
+   "城外的寺院持有一份前朝田契，免赋三百年，如今那千亩地已长出两座新村。",
+   "重丈其田，照章纳赋",
+   "遣官重丈，新村按例纳赋。",
+   "尺子一落地，寺里的住持先说话了：那就照章。",
+   "认其旧契，换取寺中助赈",
+   "认旧契免税，换寺院常年助赈。",
+   "寺里每年冬天开粥棚，账上不用再拨。",
+   "The Monastery's Old Deed",
+   "A temple holds a deed exempting its fields from tax for three centuries; two new villages now stand on that thousand acres.",
+   "Survey and tax it",
+   "Send surveyors; the new villages pay like any other.",
+   "As the chain hit the ground the abbot said only: then by the book.",
+   "Honour the deed for charity",
+   "Keep the exemption in exchange for yearly relief.",
+   "The temple opens gruel stalls each winter, off the books."
+  ],
+  [
+   "ct_founder_plague",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "铸造坊的烟",
+   "城西铸造坊的烟熏黑了半条街，居民说孩子夜里咳血。坊主说一停炉，军械就断。",
+   "迁坊于城外，补其运费",
+   "出金迁坊至城外滩地。",
+   "烟去了城外，铸件的车多了两趟。",
+   "令其加高烟囱，照旧开炉",
+   "不迁，只令加高烟囱。",
+   "烟囱高了三丈，烟往邻街去了。",
+   "Smoke from the Foundry",
+   "The foundry's smoke has blackened half a street and children cough blood at night; the owner says stopping the furnaces breaks the armoury.",
+   "Move it beyond the walls",
+   "Spend gold to relocate to the riverside flats.",
+   "The smoke went outside, and two more cartloads of castings came in.",
+   "Raise the chimney",
+   "No move; only build the stack higher.",
+   "The stack rose three fathoms, and the smoke went to the next street."
+  ],
+  [
+   "ct_city_charter",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "minPop": 250
+   },
+   {
+    "treasuryGdpRatio": 0.01,
+    "goodwillAll": -1
+   },
+   {
+    "goodwillAll": 2,
+    "citizenWealthRatio": 0.02
+   },
+   "市民要一张特许状",
+   "城里行会联合递上一张特许状的草稿：自选市政官、自定市税，每年上缴一笔定额。",
+   "售特许状，取定额年金",
+   "卖出特许状，收年金。",
+   "年金入账那日，市政厅的旗子换了颜色。",
+   "不许，仍由王室派官",
+   "不许，仍派王室命官。",
+   "派去的官在任上被行会冷落了一整年。",
+   "The Burghers Want a Charter",
+   "The guilds submit a draft charter: elected magistrates, their own market tax, a fixed yearly sum to the crown.",
+   "Sell the charter",
+   "Grant it for a fixed annual payment.",
+   "The day the annuity came in, the town hall changed its banner.",
+   "Keep the royal officer",
+   "Refuse; the crown still appoints the magistrate.",
+   "The appointed officer spent a year being politely ignored."
+  ],
+  [
+   "ct_guild_altar",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "minYear": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.012
+   },
+   "行会的祭坛",
+   "织工行会要在市集正中立一座祭坛，说这是祖制；商人们说祭坛占了摊位，市集少二十个铺面。",
+   "准其立坛，另辟市面",
+   "准立祭坛，另辟一片市面。",
+   "祭坛立好，新市面的摊子租得比旧市还快。",
+   "不许占道，改于巷内",
+   "不许占市，令其改立巷中。",
+   "祭坛在巷子里，香火比从前淡。",
+   "The Guild Altar",
+   "The weavers want an altar in the middle of the market as of old; the merchants say it costs twenty stalls.",
+   "Let them build, open new stalls",
+   "Approve the altar and open a new market row.",
+   "The altar rose, and the new rows rented faster than the old.",
+   "No encroachment",
+   "Keep the market clear; the altar goes in an alley.",
+   "The altar stood in an alley, and its incense thinned."
+  ],
+  [
+   "ct_orphan_house",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "treasuryGdpRatio": 0.006
+   },
+   "城门口的孩子",
+   "城门口聚了二十几个无家的孩子，靠替人搬货过活。寺院的师父来问，要不要收，得先有房。",
+   "拨宅设养济院",
+   "出金买宅，交寺院照管。",
+   "院内第一次生火那晚，二十几个孩子挤在一间屋里睡。",
+   "令其自行谋生，不设院",
+   "不设院，令其自行谋生。",
+   "城门口的孩子少了一些，扫街的人多了几个。",
+   "The Children at the Gate",
+   "Some twenty homeless children live by carrying loads; the temple asks whether it may take them in, given a house.",
+   "Fund a poorhouse",
+   "Spend gold on a house and let the temple run it.",
+   "On the first night the fire was lit, twenty children slept in one room.",
+   "Leave them to fend",
+   "No house; let them find their own way.",
+   "Fewer children at the gate, more of them sweeping streets."
+  ],
+  [
+   "ct_clock_tower_debt",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMax": 0.05
+   },
+   {
+    "treasuryGdpRatio": 0.008,
+    "citizenWealthRatio": -0.015
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "钟楼的欠账",
+   "钟楼修了两年，石匠的工钱欠了十一个月。石匠们跪在塔下，说再不发钱，塔顶的脚手架就没人拆。",
+   "先欠着，令其拆架",
+   "不付工钱，令其先拆脚手架。",
+   "架子拆了，塔顶的钟还没吊上去。",
+   "清欠工钱，完工落成",
+   "清付欠薪，命其完工。",
+   "钟吊上去了，石匠们站在塔下抬头看了很久。",
+   "Arrears on the Clock Tower",
+   "Two years of building, eleven months of unpaid wages; the masons kneel below and say no one will take down the scaffolding unpaid.",
+   "Keep them waiting, strike the scaffold",
+   "Pay nothing; order the scaffolding down first.",
+   "The scaffold came down, and the bell was still on the ground.",
+   "Clear the arrears",
+   "Pay in full and finish the tower.",
+   "The bell went up, and the masons stood below looking up for a long time."
+  ],
+  [
+   "ct_wall_repair_levy",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   {
+    "treasuryGdpRatio": -0.009,
+    "goodwillAll": 1
+   },
+   "城墙的裂缝",
+   "城墙西段裂了一道三丈的缝，管工说和平年间补最便宜，一开战就要三倍的价。",
+   "趁和平补墙，出其钱",
+   "出金补墙，一次补足。",
+   "新墙补好那年冬天，裂缝处连风都不透。",
+   "向沿墙住户摊派",
+   "不支公帑，令沿墙住户出人出钱。",
+   "墙补上了，沿墙的人家拆了三间房抵料。",
+   "A Crack in the West Wall",
+   "A three-fathom crack runs down the west wall; the engineer says it costs a third as much in peacetime.",
+   "Pay to repair now",
+   "Spend gold and close it properly.",
+   "That winter not even wind came through the seam.",
+   "Levy the wall-side households",
+   "No treasury money; make them supply men and stone.",
+   "The wall was fixed, and three houses along it were pulled down for material."
+  ],
+  [
+   "ct_city_fire_ladder",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "minPop": 150
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "水会的水龙",
+   "城里自办的水会只有两条水龙，去年烧了半条街。今年他们请拨四条，言明可少烧两条街。",
+   "拨钱造水龙，编入官册",
+   "出金造四条，水会入官册。",
+   "四条新龙上街那日，孩子们追着看了半天。",
+   "令水会自筹",
+   "不拨款，令其自行募资。",
+   "水会募了半年，只添了一条旧龙。",
+   "The Water Guild's Engines",
+   "The city's own fire guild has two engines and lost half a street last year; they ask for four more, promising two streets saved.",
+   "Fund four engines",
+   "Spend gold and enrol the guild on the rolls.",
+   "When the four rolled out, children ran alongside for a mile.",
+   "Make them fund it themselves",
+   "No grant; let them collect among themselves.",
+   "Six months of collecting bought one used engine."
+  ],
+  [
+   "ct_beggar_ward",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": 0.005,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "goodwillAll": 1
+   },
+   "乞丐的棚区",
+   "城南聚了三百乞丐搭棚而居，市集商户愿意每月出钱，只求把他们挪去远一点。",
+   "收商户钱，挪棚于远郊",
+   "收商户月钱，把棚区迁去远郊。",
+   "棚区搬走了，商户门口干净了，远郊多了三百个影子。",
+   "不收钱，就地设粥与役",
+   "不收商户的钱，就地设粥棚并派轻役。",
+   "粥棚前排了长队，扫街与修渠的人手也多了。",
+   "The Beggars' Shanties",
+   "Three hundred beggars have roofed huts in the south ward; the market merchants offer monthly money to move them further out.",
+   "Take the money, move them",
+   "Collect the merchants' fee and shift the camp to the outskirts.",
+   "The shops were clean, and the outskirts gained three hundred shadows.",
+   "No fee, feed them here",
+   "Refuse the money; set gruel stalls and light labour on the spot.",
+   "The queue formed, and the street-cleaning and ditch gangs grew."
+  ],
+  [
+   "ct_registrar_bribes",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 200
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   "户房的加急钱",
+   "户房的小吏收“加急钱”，给钱的人当天过户，不给的排三个月。有个寡妇在户房门口坐了十天。",
+   "革其吏，重定限期",
+   "革去经手小吏，颁过户限期。",
+   "新限期贴上门墙那日，寡妇第一个递了状。",
+   "收其钱归公，许其速办",
+   "不禁加急钱，改为明码归公。",
+   "加急钱成了正经的例规，户房门口的长凳换成了一排椅子。",
+   "Expediting Fees at the Registry",
+   "Clerks take a fee to register a deed the same day; a widow has sat at the door ten days.",
+   "Dismiss them, set a deadline",
+   "Remove the clerks and post a fixed processing term.",
+   "The day the notice went up, the widow filed first.",
+   "Legalise the fee",
+   "Keep expediting, but make it a published tariff.",
+   "The fee became regulation, and the bench outside turned into a row of chairs."
+  ],
+  [
+   "ct_street_lamps",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "街角的灯杆",
+   "商户合资立了二十根灯杆，夜里点鱼油。更夫说自从有灯，夜盗少了一半；油钱却没人愿出第二年。",
+   "公费养灯，按时点灯",
+   "出金养灯，冬季延长一时。",
+   "冬天的街面亮到二更，夜归的人多了。",
+   "令商户续出，不然撤灯",
+   "不支公帑，令商户续出油钱。",
+   "第二年灯少了一半，偷盗回来了。",
+   "Lamp Posts at the Corners",
+   "Merchants paid for twenty oil lamps; the watchman says night theft halved, but no one will fund the second year.",
+   "Public money, public light",
+   "Spend gold; extend the hours in winter.",
+   "The streets stayed lit to the second watch, and more people walked home late.",
+   "Make the merchants renew",
+   "No public money; the merchants must pay or pull them down.",
+   "Half the lamps went out the next year, and the thieves came back."
+  ],
+  [
+   "ct_scholar_academy",
+   "",
+   5,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMin": 0.1
+   },
+   {
+    "treasuryGdpRatio": -0.012,
+    "goodwillAll": 2
+   },
+   {
+    "residentsTaxRatio": 0.007,
+    "citizenWealthRatio": -0.02
+   },
+   "书院的藏书楼",
+   "城里的书院要建藏书楼，捐书的人已经排到门外，缺的是一间能防火的砖楼。",
+   "拨钱建砖楼",
+   "出金建砖楼，藏书上架。",
+   "楼成那日，书院把最旧的一卷书供在正中。",
+   "令其自负砖石",
+   "不拨款，令其自行筹措。",
+   "书堆在讲堂的角落，学生们走路都绕着走。",
+   "The Academy's Book Tower",
+   "The academy wants a library and donors are queuing at the gate; what is missing is a brick building that will not burn.",
+   "Fund the brick tower",
+   "Spend gold and shelve the books.",
+   "On the day it opened, the oldest scroll was set at the centre.",
+   "Let them find the stone",
+   "No grant; they must raise it themselves.",
+   "Books stacked in the lecture hall corner, and students walked around them."
+  ]
+ ]
+}

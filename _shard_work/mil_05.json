@@ -1,0 +1,445 @@
+{
+ "family": "military",
+ "events": [
+  [
+   "ml_armour_fit",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "不合身的甲",
+   "新发下来的甲大半不合身，个子矮的穿着像套了个桶。军械官说库里就这些，改一副要三天。",
+   "设甲坊，逐人改甲",
+   "出金设甲坊，逐人修改。",
+   "改完的甲贴身，行军时的响声小了一半。",
+   "不改，多垫棉布",
+   "不改甲，令士卒多垫棉布。",
+   "垫了棉布，肩膀磨破了，走三十里就有人脱甲。",
+   "Armour That Does Not Fit",
+   "Half the new issue fits no one; a short man wears it like a barrel. Three days to alter one.",
+   "Open a fitting shop",
+   "Spend gold to alter them man by man.",
+   "Fitted armour halved the clatter of the march.",
+   "Pad it with cloth",
+   "No alterations; stuff cloth inside.",
+   "Shoulders wore raw, and men shed the armour after thirty li."
+  ],
+  [
+   "ml_sword_batch",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "一批次的刀",
+   "新到的一批刀，砍木桩三下就卷刃。军械官验过，说淬火的火候不够，作头已经跑了。",
+   "追作头，另订新批",
+   "追作头，另订新刀。",
+   "新刀砍了二十下还直，作头在邻县被拿住了。",
+   "将就用，分给辅兵",
+   "不追，配给辅兵。",
+   "辅兵的刀卷了刃，只好拿木棍打仗。",
+   "A Bad Batch of Blades",
+   "The new swords roll their edges after three strokes on a post; the tempering was short and the master has fled.",
+   "Chase the master, order new blades",
+   "Hunt him down and reorder.",
+   "The new blades stayed straight past twenty strokes, and he was caught in the next county.",
+   "Issue them to the auxiliaries",
+   "No chase; hand them to the light troops.",
+   "Their edges rolled, and they fought with sticks."
+  ],
+  [
+   "ml_bow_wood",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "弓背的木",
+   "弓匠说今年的桑木不好，做出来的弓拉三次就软。库里还存着三年前的一批好木，只是要加钱才肯动。",
+   "加钱用好木",
+   "加钱取出旧木。",
+   "新弓拉开了，射程多了三十步。",
+   "用新木，多造几张",
+   "不取旧木，用新木多造。",
+   "弓造得多，射三轮就开始发软。",
+   "Bow Staves",
+   "This year's mulberry is poor and a bow goes soft after three draws; the good staves from three years back need a price to open.",
+   "Pay for the old staves",
+   "Spend the money and open the store.",
+   "The new bows gained thirty paces.",
+   "Use the new wood, make more",
+   "Skip the store and turn out quantity.",
+   "More bows, and by the third volley they were soft."
+  ],
+  [
+   "ml_horses_bought",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.014
+   },
+   {
+    "citizenWealthRatio": -0.022,
+    "residentsTaxRatio": 0.008
+   },
+   "马市的价格",
+   "战事一起，马价翻了三倍。马贩子牵来四十匹，说这批是从北边赶来的，再晚就没了。",
+   "照价买马，补其骑营",
+   "照价买四十匹。",
+   "骑营补足了，第二个月的饷银短了一截。",
+   "不买，以步代骑",
+   "不买马，扩步营。",
+   "步营扩了，追不上敌人的骑。",
+   "Prices at the Horse Market",
+   "War tripled the price; a dealer brings forty head from the north and says they will not last.",
+   "Buy at the price",
+   "Take all forty.",
+   "The cavalry filled out, and next month's pay came short.",
+   "No horses, more infantry",
+   "Skip the horses and expand the foot.",
+   "The foot grew, and could not catch their horse."
+  ],
+  [
+   "ml_smith_corvée",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "residentsTaxRatio": 0.01,
+    "citizenWealthRatio": -0.025
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   "铁匠的摊子",
+   "军中要铁匠，官匠作不够，便去市集上征铁匠。被征的匠人把炉子撂下就走，市集上的农具断了货。",
+   "厚给工钱，雇其入作",
+   "厚给工钱，雇其入作。",
+   "匠人带着自己的锤进了官作，农具也没断货。",
+   "强征入作，不问其摊",
+   "强征入作，不问其摊。",
+   "锤子进了官作，市集上的锄头涨了三倍。",
+   "The Blacksmith's Stall",
+   "The armoury needs smiths, so the market is being conscripted; their forges go cold and farm tools vanish from the stalls.",
+   "Pay well and hire them",
+   "Good wages, and bring their own hammers.",
+   "They came with their hammers, and the tools stayed on the stalls.",
+   "Requisition them outright",
+   "Take them as corvée.",
+   "The hammers came, and the price of hoes tripled."
+  ],
+  [
+   "ml_crossbow_parts",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.009
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.007
+   },
+   "弩机的簧",
+   "弩机的簧片三个月就断，军中说这是偷工。作头说簧片的钢是从南边进的，南边的路断了。",
+   "另寻钢源，加价购之",
+   "另寻钢源，加价。",
+   "新簧上弩，连射五十次不断。",
+   "减射演练，省其簧",
+   "不减供，减演练。",
+   "弩手省下了簧，也生疏了手。",
+   "The Crossbow Springs",
+   "Springs snap in three months; the master says the steel came from the south, and the southern road is cut.",
+   "Find another steel source",
+   "Pay a premium for new stock.",
+   "The new springs held fifty shots.",
+   "Cut practice to save springs",
+   "Keep supply, reduce drill.",
+   "Springs were saved, and the crossbowmen grew rusty."
+  ],
+  [
+   "ml_armour_rust",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "库里的锈",
+   "库房潮，铁甲生了一层红锈。管库的吏说刷一层油就行，军械官说锈进了铆，一受力就散。",
+   "开库除锈，重上油",
+   "出金开库除锈上油。",
+   "除完锈的甲上了油，摆出来黑亮一片。",
+   "照旧发给新兵",
+   "不除锈，照旧发放。",
+   "新兵穿了三日，甲片一路掉。",
+   "Rust in the Store",
+   "Damp in the magazine has bloomed red on the mail; the clerk says oil it, the armourer says the rust is in the rivets.",
+   "Open, scour, re-oil",
+   "Spend gold on cleaning and grease.",
+   "Scoured and oiled, the racks shone black.",
+   "Issue it as it is",
+   "No cleaning; hand it to the recruits.",
+   "After three days of wear the plates were falling off along the road."
+  ],
+  [
+   "ml_shield_paint",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minYear": 3
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.012
+   },
+   "盾上的漆",
+   "营中的盾重新上漆，画的是军中的徽。老画工说要画三日，军中说三日太长，涂个底色就行。",
+   "许其画徽，三日成之",
+   "许其三日画成。",
+   "盾牌上阵那日，远远看去一片整齐的鸟纹。",
+   "涂底色，当日发放",
+   "只涂底色，当日发。",
+   "盾牌一片灰，阵中认不出谁是哪个营。",
+   "Paint on the Shields",
+   "New paint for the shields with the unit's emblem; the old painter says three days, the camp says one shade will do.",
+   "Three days, full emblem",
+   "Let him take the three days.",
+   "At distance the line looked like one flock of carved birds.",
+   "One shade, same day",
+   "Base coat only, issued at once.",
+   "The shields went grey, and no one could tell one company from another."
+  ],
+  [
+   "ml_camp_tools",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.006
+   },
+   {
+    "citizenWealthRatio": -0.018
+   },
+   "缺斧的营",
+   "营中一百二十人只剩九把斧，砍柴、扎营、修车都靠这九把。军中说再打下去，斧比刀还金贵。",
+   "补购工具，另设工兵",
+   "出金补购，另编工兵。",
+   "斧子补到四十把，扎营快了一个时辰。",
+   "令士卒共用，不必补",
+   "不补，共用。",
+   "九把斧子轮着用，伐木的队排到了天黑。",
+   "A Camp Short of Axes",
+   "Nine axes for a hundred and twenty men, and everything from firewood to cart repairs waits on them.",
+   "Buy tools, form engineers",
+   "Spend gold on tools and a pioneer detail.",
+   "Forty axes, and the camp went up an hour faster.",
+   "Share the nine",
+   "No purchase; pass them around.",
+   "The felling queue ran until dark."
+  ],
+  [
+   "ml_tent_cloth",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 2
+   },
+   {
+    "treasuryGdpRatio": -0.007
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.006
+   },
+   "漏雨的帐",
+   "营帐用了四年，雨一大就漏。昨夜一场雨，半个营的人站着睡到天亮。",
+   "换新帐布，先济前营",
+   "出金换布，先给前营。",
+   "新帐支起来那夜，前营第一次没人站着睡。",
+   "补旧帐，省其费",
+   "不换，补旧帐。",
+   "补了三层，雨还是从针眼里渗进来。",
+   "Leaking Tents",
+   "Four years of canvas and any hard rain comes through; half the camp stood up until dawn last night.",
+   "New canvas for the front",
+   "Spend gold, front units first.",
+   "The night the new tents went up, no one in the van stood to sleep.",
+   "Patch the old ones",
+   "No new cloth; repair.",
+   "Three layers of patches, and the rain still came through the seams."
+  ],
+  [
+   "ml_siege_ladder",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "云梯的榫",
+   "云梯造了一半，榫头对不上。木匠说是新来的学徒量错了，重做要五日，攻城的日子已经定了。",
+   "重造云梯，改期五日",
+   "重造，攻城改期五日。",
+   "云梯推上去那日，一次就靠住了城墙。",
+   "以绳缀之，如期攻城",
+   "以绳索加固，如期攻城。",
+   "梯子推到一半散了，梯上的人掉了下来。",
+   "The Mortise on the Siege Ladder",
+   "Half built and the joints do not meet; a new apprentice measured wrong, and the assault date is set.",
+   "Rebuild, delay five days",
+   "Rebuild and postpone.",
+   "On the day it went up, it caught the wall first time.",
+   "Lash it with rope, go on time",
+   "Reinforce with cord and keep the date.",
+   "It came apart halfway up, and the men on it fell."
+  ],
+  [
+   "ml_army_mascot",
+   "",
+   2,
+   2,
+   1,
+   16,
+   {
+    "minYear": 2
+   },
+   {
+    "citizenWealthRatio": 0.01,
+    "goodwillAll": 1
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   "营里的山羊",
+   "营里养了只山羊，跟着队伍走了两年，兵丁说它听得懂号声。今日军需官说，粮食紧，先杀它。",
+   "留山羊，另挪口粮",
+   "留山羊，另挪出它的口粮。",
+   "山羊还在队尾走，兵丁们给它留了第一把草。",
+   "杀之以充军食",
+   "杀之，分给伤兵。",
+   "那天的肉汤分下去了，号声响时没人抬头。",
+   "The Goat in the Camp",
+   "Two years following the column, and the men say it knows the bugle; today the quartermaster says it eats first when grain is short.",
+   "Keep it, shift the ration",
+   "Spare it and find its feed elsewhere.",
+   "The goat still walked at the rear, and the men saved it the first handful of grass.",
+   "Butcher it",
+   "Kill it and feed the wounded.",
+   "The broth went round, and no one looked up at the bugle that day."
+  ],
+  [
+   "ml_guard_dog_war",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "守夜的犬",
+   "前营的守夜犬被敌探毒死两只，剩下的不肯吃外人给的东西。军中想再要六只，犬房说要自己养。",
+   "军中自养守夜犬",
+   "出金建军犬房，自养自训。",
+   "半年后六只犬上了哨，夜里叫过三次。",
+   "向民间征犬",
+   "不养，向民间征。",
+   "征来的犬认生，第一夜全跑了。",
+   "Guard Dogs",
+   "Two were poisoned by scouts and the rest refuse food from strangers; the camp wants six more.",
+   "Raise them in camp",
+   "Spend gold on a breeding and training kennel.",
+   "Half a year later six went on watch and barked three times a night.",
+   "Requisition from the villages",
+   "No kennel; take dogs from the people.",
+   "The dogs did not know their handlers and all ran the first night."
+  ]
+ ]
+}

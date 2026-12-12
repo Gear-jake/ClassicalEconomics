@@ -1,0 +1,2482 @@
+{
+  "events": [
+    {
+      "id": "dip_envoy_empty_boxes",
+      "family": "diplomacy",
+      "minYear": 2,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 12,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_letter_one_word",
+      "family": "diplomacy",
+      "minYear": 3,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 2,
+          "treasuryGdpRatio": -0.002
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_envoy_detained",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "declareWarTarget": 1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_ferry_sank",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 15,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 1
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_nine_horses",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_tribute_line_added",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 3,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_interpreter_ill",
+      "family": "diplomacy",
+      "minYear": 3,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 12,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.003,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": -1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_forged_seal",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 15,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.005,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_intercepted_letter",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 2,
+          "treasuryGdpRatio": -0.004
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_hostage_swap",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_new_king_congrats",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 5
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_court_gift_tea",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 13,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_dowry_list",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "goodwillAll": 6,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_betrothal_broken",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": -5
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_two_suitors",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "formAllianceTarget": 1,
+          "goodwillAll": 1,
+          "treasuryGdpRatio": -0.006
+        }
+      ],
+      "atWar": 0,
+      "phase": 0
+    },
+    {
+      "id": "dip_deposed_queen",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.05
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_royal_tutor",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 6
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_name_the_child",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.003
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 4,
+          "treasuryGdpRatio": -0.003
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_widow_regent",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 26,
+      "options": [
+        {
+          "key": "opt1",
+          "formAllianceTarget": -1,
+          "goodwillAll": 5,
+          "treasuryGdpRatio": -0.005
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.005
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_prince_returned",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 6,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "goodwillAll": -4
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_wedding_delayed",
+      "family": "diplomacy",
+      "minYear": 10,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 5
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.006
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_bride_retinue",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": 4,
+          "citizenWealthRatio": -0.05
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_cousin_claim",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": -2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.06
+        }
+      ],
+      "giniMin": 0.45
+    },
+    {
+      "id": "dip_double_crown",
+      "family": "diplomacy",
+      "minYear": 10,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 26,
+      "options": [
+        {
+          "key": "opt1",
+          "formAllianceTarget": -1,
+          "goodwillAll": 4,
+          "treasuryGdpRatio": -0.008
+        },
+        {
+          "key": "opt2",
+          "declareWarTarget": -1,
+          "goodwillAll": -4
+        }
+      ],
+      "giniMin": 0.5,
+      "atWar": 0
+    },
+    {
+      "id": "dip_market_open",
+      "family": "diplomacy",
+      "minYear": 3,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 12,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.006,
+          "citizenWealthRatio": 0.05
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "citizenWealthRatio": -0.04
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_market_closed",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.08
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.004,
+          "citizenWealthRatio": -0.03,
+          "goodwillAll": -1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_customs_second",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "citizenWealthRatio": -0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": -1,
+          "citizenWealthRatio": -0.02
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_night_mules",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.005,
+          "goodwillAll": -1
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "citizenWealthRatio": -0.03
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_caravan_pass",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.007,
+          "citizenWealthRatio": 0.04
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": -0.001
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_border_stone",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "citizenWealthRatio": 0.03
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_chain_truce",
+      "family": "diplomacy",
+      "minYear": 3,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 10,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 1,
+      "chainNext": "dip_chain_peace_wedding",
+      "chainDelay": 1,
+      "chainAfterOption": 0
+    },
+    {
+      "id": "dip_chain_peace_wedding",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 30,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.015,
+          "goodwillAll": 8,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": -4
+        }
+      ],
+      "treasuryRatioMin": 0.05,
+      "atWar": 0,
+      "onlyPlayer": true,
+      "rarityWeight": 0.3
+    },
+    {
+      "id": "dip_ransom_city",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.014,
+          "goodwillAll": 2,
+          "citizenWealthRatio": 0.06
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "citizenWealthRatio": -0.1
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_prisoners_exchange",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 3,
+          "citizenWealthRatio": 0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.005,
+          "citizenWealthRatio": -0.06
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_alliance_call",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 15,
+      "options": [
+        {
+          "key": "opt1",
+          "declareWarTarget": 1,
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -5,
+          "treasuryGdpRatio": 0.006
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_defecting_general",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 2,
+          "citizenWealthRatio": 0.04
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_scorched_earth",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.005,
+          "citizenWealthRatio": -0.12
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.008,
+          "citizenWealthRatio": 0.02,
+          "goodwillAll": 2
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_siege_grain",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "poorReliefRatio": 0.2,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "citizenWealthRatio": -0.09
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_white_flag",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 15,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "citizenWealthRatio": 0.05,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.1
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_border_village_burned",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "citizenWealthRatio": 0.04,
+          "goodwillAll": 1
+        },
+        {
+          "key": "opt2",
+          "declareWarTarget": 1,
+          "goodwillAll": -4
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_two_fronts",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "goodwillAll": 6,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": -6
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_neutral_declaration",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 2,
+          "treasuryGdpRatio": -0.004
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": -3
+        }
+      ],
+      "giniMax": 0.5,
+      "atWar": 0
+    },
+    {
+      "id": "dip_indemnity",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.02,
+          "goodwillAll": 6
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": 0.01
+        }
+      ],
+      "treasuryRatioMin": 0.12,
+      "atWar": 0,
+      "onlyPlayer": true
+    },
+    {
+      "id": "dip_ally_betrayal",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "declareWarTarget": 1,
+          "treasuryGdpRatio": -0.012,
+          "goodwillAll": -3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 4,
+          "formAllianceTarget": -1
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_road_toll",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "citizenWealthRatio": 0.03
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "citizenWealthRatio": -0.05
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_clipped_coin",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "citizenWealthRatio": -0.04
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0,
+      "phase": 1
+    },
+    {
+      "id": "dip_two_scales",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.003,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.005,
+          "citizenWealthRatio": -0.03
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_fair_invitation",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "citizenWealthRatio": 0.06
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "citizenWealthRatio": -0.02
+        }
+      ],
+      "atWar": 0,
+      "phase": 0
+    },
+    {
+      "id": "dip_salt_road",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "citizenWealthRatio": 0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_horse_fair",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": 2,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "goodwillAll": -1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_north_fur",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.007,
+          "goodwillAll": -2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.002,
+          "citizenWealthRatio": 0.05
+        }
+      ],
+      "phase": 0
+    },
+    {
+      "id": "dip_port_fee",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.007,
+          "citizenWealthRatio": -0.04
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "goodwillAll": -3
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_mercenary_crossing",
+      "family": "diplomacy",
+      "minYear": 4,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 14,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "declareWarTarget": 1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": -3
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_passage_request",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": -0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_siege_engineer",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.007,
+          "goodwillAll": 4,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "citizenWealthRatio": -0.03,
+          "goodwillAll": -5
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_veteran_parade",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "citizenWealthRatio": 0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.06
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_war_salt",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.009,
+          "citizenWealthRatio": -0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.003,
+          "citizenWealthRatio": 0.04,
+          "goodwillAll": 2
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_conscript_return",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "citizenWealthRatio": 0.05,
+          "treasuryGdpRatio": -0.004
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "citizenWealthRatio": -0.08
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_siege_winter",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "poorReliefRatio": 0.18,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "citizenWealthRatio": -0.09
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_horse_levy",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "citizenWealthRatio": -0.1
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_wounded_convoy",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "citizenWealthRatio": 0.03,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.003
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_tribute_late",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -5,
+          "treasuryGdpRatio": 0.006
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_golden_seal",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.011,
+          "goodwillAll": 5,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.002,
+          "goodwillAll": -4
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_vassal_revolt",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "citizenWealthRatio": -0.03
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 4,
+          "treasuryGdpRatio": -0.008
+        }
+      ],
+      "giniMin": 0.5
+    },
+    {
+      "id": "dip_two_tables",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.005
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 2,
+          "treasuryGdpRatio": -0.007
+        }
+      ],
+      "giniMin": 0.45,
+      "atWar": 0
+    },
+    {
+      "id": "dip_vassal_ask_army",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.013,
+          "declareWarTarget": 1,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_king_title",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 26,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 6,
+          "treasuryGdpRatio": -0.006
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "giniMax": 0.55,
+      "atWar": 0
+    },
+    {
+      "id": "dip_map_offered",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 3,
+          "upgradeBuildings": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.003
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_hostage_school",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_vassal_grain",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "poorReliefRatio": 0.12,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": -2
+        }
+      ],
+      "phase": 1
+    },
+    {
+      "id": "dip_vassal_raid",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.003,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "citizenWealthRatio": -0.03
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_tribute_elephant",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "goodwillAll": -3
+        }
+      ],
+      "giniMin": 0.4,
+      "atWar": 0
+    },
+    {
+      "id": "dip_refuse_tribute",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "declareWarTarget": -1,
+          "goodwillAll": -6
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.014,
+          "goodwillAll": 4,
+          "formAllianceTarget": -1
+        }
+      ],
+      "treasuryRatioMin": 0.15,
+      "atWar": 0,
+      "onlyPlayer": true
+    },
+    {
+      "id": "dip_spy_caught",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.003
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_double_agent",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.005,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_map_stolen",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.006,
+          "citizenWealthRatio": -0.07
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_children_song",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.04
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": -2
+        }
+      ],
+      "giniMin": 0.5
+    },
+    {
+      "id": "dip_assassin_inn",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": -0.003
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_scented_letter",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 3,
+          "treasuryGdpRatio": -0.003
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_minister_gold",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.012,
+          "citizenWealthRatio": -0.04
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "citizenWealthRatio": 0.03
+        }
+      ],
+      "giniMin": 0.45
+    },
+    {
+      "id": "dip_foreign_bank",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.007,
+          "citizenWealthRatio": 0.04
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": -0.004
+        }
+      ],
+      "phase": 2
+    },
+    {
+      "id": "dip_exile_court",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": -2,
+          "citizenWealthRatio": 0.03
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.03
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_pirate_price",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "citizenWealthRatio": -0.02
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.011,
+          "citizenWealthRatio": 0.06,
+          "goodwillAll": 2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_missionary_land",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.04
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_temple_joint",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.003,
+          "goodwillAll": 1
+        }
+      ],
+      "phase": 0
+    },
+    {
+      "id": "dip_calendar_dispute",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 26,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.03
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_borrowed_script",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "citizenWealthRatio": 0.04,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.008,
+          "citizenWealthRatio": -0.02
+        }
+      ],
+      "giniMax": 0.55
+    },
+    {
+      "id": "dip_physician_loan",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 5
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 1,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "phase": 1
+    },
+    {
+      "id": "dip_music_troupe",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.005,
+          "goodwillAll": 4,
+          "citizenWealthRatio": 0.02
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": 1
+        }
+      ],
+      "phase": 0
+    },
+    {
+      "id": "dip_library_copy",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": 5
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.003
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_astronomer_visit",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 1,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 4,
+          "upgradeBuildings": 1
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -2,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_pilgrim_road",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "citizenWealthRatio": 0.05,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": -2
+        }
+      ],
+      "giniMin": 0.4,
+      "atWar": 0
+    },
+    {
+      "id": "dip_sea_passage",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 3,
+          "treasuryGdpRatio": 0.004
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.009,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_fishing_line",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.004,
+          "citizenWealthRatio": 0.04,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": -3,
+          "citizenWealthRatio": 0.05
+        }
+      ],
+      "phase": 1
+    },
+    {
+      "id": "dip_two_masters",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.01,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.004,
+          "goodwillAll": -4
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_joint_punish",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "declareWarTarget": 1,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": 0.005
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_arms_deal",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.011,
+          "goodwillAll": -3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 2,
+          "treasuryGdpRatio": -0.003
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_recognize_hegemon",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 26,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 4,
+          "treasuryGdpRatio": -0.007
+        },
+        {
+          "key": "opt2",
+          "declareWarTarget": -1,
+          "goodwillAll": -5
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_blockade",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.013,
+          "citizenWealthRatio": 0.04,
+          "goodwillAll": -2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "citizenWealthRatio": -0.07
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_convoy",
+      "family": "diplomacy",
+      "minYear": 5,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "citizenWealthRatio": 0.05
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.05
+        }
+      ],
+      "atWar": 1
+    },
+    {
+      "id": "dip_mediation",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.007,
+          "goodwillAll": 6
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.004,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_both_promised",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 22,
+      "options": [
+        {
+          "key": "opt1",
+          "declareWarTarget": 1,
+          "goodwillAll": -4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": -2
+        }
+      ],
+      "giniMin": 0.45,
+      "atWar": 0
+    },
+    {
+      "id": "dip_frontier_pact",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.008,
+          "goodwillAll": 5,
+          "formAllianceTarget": -1
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": -0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_wreck_cargo",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.006,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.009,
+          "goodwillAll": -4
+        }
+      ],
+      "phase": 1
+    },
+    {
+      "id": "dip_fleet_visit",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": 4
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_overseas_post",
+      "family": "diplomacy",
+      "minYear": 10,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 28,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.014,
+          "citizenWealthRatio": 0.06,
+          "goodwillAll": -2
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.02
+        }
+      ],
+      "phase": 0
+    },
+    {
+      "id": "dip_lighthouse",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 4,
+          "citizenWealthRatio": 0.04
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": -0.003,
+          "goodwillAll": -1
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_sea_chart",
+      "family": "diplomacy",
+      "minYear": 8,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "goodwillAll": 4,
+          "citizenWealthRatio": 0.05,
+          "treasuryGdpRatio": -0.004
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.002,
+          "goodwillAll": -2
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_famine_envoy",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "poorReliefRatio": 0.15,
+          "goodwillAll": 5
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": 0.004
+        }
+      ],
+      "phase": 2
+    },
+    {
+      "id": "dip_plague_ship",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 16,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.008,
+          "goodwillAll": 3,
+          "citizenWealthRatio": -0.03
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -4,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_refugees_cross",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "poorReliefRatio": 0.12,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "citizenWealthRatio": -0.04
+        }
+      ],
+      "phase": 1
+    },
+    {
+      "id": "dip_neighbor_quake",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 1,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.011,
+          "goodwillAll": 6
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": 1,
+          "treasuryGdpRatio": 0.002
+        }
+      ],
+      "atWar": 0
+    },
+    {
+      "id": "dip_grain_offer",
+      "family": "diplomacy",
+      "minYear": 6,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 18,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.012,
+          "citizenWealthRatio": 0.06
+        },
+        {
+          "key": "opt2",
+          "treasuryGdpRatio": 0.003,
+          "citizenWealthRatio": -0.05
+        }
+      ],
+      "phase": 2
+    },
+    {
+      "id": "dip_creditor_envoy",
+      "family": "diplomacy",
+      "minYear": 7,
+      "timeoutYears": 2,
+      "fallback": 0,
+      "cooldownYears": 20,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": -0.009,
+          "goodwillAll": 3
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -5,
+          "treasuryGdpRatio": 0.006
+        }
+      ],
+      "treasuryRatioMax": 0.04,
+      "onlyPlayer": true
+    },
+    {
+      "id": "dip_open_city",
+      "family": "diplomacy",
+      "minYear": 9,
+      "timeoutYears": 3,
+      "fallback": 0,
+      "cooldownYears": 24,
+      "options": [
+        {
+          "key": "opt1",
+          "treasuryGdpRatio": 0.008,
+          "citizenWealthRatio": 0.05,
+          "goodwillAll": 2
+        },
+        {
+          "key": "opt2",
+          "goodwillAll": -3,
+          "treasuryGdpRatio": -0.002
+        }
+      ],
+      "atWar": 0
+    }
+  ]
+}

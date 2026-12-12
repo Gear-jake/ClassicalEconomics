@@ -1,0 +1,509 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_mice_pantry",
+   {
+    "phase": 0
+   },
+   3,
+   2,
+   1,
+   16,
+   {
+    "treasuryGdpRatio": -0.004,
+    "upgradeBuildings": 1
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   "灶鼠夜行",
+   "御膳房七袋贡米被咬穿，膳长跪在阶前：再不砌石仓，冬祭的供饭就要掺糠。",
+   "拨钱砌青石仓",
+   "出金修仓，留猫洞、铺石基，此后十年鼠不进。",
+   "青石仓落成，膳房第一次在冬夜闻不到鼠味。",
+   "摊派给厨户",
+   "令城中厨户酒肆分摊修仓钱，内库一文不出。",
+   "市集酒肆怨声载道，仓依旧是木头，鼠依旧是鼠。",
+   "Rats in the Pantry",
+   "Seven sacks of tribute rice were gnawed through; the kitchen master begs for a stone granary before the winter offering.",
+   "Rebuild in bluestone",
+   "Spend gold on stone floors and a cat hole; no rat enters for ten years.",
+   "The stone granary rose, and the kitchen smelled of grain, not vermin.",
+   "Make the cooks pay",
+   "Levy the city cooks and taverns for repairs; the treasury pays nothing.",
+   "Taverns grumbled, the walls stayed timber, and so did the rats."
+  ],
+  [
+   "ct_seal_missing",
+   "",
+   4,
+   1,
+   1,
+   18,
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.03,
+    "goodwillAll": -1
+   },
+   "御玺不见了",
+   "掌玺令脸色发白：装御玺的漆匣昨夜还在案上，今晨只剩匣盖，副使还等着盖印回国。",
+   "重铸御玺，废旧印",
+   "出金另铸御玺，颁告列国废去旧印。",
+   "新玺开印那日，使节们互相传看，谁也不敢再用旧文书。",
+   "封锁消息，暗查内廷",
+   "不铸新玺，先把宫里人挨个问一遍。",
+   "内廷翻了个底朝天，人心散了，外邦的文书还压在那儿。",
+   "The Seal Is Gone",
+   "The keeper of the seal turns pale: the lacquer box sat on the desk last night, and this morning only the lid remains.",
+   "Recast and void the old",
+   "Spend gold on a new seal and proclaim the old one void abroad.",
+   "Envoys passed the new seal hand to hand and dared not use the old papers.",
+   "Seal the gates and search",
+   "No new seal; question every soul inside the palace first.",
+   "The palace was searched top to bottom, morale broke, and foreign letters waited."
+  ],
+  [
+   "ct_ink_tax",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "residentsTaxRatio": 0.005,
+    "citizenWealthRatio": -0.015
+   },
+   "文书房的墨",
+   "六曹的文书房一月耗墨三百锭，掌书记说墨价已翻倍，公文开始用淡墨抄副本。",
+   "设官墨坊，自给自足",
+   "出金设官坊烧烟制墨，此后公文不必再买。",
+   "官坊黑烟滚滚，六曹的公文重又浓黑如漆。",
+   "令属县贡墨",
+   "不设坊，令各属县按季贡墨抵赋。",
+   "属县贡上来的墨粗细不一，抄吏的手上全是墨垢。",
+   "Ink for the Chanceries",
+   "Six bureaus burn three hundred ink cakes a month; the clerk says prices doubled and copies now use pale ink.",
+   "Charter a royal ink works",
+   "Spend gold on a state soot-works so no bureau buys ink again.",
+   "Black smoke rose, and the paperwork went back to lacquer-dark strokes.",
+   "Demand ink as tribute",
+   "No works; counties send ink in place of tax each season.",
+   "The tribute ink came lumpy and uneven, and the clerks' hands were black to the wrist."
+  ],
+  [
+   "ct_kitchen_wood",
+   "",
+   2,
+   2,
+   1,
+   16,
+   {
+    "treasuryGdpRatio": -0.002
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.004
+   },
+   "御膳的柴薪",
+   "和平年景里柴价反涨三成，膳房把炭火减了一灶，{king}的汤端上来时已温。",
+   "包下山林，长供柴炭",
+   "出金买下山场，专供内廷柴炭。",
+   "山场立了界石，膳房的火从此没低过。",
+   "向城中柴商压价",
+   "命柴商按官价供炭，违者不许入市。",
+   "柴商把好炭都藏起来，膳房烧的是湿柴与烟。",
+   "Firewood for the Kitchen",
+   "In a year of peace firewood rose thirty percent; the kitchen cut one stove, and the soup arrives lukewarm.",
+   "Buy the woodlands",
+   "Spend gold to buy the hillsides for the court's own charcoal.",
+   "Boundary stones went up, and the kitchen fires never dropped again.",
+   "Force the wood merchants down",
+   "Order charcoal at the official price, on pain of losing the market.",
+   "The merchants hid the good charcoal; the kitchen burned wet wood and smoke."
+  ],
+  [
+   "ct_wardrobe_dye",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   "染坊的紫贝",
+   "染坊的紫贝断了货，宫里三件礼服只染出一件的颜色，命妇们已经在打听谁先穿。",
+   "重金买断紫贝",
+   "出金把海商的紫贝全数买断，先供宫廷。",
+   "紫贝入宫那日，宫墙外的染价翻了一倍，无人敢与{king}同色。",
+   "改定宫色，不必紫",
+   "颁令宫廷改用靛青，紫留民间。",
+   "宫里换了一色的衣裳，染坊与命妇都松了口气。",
+   "Purple Shells at the Dye Works",
+   "The purple shells ran out; only one of three ceremonial robes got its colour, and the noblewomen are asking who wears it first.",
+   "Buy every shell on the coast",
+   "Spend gold to corner the sea traders' shells for the court.",
+   "The shells entered the palace, dye prices doubled outside, and no one dared wear the royal hue.",
+   "Change the court colour",
+   "Decree indigo for the court and leave purple to the people.",
+   "The court changed robes, and both dyers and ladies breathed easier."
+  ],
+  [
+   "ct_salt_larder",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005
+   },
+   {
+    "residentsTaxRatio": 0.008,
+    "citizenWealthRatio": -0.025
+   },
+   "内库的盐窖",
+   "内库盐窖的墙返潮，三百斤盐结成石块。掌库请拨钱换窖，或先动用官盐摊派。",
+   "出金换干窖",
+   "拨钱重砌盐窖，垫石灰、开风窗。",
+   "新窖干爽，盐粒分明，膳房与赐赏都不必再用盐块。",
+   "摊派补盐",
+   "不修窖，令城中盐户加倍纳盐补缺。",
+   "盐户咬牙补了盐，市面上的盐价一夜涨了两成。",
+   "The Damp Salt Cellar",
+   "Three hundred catties of salt have caked into stone in the damp cellar. The keeper asks for a dry store or a levy on salt households.",
+   "Rebuild the cellar dry",
+   "Spend gold on lime floors and air vents.",
+   "The new cellar stayed dry, salt ran free, and neither kitchen nor gift needed salt bricks.",
+   "Levy the salt households",
+   "No repairs; make the salt boilers double their delivery.",
+   "The boilers paid in salt, and the market price of salt jumped overnight."
+  ],
+  [
+   "ct_clock_sun",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "minYear": 5
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.01
+   },
+   "日晷慢了一刻",
+   "司天台的日晷比水漏慢一刻，早朝的钟因此迟敲，三班朝臣在阶下站到腿麻。",
+   "铸铜壶，重校时刻",
+   "出金铸标准水漏，颁时刻于全城。",
+   "铜壶滴答，钟声从此与日影相合，市集开闭也有了准头。",
+   "改早朝时辰，将错就错",
+   "不校漏，索性把早朝推后一刻。",
+   "朝臣不必再站到腿麻，只是各城的钟越发对不上了。",
+   "The Sundial Runs Slow",
+   "The observatory's sundial lags a quarter hour behind the water clock; the morning bell rings late and three ranks stand until their legs ache.",
+   "Cast a bronze clepsydra",
+   "Spend gold on a standard water clock and publish the hours across the city.",
+   "The clepsydra dripped, and bells, markets and gate hours all agreed again.",
+   "Move the court later",
+   "Skip the repair; simply shift the morning audience a quarter hour.",
+   "No more aching legs, but the city clocks drifted further apart."
+  ],
+  [
+   "ct_gong_stone",
+   "",
+   3,
+   1,
+   1,
+   16,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "residentsTaxRatio": 0.005,
+    "citizenWealthRatio": -0.02
+   },
+   "宫门外的鼓石",
+   "战时更鼓换了新石，鼓声闷而不远，值夜的卫兵说昨夜三更的鼓，城东根本没听见。",
+   "铸铜鼓，重定更点",
+   "出金铸铜鼓，命更夫按新点敲。",
+   "铜鼓一响，半城皆闻，夜里的巷子安静了。",
+   "加派更夫，人肉补声",
+   "不铸鼓，只在街口多设更夫。",
+   "更夫多了一倍，鼓声还是闷的，工钱却月月照发。",
+   "The War Drum at the Gate",
+   "Wartime brought a new drumstone; the note is dull and short, and the east district heard nothing at the third watch.",
+   "Cast a bronze drum",
+   "Spend gold on bronze and reset the watches.",
+   "The bronze carried half the city, and the alleys went quiet at night.",
+   "Hire more watchmen",
+   "No drum; post extra watchmen at every corner instead.",
+   "Twice the watchmen, the same dull note, and wages every month."
+  ],
+  [
+   "ct_bee_garden",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 0
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "residentsTaxRatio": 0.004
+   },
+   "御苑的蜂房",
+   "御苑蜂房今年蜜少，园吏说花期被新栽的观赏树挤了，请{king}定是留树还是留蜂。",
+   "伐树留蜂",
+   "伐去观赏树，扩种荞麦与椴木。",
+   "来年蜂房满了，宫里的蜜还能分给医署做药。",
+   "留树弃蜂",
+   "树留着好看，蜜改从市集买。",
+   "御苑花木扶疏，蜂蜜却要年年花钱去买。",
+   "The Bees in the Garden",
+   "The palace hives yield little this year; the gardener blames the new ornamental trees and asks which to keep.",
+   "Cut the trees, keep the bees",
+   "Fell the ornamentals and sow buckwheat and linden.",
+   "Next year the hives brimmed, and honey went even to the physicians.",
+   "Keep the trees",
+   "Keep the view and buy honey in the market instead.",
+   "The garden stayed lovely, and the honey bill came every year."
+  ],
+  [
+   "ct_glass_window",
+   "",
+   5,
+   2,
+   1,
+   18,
+   {
+    "treasuryRatioMin": 0.12
+   },
+   {
+    "treasuryGdpRatio": -0.01,
+    "goodwillAll": 2
+   },
+   {
+    "residentsTaxRatio": 0.006,
+    "citizenWealthRatio": -0.02
+   },
+   "琉璃窗的价",
+   "海商带来十二片琉璃，开价抵得上一座粮仓。掌殿者说装上它，冬日的朝会就不必再烧那么多炭。",
+   "买下琉璃，装于正殿",
+   "出重金买琉璃，从此朝会不必烧炭。",
+   "正殿第一次在冬日透进白亮的光，炭盆撤了三个。",
+   "退回去，继续糊纸",
+   "不买，仍用油纸糊窗。",
+   "油纸在风里响了一冬，掌殿者把海商的名片收进了抽屉。",
+   "The Price of Glass",
+   "A sea trader brought twelve panes of glass priced like a granary; the chamberlain says winter audiences would need far less charcoal.",
+   "Buy the panes",
+   "Pay heavily and glaze the great hall.",
+   "For the first time winter light fell white across the hall, and three braziers went out.",
+   "Send them back",
+   "Refuse, and keep the oiled paper.",
+   "The paper rattled all winter, and the chamberlain filed the trader's card away."
+  ],
+  [
+   "ct_physician_leeches",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.006,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "residentsTaxRatio": 0.004
+   },
+   "御医的水蛭",
+   "御医又要放血，说{king}的脉象郁结；老侍从在帘外低声说，上一位被放血的君王没能熬过冬天。",
+   "换医，用汤药调养",
+   "出金延请外邦医士，改以汤药缓调。",
+   "新医开了三个月的方子，脉象渐平，御医被礼送还乡。",
+   "依御医，照旧放血",
+   "不动医官，按旧法施术。",
+   "血放过了，精神一时清明，月底又犯了倦。",
+   "The Physician's Leeches",
+   "The royal physician calls for bloodletting again; an old attendant whispers that the last king bled did not see spring.",
+   "Change the physician",
+   "Spend gold on a foreign doctor and slow herbal treatment.",
+   "Three months of decoctions steadied the pulse, and the old physician retired with honours.",
+   "Let the leech work",
+   "Keep the physician and the old method.",
+   "The bleeding cleared the head for a while, and the weariness returned by month's end."
+  ],
+  [
+   "ct_prince_tutor",
+   "",
+   5,
+   2,
+   1,
+   16,
+   {
+    "minYear": 5
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.01
+   },
+   "王子的教书先生",
+   "王子的先生教了七年，如今被三家贵族争着请走。他留下一句话：要么加俸，要么另请高明。",
+   "加俸留人",
+   "出金加俸，许其子弟入官学。",
+   "先生留下，王子的字写得越来越像样了。",
+   "放他走，另请寒士",
+   "不加工钱，从寒门里挑个新先生。",
+   "新先生口音重、脾气硬，王子倒学会了顶嘴。",
+   "The Prince's Tutor",
+   "Seven years of teaching, and three noble houses now bid for him. He leaves one word: raise the stipend, or find another.",
+   "Raise the stipend",
+   "Spend gold, and let his sons enter the state school.",
+   "He stayed, and the prince's hand grew steadier on the brush.",
+   "Let him go",
+   "No raise; find a poor scholar instead.",
+   "The new tutor had a thick accent and a hard temper; the prince learned to talk back."
+  ],
+  [
+   "ct_princess_letter",
+   "",
+   6,
+   2,
+   1,
+   18,
+   {
+    "onlyPlayer": true
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 2
+   },
+   {
+    "goodwillAll": -2,
+    "citizenWealthRatio": -0.01
+   },
+   "公主的私信",
+   "内侍截下公主写给邻国质子的一封信，信里没有军情，只有一句“愿君勿忘旧约”。",
+   "默许，礼数上加厚",
+   "不追究，反而加赐质子一份节礼。",
+   "邻国质子收礼当夜把信烧了，两国的往来却暖了。",
+   "当众斥责，禁其往来",
+   "召公主当庭训斥，质子迁出内馆。",
+   "质子走了，公主三个月没有说话。",
+   "A Princess's Letter",
+   "A eunuch intercepts a letter to a foreign hostage: no secrets inside, only a line asking him not to forget an old promise.",
+   "Let it pass, add a gift",
+   "Say nothing, and send the hostage a richer seasonal present.",
+   "He burned the letter that night, and the two courts grew warmer.",
+   "Rebuke her publicly",
+   "Reprimand her before the court and move the hostage out.",
+   "The hostage left, and the princess said nothing for three months."
+  ],
+  [
+   "ct_wetnurse_pay",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "minPop": 120
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015
+   },
+   "乳母的养老钱",
+   "王子的乳母老了，按例该领一份养老田，可账上说她只是雇工，不在册。",
+   "补入册，给养老田",
+   "出金补籍，赐田三顷。",
+   "乳母回乡那日，乡里都说王室记得旧恩。",
+   "按雇工遣散",
+   "依账目遣散，给一笔散钱。",
+   "她拿了钱走了，宫里再没人提起她。",
+   "The Wet Nurse's Pension",
+   "The prince's wet nurse has grown old and should hold a pension field, but the ledger lists her as a hired hand.",
+   "Enrol her, grant the field",
+   "Spend gold to enter her name and grant three acres.",
+   "She went home in honour, and the village said the crown remembers.",
+   "Dismiss her as a hireling",
+   "Follow the ledger; pay her off and let her go.",
+   "She took the money and left, and no one in the palace spoke of her again."
+  ],
+  [
+   "ct_gate_guard_bribe",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "upgradeBuildings": 1
+   },
+   {
+    "residentsTaxRatio": 0.007,
+    "citizenWealthRatio": -0.02
+   },
+   "宫门守卫收钱",
+   "夜里的宫门守卫被查出收钱放人进内市，收的钱还不够买一副新甲，可门禁已经松了。",
+   "加饷换甲，重整门禁",
+   "出金加饷换新甲，轮值重排。",
+   "新甲一穿，守卫站得笔直，夜里的门再没人敢推。",
+   "重罚示众，节省开支",
+   "不加工钱，把两个守卫枷在门口。",
+   "枷了三天，门禁严了一阵，守卫的心思却更散了。",
+   "Bribes at the Palace Gate",
+   "Night guards were caught taking money to let traders into the inner market; the bribes would not buy a new coat of mail, but the gate has loosened.",
+   "Better pay, new mail",
+   "Spend gold on wages and armour and reshuffle the watches.",
+   "In new mail they stood straight, and no one pushed at the gate at night.",
+   "Pillory them",
+   "No raise; lock two guards in the stocks at the gate.",
+   "Three days in the stocks tightened the gate for a while and loosened the men's loyalty."
+  ]
+ ]
+}

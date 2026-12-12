@@ -1,0 +1,350 @@
+{
+ "family": "court",
+ "events": [
+  [
+   "ct_exam_cheat",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "minPop": 200
+   },
+   {
+    "residentsTaxRatio": 0.004
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "goodwillAll": 1
+   },
+   "夹带的袖袋",
+   "今年取士的考场上，从三名考生袖里搜出抄满小字的绢条。主考问：是废掉全场，还是只罚三人？",
+   "只罚三人，照常放榜",
+   "只究三人，余者照常规。",
+   "榜放出来，榜下有人小声议论绢条的价格。",
+   "废掉全场，另期重考",
+   "废此一科，来年重考。",
+   "三百考生在城外多住了一年，客栈老板笑了。",
+   "Notes in the Sleeve",
+   "Three candidates are caught with silk strips of tiny writing; the examiner asks whether to void the whole session or only the three.",
+   "Punish three, release the list",
+   "Deal with the three and publish the results.",
+   "The list went up, and under it people murmured about the price of silk strips.",
+   "Void the whole session",
+   "Cancel the year and hold it again.",
+   "Three hundred candidates stayed another year, and the innkeepers smiled."
+  ],
+  [
+   "ct_office_sale",
+   "",
+   4,
+   2,
+   1,
+   20,
+   {
+    "treasuryRatioMax": 0.06
+   },
+   {
+    "treasuryGdpRatio": 0.014,
+    "goodwillAll": -2
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   "卖官的名册",
+   "内库吃紧，有人递上名册：三个县丞、两个税吏的缺，可卖。价目已拟好，只差{king}点头。",
+   "卖缺补库",
+   "按价卖缺，钱入内库。",
+   "银子入库很快，那五个位子上的人换了一茬。",
+   "留缺待贤，另筹钱",
+   "不卖缺，另筹他款。",
+   "缺位空着，朝中有人说这是清议，也有人说这是死脑筋。",
+   "The Roster of Offices for Sale",
+   "Short of cash, a man brings a list: three county posts and two tax clerkships can be sold, prices already set, awaiting one nod.",
+   "Sell the posts",
+   "Take the money into the treasury.",
+   "The silver came in fast, and five men changed places.",
+   "Keep them for the worthy",
+   "No sale; raise money elsewhere.",
+   "The posts stayed empty, and the court called it either integrity or rigidity."
+  ],
+  [
+   "ct_post_station",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "residentsTaxRatio": 0.005
+   },
+   "驿站的马",
+   "和平年间驿站的马被商队借去驮货，如今公文三日才到。驿丞说马还是那些马，草料却贵了。",
+   "买马加料，专马专用",
+   "出金添马加料，禁商队借用。",
+   "公文恢复两日到，商队改走小路。",
+   "许其借用，抽其脚钱",
+   "不禁借用，按趟抽钱入公。",
+   "驿站的账上多了钱，公文照旧三日到。",
+   "Horses at the Post Station",
+   "In peacetime the post horses are lent to caravans, and official letters now take three days. The keeper says the horses are the same, the fodder is not.",
+   "Buy horses, keep them for the post",
+   "Spend gold on mounts and fodder, and ban lending.",
+   "Letters came in two days again, and caravans took the back road.",
+   "Allow lending, take a cut",
+   "Keep lending and take a fee per trip.",
+   "The station's books improved, and letters still took three days."
+  ],
+  [
+   "ct_wall_door_tax",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "citizenWealthRatio": 0.01,
+    "treasuryGdpRatio": 0.004
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   "城门的入城钱",
+   "城门收“入城钱”已收了三十年，一担菜两文。今日有个老农把担子放在门下，说不愿再交。",
+   "免其入城钱，改征市税",
+   "免入城钱，改在市集抽税。",
+   "老农挑起担子进城，市集的税吏从此忙了。",
+   "照旧收，加倍罚其抗税",
+   "照旧收，另罚其抗税。",
+   "担子被挑走了，第二天城门外多了十几个坐着的人。",
+   "The Gate Fee",
+   "Thirty years of a two-cash entry fee per load; today an old farmer set his baskets down under the arch and refused to pay.",
+   "Drop the fee, tax the market",
+   "Abolish entry money and levy at the stalls.",
+   "The farmer lifted his baskets and went in; the market clerks got busy.",
+   "Keep it, fine him",
+   "Collect as before and fine him for resistance.",
+   "The baskets were carried off, and a dozen people sat down outside the gate the next day."
+  ],
+  [
+   "ct_veteran_pension",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 0
+   },
+   {
+    "treasuryGdpRatio": -0.008,
+    "goodwillAll": 2
+   },
+   {
+    "citizenWealthRatio": -0.02,
+    "goodwillAll": -1
+   },
+   "断腿的老兵",
+   "和平年景，宫门外坐着一个断腿的老兵，捧着一面褪色的军旗，说他的抚恤从战后第二年起就断了。",
+   "补发抚恤，立为常例",
+   "出金补发，并立常例。",
+   "老兵领了钱，把军旗叠好，说了句够了。",
+   "给一顿饭，遣其回乡",
+   "给一顿饭与路费，遣其回乡。",
+   "老兵走了，军旗留在宫门的石阶上。",
+   "The One-Legged Veteran",
+   "In peacetime he sits outside the gate with a faded banner, saying his pension stopped the second year after the war.",
+   "Pay the arrears, make it regular",
+   "Spend gold on back pay and a standing rule.",
+   "He took the money, folded the banner, and said it was enough.",
+   "A meal and a road pass",
+   "Feed him once and send him home.",
+   "He left, and the banner stayed on the gate steps."
+  ],
+  [
+   "ct_printer_censor",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.45
+   },
+   {
+    "treasuryGdpRatio": -0.003,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "goodwillAll": -1
+   },
+   "印坊的版",
+   "城南印坊新刻了一副版，印的是前朝的政论，一册卖三文，一天卖光。查禁的公文还没写好。",
+   "收其版，许其改印农书",
+   "收版，许其改印农书与历本。",
+   "印坊改印农书，一册也是三文，卖得比政论还好。",
+   "禁其印坊，抄没其版",
+   "禁坊抄版，主人枷三日。",
+   "版被抄走，那册政论的手抄本开始在市井流传。",
+   "The Printer's Plates",
+   "A new set of plates prints a former dynasty's political essays at three cash a copy; the first run sold out before the ban was drafted.",
+   "Seize the plates, let them print farming",
+   "Take the plates and licence almanacs and farm manuals.",
+   "They printed farm manuals at three cash, and they outsold the essays.",
+   "Shut the shop",
+   "Ban the shop and seize the plates.",
+   "The plates were taken, and handwritten copies of the essays began circulating."
+  ],
+  [
+   "ct_market_fire",
+   "",
+   3,
+   2,
+   1,
+   18,
+   {
+    "phase": 0
+   },
+   {
+    "treasuryGdpRatio": -0.007,
+    "upgradeBuildings": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "市集的火",
+   "牛市街昨夜起火，烧了十九间铺子。铺主们跪在宫门外，说这条街的井，三年前就干了。",
+   "掘新井，重铺砖路",
+   "出金掘井铺砖，防其再燃。",
+   "新井出水那天，铺主们自己凑钱立了块碑。",
+   "只免其税，不修井",
+   "免其半年市税，余者自理。",
+   "税率免了，井还是干的，铺主们自己凑钱挖了一口。",
+   "Fire in the Market",
+   "Nineteen shops burned on Ox Street last night; the owners kneel at the gate to say the street well went dry three years ago.",
+   "Sink a well, pave the street",
+   "Spend gold on a well and brick paving.",
+   "The day the well filled, the shopkeepers paid for a stone tablet themselves.",
+   "Waive their tax only",
+   "Half a year of market tax waived, nothing else.",
+   "The tax went, the well stayed dry, and they dug one themselves."
+  ],
+  [
+   "ct_soldier_wife",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "atWar": 1
+   },
+   {
+    "treasuryGdpRatio": -0.005,
+    "citizenWealthRatio": 0.01
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "军属的粮",
+   "战时征丁，城南一条巷子里只剩女人和孩子。里正说，这条巷的丁都上了前线，粮却按丁口摊。",
+   "免其丁粮，另给口粮",
+   "免其丁粮，按月给口粮。",
+   "巷子里第一次有人把余粮分给邻家。",
+   "照丁口摊，不得例外",
+   "按册摊派，不得例外。",
+   "粮收上来了，巷子里的门白天都关着。",
+   "Rations for Soldiers' Wives",
+   "Conscription emptied a lane of its men; the headman says the grain levy still counts the absent men.",
+   "Waive the levy, issue rations",
+   "Cancel it and hand out monthly grain.",
+   "For the first time someone in that lane shared surplus with a neighbour.",
+   "Levy as registered",
+   "Collect by the rolls, no exceptions.",
+   "The grain came in, and the doors in that lane stayed shut by day."
+  ],
+  [
+   "ct_court_garden_water",
+   "",
+   3,
+   2,
+   1,
+   16,
+   {
+    "phase": 1
+   },
+   {
+    "treasuryGdpRatio": -0.003
+   },
+   {
+    "citizenWealthRatio": -0.015,
+    "residentsTaxRatio": 0.005
+   },
+   "御苑的水渠",
+   "御苑的荷花池要从城外引水，渠要穿过两村的地。村长说，水一引走，他们的稻田就干。",
+   "改道绕村，费虽倍",
+   "出金改道绕村，不夺其水。",
+   "渠绕了半个圈，两村的稻田照旧有水，工期多了三个月。",
+   "径直引水，补偿其田",
+   "径直引水，按亩折钱补偿。",
+   "水进了御苑，两村的田改种了旱麦。",
+   "The Garden Canal",
+   "The lotus pond needs water from outside, and the canal must cross two villages' fields; the headman says their rice will dry.",
+   "Reroute around them",
+   "Spend double and bend the canal around.",
+   "It curved half a circle, the rice kept its water, and the work ran three months longer.",
+   "Cut straight through, pay them",
+   "Run it straight and pay by the acre.",
+   "Water reached the garden, and the two villages switched to dry wheat."
+  ],
+  [
+   "ct_court_coin_clip",
+   "",
+   4,
+   2,
+   1,
+   18,
+   {
+    "giniMin": 0.5
+   },
+   {
+    "treasuryGdpRatio": -0.004,
+    "goodwillAll": 1
+   },
+   {
+    "citizenWealthRatio": -0.02
+   },
+   "剪边的铜钱",
+   "市面上的铜钱被剪了边，一吊钱轻了三成。钱铺说剪边的人就在铸钱局里，铸钱局说市井自剪。",
+   "重铸新钱，收旧销熔",
+   "出金重铸，旧钱限期兑换。",
+   "新钱上了市，剪边的旧钱在炉里化成了铜水。",
+   "严刑查剪，不动钱制",
+   "不动钱制，重刑查剪边者。",
+   "抓了七个人，第八个人还在剪。",
+   "Clipped Coins",
+   "Coins on the market have been clipped at the rim, a string of cash now weighs a third less; the exchangers blame the mint, the mint blames the street.",
+   "Recoin, recall the old",
+   "Spend gold on new coinage and a deadline for exchange.",
+   "New cash entered the market, and the clipped pieces melted down.",
+   "Punish clippers, keep the coinage",
+   "Leave the coinage; hunt the clippers with heavy penalties.",
+   "Seven were caught, and an eighth was still clipping."
+  ]
+ ]
+}
