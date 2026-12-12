@@ -206,7 +206,7 @@ namespace EconomyMod.UI
             ToggleCfg(root, "settings_caravan_visible", c => c.CaravanVisible, (c, v) => c.CaravanVisible = v, "caravan_visible");
             ToggleCfg(root, "settings_caravan_dispatch", c => c.CaravanEnabled, (c, v) => c.CaravanEnabled = v, "caravan_enabled");
             StepCfg(root, "settings_caravan_per_kingdom", c => c.CaravanPerKingdom, (c, v) => c.CaravanPerKingdom = Mathf.RoundToInt(v), 1f, 0f, 40f, "caravan_per_kingdom", 0);
-            StepCfg(root, "settings_caravan_max", c => c.CaravanGlobalMax, (c, v) => c.CaravanGlobalMax = Mathf.RoundToInt(v), 10f, 0f, 1000f, "caravan_global_max", 0);
+            StepCfg(root, "settings_caravan_max", c => c.CaravanGlobalMax, (c, v) => c.CaravanGlobalMax = Mathf.RoundToInt(v), 10f, 0f, 1000f, "caravan_max_inflight", 0);   // 【2026-12-13 修·通路审查】原键 caravan_global_max 与 NML 注册 Id 不符，写回查不到 item ⇒ 改完不落盘;
             ToggleCfg(root, "settings_sea_trade", c => c.SeaTradeEnabled, (c, v) => c.SeaTradeEnabled = v, "sea_trade_enabled");
 
             // ── 经济 ──

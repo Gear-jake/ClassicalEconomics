@@ -1209,18 +1209,22 @@ namespace EconomyMod.UI
             string failKey = LawText0(LawSrc.FailNoteKey);
             if (failKey.Length > 0) Note(_left, UIHelpers.L(failKey));
 
-            // ── ③ 本模组口径读数：三种来源下都亮着 ──────────────────
-            // 理由：换成别人的法条只改了**界面**，我们已施行的律条照样进 TaxMul/TradeMul（钱照算），
-            // 玩家得能看见「我的账还被哪几条法拖着」，所以这一栏不随来源隐藏。
+            // ── ③ 本模组口径读数 ──────────────────────────────────
+            // 【2026-12-13 修·通路审查】原注释说「换成别人的法条只改了界面，律条照样进 TaxMul」，那已过时：
+            //   LawSource 接管后 LawEngine 四个出口首行就返回中性值，律条**真的不生效**。
+            //   继续亮我方读数会让人以为「3 条法在行、税收却 100%」是 bug ⇒ 接管时只给一行说明。
             Section(_left, UIHelpers.L("law_sum_header"));
+            bool lawOurs = EconomyMod.Core.Nation.LawSource.Current == EconomyMod.Core.Nation.LawSourceKind.Ours;
+            if (!lawOurs) Note(_left, UIHelpers.L("law_engine_yielded"));
             Line(_left, UIHelpers.L("law_slots"), Laws.ActiveCount + " / " + Laws.MaxLaws);
+            if (lawOurs)
             Line(_left, UIHelpers.L("law_taxmul"), (Laws.TaxMul * 100f).ToString("0") + "%",
                 Laws.TaxMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
-            Line(_left, UIHelpers.L("law_trademul"), (Laws.TradeMul * 100f).ToString("0") + "%",
+            if (lawOurs) Line(_left, UIHelpers.L("law_trademul"), (Laws.TradeMul * 100f).ToString("0") + "%",
                 Laws.TradeMul >= 1f ? new Color32(24, 92, 108, 255) : new Color32(158, 92, 30, 255));
-            Line(_left, UIHelpers.L("law_stab"),
+            if (lawOurs) Line(_left, UIHelpers.L("law_stab"),
                 (Laws.StabilityBonus >= 0 ? "+" : "") + Laws.StabilityBonus);
-            if (Laws.ArmyCapBonus != 0) Line(_left, UIHelpers.L("law_armycap"), "+" + Laws.ArmyCapBonus);
+            if (lawOurs && Laws.ArmyCapBonus != 0) Line(_left, UIHelpers.L("law_armycap"), "+" + Laws.ArmyCapBonus);
 
             // ── ④ 右栏：整栏一个滚动 ────────────────────────────────
             // 【2026-12-07 长列表】16 条 + 四类小标题 + 每条的按钮，条数一涨就只在右栏里滚，绝不顶穿面板。
