@@ -8056,7 +8056,8 @@
     "ev_ml_army_winter_kit_res1":  "新毡发下去那日，营里第一次听见有人说“这个冬天能过”。",
     "ev_ml_army_winter_kit_opt2":  "只发旧毡，不置新",
     "ev_ml_army_winter_kit_opt2_desc":  "不发新毡。",
-    "ev_ml_army_winter_kit_res2":  "旧毡补了第四层，还是从肩上裂开。",
+    "ev_ml_army_winter_kit_res2":  "旧毡补了第四层，还是从肩上裂开。"
+,
     "ev_dip_envoy_empty_boxes":  "驿馆里的空箱",
     "ev_dip_envoy_empty_boxes_desc":  "邻国使团在驿馆住了四十天，回程车队的箱子比来时重了三成，账房拿单子来问你：这算赏，还是算买。",
     "ev_dip_envoy_empty_boxes_opt1":  "补送一程",
@@ -9896,5 +9897,6 @@
     "ev_dis_bell_self_res1":  "查出来是风穿钟楼的缝，结果贴出去，寺里又恢复了香火。",
     "ev_dis_bell_self_opt2":  "定为妖言",
     "ev_dis_bell_self_opt2_desc":  "不查，定为妖言，禁人议论。",
-    "ev_dis_bell_self_res2":  "禁了议论，寺里的香火断了，钟楼前开始有人夜里偷偷烧纸。"
+    "ev_dis_bell_self_res2":  "禁了议论，寺里的香火断了，钟楼前开始有人夜里偷偷烧纸。",
+    "dip_tribute_note":  "贡赋按年自动结算，明细见年度审计"
 }

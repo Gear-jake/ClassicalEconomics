@@ -9897,5 +9897,6 @@
     "ev_dis_bell_self_res1": "Wind durch eine Lücke im Turm, wie sie finden, und der Anschlag bringt dem Tempel den Weihrauch zurück.",
     "ev_dis_bell_self_opt2": "Es Aufwiegelung nennen",
     "ev_dis_bell_self_opt2_desc": "Nichts untersuchen; es für aufwieglerisches Gerede erklären und die Erörterung verbieten.",
-    "ev_dis_bell_self_res2": "Mit dem verbotenen Gerede endet der Weihrauch, und die Leute beginnen nachts Papier am Turm zu verbrennen."
+    "ev_dis_bell_self_res2": "Mit dem verbotenen Gerede endet der Weihrauch, und die Leute beginnen nachts Papier am Turm zu verbrennen.",
+    "dip_tribute_note":  "Tribut wird jährlich automatisch abgerechnet — Details in der Jahresprüfung"
 }

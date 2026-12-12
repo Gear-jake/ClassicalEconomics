@@ -1542,6 +1542,9 @@ namespace EconomyMod.UI
 
             // ===== 右页：动作区（宣战 / 停战 / 结盟 / 赠礼 / 视角，业务与二次确认逻辑不动）=====
             Section(_right, "操作");
+            // 【2026-12-13 通路审查】贡赋不在本页：它由 TreasuryEngine 的年度上行流自动结算，
+            //   且外交大修在场时整段跳过（SuppressOurF5）。这里给一行说明，免得玩家以为功能没了。
+            Note(_right, UIHelpers.L("dip_tribute_note"));
             var list = World.world != null && World.world.kingdoms != null ? World.world.kingdoms.list : null;
             if (list == null) { Note(_right, "没有其他国家"); return; }
             Kingdom target = null;

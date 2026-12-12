@@ -9897,5 +9897,6 @@
     "ev_dis_bell_self_res1": "塔の隙間を通る風だと分かり、その触れで寺の香は戻った。",
     "ev_dis_bell_self_opt2": "妖言とする",
     "ev_dis_bell_self_opt2_desc": "調べず、妖言だと断じて論を禁じる。",
-    "ev_dis_bell_self_res2": "論を禁じると香は止み、人は夜に塔のそばで紙を焼き始めた。"
+    "ev_dis_bell_self_res2": "論を禁じると香は止み、人は夜に塔のそばで紙を焼き始めた。",
+    "dip_tribute_note":  "貢納は年に一度自動精算（詳細は年次監査）"
 }
