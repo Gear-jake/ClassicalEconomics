@@ -40,6 +40,14 @@ namespace EconomyMod.Core.Treasury
                 if (kingdom?.data != null) kingdoms += KingdomTreasury.Get(kingdom);
             decimal player = NationEngine.Treasury;
             decimal closing = wallets + cities + kingdoms + player;
+            // 【2026-12-12 · 冲突裁决 · 只标注不修改】外交大修的 vd_treasury 与本账本独立：
+            //   本轮**不合并结算**（理由见 docs/兼容/外交国库口径.md），只加一行标注，
+            //   让玩家知道「同屏两个国库数」不是本账本算错了。整局打一次，不按年刷。
+            if (!_diplomacyNoted && DiplomacyPresent())
+            {
+                _diplomacyNoted = true;
+                RuntimeLog.Log("[审计] 外交大修账本另计（其 vd_treasury 与本账本独立）");
+            }
             if (_year < 0 || year != _year + 1)
             {
                 // 新基线：只记一行，供之后对账用
@@ -92,6 +100,16 @@ namespace EconomyMod.Core.Treasury
         /// </summary>
         internal static System.Func<bool> ExternalProbe;
 
+        /// <summary>
+        /// 【2026-12-12 · 冲突裁决】外交大修是否在场（它的 vd_treasury 是另一个钱袋）。
+        /// 注入理由同 ExternalProbe：本文件被门禁夹具**单文件编译**，直接引用 Core.Compat 会 CS0234；
+        /// 注入后口径仍只有 ModFlags 一处，不会出现两套探测器漂移。
+        /// </summary>
+        internal static System.Func<bool> DiplomacyProbe;
+
+        /// <summary>「外交账本另计」这行只说明一次（整局一次，不按年刷）。</summary>
+        private static bool _diplomacyNoted;
+
         private static bool ExternalModsPresent()
         {
             try { if (ExternalProbe != null) return ExternalProbe(); } catch (System.Exception) { }
@@ -113,6 +131,12 @@ namespace EconomyMod.Core.Treasury
                 }
             }
             catch (System.Exception) { }
+            return false;
+        }
+
+        private static bool DiplomacyPresent()
+        {
+            try { if (DiplomacyProbe != null) return DiplomacyProbe(); } catch (System.Exception) { }
             return false;
         }
 

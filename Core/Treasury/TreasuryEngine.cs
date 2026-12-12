@@ -80,6 +80,14 @@ namespace EconomyMod.Core.Treasury
                 long salaryTotal = 0L;
                 // 【2026-12-05 审查·M-2】让位判定提到循环外（原来每城一次 HashSet 查询，年频但没必要）。
                 bool salaryYielded = Core.Compat.YieldToEmpirecraft.ShouldYield("军饷");
+                // 【2026-12-12 · 冲突裁决 · 让位】近代战争的 PublicFinance.Pay 有自己的俸禄体系：
+                //   欠饷会写进 emw_army_wage 并驱动兵变。我们同一支部队再发一份 = 双军饷，且把它的欠饷计数算歪。
+                //   裁决：它在场时只跳过"发工资"这一段，F5 进贡与基数清零照旧（那一笔不在让渡清单里）。
+                if (Core.Compat.ConflictRules.YieldSalary)
+                {
+                    salaryYielded = true;
+                    Core.Compat.ConflictRules.NoteOnce("salary_yield_mw", "[让位] 近代战争在场 ⇒ 我们的军饷发放停用（俸禄/欠饷由它记）");
+                }
 
                 foreach (var city in k.getCities())
                 {
@@ -93,6 +101,14 @@ namespace EconomyMod.Core.Treasury
                         float control = controlComputed ? ControlOf(city) : 1f;
                         long full = (long)(inflow * tributeRate);            // 不打折的应收（控制力=1）
                         long want = (long)(inflow * tributeRate * control);   // 控制力折扣后
+                        // 【2026-12-12 · 冲突裁决 · 采纳上游口径】AW3 的 VassalFiscalRules.GoldTributeCap 是 25 金/年，
+                        //   我们税入是它的量级的百倍 ⇒ 按它的上限钳制，两边的贡赋行才对得上（对方改版要同步常量）。
+                        long capped = Core.Compat.ConflictRules.ClampTribute(want);
+                        if (capped != want)
+                        {
+                            Core.Compat.ConflictRules.NoteOnce("tribute_cap_aw3", "[口径] AW3 在场 ⇒ 贡金按它的 25 金/年上限钳制（采纳上游口径）");
+                            want = capped;
+                        }
                         int paid = 0;
                         if (want > 0L)
                         {

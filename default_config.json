@@ -218,6 +218,12 @@
             "Type": "TEXT",
             "TextVal": "1",
             "Callback": "EconomyConfigCallbacks:OnFeedEmpirecraftLedgerChanged"
+        },
+        {
+            "Id": "conflict_yield",
+            "Type": "TEXT",
+            "TextVal": "1",
+            "Callback": "EconomyConfigCallbacks:OnConflictYieldChanged"
         }
     ]
 }

@@ -32,10 +32,11 @@ namespace EconomyMod.Core.Military
         internal enum Result
         {
             Ok = 0,
-            Yielded,      // 近代战争 / 帝盒在场，让位
+            Yielded,      // 帝盒在场，让位（近代战争已改为「带弹才发」，见 ConflictRules.NeedAmmo）
             NoTreasury,   // 金库未启用（经济重构或金库开关关闭）⇒ LedgerTransfer 恒返回 0
             NoUnits,      // 没有需要列装的军人（没有军队 / 全部已达标 / 本年已列装过）
             NoAsset,      // 原版武器池为空（资产表异常）
+            NoAmmo,       // 近代战争弹药接口不可用 ⇒ 跳过发枪（绝不发一把没子弹的枪）
             Poor,         // 国库不够（**一分未扣**）
             Failed,       // 其他失败（未扣款，或已扣的全额退回）
         }
@@ -100,10 +101,17 @@ namespace EconomyMod.Core.Military
 
         // ===== 门控 =====
 
-        /// <summary>是否让位给外部军械体系（近代战争 / 帝盒）。</summary>
+        /// <summary>
+        /// 是否整块让位给外部军械体系。
+        ///
+        /// 【2026-12-12 · 冲突裁决变更】原来近代战争也整块让位。裁决把「发枪不带弹」归到补漏类：
+        ///   正确修法是**发枪就发弹**，把发枪整块停掉等于这一项无从修复。
+        ///   现在：帝盒仍整块让位（它有完整秩禄/军械体系，重复发装 = 双份）；
+        ///   近代战争不再整块让位，改由 ConflictRules.NeedAmmo 强制「带弹才发」（见 Procure）。
+        /// </summary>
         internal static bool Yielded()
         {
-            try { return ModFlags.ModernWar || ModFlags.Empirecraft; }
+            try { return ModFlags.Empirecraft; }
             catch (Exception) { return false; }
         }
 
@@ -172,6 +180,14 @@ namespace EconomyMod.Core.Military
                 int year = YearNow();
                 var asset = PickAsset(k, year, true);
                 if (asset == null) return Result.NoAsset;
+                // 【2026-12-12 · 冲突裁决 · 补漏】近代战争在场时，枪必须带弹。
+                //   它的弹药系统是 transpiler 注入的：失配时只 LogWarning、枪退化成纯装饰，玩家会拿枪打刺刀。
+                //   弹药接口读不到就**整笔跳过发枪**（一分不扣），绝不发一把没子弹的枪。
+                if (ConflictRules.NeedAmmo && ModernWarAmmo.IsFirearm(asset) && !ModernWarAmmo.Available)
+                {
+                    try { RuntimeLog.Log("[军事] 发枪跳过：近代战争弹药接口不可用，已跳过（不发没子弹的枪）"); } catch (Exception) { }
+                    return Result.NoAmmo;
+                }
                 unitCost = UnitCost(asset);
                 weaponName = AssetName(asset);
 
@@ -194,11 +210,23 @@ namespace EconomyMod.Core.Military
 
                 int planned = _targets.Count;
                 int done = 0;
+                int ammoSkipped = 0;
+                // 【2026-12-12 · 冲突裁决】只有 em_ 枪械才要弹；冷兵器（原版锻造池的刀矛弓）不受这条约束。
+                bool needAmmo = ConflictRules.NeedAmmo && ModernWarAmmo.IsFirearm(asset);
                 for (int i = 0; i < planned; i++)
                 {
-                    if (TryEquip(k, _targets[i], asset)) done++;
+                    var target = _targets[i];
+                    if (target == null) continue;
+                    // 先发弹再发枪：接口调用失败就跳过这个人（计为未发 ⇒ 钱在后面按未发退回），
+                    // 于是永远不会出现「手里一把没子弹的枪」这种半成品状态。
+                    if (needAmmo && !ModernWarAmmo.TryIssue(target)) { ammoSkipped++; continue; }
+                    if (TryEquip(k, target, asset)) done++;
                 }
                 _targets.Clear();
+                if (ammoSkipped > 0)
+                {
+                    try { RuntimeLog.Log("[军事] 发枪跳过：近代战争弹药接口不可用，已跳过 " + ammoSkipped + " 人（不发没子弹的枪）"); } catch (Exception) { }
+                }
 
                 long refund = (long)(planned - done) * unitCost;
                 if (refund > 0L) Refund(k, refund);
@@ -213,7 +241,7 @@ namespace EconomyMod.Core.Military
                     try { RuntimeLog.Debug("[军事] 列装完成 王国=" + GameHelpers.SafeKingdomName(k) + " 实发=" + done + "/" + planned + " 单价=" + unitCost + " 实付=" + spent + " 武器=" + weaponName); }
                     catch (Exception) { }
                 }
-                return done > 0 ? Result.Ok : Result.Failed;
+                return done > 0 ? Result.Ok : (ammoSkipped > 0 ? Result.NoAmmo : Result.Failed);
             }
             catch (Exception e)
             {
@@ -771,7 +799,7 @@ namespace EconomyMod.Core.Military
         {
             if (_yieldLogged) return;
             _yieldLogged = true;
-            try { RuntimeLog.Warn("[军事] 列装让位：近代战争/帝盒在场，装备发行由它们的军械体系负责"); }
+            try { RuntimeLog.Warn("[军事] 列装让位：帝盒在场，装备发行由它的秩禄/军械体系负责（近代战争已改为发枪必须带弹，不再整块让位）"); }
             catch (Exception) { }
         }
     }

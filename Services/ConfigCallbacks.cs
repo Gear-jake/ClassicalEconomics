@@ -524,6 +524,9 @@ namespace EconomyMod.Services
                     case "log_verbosity": u.LogVerbosity = ParseInt(v.TextVal, u.LogVerbosity, 0, 3); break;
                     // 帝盒账本回灌（TEXT "1"/"0"，默认 "1"）：我们接管税收后把年度收支喂回它的分类账
                     case "feed_empirecraft_ledger": u.FeedEmpirecraftLedger = ParseInt(v.TextVal, u.FeedEmpirecraftLedger ? 1 : 0, 0, 1) != 0; break;
+                    // 冲突裁决总开关（TEXT "1"/"0"，默认 "1"）：判据集中在 Core/Compat/ConflictRules.cs，
+                    // 这里只落值。改完**立即生效**（各调用点每次读 ConflictRules.On，不缓存）。
+                    case "conflict_yield": u.ConflictYield = ParseInt(v.TextVal, u.ConflictYield ? 1 : 0, 0, 1) != 0; break;
                     // 扮演范围（0=仅本国 / 1=整个帝国）。这里只落值，能不能真的生效由 EmpireScope 判
                     //（帝盒不在场 / 不是帝国成员 / 成员数 ≤1 时它一律按 0 处理）。
                     case "play_scope": u.PlayScope = ParseInt(v.TextVal, u.PlayScope, 0, 1); break;
@@ -745,6 +748,23 @@ namespace EconomyMod.Services
                 u.FeedEmpirecraftLedger = ParseInt(pValue, u.FeedEmpirecraftLedger ? 1 : 0, 0, 1) != 0;
             }
             catch (System.Exception e) { LogCallbackFail("feed_empirecraft_ledger", e); }
+        }
+
+        /// <summary>
+        /// 【2026-12-12 · economy_advanced】冲突裁决总开关（TEXT "1"/"0"，默认 "1"）。
+        /// 空串保留原值（避免清空输入框就把十四项裁决一起关掉）；
+        /// 真正的判据在 `Core/Compat/ConflictRules.cs` 的 `On`，各调用点每次现读，不缓存。
+        /// </summary>
+        public static void OnConflictYieldChanged(string pValue)
+        {
+            try
+            {
+                var u = UnrestConfig.Instance;
+                if (u == null) return;
+                if (string.IsNullOrWhiteSpace(pValue)) return;
+                u.ConflictYield = ParseInt(pValue, u.ConflictYield ? 1 : 0, 0, 1) != 0;
+            }
+            catch (System.Exception e) { LogCallbackFail("conflict_yield", e); }
         }
 
         // ===== 解析辅助（TEXT 输入框存字符串，解析失败保留原值）=====

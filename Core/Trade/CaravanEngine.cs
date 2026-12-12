@@ -203,6 +203,15 @@ namespace EconomyMod.Core.Trade
         /// </summary>
         internal static void TickDispatch()
         {
+            // 【2026-12-12 · 冲突裁决 · 让位】Civilizations 的 PlanTrip/Deliver 是**实体商队**：选货扣出发城库存、
+            //   到货直接 takeResource(gold)。我们在同一城对上再搬一次 = 同一批货被搬两次，我方 MoneyFlow 还会
+            //   多出一笔无法归因的金币流出。裁决：它在场时我们的派发整段跳过（只保留在途航次的收尾）。
+            if (Core.Compat.ConflictRules.YieldCaravan)
+            {
+                Core.Compat.ConflictRules.NoteOnce("caravan_yield_civ", "[让位] Civilizations 在场 ⇒ 我们的商队派发停用（搬货交给它的实体商队）");
+                return;
+            }
+
             float dt = Time.deltaTime;
 
             // ① 半年度闸门（每 0.5 秒判一次，不逐帧读 Date）
@@ -257,6 +266,10 @@ namespace EconomyMod.Core.Trade
         {
             try
             {
+                // 【2026-12-12 · 冲突裁决】排程入口同样闸住：年度钩子 Caravan.SpawnYear / 半年轮都从这里进，
+                //   只闸 TickDispatch 的话年度钩子仍会往队列里填（队列不清空就会一直攒着，纯浪费）。
+                if (Core.Compat.ConflictRules.YieldCaravan) return;
+
                 if (year != _counterYear) { _counterYear = year; ArrivalsThisYear = 0; LostThisYear = 0; }
                 _dispatchedPairs.Clear();
                 CaravanPathNE.NoteYear(year);   // 路径缓存按年份过期

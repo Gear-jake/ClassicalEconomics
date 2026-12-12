@@ -267,6 +267,8 @@ namespace EconomyMod.Core
                             GameHelpers.NotifyLocalized("toast_mil_equip", GameHelpers.SafeKingdomName(pKingdom), done, spent);
                         else if (r == EquipProcurement.Result.Poor)
                             GameHelpers.NotifyLocalized("toast_mil_poor");
+                        else if (r == EquipProcurement.Result.NoAmmo)
+                            GameHelpers.NotifyLocalized("kp_mil_no_ammo");
                     }
                     catch (Exception) { }
                 }

@@ -182,7 +182,10 @@ namespace EconomyMod.Core.Patches
             if (share <= 0L) return 0L;
             int before = heir.money;
             // build719 的 addMoney 先做 int 相加，再钳制到 99999。先限制增量避免溢出。
-            long room = Math.Max(0L, (long)ActorCurrencyCap - before);
+            // 【2026-12-12 · 冲突裁决 · 采纳上游口径】个人钱包的钳制上限：Civilizations 的 Storage.InitAssets 把
+            //   每个 ResourceAsset.maximum 抬到 99999，我们的上限跟它对齐（ConflictRules.RaiseCap，只放宽不收窄）。
+            //   不在场时仍是本类自己的 ActorCurrencyCap（build719 addMoney 的 99999）。
+            long room = Math.Max(0L, (long)Core.Compat.ConflictRules.RaiseCap(ActorCurrencyCap) - before);
             if (room <= 0L) return 0L;
             heir.addMoney((int)Math.Min(Math.Min(share, room), int.MaxValue));
             long paid = Math.Max(0L, (long)heir.money - before);

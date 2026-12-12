@@ -623,6 +623,9 @@ namespace EconomyMod
                     || Core.Compat.ModFlags.Diplomacy || Core.Compat.ModFlags.Aw3;
             }
             catch (System.Exception) { }
+            // 【2026-12-12 · 冲突裁决】外交双国库：审计只加一行标注，**不合并结算**（理由见 docs/兼容/外交国库口径.md）。
+            try { Core.Treasury.AnnualAudit.DiplomacyProbe = () => Core.Compat.ModFlags.Diplomacy; }
+            catch (System.Exception) { }
             Core.RuntimeLog.Log("[兼容] 在场判定：" + Core.Compat.ModFlags.Line());
             Core.RuntimeLog.Log("[兼容] 在场证据：" + Core.Compat.ModFlags.Evidence());
             if (Core.Compat.ModFlags.Worldfall) { try { Core.Compat.WfHud.Ensure(); } catch (System.Exception) { } }

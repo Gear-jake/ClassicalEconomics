@@ -581,6 +581,18 @@ namespace EconomyMod.Models
         public bool FeedEmpirecraftLedger = true;
 
         /// <summary>
+        /// 【2026-12-12 · 冲突裁决总开关】外部四大模组与本模组"两套数打架"时的统一处置开关。
+        ///
+        /// true（默认）= 按 lead 拍板的裁决执行：同一笔经济效果只有一方生效（让位）、
+        ///   采纳上游口径（贡金 25 金上限 / 税率 ×0.6 / 资源上限 99999）、发枪必须带弹、
+        ///   钢铁图志人口只加标注 —— 判据全在 `Core/Compat/ConflictRules.cs`，这里是它的唯一真源。
+        /// false = 十四项**逐项恢复我们自己的老行为**（让位项照常扣钱、贡金照旧无上限、税率不打折），
+        ///   用于排障与 A/B 对照。默认取 true 是**保守值**：让位不改变玩家现有体验的另一侧。
+        /// NML 键：economy_advanced / conflict_yield（TEXT "1"/"0"）。
+        /// </summary>
+        public bool ConflictYield = true;
+
+        /// <summary>
         /// 【2026-12-08 · 并回 NML 模组设置】列装溢价：军械单价 = max(MinUnitPrice, ⌈原料金币价 × 本值⌉)。
         /// 原先是 EquipProcurement.EquipPremium 的 private const 1.5f，现在由 equip_premium 键驱动；
         /// 读取点仍只有 EquipProcurement 一处（每件装备报价算一次，不在热路径）。

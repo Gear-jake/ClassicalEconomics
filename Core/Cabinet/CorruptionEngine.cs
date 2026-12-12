@@ -22,10 +22,22 @@ namespace EconomyMod.Core.Cabinet
             get { return Models.UnrestConfig.Instance.CorruptionEnabled; }
         }
 
-        /// <summary>年度入口（空壳：门控后直接返回，不改变任何行为）。</summary>
+        /// <summary>
+        /// 年度入口（门控后直接返回，不改变任何行为）。
+        ///
+        /// 【2026-12-12 · 冲突裁决 · 让位】AW3（春秋）的 `core/lineage/CorruptionService` 在城市经济服务里
+        /// 已经在扣它的腐败（输入就是它自己的 TAX_VALUE + gold/pop）。我们若再扣一遍，玩家同一笔税被扣两次，
+        /// 而且它的输入是我们投影过去的数 ⇒ 两套腐败分互相追随。裁决：<see cref="Core.Compat.ConflictRules.YieldCorruption"/>
+        /// 为真时本引擎**整年返回 0**（截留额恒 0），日志只打一次。
+        /// </summary>
         internal static void RunYear(int year)
         {
             if (!Enabled) return;
+            if (Core.Compat.ConflictRules.YieldCorruption)
+            {
+                Core.Compat.ConflictRules.NoteOnce("corruption_yield_aw3", "[让位] AW3 在场 ⇒ 我们的腐败扣款停用");
+                return;   // 本年截留额 = 0（并发的 EmbezzledThisYear 也恒 0）
+            }
             // TODO：按 CorruptionMayorRate / CorruptionKingRate 算截留额，经 LedgerTransfer.Transfer 从城库/国库转到对应个人钱包。
         }
 

@@ -300,11 +300,19 @@ namespace EconomyMod.Core.Patches
 
             float perCity;
             if (CityEconomy.TryResolveCitizenTaxRate(city, actor, out perCity))
-                return CityEconomy.ClampTaxRate(perCity + offset);      // 逐城连续税率（0~60% 帽）
+            {
+                float resolved = CityEconomy.ClampTaxRate(perCity + offset);   // 逐城连续税率（0~60% 帽）
+                // 【2026-12-12 · 冲突裁决 · 采纳上游口径】Civilizations postfix 了 getTaxRateLocal：
+                //   __result = 原值 × Bonus.Mult(k,gold) 并夹 [0,0.6] ⇒ 我们的税基被整体放大最多 6 倍，
+                //   UnrestConfig 的绝对阈值全部失效。裁决：我方算出的税率统一 ×0.6（ConflictRules.CivTaxFactor）。
+                //   只打「我方算出来的」这条路径；上面的纯原版镜像路径不打（那一侧已经是它改过的值）。
+                return Core.Compat.ConflictRules.ScaleOurTaxRate(resolved);
+            }
 
             float vanilla = kingdom.getTaxRateLocal();                  // 未设置 ⇒ 原版税率
             if (offset == 0f) return vanilla;                           // 纯原版：逐字不变（镜像）
-            return CityEconomy.SanityTaxRate(vanilla + offset);         // 只做 [0,1] 兜底
+            // 【2026-12-12 · 冲突裁决】带我方政策偏移的这条也是我方算出来的税率 ⇒ 同样 ×0.6 补偿 Civ。
+            return Core.Compat.ConflictRules.ScaleOurTaxRate(CityEconomy.SanityTaxRate(vanilla + offset));   // 只做 [0,1] 兜底
         }
 
         /// <summary>

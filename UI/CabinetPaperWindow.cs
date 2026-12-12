@@ -758,7 +758,11 @@ namespace EconomyMod.UI
             // 【2026-12-10 · 扮演范围】帝国模式下这两项是成员王国求和（不 Active 时只有本国一个元素，数值不变）。
             try { cities = EcScope.Cities(k); pop = EcScope.Population(k); } catch (Exception) { }
             Line(_left, "城市", cities + " 座");
-            Line(_left, "人口", pop.ToString("0"));
+            // 【2026-12-12 · 冲突裁决 · 只标注不修改】钢铁图志把人口按 1K 折算（并 patch 了原版统计行）。
+            //   我们仍显示真实人口、不跟随折算；只在这一行后面缀一句极短提示，让玩家知道两边为什么不同。
+            string popText = pop.ToString("0");
+            if (Core.Compat.ConflictRules.NoteSteelAtlasPopulation) popText += UIHelpers.L("compat_steel_pop_note");
+            Line(_left, "人口", popText);
             // 金库：帝国模式优先用帝盒的帝国级金库（Empire.CurrentMoney，与它帝国页同源），
             // 读不到才退回我们自己的王国金库 —— 绝不拿 0 冒充。
             long purse = 0L;
@@ -2171,6 +2175,7 @@ namespace EconomyMod.UI
                     else if (last == EquipProcurement.Result.NoUnits) _armyResult = UIHelpers.L("kp_mil_nothing");
                     else if (last == EquipProcurement.Result.Yielded) _armyResult = UIHelpers.L("kp_mil_yield");
                     else if (last == EquipProcurement.Result.NoTreasury) _armyResult = UIHelpers.L("kp_mil_no_treasury");
+                    else if (last == EquipProcurement.Result.NoAmmo) _armyResult = UIHelpers.L("kp_mil_no_ammo");
                     else _armyResult = UIHelpers.L("paper_mil_proc_failed");
                     return;
                 }
