@@ -86,7 +86,11 @@ namespace EconomyMod.Core.Military
         }
 
         /// <summary>地图标签是否生效：上述开关 + 经济重构/国家经营门控。</summary>
-        internal static bool MapLabelActive() => MapLabelEnabled && Enabled();
+        // 【2026-12-13 用户反馈「军队名词重复绘制」】外交大修给每个禁军都起了「XX禁军 I/II/III」这种长名，
+        //   我们再把「城名+军/数量」叠上去，同一片区域会出现两层名；帝盒同理（它自己的军团有名）。
+        //   口径与地图/国名铭牌一致：这两家在场时我们的军名让位，只留它们的。
+        internal static bool MapLabelActive() => MapLabelEnabled && Enabled()
+            && !Core.Compat.ModFlags.Diplomacy && !Core.Compat.ModFlags.Empirecraft;
 
         /// <summary>年度入口：按"城市名 + 军"改名（幂等）。返回本次改名数（诊断用）。</summary>
         internal static int RunYear()
