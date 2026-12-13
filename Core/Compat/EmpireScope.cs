@@ -74,7 +74,8 @@ namespace EconomyMod.Core.Compat
         /// <summary>帝盒是否在场（沿用逐模组谓词，口径只有一份）。</summary>
         internal static bool Present
         {
-            get { try { return ModFlags.Empirecraft; } catch (Exception) { return false; } }
+            // 【2026-12-13 用户要求】帝盒的 Empire 与外交大修的附庸树都算「大集合」，任一家在场即可切帝国模式。
+            get { try { return ModFlags.Empirecraft || ModFlags.Diplomacy; } catch (Exception) { return false; } }
         }
 
         /// <summary>
@@ -160,6 +161,12 @@ namespace EconomyMod.Core.Compat
 
             _realms.Add(pKingdom);
             if (!Present) return;
+            // 外交大修在场但帝盒不在（或帝盒没枚举出成员）⇒ 用它的附庸树当「帝国」
+            if (!ModFlags.Empirecraft)
+            {
+                FillFromDiplomacy(pKingdom);
+                return;
+            }
 
             try
             {
@@ -188,6 +195,39 @@ namespace EconomyMod.Core.Compat
                 _empireMembers.Add(pKingdom);
                 _empireCount = 1;
             }
+        }
+
+        /// <summary>
+        /// 外交大修的「帝国」= 附庸树：本国 + 宗主 + 本国附庸 + 宗主其它附庸。
+        /// 全部反射（DujMetrics），任何一步读不到就保持单国。
+        /// </summary>
+        private static void FillFromDiplomacy(Kingdom pKingdom)
+        {
+            try
+            {
+                if (!ModFlags.Diplomacy) return;
+                var members = new List<Kingdom>(8);
+                members.Add(pKingdom);
+                var rootK = Core.Compat.DujMetrics.TryRoot(pKingdom);
+                if (rootK != null && rootK != pKingdom && !rootK.isRekt()) members.Add(rootK);
+                string err;
+                var vs = new List<Kingdom>(8);
+                if (Core.Compat.DujMetrics.TryVassals(pKingdom, vs, out err))
+                    for (int i = 0; i < vs.Count; i++) if (vs[i] != null && !members.Contains(vs[i])) members.Add(vs[i]);
+                if (rootK != null && rootK != pKingdom)
+                {
+                    var rv = new List<Kingdom>(8);
+                    if (Core.Compat.DujMetrics.TryVassals(rootK, rv, out err))
+                        for (int i = 0; i < rv.Count; i++) if (rv[i] != null && !members.Contains(rv[i])) members.Add(rv[i]);
+                }
+                _empireCount = members.Count;
+                if (Mode == ScopeEmpire && members.Count > 1)
+                {
+                    _realms.Clear();
+                    _realms.AddRange(members);
+                }
+            }
+            catch (Exception) { }
         }
 
         // ── 聚合（不 Active 时等价于单国原口径）──────────────────────────────

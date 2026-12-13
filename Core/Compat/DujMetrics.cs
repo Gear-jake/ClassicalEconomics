@@ -405,6 +405,16 @@ namespace EconomyMod.Core.Compat
 
         /// <summary>账本：`pFlow` 是它 `Ledger.Flow` 的序号（0..9，0.11.0 共 10 类）。</summary>
         /// <summary>【2026-12-13 用户要求】外交大修的附庸列表：Vassals.GetVassals(Kingdom)。读不到返回 false（附庸系统未启用/版本不符）。</summary>
+        /// <summary>【2026-12-13 用户要求】外交大修的宗主链顶：Vassals.Root(Kingdom)。不是附庸则返回自身。</summary>
+        internal static Kingdom TryRoot(Kingdom pKingdom)
+        {
+            if (pKingdom == null) return null;
+            try { Resolve(); } catch (System.Exception) { }
+            if (_mVRoot == null) return null;
+            try { return _mVRoot.Invoke(null, new object[] { pKingdom }) as Kingdom; }
+            catch (System.Exception) { return null; }
+        }
+
         internal static bool TryVassals(Kingdom pKingdom, List<Kingdom> pInto, out string pError)
         {
             pError = null;
