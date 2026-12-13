@@ -181,13 +181,13 @@ private static PowersTab _tab;
             //   （用户原话「恢复成只加动荡、不直接叛乱」）。2026-10-16 的红线仍然有效：
             //   全项目只有一处能引发叛乱（基尼过高满 10 年 → UnrestEngine.TriggerUnrest）。
             var btnAgitate = PowerButtonCreator.CreateGodPowerButton(
-                KingdomPowers.AgitateId, IconLoader.Get("flame"));
+                KingdomPowers.AgitateId, IconLoader.Get("agit_v2"));
             RegisterTooltip(btnAgitate, KingdomPowers.AgitateId);
             PowerButtonCreator.AddButtonToTab(btnAgitate, _tab, null);
 
             // 镇压：平息动荡的治理手段（与煽动成对，一升一降）。
             var btnSuppress = PowerButtonCreator.CreateGodPowerButton(
-                KingdomPowers.SuppressId, IconLoader.Get("shield"));
+                KingdomPowers.SuppressId, IconLoader.Get("suppress_v2"));
             RegisterTooltip(btnSuppress, KingdomPowers.SuppressId);
             PowerButtonCreator.AddButtonToTab(btnSuppress, _tab, null);
 
@@ -198,7 +198,7 @@ private static PowersTab _tab;
                     SideBar.TogglePanel(SideBarPanel.Settings);
                     StateButton.Refresh();
                 },
-                IconLoader.Get("settings"),
+                IconLoader.Get("settings_v2"),
                 _tab.transform, Vector2.zero);
             RegisterTooltip(btnSettings, "economy_settings");
             PowerButtonCreator.AddButtonToTab(btnSettings, _tab, null);
