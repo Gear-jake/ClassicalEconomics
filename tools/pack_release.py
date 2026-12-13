@@ -21,12 +21,23 @@ if not version:
         version = json.load(fh)['version']
 ZIP_PATH = os.path.join(RELEASE_DIR, 'ClassicalEconomics-{0}.zip'.format(version))
 
-SKIP_DIRS = {'__pycache__', 'obj', 'bin', '.git'}
+# 【2026-12-13 修·实机加载失败】Source/tools/ 下是 6 个带 static Main 的测试 harness，
+#   本地构建排除了 tools/ 所以没报错，但 NML 会编译全部 .cs ⇒ 6 个入口点冲突（CS0017）⇒ 加载失败。
+SKIP_DIRS = {'__pycache__', 'obj', 'bin', '.git', 'evidence'}
+SKIP_PATHS = {'Source/tools', 'Source/docs'}
+
+
+def _skip_path(p):
+    rel = os.path.relpath(p, ROOT).replace(os.sep, '/')
+    return any(rel == sp or rel.startswith(sp + '/') for sp in SKIP_PATHS)
 
 
 def iter_files(base):
     for cur, dirs, files in os.walk(base):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        if _skip_path(cur):
+            dirs[:] = []
+            continue
         for name in files:
             if name.endswith('.pyc'):
                 continue
@@ -51,7 +62,12 @@ for folder in ('GameResources', 'Icons', 'Locales'):
 # 源码与文档（Source/ 前缀，保持 2.1.8 发布包结构）
 entries.append((os.path.join(ROOT, 'EconomyModMain.cs'), 'Source/EconomyModMain.cs'))
 for folder in ('Core', 'Services', 'UI', 'Models', 'tools', 'docs'):
+    # 【2026-12-13 修·实机加载失败】仓库根 tools/ 下 6 个测试 harness 各带 static Main，
+    #   它们会被装进 Source/tools/ 并被 NML 一起编译 ⇒ 6 个入口点冲突 ⇒ 模组加载失败。
+    #   .ps1/.py 保留（供参考），.cs 一律不进包。
     for full, rel in iter_files(os.path.join(ROOT, folder)):
+        if folder == 'tools' and full.endswith('.cs'):
+            continue
         entries.append((full, 'Source/{0}/{1}'.format(folder, rel)))
 
 if os.path.exists(ZIP_PATH):
