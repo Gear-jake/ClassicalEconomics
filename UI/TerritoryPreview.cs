@@ -45,9 +45,32 @@ namespace EconomyMod.UI
                 int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
                 var cities = new List<City>(8);
                 var colors = new List<Color>(8);
-                for (int i = 0; i < k.cities.Count; i++)
+                // 【2026-12-13 用户要求】国土图要把「帝国的行省」算进来：
+                //   帝盒在场且开了帝国模式 ⇒ 全部成员国；外交大修在场 ⇒ 本国 + 附庸。
+                var realms = new List<Kingdom>(4);
+                realms.Add(k);
+                try
                 {
-                    var c = k.cities[i];
+                    if (Core.Compat.EmpireScope.ActiveFor(k))
+                        foreach (var rk0 in Core.Compat.EmpireScope.Realms(k))
+                            if (rk0 != null && rk0 != k && !realms.Contains(rk0)) realms.Add(rk0);
+                }
+                catch (Exception) { }
+                try
+                {
+                    var vs = new List<Kingdom>(4);
+                    string verr;
+                    if (Core.Compat.DujMetrics.TryVassals(k, vs, out verr))
+                        foreach (var vk in vs) if (vk != null && !realms.Contains(vk)) realms.Add(vk);
+                }
+                catch (Exception) { }
+                for (int ri = 0; ri < realms.Count; ri++)
+                {
+                var rk = realms[ri];
+                if (rk == null || rk.cities == null) continue;
+                for (int i = 0; i < rk.cities.Count; i++)
+                {
+                    var c = rk.cities[i];
                     if (c == null || c.isRekt()) continue;
                     var t = c.getTile(false);
                     if (t == null) continue;
@@ -65,6 +88,7 @@ namespace EconomyMod.UI
                     if (t.x > maxX) maxX = t.x;
                     if (t.y < minY) minY = t.y;
                     if (t.y > maxY) maxY = t.y;
+                }
                 }
                 if (cities.Count == 0) return null;
 

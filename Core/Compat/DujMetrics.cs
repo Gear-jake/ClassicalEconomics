@@ -404,6 +404,32 @@ namespace EconomyMod.Core.Compat
         }
 
         /// <summary>账本：`pFlow` 是它 `Ledger.Flow` 的序号（0..9，0.11.0 共 10 类）。</summary>
+        /// <summary>【2026-12-13 用户要求】外交大修的附庸列表：Vassals.GetVassals(Kingdom)。读不到返回 false（附庸系统未启用/版本不符）。</summary>
+        internal static bool TryVassals(Kingdom pKingdom, List<Kingdom> pInto, out string pError)
+        {
+            pError = null;
+            if (pInto != null) pInto.Clear();
+            if (pKingdom == null) { pError = "kingdom-null"; return false; }
+            try { Resolve(); } catch (System.Exception) { }
+            if (_mVList == null) { pError = "vassals-api-missing"; return false; }
+            try
+            {
+                var raw = _mVList.Invoke(null, new object[] { pKingdom });
+                var seq = raw as System.Collections.IEnumerable;
+                if (seq == null) { pError = "vassals-return-null"; return false; }
+                if (pInto != null)
+                {
+                    foreach (var o in seq)
+                    {
+                        var v = o as Kingdom;
+                        if (v != null && !v.isRekt()) pInto.Add(v);
+                    }
+                }
+                return true;
+            }
+            catch (System.Exception e) { pError = e.GetType().Name; return false; }
+        }
+
         internal static bool TryLedger(Kingdom pKingdom, int pFlow, bool pThisYear, out int pValue)
         {
             pValue = 0;
