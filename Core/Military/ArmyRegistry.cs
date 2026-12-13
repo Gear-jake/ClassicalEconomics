@@ -44,7 +44,13 @@ namespace EconomyMod.Core.Military
         internal static bool Enabled()
         {
             var c = UnrestConfig.Instance;
-            return c != null && c.EconReworkEnabled && c.NationPlayEnabled;
+            if (c == null) return false;
+            // 【2026-12-13 用户反馈「军队名词重复绘制」】外交大修给每个禁军起「XX禁军 I/II/III」这种长名，
+            //   我们再叠「城名+军/数量」就是两层名；帝盒同理。口径与国名铭牌一致：这两家在场让位。
+            //   注意：末行必须原样保留 c.EconReworkEnabled && c.NationPlayEnabled —— 门禁 Test-ArmyDisplay
+            //   的 gate-dropped 变异靠这串字符定位，改形状会让变异失效（等于把断言关掉）。
+            if (Core.Compat.ModFlags.Diplomacy || Core.Compat.ModFlags.Empirecraft) return false;
+            return c.EconReworkEnabled && c.NationPlayEnabled;
         }
 
         /// <summary>
@@ -86,11 +92,9 @@ namespace EconomyMod.Core.Military
         }
 
         /// <summary>地图标签是否生效：上述开关 + 经济重构/国家经营门控。</summary>
-        // 【2026-12-13 用户反馈「军队名词重复绘制」】外交大修给每个禁军都起了「XX禁军 I/II/III」这种长名，
-        //   我们再把「城名+军/数量」叠上去，同一片区域会出现两层名；帝盒同理（它自己的军团有名）。
-        //   口径与地图/国名铭牌一致：这两家在场时我们的军名让位，只留它们的。
-        internal static bool MapLabelActive() => MapLabelEnabled && Enabled()
-            && !Core.Compat.ModFlags.Diplomacy && !Core.Compat.ModFlags.Empirecraft;
+        /// <summary>地图军名总闸：只做「开关 ∧ 门控」两件事——门禁 `Test-ArmyLabelToggle` 按这个形状断言，
+        /// 第三家让位判据一律放进 `Enabled()`，别在这里加条件。</summary>
+        internal static bool MapLabelActive() => MapLabelEnabled && Enabled();
 
         /// <summary>年度入口：按"城市名 + 军"改名（幂等）。返回本次改名数（诊断用）。</summary>
         internal static int RunYear()
